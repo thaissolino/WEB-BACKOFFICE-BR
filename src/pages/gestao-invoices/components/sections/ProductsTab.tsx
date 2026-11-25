@@ -436,10 +436,7 @@ export function ProductsTab() {
     } catch (error) {
       console.error("Erro ao abrir o produto salvo:", error);
     }
-    const filters: ProductFilters = {
-      ...EMPTY_PRODUCT_FILTERS,
-      codProduto: String(product.code || fallback.code || "").trim(),
-    };
+    const filters: ProductFilters = { ...EMPTY_PRODUCT_FILTERS };
     leadIdRef.current = "";
     leadProductRef.current = null;
     setCopyNotice("");
@@ -487,9 +484,9 @@ export function ProductsTab() {
       return "";
     });
     setCurrentProduct(null);
-    if (leadIdRef.current && searchedRef.current) {
-      void fetchData(appliedRef.current, 1, true);
-    }
+    setDraft({ ...EMPTY_PRODUCT_FILTERS });
+    setApplied({ ...EMPTY_PRODUCT_FILTERS });
+    sessionStorage.setItem(OFFICE_PRODUCT_FILTER_KEY, JSON.stringify(EMPTY_PRODUCT_FILTERS));
   }
 
   useEffect(() => {
@@ -800,6 +797,7 @@ export function ProductsTab() {
       }
 
       setSalvando(true);
+      const eraCopia = !currentProduct.id && Boolean(copyNotice);
       try {
       let createdProduct: Product | null = null;
       if (currentProduct.id) {
@@ -875,17 +873,45 @@ export function ProductsTab() {
       }
         window.dispatchEvent(new Event("productsUpdated"));
         const savedId = currentProduct.id || createdProduct?.id || "";
-        setShowModal(false);
-        setDuplicando(false);
-        setCopyNotice("");
-        pendingPhotoRef.current = null;
-        setDraftPhotoUrl((current) => {
-          if (current) URL.revokeObjectURL(current);
-          return "";
-        });
-        setCurrentProduct(null);
-        if (savedId) {
-          await showSavedProduct(savedId, { ...currentProduct, ...(createdProduct || {}), id: savedId });
+        if (eraCopia && savedId) {
+          let salvo: Product = {
+            ...currentProduct,
+            ...(createdProduct || {}),
+            id: savedId,
+            name: trimmedName,
+            code: String(createdProduct?.code || currentProduct.code || "").trim(),
+            costPrice: parseMoneyDraft(costDraft) ?? (Number(currentProduct.costPrice) || 0),
+          };
+          try {
+            const { data } = await api.get(`/clients/products/${savedId}`);
+            if (data?.product?.id) salvo = { ...salvo, ...(data.product as Product), id: savedId, name: trimmedName };
+          } catch (error) {
+            console.error("Erro ao abrir o produto duplicado:", error);
+          }
+          setCurrentProduct(salvo);
+          setCopyNotice("");
+          setDuplicando(false);
+          setShowModal(true);
+          void loadTablePrices(salvo);
+          setAllProducts((current) => {
+            const next = [salvo, ...current.filter((item) => item.id !== savedId)];
+            void loadGridPrices(next.map((item) => item.id));
+            return next;
+          });
+          setTotal((current) => current + 1);
+        } else {
+          setShowModal(false);
+          setDuplicando(false);
+          setCopyNotice("");
+          pendingPhotoRef.current = null;
+          setDraftPhotoUrl((current) => {
+            if (current) URL.revokeObjectURL(current);
+            return "";
+          });
+          setCurrentProduct(null);
+          if (savedId) {
+            await showSavedProduct(savedId, { ...currentProduct, ...(createdProduct || {}), id: savedId });
+          }
         }
       } catch (error: any) {
         console.error("Erro ao salvar produto:", error);

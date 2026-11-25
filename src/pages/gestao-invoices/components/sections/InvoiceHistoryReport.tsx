@@ -1,6 +1,7 @@
 import { History, Eye, Edit, XIcon, RotateCcw, Check, Loader2, Undo2, AlertTriangle, Printer } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../../../services/api";
+import { carregarCatalogo, guardarNota, lerCatalogo, lerNota } from "./relatorioCache";
 import { Product } from "./ProductsTab";
 import { ModalAnaliseProduct } from "../modals/ModalAnaliseProduct";
 import Swal from "sweetalert2";
@@ -176,6 +177,21 @@ function formatSpDate(value: string) {
   return `${date}/${month}/${year}`;
 }
 
+function formatSpDateTime(value: string | null) {
+  if (!value) return "—";
+  const when = new Date(value);
+  const day = saoPauloDay(value);
+  if (Number.isNaN(when.getTime()) || !day) return "—";
+  const [year, month, date] = day.split("-");
+  const hora = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(when);
+  return `${date}/${month}/${year} ${hora}`;
+}
+
 type ReceiptPrintEntry = {
   id: string;
   date: string;
@@ -313,6 +329,8 @@ type InvoiceHistoryReportProps = {
   seedEntries?: ReceiptPrintEntry[];
   onReload?: () => void;
   onLabelsPrinted?: (row: { invoiceId: string; invoiceNumber: string; day?: string; historyIds?: string[] }) => void | Promise<void>;
+  mostrarConclusao?: boolean;
+  invoicesReady?: boolean;
 };
 
 export function InvoiceHistoryReport({
@@ -325,6 +343,8 @@ export function InvoiceHistoryReport({
   seedEntries,
   onReload,
   onLabelsPrinted,
+  mostrarConclusao = false,
+  invoicesReady = true,
 }: InvoiceHistoryReportProps) {
   const [receiptHistoryModal, setReceiptHistoryModal] = useState<{
     open: boolean;
@@ -350,10 +370,12 @@ export function InvoiceHistoryReport({
   const [viewingEntry, setViewingEntry] = useState<any | null>(null);
   // const [invoices, setInvoices] = useState<InvoiceData[]>([]);
   const [suppliers, setSuppliers] = useState<{ id: string; name: string }[]>([]);
-  const [loading, setLoading] = useState(!printTable);
+  const [loading, setLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>(() => (lerCatalogo() || []) as Product[]);
+  const [carregandoNota, setCarregandoNota] = useState(false);
+  const notaAberta = useRef("");
   const [saleDrafts, setSaleDrafts] = useState<Record<string, { sale: string; lojas: string }>>({});
   const [priceTableIds, setPriceTableIds] = useState({ padrao: "", lojas: "" });
   const [selectedInvoice, setSelectedInvoiceRaw] = useState<InvoiceData | null>(null);
@@ -382,7 +404,7 @@ export function InvoiceHistoryReport({
   const [selectedProductToAnalyze, setSelectedProductToAnalyze] = useState<ProductData | null>(null);
   const [currentPage, setCurrentPage] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
-  const itemsPerPage = 10;
+  const itemsPerPage = 25;
   const pageSize = printTable ? 25 : itemsPerPage;
 
   const fetchInvoicesAndSuppliers = async () => {
@@ -406,10 +428,29 @@ export function InvoiceHistoryReport({
     }
   };
   useEffect(() => {
-    if (printTable) return;
-    fetchInvoicesAndSuppliers();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only fetch
-  }, []);
+    if (!isModalOpen) return;
+    let cancel = false;
+    if (!products.length) {
+      carregarCatalogo()
+        .then((lista) => {
+          if (!cancel) setProducts(lista);
+        })
+        .catch(() => undefined);
+    }
+    if (!exchanges.length) {
+      api
+        .get("/invoice/exchange-records")
+        .then(({ data }) => {
+          if (!cancel) setExchangeResponse(Array.isArray(data) ? data : []);
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancel = true;
+    };
+    // carrega catálogo e câmbio só quando a nota abre
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isModalOpen]);
 
   useEffect(() => {
     setCurrentPage(0);
@@ -612,12 +653,53 @@ export function InvoiceHistoryReport({
     return "bg-yellow-100 text-yellow-800";
   };
 
+  function notaLeve(atual: InvoiceData, completa: InvoiceData): InvoiceData {
+    const total = completa.products?.reduce((sum, product) => sum + (Number(product.total) || 0), 0) || 0;
+    return {
+      ...atual,
+      ...completa,
+      supplier: completa.supplier || atual.supplier,
+      carrier: completa.carrier || atual.carrier,
+      carrier2: completa.carrier2 || atual.carrier2,
+      user: completa.user || atual.user,
+      products: [{ total } as InvoiceData["products"][number]],
+    };
+  }
+
+  async function atualizarNota(id: string) {
+    const { data } = await api.get(`/invoice/get/${id}`);
+    if (!data?.id) return null;
+    guardarNota(data);
+    setInvoices((current) => current.map((item) => (item.id === id ? notaLeve(item, data) : item)));
+    return data as InvoiceData;
+  }
+
   const openModal = (invoice: InvoiceData, editMode: boolean) => {
     // Pendente (não paga) e concluída ficam somente leitura.
     const canEdit = Boolean(editMode && invoice.paid && !invoice.completed);
-    setSelectedInvoice(invoice);
     setIsEditMode(canEdit);
+    notaAberta.current = invoice.id;
+    const pronta = invoice.products?.[0]?.id ? invoice : (lerNota(invoice.id) as InvoiceData | null);
+    if (pronta?.products?.[0]?.id) {
+      setCarregandoNota(false);
+      setSelectedInvoice(pronta);
+      setIsModalOpen(true);
+      return;
+    }
+    setSelectedInvoice({ ...invoice, products: [] });
+    setCarregandoNota(true);
     setIsModalOpen(true);
+    api
+      .get(`/invoice/get/${invoice.id}`)
+      .then(({ data }) => {
+        if (!data?.id || notaAberta.current !== data.id) return;
+        guardarNota(data);
+        setSelectedInvoice(data);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (notaAberta.current === invoice.id) setCarregandoNota(false);
+      });
   };
 
   async function printLabels(rows: LabelRow[]) {
@@ -763,12 +845,14 @@ export function InvoiceHistoryReport({
   };
 
   const closeModal = () => {
+    notaAberta.current = "";
     setIsModalOpen(false);
     setSelectedInvoice(null);
     setIsEditMode(false);
     setIsSavingId("");
     setSelectedProductToAnalyze(null);
     setEtiquetaList(null);
+    setCarregandoNota(false);
   };
 
   useEffect(() => {
@@ -851,11 +935,8 @@ export function InvoiceHistoryReport({
         },
       });
 
-      const { data: updatedInvoices } = await api.get("/invoice/get");
-      setInvoices(updatedInvoices);
-
-      const updated = updatedInvoices.find((i: InvoiceData) => i.id === product.invoiceId);
-      setSelectedInvoice(updated || null);
+      const updated = await atualizarNota(product.invoiceId);
+      setSelectedInvoice(updated);
     } catch (err) {
       console.error("Erro ao devolver produto para pendente", err);
     } finally {
@@ -906,6 +987,7 @@ export function InvoiceHistoryReport({
               if (onReload) onReload();
               else setReceiptReload((value) => value + 1);
             }
+            else if (onReload) onReload();
             else fetchInvoicesAndSuppliers();
           }}
           className="flex justify-center items-center"
@@ -915,7 +997,7 @@ export function InvoiceHistoryReport({
       </h2>
 
       <div className="iv-linhas overflow-x-auto">
-        {(printTable ? receiptLoading || !listReady : loading) ? (
+        {(printTable ? receiptLoading || !listReady : loading || !invoicesReady) ? (
           <p className="text-center text-gray-500 py-6">{printTable ? "Carregando etiquetas..." : "Carregando invoices..."}</p>
         ) : printTable ? (
           <table className="min-w-full divide-y divide-gray-200">
@@ -993,7 +1075,6 @@ export function InvoiceHistoryReport({
                             title="Visualizar"
                             onClick={() => {
                               const abrir = (invoice: InvoiceData) => {
-                                if (printTable && products.length === 0) fetchInvoicesAndSuppliers();
                                 setEtiquetaList(row);
                                 openModal(invoice, false);
                               };
@@ -1050,6 +1131,11 @@ export function InvoiceHistoryReport({
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Usuário
                 </th>
+                {mostrarConclusao ? (
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Data conclusão
+                  </th>
+                ) : null}
                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Ações
                 </th>
@@ -1058,13 +1144,13 @@ export function InvoiceHistoryReport({
             <tbody className="bg-white divide-y divide-gray-200">
               {invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={mostrarConclusao ? 10 : 9} className="px-6 py-4 text-center text-gray-500">
                     Nenhuma invoice encontrada
                   </td>
                 </tr>
               ) : (
                 invoices.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((invoice) => {
-                  const supplier = suppliers.find((s) => s.id === invoice.supplierId);
+                  const supplier = invoice.supplier?.id ? invoice.supplier : suppliers.find((s) => s.id === invoice.supplierId);
                   const subtotal = invoice.products?.reduce((sum, product) => sum + product.total, 0) || 0;
                   const total = subtotal;
 
@@ -1114,6 +1200,11 @@ export function InvoiceHistoryReport({
                           <span className="text-gray-400">-</span>
                         )}
                       </td>
+                      {mostrarConclusao ? (
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {formatSpDateTime(invoice.completedDate)}
+                        </td>
+                      ) : null}
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <div className="flex justify-end items-center gap-2">
                           {invoice.completed ? (
@@ -1176,7 +1267,7 @@ export function InvoiceHistoryReport({
                         ? formatProductMoney(totaisValor.brl, "BRL")
                         : formatProductMoney(totaisValor.usd, "USD")}
                   </td>
-                  <td colSpan={3} />
+                  <td colSpan={mostrarConclusao ? 4 : 3} />
                 </tr>
               </tfoot>
             ) : null}
@@ -1282,6 +1373,10 @@ export function InvoiceHistoryReport({
               </div>
             </div>
 
+            {carregandoNota ? (
+              <p className="py-8 text-center text-gray-500">Carregando produtos...</p>
+            ) : (
+            <>
             {!etiquetaList && <div className="mt-2">
               <h4 className="font-medium mb-2 text-blue-700 border-b pb-2">
                 Produtos Pendentes
@@ -1323,20 +1418,18 @@ export function InvoiceHistoryReport({
                         return true;
                       })
                       .sort((a, b) => {
-                        const productA = products.find((p) => p.id === a.productId);
-                        const productB = products.find((p) => p.id === b.productId);
-                        const nameA = productA?.name || "";
-                        const nameB = productB?.name || "";
+                        const nameA = a.product?.name || products.find((p) => p.id === a.productId)?.name || "";
+                        const nameB = b.product?.name || products.find((p) => p.id === b.productId)?.name || "";
                         return nameA.localeCompare(nameB, "pt-BR", { sensitivity: "base" });
                       })
                       .map((product) => (
                         <tr key={product.id}>
                           <td className="px-4 py-2 text-sm text-gray-700">
                             <div>
-                              {products.find((item) => item.id === product.productId)?.name}
+                              {lineName(product)}
                               <ProductImeis
                                 invoiceProductId={product.id}
-                                productName={products.find((item) => item.id === product.productId)?.name || "Produto"}
+                                productName={lineName(product) || "Produto"}
                               />
                             </div>
                           </td>
@@ -1385,8 +1478,7 @@ export function InvoiceHistoryReport({
                                 <button
                                   onClick={async () => {
                                     const maxQuantity = remainingQty(product);
-                                    const productName =
-                                      products.find((item) => item.id === product.productId)?.name || "";
+                                    const productName = lineName(product);
 
                                     const result = await Swal.fire({
                                       title: "Marcar como Perdido",
@@ -1493,15 +1585,8 @@ export function InvoiceHistoryReport({
                                           },
                                         });
 
-                                        // Atualizar a lista de invoices e a invoice selecionada
-                                        const { data: updatedInvoices } = await api.get("/invoice/get");
-                                        setInvoices(updatedInvoices);
-
-                                        // Buscar a invoice atualizada usando o ID da invoice selecionada
                                         if (selectedInvoice?.id) {
-                                          const updatedInvoice = updatedInvoices.find(
-                                            (i: InvoiceData) => i.id === selectedInvoice.id
-                                          );
+                                          const updatedInvoice = await atualizarNota(selectedInvoice.id);
                                           if (updatedInvoice) {
                                             setSelectedInvoice(updatedInvoice);
 
@@ -1633,16 +1718,14 @@ export function InvoiceHistoryReport({
                     {selectedInvoice.products
                       .filter((item) => item.analising && item.quantityAnalizer > 0)
                       .sort((a, b) => {
-                        const productA = products.find((p) => p.id === a.productId);
-                        const productB = products.find((p) => p.id === b.productId);
-                        const nameA = productA?.name || "";
-                        const nameB = productB?.name || "";
+                        const nameA = a.product?.name || products.find((p) => p.id === a.productId)?.name || "";
+                        const nameB = b.product?.name || products.find((p) => p.id === b.productId)?.name || "";
                         return nameA.localeCompare(nameB, "pt-BR", { sensitivity: "base" });
                       })
                       .map((product) => (
                         <tr key={product.id}>
                           <td className="px-4 py-2 text-sm text-gray-700">
-                            {products.find((item) => item.id === product.productId)?.name}
+                            {lineName(product)}
                           </td>
                           <td className="px-4 py-2 text-sm text-right">{Math.abs(product.quantityAnalizer)}</td>
                           <td className="px-4 py-2 text-sm text-right">
@@ -1885,10 +1968,8 @@ export function InvoiceHistoryReport({
                                 });
                               }
 
-                              const { data: updatedInvoices } = await api.get("/invoice/get");
-                              setInvoices(updatedInvoices);
-                              const updatedInvoice = updatedInvoices.find((i: any) => i.id === selectedInvoice.id);
-                              setSelectedInvoice(updatedInvoice || null);
+                              const updatedInvoice = await atualizarNota(selectedInvoice.id);
+                              setSelectedInvoice(updatedInvoice);
 
                               // Se invoice foi automaticamente concluída, fechar modal
                               if (updatedInvoice?.completed && updatedInvoice?.paid) {
@@ -1976,7 +2057,7 @@ export function InvoiceHistoryReport({
                               resp.data.all.forEach((entry: any) => {
                                 allHistories.push({
                                   ...entry,
-                                  productName: products.find((p) => p.id === product.productId)?.name || "Produto",
+                                  productName: lineName(product) || "Produto",
                                   invoiceNumber: selectedInvoice.number,
                                   invoiceProductId: product.id,
                                 });
@@ -2077,10 +2158,8 @@ export function InvoiceHistoryReport({
                     {selectedInvoice.products
                       .filter((item) => (etiquetaList ? listQuantity(item) != null : item.receivedQuantity > 0))
                       .sort((a, b) => {
-                        const productA = products.find((p) => p.id === a.productId);
-                        const productB = products.find((p) => p.id === b.productId);
-                        const nameA = productA?.name || "";
-                        const nameB = productB?.name || "";
+                        const nameA = a.product?.name || products.find((p) => p.id === a.productId)?.name || "";
+                        const nameB = b.product?.name || products.find((p) => p.id === b.productId)?.name || "";
                         return nameA.localeCompare(nameB, "pt-BR", { sensitivity: "base" });
                       })
                       .map((product) => (
@@ -2370,15 +2449,8 @@ export function InvoiceHistoryReport({
                     });
                     setIsSavingId("");
 
-                    const { data: updatedInvoices } = await api.get("/invoice/get");
-
-                    // ESSA É A LINHA QUE FAZ FUNCIONAR — ela força atualizar o modal com os dados novos
-                    const novaInvoice = updatedInvoices.find(
-                      (i: InvoiceData) => i.id === selectedProductToAnalyze.invoiceId
-                    );
-
-                    setInvoices(updatedInvoices);
-                    setSelectedInvoice(novaInvoice); // <- ESSA LINHA É CRUCIAL
+                    const novaInvoice = await atualizarNota(selectedProductToAnalyze.invoiceId);
+                    setSelectedInvoice(novaInvoice);
                   } catch (err) {
                     console.error("Erro ao enviar para análise", err);
                     Swal.fire({
@@ -2393,6 +2465,9 @@ export function InvoiceHistoryReport({
                   }
                 }}
               />
+            )}
+
+            </>
             )}
 
             <div className="mt-6 flex justify-end">

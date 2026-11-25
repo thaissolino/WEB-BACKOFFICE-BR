@@ -1,4 +1,5 @@
-import { startTransition, useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../../../../services/api";
 import { loadProductCategories, openCategoryRank, slugifyCategory, toFlatOptions } from "../../../client/cadastros/produtos/categoryModel";
 import { formatMoneyRs } from "../../../client/cadastros/produtos/types";
@@ -259,6 +260,14 @@ function ehSeminovo(produto: Catalogo) {
   return semAcento(`${produto.category || ""} ${nomeDoProduto(produto)}`).includes("seminovo");
 }
 
+function foraDaListaSeminovo(produto: Catalogo) {
+  const nome = semAcento(nomeDoProduto(produto)).replace(/\s+/g, " ").trim();
+  if (/\btestando\b/.test(nome)) return true;
+  if (/(^|\s)mix$/.test(nome)) return true;
+  if (nome === "seminovo 12 128gb azul" || nome === "seminovo 12 256gb roxo") return true;
+  return false;
+}
+
 function mesmaLinha(listaModelo: string, nomeProduto: string) {
   const alvo = modeloDoNome(listaModelo);
   const deles = modeloDoNome(nomeProduto);
@@ -325,6 +334,7 @@ type CotacaoBruta = { produto: string; cor: string; preco: number; lugar: string
 function encaixar(produtos: Catalogo[], brutas: CotacaoBruta[]): Cotacao[] {
   const saida: Cotacao[] = [];
   for (const produto of produtos) {
+    if (ehSeminovo(produto)) continue;
     const id = identificar(nomeDoProduto(produto));
     if (!id) continue;
     const cores = coresAceitas(id.cor);
@@ -414,12 +424,10 @@ function produtosDaLista(produtos: Catalogo[], modelo: string, cor: string, seca
     const deles = corDoNome(nomeDoProduto(produto));
     return !!deles && aceitas.has(semAcento(deles));
   });
-  if (secao === "lacrados") {
-    const novos = candidatos.filter((produto) => !ehSeminovo(produto));
-    if (novos.length) return novos;
-    return [];
-  }
-  return candidatos;
+  if (secao === "seminovos") return candidatos.filter((produto) => ehSeminovo(produto));
+  const novos = candidatos.filter((produto) => !ehSeminovo(produto));
+  if (secao === "lacrados") return novos.length ? novos : [];
+  return novos;
 }
 
 function montarCotacoes(
@@ -444,11 +452,13 @@ function montarCotacoes(
     if (!nome) continue;
     for (const bloco of lista.blocos) {
       if (!ehIphone(bloco.modelo)) continue;
-      const excluido = blocoExcluido(fora, lista.lugar, bloco.modelo, bloco.secao);
-      if (excluido && (bloco.secao !== "lacrados" || modeloAtivado(bloco.modelo))) continue;
+      const excluidoBloco = blocoExcluido(fora, lista.lugar, bloco.modelo, bloco.secao);
       for (const item of bloco.itens) {
         if (item.preco == null) continue;
-        const manual = preferencia.vinculos[chaveItemLista(lista.lugar, bloco.modelo, item.cor, bloco.secao)];
+        const chaveItem = chaveItemLista(lista.lugar, bloco.modelo, item.cor, bloco.secao);
+        const manual = preferencia.vinculos[chaveItem];
+        const corFora = Boolean(!manual && (fora.has(chaveItem) || excluidoBloco));
+        if (corFora) continue;
         if (bloco.secao === "cpo" || modeloAtivado(bloco.modelo)) {
           if (manual) saida.push({ produtoId: manual, lista: nome, preco: item.preco });
           continue;
@@ -457,7 +467,9 @@ function montarCotacoes(
         const ligados = new Set(automaticos.map((produto) => produto.id));
         if (manual && !ligados.has(manual)) {
           const apontado = produtos.find((produto) => produto.id === manual);
-          const seminovoRuim = bloco.secao === "lacrados" && apontado && ehSeminovo(apontado) && automaticos.length > 0;
+          const seminovoRuim = Boolean(
+            apontado && ((bloco.secao === "seminovos" && !ehSeminovo(apontado)) || (bloco.secao !== "seminovos" && ehSeminovo(apontado))),
+          );
           if (apontado && !seminovoRuim) saida.push({ produtoId: manual, lista: nome, preco: item.preco });
         }
         for (const produto of automaticos) {
@@ -481,6 +493,21 @@ function montarCotacoes(
 
 function dolar(valor: number) {
   return `US$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+const FRETE_PARAGUAI = "@gestorvix:frete-paraguai";
+
+function lerFreteParaguai() {
+  const salvo = Number(String(localStorage.getItem(FRETE_PARAGUAI) || "").replace(",", "."));
+  return Number.isFinite(salvo) && salvo >= 0 ? salvo : 6;
+}
+
+function freteDoPreco(preco: number, percentual: number) {
+  return preco * (percentual / 100);
+}
+
+function cotacaoDolar(valor: number) {
+  return `R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 }
 
 async function arquivoJson(url: string) {
@@ -523,7 +550,22 @@ async function carregarPainel() {
   };
 }
 
+type VisaoPrecos = "estoque" | "fornecedor" | "paraguai";
+
+function visaoDaUrl(valor: string | null): VisaoPrecos {
+  if (valor === "lista" || valor === "fornecedor") return "fornecedor";
+  if (valor === "paraguai") return "paraguai";
+  return "estoque";
+}
+
+function visaoNaUrl(visao: VisaoPrecos) {
+  if (visao === "fornecedor") return "lista";
+  if (visao === "paraguai") return "paraguai";
+  return null;
+}
+
 export function MelhoresPrecos() {
+  const [, setSearchParams] = useSearchParams();
   const [produtos, setProdutos] = useState<Catalogo[]>([]);
   const [ordemCategorias, setOrdemCategorias] = useState<string[]>([]);
   const [brutas, setBrutas] = useState<CotacaoBruta[]>([]);
@@ -532,13 +574,18 @@ export function MelhoresPrecos() {
   const [atualizadoEm, setAtualizadoEm] = useState("");
   const [precosEm, setPrecosEm] = useState("");
   const [listasFechadas, setListasFechadas] = useState(false);
-  const [visao, setVisao] = useState<"estoque" | "fornecedor" | "paraguai">("estoque");
+  const [visao, setVisao] = useState<VisaoPrecos>(() => visaoDaUrl(new URLSearchParams(window.location.search).get("visao")));
   const [paraguai, setParaguai] = useState<PainelParaguai>({ modelos: [] });
   const [paraguaiEm, setParaguaiEm] = useState("");
-  const [categoriaAtiva, setCategoriaAtiva] = useState("");
+  const [categoriaAtiva, setCategoriaAtiva] = useState(() => new URLSearchParams(window.location.search).get("cat") || "");
   const [busca, setBusca] = useState("");
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+  const [dolarHoje, setDolarHoje] = useState<number | null>(null);
+  const [fretePercentual, setFretePercentual] = useState(lerFreteParaguai);
+  const [freteTexto, setFreteTexto] = useState(() => String(lerFreteParaguai()).replace(".", ","));
+  const [editandoFrete, setEditandoFrete] = useState(false);
+  const freteCampo = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancel = false;
@@ -610,9 +657,58 @@ export function MelhoresPrecos() {
     };
   }, [atualizadoEm, precosEm, paraguaiEm]);
 
-  function gravarPreferencia(proxima: PreferenciaLista) {
-    setPreferencia(proxima);
-    localStorage.setItem("@gestorvix:lista-vinculos", JSON.stringify(proxima));
+  useEffect(() => {
+    if (visao !== "paraguai") return;
+    let cancel = false;
+    async function lerDolar() {
+      try {
+        const resposta = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
+        if (!resposta.ok) return;
+        const json = await resposta.json();
+        const valor = Number(json?.USDBRL?.bid);
+        if (!cancel && Number.isFinite(valor) && valor > 0) setDolarHoje(valor);
+      } catch {
+        /* a cotação fica em branco até a próxima leitura */
+      }
+    }
+    lerDolar();
+    const timer = window.setInterval(lerDolar, 5 * 60 * 1000);
+    return () => {
+      cancel = true;
+      window.clearInterval(timer);
+    };
+  }, [visao]);
+
+  useEffect(() => {
+    if (!editandoFrete) return;
+    freteCampo.current?.focus();
+    freteCampo.current?.select();
+  }, [editandoFrete]);
+
+  function mudarFrete(texto: string) {
+    const limpo = texto.replace(/[^\d,.]/g, "").replace(".", ",");
+    setFreteTexto(limpo);
+    const valor = Number(limpo.replace(",", "."));
+    if (limpo !== "" && Number.isFinite(valor) && valor >= 0) {
+      setFretePercentual(valor);
+      localStorage.setItem(FRETE_PARAGUAI, String(valor));
+    }
+  }
+
+  function fecharFrete() {
+    const valor = Number(freteTexto.replace(",", "."));
+    if (freteTexto.trim() === "" || !Number.isFinite(valor) || valor < 0) {
+      setFreteTexto(String(fretePercentual).replace(".", ","));
+    }
+    setEditandoFrete(false);
+  }
+
+  function gravarPreferencia(receita: (atual: PreferenciaLista) => PreferenciaLista) {
+    setPreferencia((atual) => {
+      const proxima = receita(atual);
+      localStorage.setItem("@gestorvix:lista-vinculos", JSON.stringify(proxima));
+      return proxima;
+    });
   }
 
   const listasHoje = useMemo(() => listas.filter((lista) => diaDe(lista.quando) === hoje), [listas, hoje]);
@@ -629,8 +725,8 @@ export function MelhoresPrecos() {
   }, [produtos]);
   const brutasHoje = useMemo(() => (diaDe(precosEm) === hoje ? brutas : []), [brutas, precosEm, hoje]);
   const cotacoes = useMemo(
-    () => montarCotacoes(produtos, brutasHoje, listasHoje, preferencia),
-    [produtos, brutasHoje, listasHoje, preferencia],
+    () => (visao === "estoque" ? montarCotacoes(produtos, brutasHoje, listasHoje, preferencia) : []),
+    [visao, produtos, brutasHoje, listasHoje, preferencia],
   );
 
   const precoDe = useMemo(() => {
@@ -662,9 +758,11 @@ export function MelhoresPrecos() {
         if (ordemA != null && ordemB != null && ordemA !== ordemB) return ordemA - ordemB;
         return a[0].localeCompare(b[0], "pt-BR", { sensitivity: "base" });
       })
-      .map(([nome, itens]) => ({
+      .map(([nome, lista]) => ({
         nome,
-        itens: itens.sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" })),
+        itens: (slugifyCategory(nome).includes("seminovo") ? lista.filter((item) => !foraDaListaSeminovo(item)) : lista).sort((a, b) =>
+          a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }),
+        ),
       }));
   }, [produtos, ordemCategorias]);
 
@@ -735,26 +833,51 @@ export function MelhoresPrecos() {
     return melhor;
   }
 
+  function gravarTela(mudancas: Record<string, string | null>) {
+    setSearchParams((atual) => {
+      const params = new URLSearchParams(atual);
+      for (const [chave, valor] of Object.entries(mudancas)) {
+        if (valor) params.set(chave, valor);
+        else params.delete(chave);
+      }
+      return params;
+    }, { replace: true });
+  }
+
+  function escolherVisao(proxima: VisaoPrecos) {
+    startTransition(() => {
+      setVisao(proxima);
+      gravarTela({ visao: visaoNaUrl(proxima) });
+    });
+  }
+
+  function escolherCategoria(nome: string) {
+    startTransition(() => {
+      setCategoriaAtiva(nome);
+      gravarTela({ cat: nome });
+    });
+  }
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2 border-b border-gray-200 pb-2">
         <button
           type="button"
-          onClick={() => startTransition(() => setVisao("estoque"))}
+          onClick={() => escolherVisao("estoque")}
           className={`pb-1 text-base font-semibold ${visao === "estoque" ? "border-b-2 border-blue-700 text-blue-700" : "text-gray-400"}`}
         >
           Preços SP
         </button>
         <button
           type="button"
-          onClick={() => startTransition(() => setVisao("paraguai"))}
+          onClick={() => escolherVisao("paraguai")}
           className={`pb-1 text-base font-semibold ${visao === "paraguai" ? "border-b-2 border-blue-700 text-blue-700" : "text-gray-400"}`}
         >
           Preços Paraguai
         </button>
         <button
           type="button"
-          onClick={() => startTransition(() => setVisao("fornecedor"))}
+          onClick={() => escolherVisao("fornecedor")}
           className={`pb-1 text-base font-semibold ${visao === "fornecedor" ? "border-b-2 border-blue-700 text-blue-700" : "text-gray-400"}`}
         >
           Lista do fornecedor
@@ -769,7 +892,7 @@ export function MelhoresPrecos() {
                 <button
                   key={aba.nome}
                   type="button"
-                  onClick={() => startTransition(() => setCategoriaAtiva(aba.nome))}
+                  onClick={() => escolherCategoria(aba.nome)}
                   className={`pb-1 text-base font-semibold ${ativa ? "border-b-2 border-blue-700 text-blue-700" : "text-gray-400"}`}
                 >
                   {aba.nome} ({aba.itens.length})
@@ -792,6 +915,48 @@ export function MelhoresPrecos() {
             <table className="min-w-full divide-y divide-gray-200 text-sm">
               <thead className="bg-gray-50">
                 <tr>
+                  <th colSpan={2 + tabelaParaguai.colunas.length} />
+                  <th colSpan={5} className="border-l border-gray-200 px-3 py-2 text-left normal-case">
+                    <div className="flex items-center justify-between gap-4 text-sm font-medium normal-case text-gray-800">
+                      <span className="text-xs font-medium uppercase text-gray-500">Dólar de hoje</span>
+                      <span className="tabular-nums">{dolarHoje == null ? "…" : cotacaoDolar(dolarHoje)}</span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-4 border-t border-gray-200 pt-1 text-sm font-medium normal-case text-gray-800">
+                      <span className="text-xs font-medium uppercase text-gray-500">Frete %</span>
+                      {editandoFrete ? (
+                        <span className="flex items-center gap-1">
+                          <input
+                            ref={freteCampo}
+                            value={freteTexto}
+                            onChange={(event) => mudarFrete(event.target.value)}
+                            onBlur={fecharFrete}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") fecharFrete();
+                              if (event.key === "Escape") {
+                                setFreteTexto(String(fretePercentual).replace(".", ","));
+                                setEditandoFrete(false);
+                              }
+                            }}
+                            inputMode="decimal"
+                            aria-label="Frete em porcentagem"
+                            className="w-16 rounded-md border border-gray-300 bg-white px-2 py-1 text-right text-sm tabular-nums text-gray-900"
+                          />
+                          <span className="text-gray-500">%</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onDoubleClick={() => setEditandoFrete(true)}
+                          className="tabular-nums"
+                          title="Dois cliques para editar"
+                        >
+                          {fretePercentual.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%
+                        </button>
+                      )}
+                    </div>
+                  </th>
+                </tr>
+                <tr>
                   <th className="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">Código</th>
                   <th className="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">Produto</th>
                   {tabelaParaguai.colunas.map((loja) => (
@@ -799,6 +964,9 @@ export function MelhoresPrecos() {
                   ))}
                   <th className="border-l border-gray-200 px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">Ganhadora</th>
                   <th className="px-3 py-2 text-right text-xs font-medium uppercase text-gray-500">Preço</th>
+                  <th className="px-3 py-2 text-right text-xs font-medium uppercase text-gray-500">Frete</th>
+                  <th className="px-3 py-2 text-right text-xs font-medium uppercase text-gray-500">Total em dólar</th>
+                  <th className="px-3 py-2 text-right text-xs font-medium uppercase text-gray-500">Total em real</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 bg-white">
@@ -820,11 +988,26 @@ export function MelhoresPrecos() {
                     <td className="px-3 py-2 text-right tabular-nums text-gray-700">
                       {linha.ganhadora ? <span className="font-semibold text-green-700">{dolar(linha.ganhadora.preco)}</span> : "—"}
                     </td>
+                    <td className="px-3 py-2 text-right tabular-nums text-gray-700">
+                      {linha.ganhadora ? dolar(freteDoPreco(linha.ganhadora.preco, fretePercentual)) : "—"}
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums text-gray-900">
+                      {linha.ganhadora ? (
+                        <span className="font-semibold">{dolar(linha.ganhadora.preco + freteDoPreco(linha.ganhadora.preco, fretePercentual))}</span>
+                      ) : "—"}
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums text-gray-900">
+                      {linha.ganhadora && dolarHoje != null ? (
+                        <span className="font-semibold">
+                          {formatMoneyRs((linha.ganhadora.preco + freteDoPreco(linha.ganhadora.preco, fretePercentual)) * dolarHoje)}
+                        </span>
+                      ) : "—"}
+                    </td>
                   </tr>
                 ))}
                 {tabelaParaguai.linhasLojas.length === 0 ? (
                   <tr>
-                    <td className="px-3 py-4 text-gray-500" colSpan={tabelaParaguai.colunas.length + 4}>
+                    <td className="px-3 py-4 text-gray-500" colSpan={tabelaParaguai.colunas.length + 7}>
                       Nenhum produto encontrado.
                     </td>
                   </tr>
@@ -844,19 +1027,20 @@ export function MelhoresPrecos() {
             excluidos={preferencia.excluidos}
             vinculos={preferencia.vinculos}
             casar={casar}
-            onExcluir={(chave, excluido) => {
-              const chaves = Array.isArray(chave) ? chave : [chave];
-              const conjunto = new Set(chaves);
-              const excluidos = excluido
-                ? [...new Set([...preferencia.excluidos, ...chaves])]
-                : preferencia.excluidos.filter((item) => !conjunto.has(item));
-              gravarPreferencia({ ...preferencia, excluidos });
+            onExcluir={(tirar, por) => {
+              gravarPreferencia((atual) => {
+                const sai = new Set(tirar);
+                const excluidos = [...new Set([...atual.excluidos.filter((item) => !sai.has(item)), ...por])];
+                return { ...atual, excluidos };
+              });
             }}
             onVincular={(chave, produtoId) => {
-              const vinculos = { ...preferencia.vinculos };
-              if (produtoId) vinculos[chave] = produtoId;
-              else delete vinculos[chave];
-              gravarPreferencia({ ...preferencia, vinculos });
+              gravarPreferencia((atual) => {
+                const vinculos = { ...atual.vinculos };
+                if (produtoId) vinculos[chave] = produtoId;
+                else delete vinculos[chave];
+                return { ...atual, vinculos };
+              });
             }}
           />
         )
@@ -870,7 +1054,7 @@ export function MelhoresPrecos() {
             <button
               key={aba.nome}
               type="button"
-              onClick={() => startTransition(() => setCategoriaAtiva(aba.nome))}
+              onClick={() => escolherCategoria(aba.nome)}
               className={`pb-1 text-base font-semibold ${ativa ? "border-b-2 border-blue-700 text-blue-700" : "text-gray-400"}`}
             >
               {aba.nome} ({aba.itens.length})

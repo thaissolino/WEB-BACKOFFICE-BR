@@ -28,6 +28,7 @@ import { api } from "../../../services/api";
 import "./premium-chrome.css";
 import { PageJumps } from "../../client/dashboard/PageJumps";
 import { aquecerEtiquetas } from "../../gestao-invoices/components/sections/etiquetaCache";
+import { aquecerRelatorio } from "../../gestao-invoices/components/sections/relatorioCache";
 import { aquecerVendas } from "../../gestor/vendasCache";
 import { aquecerOperadores } from "../../form-operators/operadoresCache";
 
@@ -187,6 +188,7 @@ export function PremiumChrome() {
 
   useEffect(() => {
     aquecerEtiquetas();
+    aquecerRelatorio();
     aquecerVendas();
     aquecerOperadores();
   }, []);

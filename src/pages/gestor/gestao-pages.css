@@ -2006,6 +2006,8 @@ button.iv-imprimir:disabled {
   background: #f4f1ea !important;
   border-radius: 22px;
   color: #1a1511 !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
 }
 
 .pdv-chrome .gestao-page.gestao-relatorio-cream .pdv-rel-filters label,
@@ -2027,6 +2029,23 @@ button.iv-imprimir:disabled {
 
 .pdv-chrome:not([data-theme="light"]) .gestao-page.gestao-relatorio-cream .pdv-rel-filters input[type="date"]::-webkit-calendar-picker-indicator {
   filter: none;
+}
+
+.gestao-page.gestao-relatorio-cream .pdv-rel-filters .pdv-cad-filters-go {
+  grid-column: auto;
+  align-self: end;
+}
+
+.gestao-page.gestao-relatorio-cream .pdv-rel-filters button.pdv-cad-btn-blue,
+.pdv-chrome .gestao-page.gestao-relatorio-cream .pdv-rel-filters button.pdv-cad-btn-blue {
+  min-height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  border: 1px solid #1a1511 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
 }
 
 .gestao-page.gestao-relatorio-cream .pdv-rel-cards {
