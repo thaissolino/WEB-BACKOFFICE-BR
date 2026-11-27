@@ -61,7 +61,7 @@ export async function listLojaSales(status?: "espera" | "finalizada" | "estornad
   return (data.sales || []) as LojaPdvSale[]
 }
 
-async function listVendasGestao(status?: "espera" | "finalizada" | "estornada") {
+export async function listVendasGestao(status?: "espera" | "finalizada" | "estornada") {
   const { data } = await api.get("/backoffice/lojistas")
   const lojistas = (data.lojistas || []) as Array<{ id: string; name: string; stores?: Array<{ name?: string }> }>
   const listas = await Promise.all(lojistas.map(async (loja) => {

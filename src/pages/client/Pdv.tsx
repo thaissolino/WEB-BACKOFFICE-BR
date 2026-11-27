@@ -874,7 +874,7 @@ function PdvBoard() {
     }
     const timer = window.setTimeout(() => {
       api
-        .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1" } })
+        .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1", storeId } })
         .then(({ data }) => setHits(((data.products as PdvProduct[]) ?? []).slice(0, 8)))
         .catch(() => flashToast("Não foi possível pesquisar produtos."))
     }, 250)
@@ -893,7 +893,7 @@ function PdvBoard() {
     setTrocaBuscando(true)
     const timer = window.setTimeout(() => {
       api
-        .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1" } })
+        .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1", storeId } })
         .then(({ data }) => {
           if (!ativo) return
           setTrocaHits(((data.products as PdvProduct[]) ?? []).slice(0, 8))
@@ -920,7 +920,7 @@ function PdvBoard() {
     }
     const timer = window.setTimeout(() => {
       api
-        .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1" } })
+        .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1", storeId } })
         .then(({ data }) => setPickerHits(((data.products as PdvProduct[]) ?? []).slice(0, 8)))
         .catch(() => flashToast("Não foi possível pesquisar produtos."))
     }, 250)
@@ -1063,7 +1063,7 @@ function PdvBoard() {
     }
     setConsulting(true)
     api
-      .get("/clients/products", { params: { search: query.trim(), ativo: "1", rapido: "1" } })
+      .get("/clients/products", { params: { search: query.trim(), ativo: "1", rapido: "1", storeId } })
       .then(({ data }) => {
         const products = ((data.products as PdvProduct[]) ?? []).slice(0, 8)
         setHits(products)
@@ -1211,6 +1211,7 @@ function PdvBoard() {
         seller: line.seller || seller,
       })),
       payments: nextPayments,
+      storeId,
     }
   }
 
@@ -1338,6 +1339,7 @@ function PdvBoard() {
         const { data } = await api.post(`/clients/pdv-vendas/${finishingSaleId}/finalizar`, {
           payments: nextPayments,
           caixaCode,
+          storeId,
         })
         sale = data.sale as OpenSale
       } else {

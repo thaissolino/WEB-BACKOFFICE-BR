@@ -1766,6 +1766,106 @@
   color: var(--warn);
 }
 
+.loja-ledger-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.loja-ledger-filter label {
+  display: grid;
+  gap: 4px;
+  min-width: 220px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.loja-ledger .pdv-date-field {
+  display: flex;
+  align-items: stretch;
+  min-height: 40px;
+  border: 1px solid #b7aa98;
+  border-radius: 12px;
+  background: #fffdf8;
+  overflow: hidden;
+}
+
+.loja-ledger .pdv-date-field > input[type="date"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #1a1511;
+  font: inherit;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-ledger .pdv-date-field > input[type="date"] {
+  background: transparent !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  border: 0 !important;
+}
+
+.loja-ledger .pdv-date-presets {
+  position: relative;
+  display: flex;
+}
+
+.loja-ledger .pdv-date-presets-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #b7aa98;
+  border-radius: 0;
+  background: #fffdf8;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  cursor: pointer;
+}
+
+.loja-ledger .pdv-date-presets-menu {
+  z-index: 40;
+  min-width: 168px;
+  padding: 6px 0;
+  background: #fffdf8;
+  border: 1px solid #b7aa98;
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(26, 21, 17, 0.12);
+}
+
+.loja-ledger .pdv-date-presets-menu button {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.loja-ledger .pdv-date-presets-menu button:hover {
+  background: #f4f1ea;
+}
+
+.loja-ledger-filter .loja-btn {
+  min-height: 40px;
+}
+
 .loja-ledger-day {
   margin-top: 18px;
   border: 1px solid var(--line);

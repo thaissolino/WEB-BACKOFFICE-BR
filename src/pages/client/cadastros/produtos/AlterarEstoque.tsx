@@ -21,6 +21,7 @@ function EstoqueCategorias() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const allSelected = rows.length > 0 && rows.every((item) => selected[item.id]);
+  const picked = rows.some((item) => selected[item.id]);
 
   function load() {
     setLoading(true);
@@ -52,9 +53,20 @@ function EstoqueCategorias() {
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page" aria-labelledby="pdv-est-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista" aria-labelledby="pdv-est-title">
         <div className="pdv-cad-sheet">
           <h1 id="pdv-est-title">ALTERAR ESTOQUE</h1>
+          <div className="pdv-cad-actions">
+            <button
+              className="pdv-cad-btn pdv-cad-btn-red"
+              type="button"
+              disabled={!picked}
+              onClick={() => setToast("Inativação em lote de categoria ainda não persiste (use o produto).")}
+            >
+              <X size={15} strokeWidth={2.4} aria-hidden="true" />
+              Inativar
+            </button>
+          </div>
           {error ? <p className="pdv-cad-error">{error}</p> : null}
           {loading ? <p className="pdv-cad-kicker">Carregando…</p> : null}
           {!loading && rows.length === 0 ? (
@@ -64,11 +76,10 @@ function EstoqueCategorias() {
             <table className="pdv-cad-table">
               <thead>
                 <tr>
-                  <th>Produtos</th>
-                  <th>Nome</th>
-                  <th>Atualizar</th>
-                  <th>
-                    Inativar
+                  <th className="pdv-col-num">Produtos</th>
+                  <th className="pdv-col-texto">Nome</th>
+                  <th className="pdv-col-num">Atualizar</th>
+                  <th className="pdv-col-mark">
                     <input
                       type="checkbox"
                       checked={allSelected}
@@ -81,33 +92,35 @@ function EstoqueCategorias() {
               <tbody>
                 {rows.map((item) => (
                   <tr key={item.id}>
-                    <td>
+                    <td className="pdv-col-num">
                       <button
-                        className="pdv-cad-icon-btn pdv-cad-icon-add"
+                        className="pdv-prod-mais"
                         type="button"
+                        title="Produtos"
                         aria-label={`Abrir produtos de ${item.name}`}
                         onClick={() => navigate(`/client/produtos/estoque/${encodeURIComponent(item.id)}`)}
                       >
-                        <ChevronRight size={16} strokeWidth={2.6} aria-hidden="true" />
+                        <ChevronRight size={15} aria-hidden="true" />
                       </button>
                     </td>
-                    <td>
+                    <td className="pdv-col-texto">
                       {item.name} ({item.productCount})
                     </td>
-                    <td>
+                    <td className="pdv-col-num">
                       <button
-                        className="pdv-cad-icon-btn"
+                        className="pdv-prod-gear"
                         type="button"
+                        title="Atualizar"
                         aria-label={`Atualizar ${item.name}`}
                         onClick={() => {
                           load();
                           setToast(`Categoria ${item.name} atualizada.`);
                         }}
                       >
-                        <RefreshCw size={16} strokeWidth={2.2} aria-hidden="true" />
+                        <RefreshCw size={15} aria-hidden="true" />
                       </button>
                     </td>
-                    <td>
+                    <td className="pdv-col-mark">
                       <input
                         type="checkbox"
                         checked={Boolean(selected[item.id])}
@@ -119,16 +132,6 @@ function EstoqueCategorias() {
                 ))}
               </tbody>
             </table>
-          </div>
-          <div className="pdv-cad-toolbar">
-            <button
-              className="pdv-cad-btn pdv-cad-btn-red"
-              type="button"
-              onClick={() => setToast("Inativação em lote de categoria ainda não persiste (use o produto).")}
-            >
-              <X size={16} strokeWidth={2.4} aria-hidden="true" />
-              Inativar
-            </button>
           </div>
           <p className="pdv-cad-record">
             Registro 1 de {rows.length} total de {rows.length}
@@ -286,7 +289,7 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page" aria-labelledby="pdv-est-prod-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista" aria-labelledby="pdv-est-prod-title">
         <div className="pdv-cad-sheet">
           <h1 id="pdv-est-prod-title">ALTERAR ESTOQUE</h1>
           <div className="pdv-cad-toolbar">
@@ -327,8 +330,8 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
               />
             </label>
             <div className="pdv-cad-filters-go">
-              <button className="pdv-cad-btn pdv-cad-btn-blue" type="submit">
-                <Search size={15} strokeWidth={2.2} aria-hidden="true" />
+              <button className="pdv-cad-btn pdv-cad-btn-ink" type="submit">
+                <Search size={15} aria-hidden="true" />
                 Buscar
               </button>
             </div>
@@ -339,7 +342,7 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
               <ImagePlus size={16} aria-hidden="true" /> Foto do produto (Geninfra)
             </h2>
             <p className="pdv-cad-kicker">
-              Vincule ou troque a foto no bucket. A foto anterior do mesmo produto é apagada no Geninfra. Credenciais ficam só no backend (`GENINFRA_*`).
+              Vincule ou troque a foto. A foto anterior do mesmo produto é substituída.
             </p>
             <div className="pdv-prod-photo-grid">
               <label>
@@ -364,7 +367,7 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
                 <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" onChange={onPickPhoto} />
               </label>
               <button
-                className="pdv-cad-btn pdv-cad-btn-blue"
+                className="pdv-cad-btn pdv-cad-btn-ink"
                 type="button"
                 disabled={photoBusy}
                 onClick={() => void uploadPhoto()}
@@ -387,25 +390,25 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
             <table className="pdv-cad-table">
               <thead>
                 <tr>
-                  <th>Nome</th>
-                  <th>Estoque</th>
-                  <th>Ultima Compra</th>
-                  <th>Venda</th>
-                  <th>Alterar Estoque</th>
-                  <th>Foto</th>
+                  <th className="pdv-col-texto">Nome</th>
+                  <th className="pdv-col-num">Estoque</th>
+                  <th className="pdv-col-texto">Última compra</th>
+                  <th className="pdv-col-num">Venda</th>
+                  <th className="pdv-col-num">Alterar estoque</th>
+                  <th className="pdv-col-num">Foto</th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((item) => (
                   <Fragment key={item.id}>
                     <tr>
-                      <td>
+                      <td className="pdv-col-texto">
                         {item.code} - {item.name}
                       </td>
-                      <td>{stock[item.id] ?? String(item.stockQuantity)}</td>
-                      <td>—</td>
-                      <td>{formatMoneyBr(item.lojaSalePrice || 0)}</td>
-                      <td>
+                      <td className="pdv-col-num">{stock[item.id] ?? String(item.stockQuantity)}</td>
+                      <td className="pdv-col-texto">—</td>
+                      <td className="pdv-col-num">{formatMoneyBr(item.lojaSalePrice || 0)}</td>
+                      <td className="pdv-col-num">
                         <input
                           className="pdv-cad-stock-num"
                           value={stock[item.id] ?? String(item.stockQuantity)}
@@ -415,19 +418,19 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
                           aria-label={`Alterar estoque de ${item.name}`}
                         />
                       </td>
-                      <td>
+                      <td className="pdv-col-num">
                         <button
-                          className="pdv-cad-icon-btn"
+                          className="pdv-prod-senha"
                           type="button"
+                          title={item.photoFileId ? "Trocar foto" : "Vincular foto"}
                           aria-label={`Vincular foto de ${item.name}`}
                           onClick={() => {
                             setPhotoProductId(item.id);
                             setPhotoFile(null);
                           }}
                         >
-                          <ImagePlus size={16} strokeWidth={2.2} aria-hidden="true" />
+                          <ImagePlus size={15} aria-hidden="true" />
                         </button>
-                        {item.photoFileId ? "✓" : ""}
                       </td>
                     </tr>
                   </Fragment>

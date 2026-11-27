@@ -458,7 +458,7 @@ export function ProductFilterForm({
         </button>
         {showCatalog ? <div className="pdv-prod-catalog-wrap" ref={catalogRef}>
           <button
-            className="pdv-prod-btn pdv-prod-btn-blue"
+            className="pdv-prod-btn pdv-prod-btn-ink"
             type="button"
             aria-haspopup="menu"
             aria-expanded={catalogOpen}
@@ -483,7 +483,7 @@ export function ProductFilterForm({
             </ul>
           ) : null}
         </div> : null}
-        <button className={`pdv-prod-btn pdv-prod-btn-blue${busy ? " is-busy" : ""}`} type="submit" aria-busy={busy || undefined}>
+        <button className={`pdv-prod-btn pdv-prod-btn-ink${busy ? " is-busy" : ""}`} type="submit" aria-busy={busy || undefined}>
           {busy ? <span className="pdv-cad-spin" aria-hidden="true" /> : <Search size={15} strokeWidth={2.2} aria-hidden="true" />}
           Buscar
         </button>

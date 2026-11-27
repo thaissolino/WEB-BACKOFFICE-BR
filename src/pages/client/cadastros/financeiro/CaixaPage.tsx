@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react"
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
-import { CreditCard, KeyRound, Pencil, Plus, Settings, Users, X } from "lucide-react"
+import { CreditCard, KeyRound, Plus, RefreshCw, Settings, Users, X } from "lucide-react"
 import { CadastroFrame } from "../CadastroShell"
 import { FormRow } from "../catalog/FormBits"
 import { getCatalog, createCatalog, listCatalog, updateCatalog } from "../catalog/catalogApi"
@@ -197,12 +197,11 @@ export default function CaixaPage() {
                   <th>Parâmetros</th>
                   <th>Liberar PDV</th>
                   <th>Cod</th>
-                  <th>Nome</th>
-                  <th>Baixa deCheque</th>
-                  <th>GerarDespesa</th>
-                  <th>Transferênciade Saldo</th>
-                  <th>Conferênciana Venda</th>
-                  <th>Mostrarna Venda</th>
+                  <th className="pdv-fin-nome">Nome</th>
+                  <th>Gerar despesa</th>
+                  <th>Transferência de saldo</th>
+                  <th>Conferência na venda</th>
+                  <th>Mostrar na venda</th>
                   <th>Impressora</th>
                   <th>Ativo</th>
                   <th>Atualizar</th>
@@ -211,7 +210,7 @@ export default function CaixaPage() {
               <tbody>
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={13}>Nenhum caixa nesta loja. Crie o primeiro acima.</td>
+                    <td colSpan={12}>Nenhum caixa nesta loja. Crie o primeiro acima.</td>
                   </tr>
                 ) : null}
                 {rows.map((item) => (
@@ -231,8 +230,7 @@ export default function CaixaPage() {
                     </td>
                     <td><AtivoToggle value={Boolean(item.payload.liberarPdv ?? true)} onChange={(next) => patch(item, { liberarPdv: next })} /></td>
                     <td>{item.code}</td>
-                    <td>{item.name}</td>
-                    <td><AtivoToggle value={Boolean(item.payload.baixaCheque)} onChange={(next) => patch(item, { baixaCheque: next })} /></td>
+                    <td className="pdv-fin-nome">{item.name}</td>
                     <td><AtivoToggle value={Boolean(item.payload.gerarDespesa)} onChange={(next) => patch(item, { gerarDespesa: next })} /></td>
                     <td>
                       <select
@@ -254,8 +252,8 @@ export default function CaixaPage() {
                     </td>
                     <td><AtivoToggle value={item.active} onChange={(next) => patch(item, {}, next)} /></td>
                     <td>
-                      <button className="pdv-cad-icon-btn" type="button" aria-label={`Atualizar ${item.name}`} onClick={() => patch(item, {})}>
-                        <Pencil size={16} aria-hidden="true" />
+                      <button className="pdv-prod-gear" type="button" aria-label={`Atualizar ${item.name}`} onClick={() => patch(item, {})}>
+                        <RefreshCw size={15} aria-hidden="true" />
                       </button>
                     </td>
                   </tr>

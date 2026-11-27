@@ -17,8 +17,9 @@ export default function CadastroShell({ children }: { children: ReactNode }) {
 export function CadastroFrame({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   if (pathname.startsWith("/gestao/")) {
+    const transf = pathname.includes("/transferencias") ? " gestao-transf" : "";
     return (
-      <div className="gestao-page">
+      <div className={`gestao-page${transf}`}>
         <div className="gestao-page__inner">{children}</div>
       </div>
     );

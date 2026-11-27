@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Loader2, Mail, Plus, Store as StoreIcon, Trash2, UserRound, X } from "lucide-react";
 import { api, parseError } from "../../services/api";
 import GestaoShell from "./GestaoShell";
@@ -20,6 +21,7 @@ type Lojista = {
   mustChangePassword: boolean;
   priceTableId: string | null;
   priceTableName: string;
+  creditLimit: number | null;
   createdAt: string | null;
   stores: LojistaStore[];
 };
@@ -41,6 +43,46 @@ function formatCpfCnpj(value: string) {
     .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
 }
 
+function moneyDraft(value: number | null | undefined) {
+  const number = Number(value);
+  if (value == null || !Number.isFinite(number)) return "";
+  const texto = number.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `R$ ${texto}`;
+}
+
+function reaisDoCampo(texto: string) {
+  const corpo = texto.replace(/R\$/g, "").trim();
+  const inteiro = (corpo.split(",")[0] || "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  return inteiro;
+}
+
+function formatMoneyInput(raw: string) {
+  if (!raw.trim()) return "";
+  const parsed = parseLimit(raw);
+  if (parsed == null) return "";
+  return moneyDraft(parsed);
+}
+
+function editMoney(anterior: string, digitado: string) {
+  if (!digitado.trim()) return "";
+  const antes = reaisDoCampo(anterior);
+  let proximo = reaisDoCampo(digitado);
+  const centavos = (digitado.replace(/R\$/g, "").split(",")[1] || "").replace(/\D/g, "");
+  if (centavos.length > 2) proximo = `${antes}${centavos.slice(2)}`.replace(/^0+(?=\d)/, "");
+  else if (centavos.length < 2 && proximo === antes) proximo = antes.slice(0, -1);
+  if (!proximo) return "";
+  return moneyDraft(Number(proximo));
+}
+
+function parseLimit(value: string) {
+  const text = value.trim();
+  if (!text) return null;
+  const normalized = text.includes(",") ? text.replace(/\./g, "").replace(",", ".") : text;
+  const number = Number(normalized.replace(/[^\d.-]/g, ""));
+  if (!Number.isFinite(number) || number < 0) return undefined;
+  return Math.round(number * 100) / 100;
+}
+
 function formatPhone(value: string) {
   const d = (value || "").replace(/\D/g, "").slice(0, 11);
   if (d.length <= 10) {
@@ -56,13 +98,18 @@ function formatPhone(value: string) {
  * Fluxo: 1 lojista → várias lojas (vincule lojas existentes aqui ou depois).
  */
 export default function GestorCadastroLojistas() {
+  const navigate = useNavigate();
   const [lojistas, setLojistas] = useState<Lojista[]>([]);
   const [availableStores, setAvailableStores] = useState<LojistaStore[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [tables, setTables] = useState<PriceTable[]>([]);
-  const [form, setForm] = useState({ name: "", document: "", email: "", phone: "", priceTableId: "" });
+  const [form, setForm] = useState({ name: "", document: "", email: "", phone: "", priceTableId: "", creditLimit: "", storeName: "" });
+  const [limits, setLimits] = useState<Record<string, string>>({});
+  const [tableDrafts, setTableDrafts] = useState<Record<string, string>>({});
+  const [savedNotes, setSavedNotes] = useState<Record<string, string>>({});
+  const [savingLimitId, setSavingLimitId] = useState("");
   const [selectedStoreIds, setSelectedStoreIds] = useState<string[]>([]);
   const [created, setCreated] = useState<{
     lojista: Lojista | null;
@@ -90,7 +137,11 @@ export default function GestorCadastroLojistas() {
         ...current,
         priceTableId: current.priceTableId || loaded.find((item) => item.isDefault)?.id || loaded[0]?.id || "",
       }));
-      setLojistas(data.lojistas || []);
+      const lista = (data.lojistas || []) as Lojista[];
+      const padrao = loaded.find((item) => item.isDefault)?.id || "";
+      setLojistas(lista);
+      setLimits(Object.fromEntries(lista.map((item) => [item.id, moneyDraft(item.creditLimit)])));
+      setTableDrafts(Object.fromEntries(lista.map((item) => [item.id, item.priceTableId || padrao])));
       setAvailableStores(data.availableStores || []);
       setError("");
     } catch (err) {
@@ -114,6 +165,15 @@ export default function GestorCadastroLojistas() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError("");
+    const creditLimit = parseLimit(form.creditLimit);
+    if (creditLimit === undefined) {
+      setError("Informe o limite em reais, ou deixe em branco para não travar a compra.");
+      return;
+    }
+    if (form.storeName.trim().length < 2) {
+      setError("Informe o nome da loja. O lojista precisa de uma loja.");
+      return;
+    }
     setIsSubmitting(true);
     try {
       const { data } = await api.post("/backoffice/lojistas", {
@@ -122,14 +182,16 @@ export default function GestorCadastroLojistas() {
         email: form.email.trim(),
         phone: form.phone.trim() || undefined,
         storeIds: selectedStoreIds.length > 0 ? selectedStoreIds : undefined,
+        storeName: form.storeName.trim(),
         priceTableId: form.priceTableId || undefined,
+        creditLimit,
       });
       setCreated({
         lojista: data.lojista,
         generatedPassword: data.generatedPassword,
         emailSent: Boolean(data.emailSent),
       });
-      setForm({ name: "", document: "", email: "", phone: "", priceTableId: tables.find((item) => item.isDefault)?.id || "" });
+      setForm({ name: "", document: "", email: "", phone: "", priceTableId: tables.find((item) => item.isDefault)?.id || "", creditLimit: "", storeName: "" });
       await load();
     } catch (err) {
       const parsed = parseError(err);
@@ -139,9 +201,62 @@ export default function GestorCadastroLojistas() {
     }
   }
 
+  function marcarSalvo(id: string, field: "limite" | "tabela", text: string) {
+    setSavedNotes((current) => ({ ...current, [`${id}:${field}`]: text }));
+  }
+
+  function limparSalvo(id: string, field: "limite" | "tabela") {
+    setSavedNotes((current) => {
+      if (!current[`${id}:${field}`]) return current;
+      const next = { ...current };
+      delete next[`${id}:${field}`];
+      return next;
+    });
+  }
+
+  async function saveLimit(lojista: Lojista) {
+    const raw = limits[lojista.id] ?? "";
+    const creditLimit = parseLimit(raw);
+    if (creditLimit === undefined) {
+      setError("Informe o limite em reais, ou deixe em branco para não travar a compra.");
+      setLimits((current) => ({ ...current, [lojista.id]: moneyDraft(lojista.creditLimit) }));
+      limparSalvo(lojista.id, "limite");
+      return;
+    }
+    const aviso = creditLimit == null ? "Limite salvo. Compra sem teto." : `Limite salvo: ${moneyDraft(creditLimit)}.`;
+    if (creditLimit === lojista.creditLimit) {
+      setLimits((current) => ({ ...current, [lojista.id]: moneyDraft(creditLimit) }));
+      setError("");
+      marcarSalvo(lojista.id, "limite", aviso);
+      return;
+    }
+    setSavingLimitId(lojista.id);
+    setError("");
+    try {
+      await api.put(`/backoffice/lojistas/${lojista.id}/limite`, { creditLimit });
+      setLojistas((current) => current.map((item) => (item.id === lojista.id ? { ...item, creditLimit } : item)));
+      setLimits((current) => ({ ...current, [lojista.id]: moneyDraft(creditLimit) }));
+      marcarSalvo(lojista.id, "limite", aviso);
+    } catch (err) {
+      const parsed = parseError(err);
+      setError(parsed.friend || parsed.message || "Não foi possível salvar o limite.");
+      setLimits((current) => ({ ...current, [lojista.id]: moneyDraft(lojista.creditLimit) }));
+      limparSalvo(lojista.id, "limite");
+    } finally {
+      setSavingLimitId("");
+    }
+  }
+
+  function tabelaSalva(lojista: Lojista) {
+    return lojista.priceTableId || tables.find((item) => item.isDefault)?.id || "";
+  }
+
   function askTableChange(lojista: Lojista, priceTableId: string) {
     const currentId = lojista.priceTableId || tables.find((item) => item.isDefault)?.id || "";
-    if (!priceTableId || priceTableId === currentId) return;
+    if (!priceTableId || priceTableId === currentId) {
+      marcarSalvo(lojista.id, "tabela", `Tabela salva: ${lojista.priceTableName || "Padrão"}.`);
+      return;
+    }
     setTableChange({ lojista, priceTableId });
   }
 
@@ -165,9 +280,11 @@ export default function GestorCadastroLojistas() {
         ),
       );
       setTableChange(null);
+      marcarSalvo(lojista.id, "tabela", `Tabela salva: ${table?.name || "Padrão"}.`);
     } catch (err) {
       const parsed = parseError(err);
       setError(parsed.friend || parsed.message || "Não foi possível trocar a tabela.");
+      limparSalvo(lojista.id, "tabela");
     } finally {
       setSavingTable(false);
     }
@@ -291,6 +408,34 @@ export default function GestorCadastroLojistas() {
                 </select>
               </label>
               <label className="pdv-loj-field sm:col-span-2">
+                Limite para comprar no estoque
+                <input
+                  className="mt-1 w-full px-3"
+                  value={formatMoneyInput(form.creditLimit)}
+                  onChange={(event) => {
+                    const digitado = event.target.value;
+                    setForm((current) => ({
+                      ...current,
+                      creditLimit: editMoney(formatMoneyInput(current.creditLimit), digitado),
+                    }));
+                  }}
+                  inputMode="numeric"
+                  placeholder="R$ 0,00"
+                />
+                <span className="pdv-loj-hint">Quanto ele pode ficar devendo. Em branco, a compra segue sem teto.</span>
+              </label>
+              <label className="pdv-loj-field sm:col-span-2">
+                Nome da loja *
+                <input
+                  className="mt-1 w-full px-3"
+                  value={form.storeName}
+                  onChange={(event) => setForm({ ...form, storeName: event.target.value })}
+                  required
+                  minLength={2}
+                />
+                <span className="pdv-loj-hint">O lojista já nasce com essa loja. Não existe lojista sem loja.</span>
+              </label>
+              <label className="pdv-loj-field sm:col-span-2">
                 E-mail *
                 <input
                   className="mt-1 w-full px-3"
@@ -303,9 +448,9 @@ export default function GestorCadastroLojistas() {
             </div>
 
             <div className="mt-4">
-              <p className="text-sm font-semibold">Lojas para vincular agora (opcional)</p>
+              <p className="text-sm font-semibold">Vincular outras lojas que já existem (opcional)</p>
               <p className="pdv-loj-hint">
-                Só aparecem lojas ainda sem lojista. Dá para vincular mais lojas depois.
+                A loja nova do campo acima já entra com ele. Aqui só entram lojas que ainda estão sem lojista.
               </p>
               {availableStores.length === 0 ? (
                 <p className="pdv-loj-hint">Nenhuma loja disponível para vínculo.</p>
@@ -364,19 +509,81 @@ export default function GestorCadastroLojistas() {
                           {lojista.mustChangePassword ? " · aguardando 1º acesso" : ""}
                         </p>
                         <label className="pdv-loj-field mt-2">
+                          Limite para comprar no estoque
+                          <div className="flex items-center gap-2">
+                            <input
+                              className="w-full max-w-xs px-3"
+                              value={formatMoneyInput(limits[lojista.id] ?? "")}
+                              onChange={(event) => {
+                                const digitado = event.target.value;
+                                limparSalvo(lojista.id, "limite");
+                                setLimits((current) => ({
+                                  ...current,
+                                  [lojista.id]: editMoney(formatMoneyInput(current[lojista.id] ?? ""), digitado),
+                                }));
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  saveLimit(lojista);
+                                }
+                              }}
+                              inputMode="decimal"
+                              placeholder="R$ 0,00"
+                              disabled={savingLimitId === lojista.id}
+                            />
+                            <button
+                              className="pdv-loj-btn pdv-loj-btn-ink shrink-0"
+                              type="button"
+                              onClick={() => saveLimit(lojista)}
+                              disabled={savingLimitId === lojista.id}
+                            >
+                              {savingLimitId === lojista.id ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
+                              Salvar
+                            </button>
+                            {savedNotes[`${lojista.id}:limite`] ? (
+                              <span className="pdv-loj-saved">{savedNotes[`${lojista.id}:limite`]}</span>
+                            ) : null}
+                          </div>
+                        </label>
+                        <label className="pdv-loj-field mt-2">
                           Tabela de preço
-                          <select
-                            className="mt-1 w-full max-w-xs px-3"
-                            value={lojista.priceTableId || tables.find((item) => item.isDefault)?.id || ""}
-                            onChange={(event) => askTableChange(lojista, event.target.value)}
-                          >
-                            {tables.map((table) => (
-                              <option key={table.id} value={table.id}>{table.name}</option>
-                            ))}
-                          </select>
+                          <div className="flex items-center gap-2">
+                            <select
+                              className="w-full max-w-xs px-3"
+                              value={tableDrafts[lojista.id] ?? tabelaSalva(lojista)}
+                              onChange={(event) => {
+                                limparSalvo(lojista.id, "tabela");
+                                setTableDrafts((current) => ({ ...current, [lojista.id]: event.target.value }));
+                              }}
+                              disabled={savingTable}
+                            >
+                              {tables.map((table) => (
+                                <option key={table.id} value={table.id}>{table.name}</option>
+                              ))}
+                            </select>
+                            <button
+                              className="pdv-loj-btn pdv-loj-btn-ink shrink-0"
+                              type="button"
+                              onClick={() => askTableChange(lojista, tableDrafts[lojista.id] ?? tabelaSalva(lojista))}
+                              disabled={savingTable}
+                            >
+                              Salvar
+                            </button>
+                            {savedNotes[`${lojista.id}:tabela`] ? (
+                              <span className="pdv-loj-saved">{savedNotes[`${lojista.id}:tabela`]}</span>
+                            ) : null}
+                          </div>
                         </label>
                       </div>
                       <div className="flex flex-wrap gap-1">
+                        <button
+                          className="pdv-loj-btn"
+                          type="button"
+                          onClick={() => navigate(`/lojas/cadastrar?lojista=${lojista.id}`)}
+                        >
+                          Nova loja
+                        </button>
                         <button
                           className="pdv-loj-btn"
                           type="button"

@@ -287,6 +287,11 @@
   border-color: var(--accent-soft);
 }
 
+.pdv-root[data-layout="classic"] .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-empty {
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
 /* Seletor de loja: pill compacta ao lado do logo */
 .pdv-root[data-layout="classic"] .pdv-header .pdv-shop {
   --field-line: var(--line);

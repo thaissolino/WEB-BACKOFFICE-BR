@@ -34,6 +34,12 @@ const allTabs = [
     permissionKey: "CAIXAS_BR_PERMITIDOS",
   },
   {
+    id: "caixas-lojas",
+    icon: <Boxes className="mr-2" size={16} />,
+    label: "Caixas Lojas",
+    permissionKey: null,
+  },
+  {
     id: "melhores-precos",
     icon: <DollarSign className="mr-2" size={16} />,
     label: "Melhores preços",

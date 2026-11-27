@@ -43,6 +43,7 @@ export function podeCaixa(perms: PermissaoInvoice, chave: "CAIXAS_PERMITIDOS" | 
 
 export const CHAVE_DO_MENU: Record<string, string> = {
   "cadastro-lojistas": "LOJISTAS",
+  "cadastro-lojas": "LOJISTAS",
   "cadastro-fornecedores": "FORNECEDORES",
   "cadastro-produtos": "PRODUTOS",
   "cadastro-freteiros": "FRETEIROS",
@@ -58,6 +59,7 @@ export const CHAVE_DO_MENU: Record<string, string> = {
   "compras-etiquetas": "ETIQUETAS",
   "mov-fin-plano": "PLANO_CONTAS",
   "mov-fin-despesas": "DESPESAS",
+  "mov-transferencias": "TRANSFERENCIAS",
   "relatorio-dre": "RELATORIO_DRE",
   "relatorio-itens-vendas": "RELATORIO_ITENS",
   "relatorio-auditoria-estoque": "RELATORIO_AUDITORIA",

@@ -594,13 +594,16 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
             {(user?.role === "MASTER" || user?.role === "ADMIN" || canShowTab("GERENCIAR_INVOICES")) && (
               <LegacySubMenu title="Cadastro" icon={<Inventory2OutlinedIcon />} style={{ color: colors.grey[100] }}>
                 {(user?.role === "MASTER" || user?.role === "ADMIN") && (
-                  <Item title="Lojistas" to="/cadastro-lojistas" icon={<GroupsOutlinedIcon />} selected={selected} setSelected={setSelected} />
+                  <>
+                    <Item title="Lojistas" to="/cadastro-lojistas" icon={<GroupsOutlinedIcon />} selected={selected} setSelected={setSelected} />
+                    <Item title="Loja" to="/lojas/cadastrar" icon={<StorefrontOutlinedIcon />} selected={selected} setSelected={setSelected} />
+                  </>
                 )}
-                <Item title="Fornecedores" to="/gestao/cadastro?aba=suppliers" icon={<PeopleOutlinedIcon />} selected={selected} setSelected={setSelected} />
-                <Item title="Produtos" to="/gestao/cadastro?aba=products" icon={<Inventory2OutlinedIcon />} selected={selected} setSelected={setSelected} />
                 {(user?.role === "MASTER" || user?.role === "ADMIN" || canShowTab("GERENCIAR_OPERADORES")) && (
                   <Item title="Operadores" to="/operators-management" icon={<AdminPanelSettingsOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 )}
+                <Item title="Produtos" to="/gestao/cadastro?aba=products" icon={<Inventory2OutlinedIcon />} selected={selected} setSelected={setSelected} />
+                <Item title="Fornecedores" to="/gestao/cadastro?aba=suppliers" icon={<PeopleOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="Freteiros" to="/gestao/cadastro?aba=carriers" icon={<LocalShippingOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="Outros" to="/gestao/cadastro?aba=others" icon={<GroupsOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="Tabela de preços" to="/gestao/cadastro/tabelas-preco" icon={<LocalOfferOutlinedIcon />} selected={selected} setSelected={setSelected} />
@@ -634,6 +637,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
               <LegacySubMenu title="Gestão de caixas" icon={<WarehouseOutlinedIcon />} style={{ color: colors.grey[100] }}>
                 <Item title="Caixas" to="/gestao/caixas?aba=caixas" icon={<WarehouseOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="Caixas BR" to="/gestao/caixas?aba=caixas-brl" icon={<WarehouseOutlinedIcon />} selected={selected} setSelected={setSelected} />
+                <Item title="Caixas Lojas" to="/gestao/caixas?aba=caixas-lojas" icon={<WarehouseOutlinedIcon />} selected={selected} setSelected={setSelected} />
               </LegacySubMenu>
             )}
             {(user?.role === "MASTER" || user?.role === "ADMIN" || canShowTab("GERENCIAR_INVOICES")) && (

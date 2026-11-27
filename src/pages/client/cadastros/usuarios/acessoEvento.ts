@@ -138,9 +138,10 @@ type Sessao = {
   pronto: boolean
   catalogo: boolean
   eventos: unknown
+  nome: string
 }
 
-let sessao: Sessao = { pronto: false, catalogo: false, eventos: null }
+let sessao: Sessao = { pronto: false, catalogo: false, eventos: null, nome: "" }
 const ouvintes = new Set<() => void>()
 
 function avisar() {
@@ -197,7 +198,12 @@ export async function carregarEventos(email: string, username: string): Promise<
     const itemLogin = String(item.payload.usuario || "").trim().toLowerCase()
     return (mail && itemMail === mail) || (login && itemLogin === login)
   })
-  if (!user) return { pronto: true, catalogo: false, eventos: null }
+  if (!user) return { pronto: true, catalogo: false, eventos: null, nome: "" }
   const group = groups.find((item) => item.name === String(user.payload.grupo || ""))
-  return { pronto: true, catalogo: true, eventos: group?.payload.eventos ?? null }
+  return {
+    pronto: true,
+    catalogo: true,
+    eventos: group?.payload.eventos ?? null,
+    nome: String(user.name || "").trim(),
+  }
 }

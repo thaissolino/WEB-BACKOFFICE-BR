@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Settings } from "lucide-react"
+import { KeyRound, Settings } from "lucide-react"
 import CatalogList, { type CatalogColumn, type CatalogListConfig } from "./catalog/CatalogList"
 import { type CatalogItem } from "./catalog/catalogApi"
 import { api, parseError } from "../../../services/api"
@@ -9,13 +9,13 @@ function GroupEventos({ item }: { item: CatalogItem }) {
   const navigate = useNavigate()
   return (
     <button
-      className="pdv-cad-icon-btn"
+      className="pdv-prod-mais"
       type="button"
       aria-label={`Eventos de ${item.name}`}
       title="Eventos do grupo"
       onClick={() => navigate(`/client/usuarios/grupos/eventos?id=${item.code}`)}
     >
-      <Settings size={16} aria-hidden="true" />
+      <Settings size={15} aria-hidden="true" />
     </button>
   )
 }
@@ -39,10 +39,17 @@ function SendPassword({ item }: { item: CatalogItem }) {
 
   return (
     <>
-      <button className="pdv-cad-btn" type="button" disabled={busy} onClick={() => void send()}>
-        {busy ? "Enviando…" : "Enviar senha"}
+      <button
+        className="pdv-prod-senha"
+        type="button"
+        disabled={busy}
+        title={note || "Enviar senha"}
+        aria-label={note || `Enviar senha de ${item.name}`}
+        onClick={() => void send()}
+      >
+        <KeyRound size={15} aria-hidden="true" />
       </button>
-      {note ? <span className="pdv-sr">{note}</span> : null}
+      {note ? <span className="pdv-prod-note">{note}</span> : null}
     </>
   )
 }
@@ -69,7 +76,7 @@ function VincularBtn() {
 export const USER_LIST: CatalogListConfig = {
   kind: "user",
   title: "USUÁRIOS",
-  pageClass: "pdv-cli-page",
+  pageClass: "pdv-cli-page pdv-padrao-lista",
   cadastrarLabel: "Cadastrar Usuário",
   cadastrarPath: "/client/usuarios/cadastrar",
   inativosLabel: "Usuários Inativos",

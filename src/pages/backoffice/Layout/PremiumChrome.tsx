@@ -24,6 +24,7 @@ import { useTheme } from "@mui/material/styles";
 import { ColorModeContext } from "../../../theme";
 import { ModesPopover } from "../../../components/ui-mode/ModesPopover";
 import { LEGACY_GROUP_LABEL, useBackofficeNavItems, type BackofficeNavChild } from "../../../store/useBackofficeNavItems";
+import { useAuthBackoffice } from "../../../hooks/authBackoffice";
 import { api } from "../../../services/api";
 import "./premium-chrome.css";
 import { PageJumps } from "../../client/dashboard/PageJumps";
@@ -31,6 +32,7 @@ import { aquecerEtiquetas } from "../../gestao-invoices/components/sections/etiq
 import { aquecerRelatorio } from "../../gestao-invoices/components/sections/relatorioCache";
 import { aquecerVendas } from "../../gestor/vendasCache";
 import { aquecerOperadores } from "../../form-operators/operadoresCache";
+import { ESTOQUE_DOIS, estoqueAtual, gravarEstoqueAtual } from "../../../services/estoqueAtual";
 
 const NAV_ICONS: Record<string, LucideIcon> = {
   "gestao-cadastro": FilePenLine,
@@ -42,6 +44,56 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   "vendas-concluidas": BadgeCheck,
   "etiquetas-entrada": Tag,
 };
+
+function SeletorEstoque() {
+  const { user } = useAuthBackoffice();
+  const podeDois = user?.role !== "OPERATOR" || user?.permissions?.GERENCIAR_INVOICES?.ALTERAR_ENTRE_LOJAS === true;
+  const [estoques, setEstoques] = useState<Array<{ id: string; nome: string }>>([]);
+  const [atual, setAtual] = useState(estoqueAtual);
+  const visiveis = podeDois ? estoques : estoques.filter((item) => item.id !== ESTOQUE_DOIS);
+
+  useEffect(() => {
+    api.get("/backoffice/estoques")
+      .then(({ data }) => {
+        const lista = (data.estoques || []) as Array<{ id: string; nome: string }>;
+        setEstoques(lista);
+        if (!lista.some((item) => item.id === estoqueAtual()) && lista[0]) {
+          gravarEstoqueAtual(lista[0].id);
+          setAtual(lista[0].id);
+        }
+      })
+      .catch(() => undefined);
+    function ouvir() { setAtual(estoqueAtual()); }
+    window.addEventListener("br-estoque", ouvir);
+    return () => window.removeEventListener("br-estoque", ouvir);
+  }, []);
+
+  useEffect(() => {
+    if (podeDois || estoqueAtual() !== ESTOQUE_DOIS) return;
+    const geral = visiveis[0];
+    if (!geral) return;
+    gravarEstoqueAtual(geral.id);
+    setAtual(geral.id);
+  }, [podeDois, visiveis]);
+
+  if (!visiveis.length) return null;
+  return (
+    <label className="pdv-chrome-estoque">
+      Estoque
+      <select
+        value={visiveis.some((item) => item.id === atual) ? atual : visiveis[0].id}
+        onChange={(event) => {
+          gravarEstoqueAtual(event.target.value);
+          setAtual(event.target.value);
+        }}
+      >
+        {visiveis.map((item) => (
+          <option key={item.id} value={item.id}>{item.nome}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 function NavGlyph({ id }: { id: string }) {
   const Icon = NAV_ICONS[id];
@@ -187,6 +239,20 @@ export function PremiumChrome() {
   }, [location.pathname]);
 
   useEffect(() => {
+    function sairSeFora() {
+      if (estoqueAtual() !== ESTOQUE_DOIS) return;
+      const path = location.pathname;
+      if (path.startsWith("/gestao/cadastro") || path.includes("/transferencias")) return;
+      const destino = items.find((item) => item.to.includes("/transferencias"))?.to
+        || items.find((item) => item.id === "gestao-cadastro")?.to;
+      if (destino) navigate(destino);
+    }
+    sairSeFora();
+    window.addEventListener("br-estoque", sairSeFora);
+    return () => window.removeEventListener("br-estoque", sairSeFora);
+  }, [location.pathname, items, navigate]);
+
+  useEffect(() => {
     aquecerEtiquetas();
     aquecerRelatorio();
     aquecerVendas();
@@ -320,6 +386,7 @@ export function PremiumChrome() {
               </button>
             </div>
             <div className="pdv-chrome-header-actions">
+              <SeletorEstoque />
               <button
                 className="pdv-chrome-icon"
                 type="button"

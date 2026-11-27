@@ -81,6 +81,7 @@ import GestorEstoqueAtacado from "../pages/gestor/GestorEstoqueAtacado";
 import GestorVendasConcluidas from "../pages/gestor/GestorVendasConcluidas";
 import GestorEtiquetasEntrada from "../pages/gestor/GestorEtiquetasEntrada";
 import DreGerencial from "../pages/gestor/DreGerencial";
+import GestaoEstoqueTransferencias from "../pages/gestor/GestaoEstoqueTransferencias";
 import ItensVendas from "../pages/gestor/ItensVendas";
 import BuscarImeiGestao from "../pages/gestor/BuscarImei";
 import { AuditoriaEstoque, RelatorioEstoque } from "../pages/client/relatorios/RelatorioScreen";
@@ -357,6 +358,11 @@ export function Router() {
           <Route path="gestao/movimentacoes/financeiro/boletos/contas" element={<BoletosPage title="CONTAS BANCÁRIAS" />} />
           <Route path="gestao/movimentacoes/financeiro/boletos/gerenciar" element={<BoletosPage title="GERENCIAR BOLETOS" />} />
           <Route path="gestao/movimentacoes/financeiro/boletos/arquivos" element={<BoletosPage title="GERENCIAR ARQUIVOS" />} />
+          <Route path="gestao/movimentacoes/transferencias/estoques" element={<GestaoEstoqueTransferencias />} />
+          <Route path="gestao/movimentacoes/transferencias/enviar" element={<GestaoEstoqueTransferencias />} />
+          <Route path="gestao/movimentacoes/transferencias/enviadas/:faixa" element={<GestaoEstoqueTransferencias />} />
+          <Route path="gestao/movimentacoes/transferencias/recebidas/:faixa" element={<GestaoEstoqueTransferencias />} />
+          <Route path="gestao/movimentacoes/transferencias/buscar" element={<GestaoEstoqueTransferencias />} />
           <Route path="gestao/caixas" element={<InvocesManagement area="caixas" />} />
           <Route path="gestao/relatorios" element={<BuscarImeiGestao />} />
           <Route path="gestao/relatorios/imei" element={<BuscarImeiGestao />} />

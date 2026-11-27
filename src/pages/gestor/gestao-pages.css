@@ -1741,6 +1741,40 @@ button.iv-imprimir:disabled {
   color: #1a1511;
 }
 
+.gestao-page .loja-top h1 {
+  display: none;
+}
+
+.gestao-page .loja-page,
+.pdv-chrome .gestao-page .loja-page,
+.pdv-chrome:not([data-theme="light"]) .gestao-page .loja-page {
+  color: #1a1511;
+}
+
+.gestao-page .loja-sheet,
+.gestao-page .loja-panel,
+.gestao-page .loja-accordion,
+.pdv-chrome .gestao-page .loja-sheet,
+.pdv-chrome .gestao-page .loja-panel,
+.pdv-chrome .gestao-page .loja-accordion,
+.pdv-chrome:not([data-theme="light"]) .gestao-page .loja-sheet,
+.pdv-chrome:not([data-theme="light"]) .gestao-page .loja-panel,
+.pdv-chrome:not([data-theme="light"]) .gestao-page .loja-accordion {
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+  border-color: #ddd4c6 !important;
+}
+
+.gestao-page .loja-panel-head,
+.gestao-page .loja-accordion > button,
+.pdv-chrome .gestao-page .loja-panel-head,
+.pdv-chrome .gestao-page .loja-accordion > button,
+.pdv-chrome:not([data-theme="light"]) .gestao-page .loja-accordion > button {
+  background: #f6f1e8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
 .pdv-loj-card,
 .pdv-chrome .gestao-page .pdv-loj-card {
   border: 1px solid #ddd4c6 !important;
@@ -1856,6 +1890,13 @@ button.iv-imprimir:disabled {
   color: #4a433c;
   font-size: 0.75rem;
   font-weight: 500;
+}
+
+.pdv-loj-saved {
+  color: #1f6b3a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .pdv-lojistas-page button.pdv-loj-btn,
@@ -2237,4 +2278,661 @@ button.iv-imprimir:disabled {
   background: #fff;
   color: #1a1511;
   -webkit-text-fill-color: #1a1511;
+}
+
+.gestao-page .pdv-cat-page button.pdv-prod-toggle,
+.gestao-page .pdv-cat-page button.pdv-prod-toggle[type="button"],
+.pdv-cat-page .pdv-cad-table button.pdv-prod-toggle,
+.pdv-cat-page .pdv-cad-table button.pdv-prod-toggle[type="button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 7.4rem;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  border: 1px solid #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.gestao-page .pdv-cat-page button.pdv-prod-toggle[aria-checked="false"],
+.pdv-cat-page .pdv-cad-table button.pdv-prod-toggle[aria-checked="false"] {
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  border: 1px solid #1a1511 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.gestao-est-erro {
+  color: #c0392b;
+  font-weight: 700;
+}
+
+.gestao-est-form,
+.gestao-est-lista {
+  display: grid;
+  gap: 10px;
+}
+
+.gestao-est-form label {
+  display: grid;
+  gap: 6px;
+  color: #1a1511;
+  font-weight: 700;
+}
+
+.gestao-est-form input,
+.gestao-est-lista button,
+.gestao-est-form button {
+  min-height: 40px;
+  border: 1px solid #b7aa98;
+  border-radius: 12px;
+  background: #fffdf8;
+  color: #1a1511;
+  font: inherit;
+}
+
+.gestao-est-form input {
+  padding: 0 12px;
+}
+
+.gestao-est-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gestao-est-lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #b7aa98;
+  border-radius: 14px;
+  background: #fffdf8;
+}
+
+.gestao-est-lista li div {
+  display: grid;
+  gap: 2px;
+}
+
+.gestao-est-go,
+.gestao-est-lista button,
+.gestao-est-form button {
+  padding: 0 14px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.gestao-est-go {
+  background: #1a1511;
+  color: #fffdf8;
+  border-color: #1a1511;
+}
+
+.pdv-chrome .gestao-page.gestao-transf {
+  background: #f4f1ea;
+  color: #1a1511;
+}
+
+.pdv-chrome .gestao-page.gestao-transf h1 {
+  color: #1a1511 !important;
+  font-weight: 800;
+}
+
+.pdv-chrome .gestao-page.gestao-transf .pdv-cad-sheet {
+  background: #fffdf8;
+  border: 1px solid #b7aa98;
+  border-radius: 18px;
+}
+
+.pdv-chrome .gestao-page.gestao-transf .pdv-cad-table th {
+  color: #1a1511;
+  font-weight: 800;
+}
+
+.pdv-chrome .gestao-page.gestao-transf .pdv-cad-table tbody tr:hover {
+  background: #f4f1ea;
+}
+
+.pdv-chrome .gestao-page.gestao-transf input,
+.pdv-chrome .gestao-page.gestao-transf select {
+  background: #fff;
+  border: 1px solid #b7aa98;
+  border-radius: 999px;
+  color: #1a1511;
+}
+
+.pdv-chrome .gestao-page.gestao-transf button.pdv-cad-btn-blue,
+.pdv-chrome .gestao-page.gestao-transf button.pdv-cad-btn-ink,
+.pdv-chrome .gestao-page.gestao-transf button.pdv-cad-receive-go {
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+}
+
+.caixas-lojas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.caixas-lojas-seletor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.caixas-lojas-seletor > span {
+  color: #1a1511;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.caixas-lojas-seletor > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.caixas-lojas button.caixas-lojas-chip[type="button"],
+.pdv-chrome .gestao-page .caixas-lojas button.caixas-lojas-chip[type="button"] {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.caixas-lojas button.caixas-lojas-chip.is-on[type="button"],
+.pdv-chrome .gestao-page .caixas-lojas button.caixas-lojas-chip.is-on[type="button"] {
+  border-color: #1a1511 !important;
+  background: #efe8dc !important;
+  font-weight: 700;
+}
+
+.caixas-lojas-vazio {
+  margin: 0;
+  color: #1a1511;
+  font-size: 0.9rem;
+}
+
+.caixas-lojas-erro {
+  color: #c0392b;
+  font-weight: 700;
+}
+
+.caixas-lojas-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #ddd4c6;
+  border-radius: 22px;
+  background: #fffdf8;
+}
+
+.caixas-lojas-tabela {
+  overflow-x: auto;
+}
+
+.caixas-lojas-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.caixas-lojas-card th,
+.caixas-lojas-card td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e7e0d4;
+}
+
+.caixas-lojas-card th.pdv-col-texto,
+.caixas-lojas-card td.pdv-col-texto {
+  text-align: left;
+}
+
+.caixas-lojas-card th.pdv-col-num,
+.caixas-lojas-card td.pdv-col-num {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.caixas-lojas-card th {
+  color: #6b5e52;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.caixas-lojas-nada {
+  padding: 16px 10px !important;
+  text-align: left !important;
+  color: #1a1511;
+}
+
+.caixas-lojas-totais {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.caixas-lojas-totais p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 8px 6px 12px;
+  border-radius: 999px;
+  background: #f4f1ea;
+  color: #1a1511;
+}
+
+.caixas-lojas-totais .is-fecha {
+  background: #1a1511;
+  color: #fffdf8;
+}
+
+.caixas-lojas-totais button,
+.pdv-chrome .gestao-page .caixas-lojas-totais button[type="button"] {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #fff !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.caixas-lojas-totais button em {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #1b8a3a;
+  color: #fff;
+  font-size: 0.68rem;
+  font-style: normal;
+  line-height: 16px;
+}
+
+.caixas-lojas-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(26, 21, 17, 0.35);
+}
+
+.caixas-lojas-modal > div {
+  width: min(520px, 100%);
+  max-height: 80vh;
+  overflow: auto;
+  padding: 16px;
+  border-radius: 22px;
+  background: #fffdf8;
+}
+
+.caixas-lojas-modal header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.caixas-lojas-modal header button,
+.pdv-chrome .gestao-page .caixas-lojas-modal header button[type="button"] {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #1a1511 !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.caixas-lojas-modal h3,
+.caixas-lojas-modal p {
+  margin: 0 0 8px;
+  color: #1a1511;
+}
+
+.caixas-lojas-modal ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.caixas-lojas-modal li button,
+.pdv-chrome .gestao-page .caixas-lojas-modal li button[type="button"] {
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.caixas-lojas-modal img,
+.caixas-lojas-modal iframe {
+  width: 100%;
+  max-height: 360px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas.pdv-caixa-rel .pdv-cad-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: #fffdf8;
+  border: 1px solid #ddd4c6;
+  border-radius: 22px;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas .pdv-caixa-rel-filtros {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 14px;
+  align-items: flex-end;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #ddd4c6;
+  border-radius: 22px;
+  background: #f4f1ea;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas .pdv-caixa-rel-filtros label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  color: #1a1511;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas .pdv-caixa-rel-filtros .pdv-date-field {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 2px 0 14px;
+  overflow: hidden;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas .pdv-caixa-rel-filtros .pdv-date-field > input[type="date"],
+.pdv-chrome[data-theme="light"] .gestao-page .caixas-lojas .pdv-caixa-rel-filtros .pdv-date-field > input[type="date"],
+.pdv-chrome:not([data-theme="light"]) .gestao-page .caixas-lojas .pdv-caixa-rel-filtros .pdv-date-field > input[type="date"] {
+  flex: 1 1 auto;
+  width: auto;
+  height: 30px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  color-scheme: light;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas .pdv-caixa-rel-filtros .pdv-date-field > input[type="date"]::-webkit-calendar-picker-indicator,
+.pdv-chrome:not([data-theme="light"]) .gestao-page .caixas-lojas .pdv-caixa-rel-filtros .pdv-date-field > input[type="date"]::-webkit-calendar-picker-indicator {
+  position: static;
+  width: 16px;
+  height: 16px;
+  margin: 0 2px 0 0;
+  filter: none;
+  transform: none;
+  opacity: 1;
+  cursor: pointer;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas .pdv-caixa-rel-filtros .pdv-date-presets {
+  display: flex;
+  align-items: center;
+  flex: 0 0 26px;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas .pdv-caixa-rel-filtros button.pdv-date-presets-btn[type="button"] {
+  display: grid;
+  place-items: center;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  max-width: 26px !important;
+  min-height: 26px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas .pdv-caixa-rel-filtros button.pdv-date-presets-btn[type="button"] svg {
+  width: 16px;
+  height: 16px;
+  color: #1a1511 !important;
+  stroke: #1a1511 !important;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas .pdv-caixa-rel-go {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  grid-column: span 2;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas button.pdv-caixa-rel-limpar[type="button"] {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border: 1px solid #1a1511 !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+.pdv-chrome .gestao-page .caixas-lojas button.pdv-cad-btn-ink[type="submit"] {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+.pdv-chrome .gestao-page .pdv-caixa-rel table,
+.pdv-chrome .gestao-page .pdv-caixa-rel table thead,
+.pdv-chrome .gestao-page .pdv-caixa-rel table tbody tr,
+.pdv-chrome .gestao-page .pdv-caixa-rel table tbody tr:nth-child(even),
+.pdv-chrome .gestao-page .pdv-caixa-rel table tbody tr:hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #1a1511 !important;
+}
+
+.pdv-chrome .gestao-page .pdv-caixa-rel.pdv-cli-page .pdv-cad-sheet .pdv-caixa-rel-filtros .pdv-date-field > input[type="date"],
+.pdv-chrome[data-theme="light"] .gestao-page .pdv-caixa-rel.pdv-cli-page .pdv-cad-sheet .pdv-caixa-rel-filtros .pdv-date-field > input[type="date"]:not([type="checkbox"]),
+.pdv-chrome:not([data-theme="light"]) .gestao-page .pdv-caixa-rel.pdv-cli-page .pdv-cad-sheet .pdv-caixa-rel-filtros .pdv-date-field > input[type="date"] {
+  flex: 1 1 auto;
+  width: auto !important;
+  height: 30px !important;
+  min-width: 0;
+  min-height: 0 !important;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  color-scheme: light;
+}
+
+.pdv-chrome .gestao-page .pdv-caixa-rel .pdv-caixa-rel-filtros .pdv-date-field > input[type="date"]::-webkit-calendar-picker-indicator,
+.pdv-chrome:not([data-theme="light"]) .gestao-page .pdv-caixa-rel .pdv-caixa-rel-filtros .pdv-date-field > input[type="date"]::-webkit-calendar-picker-indicator {
+  position: static;
+  width: 16px;
+  height: 16px;
+  margin: 0 2px 0 0;
+  filter: none;
+  transform: none;
+  opacity: 1;
+}
+
+.pdv-chrome .gestao-page .pdv-caixa-rel .pdv-caixa-rel-filtros button.pdv-date-presets-btn[type="button"] {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  box-shadow: none !important;
+}
+
+.pdv-chrome .gestao-page .pdv-caixa-rel .pdv-caixa-rel-filtros button.pdv-date-presets-btn[type="button"] svg {
+  color: #1a1511 !important;
+  stroke: #1a1511 !important;
+}
+
+.pdv-chrome .gestao-page .pdv-caixa-rel .pdv-caixa-rel-filtros input[type="text"],
+.pdv-chrome[data-theme="light"] .gestao-page .pdv-caixa-rel .pdv-caixa-rel-filtros input[type="text"],
+.pdv-chrome .gestao-page .pdv-caixa-rel .pdv-caixa-rel-filtros button.pdv-prod-select-trigger[type="button"] {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.pdv-chrome .gestao-page .pdv-caixa-rel .pdv-caixa-rel-modos button[type="button"] {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.pdv-chrome .gestao-page .pdv-caixa-rel .pdv-caixa-rel-modos button[type="button"][aria-pressed="true"] {
+  border-color: #1a1511 !important;
+  background: #efe8dc !important;
+  background-color: #efe8dc !important;
+  font-weight: 700 !important;
+}
+
+.pdv-chrome .gestao-page .pdv-caixa-rel button.pdv-caixa-rel-limpar[type="button"] {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border: 1px solid #1a1511 !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+
+.pdv-chrome .gestao-page .pdv-caixa-rel button.pdv-cad-btn-ink[type="submit"] {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
 }

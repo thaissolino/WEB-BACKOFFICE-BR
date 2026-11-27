@@ -151,7 +151,7 @@ export default function ClienteForm({ criar = false }: { criar?: boolean }) {
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page pdv-cli-page" aria-labelledby="cli-form-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista" aria-labelledby="cli-form-title">
         <div className="pdv-cad-sheet cli-edit">
           <div className="cli-edit-head">
             <button className="pdv-cad-btn pdv-cad-btn-back pdv-voltar" type="button" onClick={() => navigate("/client/clientes", { state: { returnedCustomerCode: String(code) } })}>

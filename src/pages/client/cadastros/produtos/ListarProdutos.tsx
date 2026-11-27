@@ -1,10 +1,11 @@
 import { CSSProperties, FormEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Ban, Settings, X } from "lucide-react";
+import { Ban, ChevronDown, Plus, RefreshCw, X } from "lucide-react";
 import { api, parseError } from "../../../../services/api";
 import { avisarSalvo } from "../../avisoSalvo";
 import { scrollPageToTop } from "../../dashboard/PageJumps";
+import { usePdvSession } from "../../dashboard/PdvShell";
 import CadastroShell from "../CadastroShell";
 // import EstoqueGradeModal from "./EstoqueGradeModal";
 import { urlFotoProduto, useProductPhotoUrl } from "./GradePhotoThumb";
@@ -110,6 +111,7 @@ function takeReturnedProduct(fromBack: boolean, stateId: string) {
 }
 
 function ProdutosBoard() {
+  const { storeId, stores } = usePdvSession();
   const verCusto = useVerCusto();
   const { verVenda, editarVenda, editarEstoque, editarPeso } = usePermissoesProduto();
   const navigate = useNavigate();
@@ -135,6 +137,8 @@ function ProdutosBoard() {
   const [gridPrices, setGridPrices] = useState<Record<string, Record<string, number>>>({});
   const [editingCell, setEditingCell] = useState<{ id: string; field: CellField } | null>(null);
   const [editingValue, setEditingValue] = useState("");
+  const [menu, setMenu] = useState<{ id: string; top: number; left: number } | null>(null);
+  const [outras, setOutras] = useState<{ nome: string; linhas: Array<{ loja: string; qtde: number }> } | null>(null);
   const [sortBy, setSortBy] = useState<"name" | "code">("name");
   const sortRef = useRef(sortBy);
   sortRef.current = sortBy;
@@ -165,6 +169,8 @@ function ProdutosBoard() {
   }
 
   const buscaRef = useRef(0);
+  const lojaAtual = useRef(storeId);
+  lojaAtual.current = storeId;
   const primeiraOrdem = useRef(true);
 
   useEffect(() => {
@@ -176,6 +182,17 @@ function ProdutosBoard() {
     load(1, appliedRef.current, true, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortBy]);
+
+  const lojaVista = useRef(storeId);
+  useEffect(() => {
+    if (lojaVista.current === storeId) return;
+    lojaVista.current = storeId;
+    setRows([]);
+    setTotal(0);
+    if (!searchedRef.current) return;
+    load(1, appliedRef.current, true, true, storeId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeId]);
 
   async function loadGrid(ids: string[]) {
     if (!ids.length) {
@@ -199,7 +216,7 @@ function ProdutosBoard() {
     }
   }
 
-  function load(nextPage: number, filters: ProductFilters, remember = true, scrollTop = false) {
+  function load(nextPage: number, filters: ProductFilters, remember = true, scrollTop = false, lojaId = lojaAtual.current) {
     const token = ++buscaRef.current;
     if (scrollTop) scrollPageToTop();
     if (remember) rememberProductList(filters, nextPage);
@@ -207,9 +224,9 @@ function ProdutosBoard() {
     setError("");
     setPage(nextPage);
     api
-      .get("/clients/products", { params: productFilterParams(filters, nextPage, "loja", { order: sortRef.current }) })
+      .get("/clients/products", { params: { ...productFilterParams(filters, nextPage, "loja", { order: sortRef.current }), storeId: lojaId } })
       .then(({ data }) => {
-        if (token !== buscaRef.current) return;
+        if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
         setRows((data.products as PdvProduct[]) ?? []);
         setTotal(Number(data.total) || 0);
         if (data.facets) setFacets(data.facets as ProductFacets);
@@ -217,7 +234,7 @@ function ProdutosBoard() {
         void loadGrid(((data.products as PdvProduct[]) ?? []).map((item) => item.id));
       })
       .catch((err) => {
-        if (token !== buscaRef.current) return;
+        if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
         const parsed = parseError(err);
         setError(parsed.friend || parsed.message || "Não foi possível carregar os produtos.");
         setRows([]);
@@ -226,7 +243,7 @@ function ProdutosBoard() {
         setGridPrices({});
       })
       .finally(() => {
-        if (token !== buscaRef.current) return;
+        if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
         setLoading(false);
         if (scrollTop) requestAnimationFrame(() => scrollPageToTop());
       });
@@ -241,7 +258,7 @@ function ProdutosBoard() {
     }
     if (!returned.product) setLoading(true);
     api
-      .get(`/clients/products/${returned.id}`)
+      .get(`/clients/products/${returned.id}`, { params: { storeId } })
       .then(({ data }) => {
         const product = data.product as PdvProduct;
         if (!product?.id) return;
@@ -279,6 +296,22 @@ function ProdutosBoard() {
   const suppliers = facets.suppliers.length ? facets.suppliers : uniqField(rows, "supplierName");
   const visible = rows;
   const pageCount = Math.max(1, Math.ceil(total / PRODUCT_PAGE_SIZE));
+  const totais = visible.reduce(
+    (acc, item) => {
+      const qtde = Number(item.lojaStock) || 0;
+      acc.estoque += qtde;
+      acc.venda += (Number(item.lojaSalePrice) || 0) * qtde;
+      acc.compra += (Number(item.lojaCostAverage) || 0) * qtde;
+      acc.peso += (Number(item.weightAverage) || 0) * qtde;
+      for (const table of gridTables) {
+        const preco = gridPrices[item.id]?.[table.id];
+        if (preco == null) continue;
+        acc.tabelas[table.id] = (acc.tabelas[table.id] || 0) + preco * qtde;
+      }
+      return acc;
+    },
+    { estoque: 0, venda: 0, compra: 0, peso: 0, tabelas: {} as Record<string, number> },
+  );
 
   function onSearch(event: FormEvent) {
     event.preventDefault();
@@ -317,7 +350,7 @@ function ProdutosBoard() {
     const previous = Number(item[key]) || 0;
     setRows((current) => current.map((row) => (row.id === item.id ? { ...row, [key]: next } : row)));
     try {
-      if (field === "stock") await api.patch(`/clients/products/${item.id}/stock`, { stockQuantity: next });
+      if (field === "stock") await api.patch(`/clients/products/${item.id}/stock`, { stockQuantity: next, storeId });
       else if (field === "weight") await api.put(`/clients/products/${item.id}`, { weightAverage: next });
       else await api.put(`/clients/products/${item.id}`, field === "sale" ? { lojaSalePrice: next } : { lojaCostAverage: next });
       avisarSalvo("Salvo.");
@@ -454,6 +487,47 @@ function ProdutosBoard() {
     }
   }
 
+  useEffect(() => {
+    if (!menu && !outras) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setMenu(null);
+      setOutras(null);
+    }
+    function onPointer(event: PointerEvent) {
+      const alvo = event.target as Node | null;
+      if (alvo instanceof Element && alvo.closest(".pdv-prod-menu, .pdv-prod-mais")) return;
+      setMenu(null);
+    }
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer, true);
+    };
+  }, [menu, outras]);
+
+  async function verOutrasLojas(item: PdvProduct) {
+    setMenu(null);
+    const lista = stores.length
+      ? stores
+      : storeId
+        ? [{ id: storeId, name: "Esta loja", owner: "", stock: "", code: "", label: "Esta loja" }]
+        : [];
+    const linhas = await Promise.all(lista.map(async (loja) => {
+      try {
+        const { data } = await api.get("/clients/products", {
+          params: { search: item.code, ativo: "1", rapido: "1", storeId: loja.id },
+        });
+        const found = ((data?.products || []) as PdvProduct[]).find((row) => row.id === item.id || row.code === item.code);
+        return { loja: loja.name, qtde: Number(found?.lojaStock) || 0 };
+      } catch {
+        return { loja: loja.name, qtde: 0 };
+      }
+    }));
+    setOutras({ nome: lojaProductTitle(item).main, linhas });
+  }
+
   function openProduct(item: PdvProduct) {
     heldReturn = null;
     heldReturnReady = false;
@@ -518,10 +592,10 @@ function ProdutosBoard() {
                   >
                     <thead>
                       <tr>
-                        <th>Cód</th>
-                        <th>Categoria</th>
+                        <th className="pdv-prod-code">Cód</th>
+                        <th className="pdv-prod-cat">Categoria</th>
                         <th className="gestao-prod-photo">Foto</th>
-                        <th>Nome</th>
+                        <th className="gestao-prod-name">Nome</th>
                         {verVenda ? (
                           <th className="num gestao-prod-sale">
                             <span className="gestao-prod-money-title">Preço de venda</span>
@@ -557,8 +631,8 @@ function ProdutosBoard() {
                             data-selected={selectedId === item.id ? "true" : undefined}
                             onClick={() => selectProduct(item)}
                           >
-                            <td className="text-sm">{item.code}</td>
-                            <td className="text-sm">{item.category || categoryLabel(item.categoryId, categoryOptions) || "—"}</td>
+                            <td className="pdv-prod-code text-sm">{item.code}</td>
+                            <td className="pdv-prod-cat text-sm">{item.category || categoryLabel(item.categoryId, categoryOptions) || "—"}</td>
                             <td className="gestao-prod-photo">
                               <ListPhoto
                                 productId={item.id}
@@ -657,32 +731,93 @@ function ProdutosBoard() {
                                 <button
                                   type="button"
                                   className="pdv-prod-gear"
-                                  title="Abrir produto"
-                                  aria-label={`Abrir ${title.main}`}
+                                  title="Atualizar"
+                                  aria-label={`Atualizar ${title.main}`}
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    openProduct(item);
+                                    load(page, applied, false);
                                   }}
                                 >
-                                  <Settings size={16} aria-hidden="true" />
+                                  <RefreshCw size={15} aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
                                   className="pdv-prod-off"
+                                  title="Inativar"
+                                  aria-label={`Inativar ${title.main}`}
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     void inactivateProduct(item);
                                   }}
                                 >
-                                  <Ban size={14} aria-hidden="true" />
-                                  Inativar
+                                  <Ban size={15} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="pdv-prod-mais"
+                                  title="Estoque"
+                                  aria-label={`Estoque de ${title.main}`}
+                                  aria-expanded={menu?.id === item.id}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    const rect = event.currentTarget.getBoundingClientRect();
+                                    setMenu((atual) => atual?.id === item.id ? null : { id: item.id, top: rect.bottom + 4, left: rect.right });
+                                  }}
+                                >
+                                  <ChevronDown size={14} aria-hidden="true" />
                                 </button>
                               </div>
+                              {menu?.id === item.id ? (
+                                <div className="pdv-prod-menu" role="menu" style={{ top: menu.top, left: menu.left }}>
+                                  <button type="button" role="menuitem" onClick={(event) => { event.stopPropagation(); void verOutrasLojas(item); }}>
+                                    <Plus size={14} aria-hidden="true" /> Outras lojas
+                                  </button>
+                                </div>
+                              ) : null}
                             </td>
                           </tr>
                         );
                       })}
                     </tbody>
+                    <tfoot>
+                      <tr className="pdv-prod-total">
+                        <td className="pdv-prod-code" />
+                        <td />
+                        <td className="gestao-prod-photo" />
+                        <td className="gestao-prod-name">{rows.length < total ? "Total desta página" : "Total"}</td>
+                        {verVenda ? (
+                          <td className="num gestao-prod-sale">
+                            <span className="gestao-prod-money">
+                              <span className="gestao-prod-rs">R$</span>
+                              <span>{money(totais.venda)}</span>
+                            </span>
+                          </td>
+                        ) : null}
+                        {gridTables.map((table) => (
+                          <td key={table.id} className="num gestao-prod-sale" style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}>
+                            {totais.tabelas[table.id] == null ? (
+                              <span>—</span>
+                            ) : (
+                              <span className="gestao-prod-money">
+                                <span className="gestao-prod-rs">R$</span>
+                                <span>{money(totais.tabelas[table.id])}</span>
+                              </span>
+                            )}
+                          </td>
+                        ))}
+                        {verCusto ? (
+                          <td className="num gestao-prod-cost">
+                            <span className="gestao-prod-money">
+                              <span className="gestao-prod-rs">R$</span>
+                              <span>{money(totais.compra)}</span>
+                            </span>
+                          </td>
+                        ) : null}
+                        <td className="num">{String(totais.estoque)}</td>
+                        <td className="num">{`${money(totais.peso)} kg`}</td>
+                        <td className="act" />
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               ) : null}
@@ -819,6 +954,29 @@ function ProdutosBoard() {
 
       {photoProduct ? (
         <PhotoPreview product={photoProduct} onClose={() => setPhotoProduct(null)} />
+      ) : null}
+      {outras ? (
+        <div className="pdv-caixa-confirm" onClick={() => setOutras(null)}>
+          <div className="pdv-caixa-confirm-card pdv-prod-ajuste" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+            <h2>Outras lojas</h2>
+            <p>{outras.nome}</p>
+            <ul>
+              {outras.linhas.map((linha) => (
+                <li key={linha.loja}>
+                  <span>{linha.loja}</span>
+                  <b>{linha.qtde}</b>
+                </li>
+              ))}
+              <li className="pdv-prod-outras-total">
+                <span>Total</span>
+                <b>{outras.linhas.reduce((soma, linha) => soma + (Number(linha.qtde) || 0), 0)}</b>
+              </li>
+            </ul>
+            <div className="pdv-caixa-confirm-actions">
+              <button className="pdv-cad-btn pdv-cad-btn-ink" type="button" onClick={() => setOutras(null)}>Fechar</button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </>
   );

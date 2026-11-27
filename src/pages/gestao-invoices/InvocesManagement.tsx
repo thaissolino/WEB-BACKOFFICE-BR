@@ -11,12 +11,14 @@ import CaixasTab from "./components/sections/Caixas";
 import { OtherPartnersTab } from "./components/sections/OtherPartners";
 import { Invoice } from "./components/types/invoice";
 import CaixasTabBrl from "./components/sections/CaixasBrl";
+import CaixasLojas from "./components/sections/CaixasLojas";
 import { ShoppingListsTab } from "./components/sections/ShoppingListsTab";
 import { MelhoresPrecos } from "./components/sections/MelhoresPrecos";
 import { LostProductsTab } from "./components/sections/LostProductsTab";
 import { ImeiSearchTab } from "./components/sections/ImeiSearchTab";
 import { usePermissionStore } from "../../store/permissionsStore";
 import { ABA_GESTAO, podeGestao } from "../../store/acessoGestao";
+import { ESTOQUE_DOIS, estoqueAtual } from "../../services/estoqueAtual";
 import { api } from "../../services/api";
 import { ActionLoadingProvider } from "./context/ActionLoadingContext";
 import { DisableButtonsWrapper } from "./components/DisableButtonsWrapper";
@@ -31,6 +33,7 @@ export type TabType =
   | "caixas"
   | "others"
   | "caixas-brl"
+  | "caixas-lojas"
   | "melhores-precos"
   | "shopping-lists"
   | "lost-products"
@@ -54,7 +57,7 @@ export type GestaoArea = "cadastro" | "compras" | "caixas";
 const AREA_TABS: Record<GestaoArea, TabType[]> = {
   cadastro: ["products", "suppliers", "carriers", "others"],
   compras: ["invoices", "media-dolar", "relatorios", "melhores-precos", "shopping-lists", "lost-products", "imei-search"],
-  caixas: ["caixas", "caixas-brl"],
+  caixas: ["caixas", "caixas-brl", "caixas-lojas"],
 };
 
 const SCREEN_TITLE: Partial<Record<TabType, string>> = {
@@ -71,6 +74,7 @@ const SCREEN_TITLE: Partial<Record<TabType, string>> = {
   "imei-search": "Buscar IMEI",
   caixas: "Caixas",
   "caixas-brl": "Caixas BR",
+  "caixas-lojas": "Caixas Lojas",
 };
 
 const AREA_COPY: Record<GestaoArea, { title: string; subtitle: string }> = {
@@ -84,7 +88,7 @@ const AREA_COPY: Record<GestaoArea, { title: string; subtitle: string }> = {
   },
   caixas: {
     title: "Gestão de caixas",
-    subtitle: "Caixas e caixas BR",
+    subtitle: "Caixas, caixas BR e caixas das lojas",
   },
 };
 
@@ -257,15 +261,20 @@ export default function InvocesManagement({ area = "compras" }: { area?: GestaoA
     return perms[key as keyof typeof perms] === true;
   };
 
+  const gestor = user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG";
+  const podeListaProdutos = gestor || canShowTab("PRODUTOS") || (estoqueAtual() === ESTOQUE_DOIS && canShowTab("TRANSFERENCIAS"));
+
   return (
     <ActionLoadingProvider>
       <DisableButtonsWrapper>
         <div className={`gestao-page${activeTab === "relatorios" ? " gestao-relatorio-cream" : ""}`}>
           <div className="w-full px-2 py-4">
+            {activeTab === "caixas-lojas" ? null : (
             <header className="mb-4">
               <h1 className="text-3xl font-bold text-blue-800">{SCREEN_TITLE[activeTab] || AREA_COPY[area].title}</h1>
               <p className="text-gray-600">{AREA_COPY[area].subtitle}</p>
             </header>
+            )}
 
             <div className="mt-4">
               {activeTab === "invoices" && canShowTab("INVOICES") && (
@@ -280,7 +289,7 @@ export default function InvocesManagement({ area = "compras" }: { area?: GestaoA
                   onRemoveDraftInvoice={handleRemoveDraftInvoice}
                 />
               )}
-              {activeTab === "products" && canShowTab("PRODUTOS") && <ProductsTab />}
+              {activeTab === "products" && podeListaProdutos && <ProductsTab />}
               {activeTab === "suppliers" && canShowTab("FORNECEDORES") && <SuppliersTab />}
               {activeTab === "carriers" && canShowTab("FRETEIROS") && <CarriersTab />}
               {activeTab === "others" && canShowTab("OUTROS") && <OtherPartnersTab />}
@@ -288,6 +297,7 @@ export default function InvocesManagement({ area = "compras" }: { area?: GestaoA
               {activeTab === "relatorios" && canShowTab("RELATORIOS") && <ReportsTab />}
               {activeTab === "caixas" && canShowTab("CAIXAS_PERMITIDOS") && <CaixasTab />}
               {activeTab === "caixas-brl" && canShowTab("CAIXAS_BR_PERMITIDOS") && <CaixasTabBrl />}
+              {activeTab === "caixas-lojas" && (gestor || canShowTab("CAIXAS_PERMITIDOS") || canShowTab("CAIXAS_BR_PERMITIDOS")) && <CaixasLojas />}
               {activeTab === "melhores-precos" && (user?.role === "MASTER" || podeGestao(permissions?.GERENCIAR_INVOICES, "MELHORES_PRECOS")) && (
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                   <MelhoresPrecos />

@@ -13,6 +13,7 @@ function supplierOrderPrice(product: { tableSalePrice?: number | null; salePrice
 import { ProductPhoto } from "../cadastros/produtos/GradePhotoThumb";
 import { CategoryCoverImage } from "../cadastros/produtos/categoryCover";
 import PdvShell from "../dashboard/PdvShell";
+import { DatePreset } from "../cadastros/catalog/FormBits";
 import { useClientAuth } from "../../../hooks/clientAuth";
 import { carregarCatalogoPedido, carregarHistoricoPedido, lerCategoriasPedido, lerHistoricoPedido, lerProdutosPedido } from "./pedidoCatalogo";
 import "../dashboard/dashboard.css";
@@ -920,8 +921,8 @@ function Venda() {
               <span className="loja-confirm-icon loja-confirm-block" aria-hidden="true">
                 <Ban size={28} strokeWidth={1.8} />
               </span>
-              <h2 id="loja-blocked-title">Produto bloqueado para compra</h2>
-              <p>Entre em contato com o suporte.</p>
+              <h2 id="loja-blocked-title">Compra bloqueada</h2>
+              <p>Produto abaixo do preço de custo. Entre em contato com o suporte.</p>
               <ul>
                 {blockedNotice.map((item) => (
                   <li key={item.id}>
@@ -1084,6 +1085,17 @@ function ledgerDay(value: string) {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
+  }).format(date);
+}
+
+function ledgerIso(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
   }).format(date);
 }
 
@@ -1331,10 +1343,27 @@ function PedidoDetalhe() {
   );
 }
 
+function mesAtualFinanceiro() {
+  const hoje = new Date();
+  const iso = (data: Date) => {
+    const mes = String(data.getMonth() + 1).padStart(2, "0");
+    const dia = String(data.getDate()).padStart(2, "0");
+    return `${data.getFullYear()}-${mes}-${dia}`;
+  };
+  return {
+    de: iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1)),
+    ate: iso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0)),
+  };
+}
+
 function Financeiro() {
   const [orders, setOrders] = useState<SavedOrder[]>([]);
   const [payments, setPayments] = useState<{ date: string; description: string; value: number }[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  const inicial = mesAtualFinanceiro();
+  const [de, setDe] = useState(inicial.de);
+  const [ate, setAte] = useState(inicial.ate);
+  const [periodo, setPeriodo] = useState(inicial);
   useEffect(() => {
     api
       .get("/clients/pre-vendas/fechadas")
@@ -1380,15 +1409,26 @@ function Financeiro() {
         orderId: "",
       })),
     ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+    let anterior = 0;
     events.forEach((event) => {
+      const key = ledgerIso(event.at);
+      if (!key) return;
+      if (periodo.de && key < periodo.de) anterior += event.amount;
+    });
+    balance = anterior;
+    events.forEach((event) => {
+      const key = ledgerIso(event.at);
+      if (!key) return;
+      if (periodo.de && key < periodo.de) return;
+      if (periodo.ate && key > periodo.ate) return;
       const date = ledgerDay(event.at);
       balance += event.amount;
       const rows = byDate.get(date) || [];
       rows.push({ label: event.label, amount: event.amount, balance, orderId: event.orderId });
       byDate.set(date, rows);
     });
-    return { balance, dates: [...byDate.entries()] };
-  }, [orders, payments]);
+    return { balance, anterior, dates: [...byDate.entries()] };
+  }, [orders, payments, periodo]);
 
   const openOrder = orders.find((order) => order.id === openId) || null;
 
@@ -1405,11 +1445,50 @@ function Financeiro() {
     <section className="loja-panel loja-ledger">
       <h1 className="loja-title">Financeiro</h1>
       <p className="loja-lede">Conta desta loja com o atacado. Pedido fechado entra como débito. Estorno e pagamento lançado no caixa entram como crédito.</p>
-      {groups.dates.length === 0 ? <p>Nenhum movimento nesta conta.</p> : null}
+      <form
+        className="loja-ledger-filter"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const inicio = de && ate && de > ate ? ate : de;
+          const fim = de && ate && de > ate ? de : ate;
+          setDe(inicio);
+          setAte(fim);
+          setPeriodo({ de: inicio, ate: fim });
+        }}
+      >
+        <label>
+          <span>De</span>
+          <span className="pdv-date-field">
+            <input type="date" value={de} onChange={(event) => setDe(event.target.value)} />
+            <DatePreset
+              onPick={(inicio, fim) => {
+                setDe(inicio);
+                setAte(fim);
+                setPeriodo({ de: inicio, ate: fim });
+              }}
+            />
+          </span>
+        </label>
+        <label>
+          <span>Até</span>
+          <span className="pdv-date-field">
+            <input type="date" value={ate} onChange={(event) => setAte(event.target.value)} />
+            <DatePreset
+              onPick={(inicio, fim) => {
+                setDe(inicio);
+                setAte(fim);
+                setPeriodo({ de: inicio, ate: fim });
+              }}
+            />
+          </span>
+        </label>
+        <button className="loja-btn primary" type="submit">Filtrar</button>
+      </form>
+      {groups.dates.length === 0 ? <p>{periodo.de || periodo.ate ? "Nenhum movimento neste período." : "Nenhum movimento nesta conta."}</p> : null}
       {groups.dates.length > 0 ? (
         <p className="loja-ledger-open">
           <span>Saldo anterior</span>
-          <strong>{signedMoney(0)}</strong>
+          <strong className={groups.anterior < 0 ? "neg" : "pos"}>{signedMoney(groups.anterior)}</strong>
         </p>
       ) : null}
       {groups.dates.map(([date, rows]) => {

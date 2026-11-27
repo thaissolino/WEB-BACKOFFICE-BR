@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { Plus, Ban, RotateCcw, Boxes, Loader2, Settings, Copy, X } from "lucide-react";
 import Swal from "sweetalert2";
 import { api } from "../../../../services/api";
+import { ESTOQUE_DOIS, estoqueAtual } from "../../../../services/estoqueAtual";
+import { useVerCustoGestao } from "../../../client/cadastros/usuarios/useVerCusto";
 import { sameProductCode } from "../utils/productBarcode";
 import { useNotification } from "../../../../hooks/notification";
 import { useActionLoading } from "../../context/ActionLoadingContext";
@@ -291,6 +293,8 @@ export function ProductsTab() {
   const searchedRef = useRef(false);
   const [categoryOptions, setCategoryOptions] = useState<FlatOption[]>([]);
   const [columns, setColumns] = useState<ProductColumn[]>(readColumnOrder);
+  const verCusto = useVerCustoGestao();
+  const colunas = verCusto ? columns : columns.filter((id) => id !== "cost");
   const [draggingColumn, setDraggingColumn] = useState<ProductColumn | null>(null);
   const draggingColumnRef = useRef<ProductColumn | null>(null);
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
@@ -340,6 +344,27 @@ export function ProductsTab() {
     setTotal(0);
     setPage(nextPage);
     try {
+      if (estoqueAtual() === ESTOQUE_DOIS) {
+        const { data } = await api.get(`/backoffice/estoques/${ESTOQUE_DOIS}/itens`);
+        const rows = ((data.produtos || []) as Array<{ id: string; code: string; name: string; quantity: number; cost: number; sale: number; photoFileId?: string | null }>).map((item) => ({
+          id: item.id,
+          code: item.code,
+          name: item.name,
+          stockQuantity: Math.floor(Number(item.quantity) || 0),
+          costPrice: Number(item.cost) || 0,
+          salePrice: Number(item.sale) || 0,
+          priceweightAverage: 0,
+          weightAverage: 0,
+          description: "",
+          active: true,
+          photoFileId: item.photoFileId || null,
+        }));
+        setAllProducts(rows);
+        setTotal(rows.length);
+        setGridTables([]);
+        setGridPrices({});
+        return;
+      }
       const { data } = await api.get("/clients/products", {
         params: productFilterParams(filters, nextPage, "backoffice", {
           ativo: inactiveRef.current ? "0" : "1",
@@ -385,6 +410,15 @@ export function ProductsTab() {
     void fetchData(appliedRef.current, 1);
   }, [showInactive, sortBy]);
 
+  useEffect(() => {
+    function ouvir() {
+      searchedRef.current = true;
+      void fetchData(appliedRef.current, 1);
+    }
+    window.addEventListener("br-estoque", ouvir);
+    return () => window.removeEventListener("br-estoque", ouvir);
+  }, []);
+
   const products = allProducts;
   const pageCount = Math.max(1, Math.ceil(total / PRODUCT_PAGE_SIZE));
   const brands = facets.brands.length ? facets.brands : fieldOptions(allProducts, "brand");
@@ -401,6 +435,10 @@ export function ProductsTab() {
     setSearched(true);
     void fetchData(filters, 1);
   }
+
+  useEffect(() => {
+    if (estoqueAtual() === ESTOQUE_DOIS) runSearch(appliedRef.current);
+  }, []);
 
   function onSearch(event: FormEvent) {
     event.preventDefault();
@@ -978,6 +1016,7 @@ export function ProductsTab() {
 
   const startCellEdit = (product: Product, field: "price" | "weight" | "sale" | "cost" | "stock" | `table:${string}`) => {
     if (isActionLoading) return;
+    if (estoqueAtual() === ESTOQUE_DOIS && (field === "cost" || field === "stock")) return;
     if (field.startsWith("table:")) {
       const current = gridPrices[product.id]?.[field.slice(6)];
       setEditingCell({ id: product.id, field });
@@ -1155,7 +1194,7 @@ export function ProductsTab() {
               {showInactive ? "Ativar" : "Inativar"} selecionados ({selectedProducts.length})
             </button>
           )}
-          {selectedProducts.length > 0 && (
+          {verCusto && selectedProducts.length > 0 && (
             <button
               onClick={() => void applyAverageCost()}
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl flex items-center shadow-sm"
@@ -1240,7 +1279,7 @@ export function ProductsTab() {
           >
             <colgroup>
               <col className="gestao-prod-check" />
-              {columns.map((id) => (
+              {colunas.map((id) => (
                 <col
                   key={id}
                   className={
@@ -1270,7 +1309,7 @@ export function ProductsTab() {
                     className="rounded"
                   />
                 </th>
-                {columns.map((id) => {
+                {colunas.map((id) => {
                   const column = PRODUCT_COLUMNS.find((item) => item.id === id);
                   const table = id.startsWith("table:") ? gridTables.find((item) => `table:${item.id}` === id) : undefined;
                   if (!column && !table) return null;
@@ -1323,7 +1362,7 @@ export function ProductsTab() {
             <tbody className="bg-white divide-y divide-gray-100">
               {products.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length + 2} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={colunas.length + 2} className="px-6 py-4 text-center text-gray-500">
                     {isLoading
                       ? "Carregando..."
                       : "Nenhum produto para esse filtro."}
@@ -1394,7 +1433,7 @@ export function ProductsTab() {
                           className="rounded"
                         />
                       </td>
-                      {columns.map((id) => {
+                      {colunas.map((id) => {
                         if (id === "code") {
                           return <td key={id} className="text-sm">{product.code}</td>;
                         }
@@ -1747,6 +1786,7 @@ export function ProductsTab() {
                   />
                 </div>
               </div>
+              {verCusto ? (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Preço de custo</label>
                 <MoneyInput
@@ -1756,6 +1796,7 @@ export function ProductsTab() {
                   disabled={isActionLoading}
                 />
               </div>
+              ) : null}
               {[...tablePrices]
                 .sort((a, b) => {
                   if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;

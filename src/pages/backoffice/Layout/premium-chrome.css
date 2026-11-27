@@ -94,9 +94,17 @@
 
 .pdv-chrome:not([data-theme="light"]) .pdv-chrome-header,
 .pdv-chrome[data-theme="light"] .pdv-chrome-header {
-  background: transparent !important;
   border-bottom-color: transparent !important;
   box-shadow: none;
+}
+
+.pdv-chrome:not([data-theme="light"]) .pdv-chrome-header {
+  background: transparent !important;
+}
+
+.pdv-chrome[data-theme="light"] .pdv-chrome-header {
+  z-index: 30;
+  background: #f4f1ea !important;
 }
 
 .pdv-chrome:not([data-theme="light"]) .pdv-chrome-aside {
@@ -114,6 +122,26 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.pdv-chrome-estoque {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--chrome-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-chrome-estoque select {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #b7aa98;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #1a1511;
+  font: inherit;
 }
 
 .pdv-chrome-kicker {

@@ -42,6 +42,7 @@ type PdvSession = {
   storeId: string;
   storeName: string;
   storeOwner: string;
+  nomeUsuario: string;
   stores: StoreOption[];
   openStoreLogo: () => void;
 };
@@ -51,6 +52,7 @@ const PdvSessionContext = createContext<PdvSession>({
   storeId: "",
   storeName: "",
   storeOwner: "",
+  nomeUsuario: "",
   stores: [],
   openStoreLogo: () => undefined,
 });
@@ -187,6 +189,16 @@ function rememberLogo(storeId: string): StoredLogo | null {
   }
 }
 
+function forgetLogo(storeId: string) {
+  if (!storeId) return;
+  logoCache.delete(storeId);
+  try {
+    localStorage.removeItem(LOGO_STORAGE + storeId);
+  } catch {
+    /* a tela segue sem a prévia antiga */
+  }
+}
+
 function rememberLogoUrl(storeId: string) {
   return rememberLogo(storeId)?.url || null;
 }
@@ -299,6 +311,7 @@ function PdvShellView({
   const isClassic = layoutMode === "classic";
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [eventoTick, setEventoTick] = useState(0);
+  const [nomeUsuario, setNomeUsuario] = useState("");
 
   useEffect(() => {
     aquecerCatalogoPedido();
@@ -309,16 +322,21 @@ function PdvShellView({
   useEffect(() => {
     let ativo = true;
     if (!client) {
-      publicarSessao({ pronto: true, catalogo: false, eventos: null });
+      setNomeUsuario("");
+      publicarSessao({ pronto: true, catalogo: false, eventos: null, nome: "" });
       return;
     }
-    publicarSessao({ pronto: false, catalogo: false, eventos: null });
+    publicarSessao({ pronto: false, catalogo: false, eventos: null, nome: "" });
     carregarEventos(client.email, client.username)
       .then((proxima) => {
-        if (ativo) publicarSessao(proxima);
+        if (!ativo) return;
+        publicarSessao(proxima);
+        setNomeUsuario(proxima.nome || "");
       })
       .catch(() => {
-        if (ativo) publicarSessao({ pronto: true, catalogo: false, eventos: null });
+        if (!ativo) return;
+        publicarSessao({ pronto: true, catalogo: false, eventos: null, nome: "" });
+        setNomeUsuario("");
       });
     return () => {
       ativo = false;
@@ -387,9 +405,12 @@ function PdvShellView({
   }, []);
 
   useEffect(() => {
-    if (!storeId) return;
+    if (!storeId) {
+      setLogoSrc(null);
+      return;
+    }
     const remembered = rememberLogo(storeId);
-    if (remembered) setLogoSrc(remembered.url);
+    setLogoSrc(remembered?.url || null);
     let active = true;
 
     api
@@ -402,7 +423,8 @@ function PdvShellView({
         const fileId = String(response.headers?.["x-logo-file"] || "");
         const blob = response.data as Blob;
         if (response.status === 204 || !blob?.size) {
-          if (!rememberLogo(storeId)) setLogoSrc(null);
+          forgetLogo(storeId);
+          setLogoSrc(null);
           return;
         }
         const cached = logoCache.get(storeId);
@@ -566,7 +588,7 @@ function PdvShellView({
 
   return (
     <PdvUiConfigContext.Provider value={uiConfig}>
-    <PdvSessionContext.Provider value={{ query, storeId, storeName, storeOwner, stores, openStoreLogo: () => setChromeModal("logo") }}>
+    <PdvSessionContext.Provider value={{ query, storeId, storeName, storeOwner, nomeUsuario, stores, openStoreLogo: () => setChromeModal("logo") }}>
       <div
         className={className ? `pdv-root ${className}` : "pdv-root"}
         data-surface="cream"
@@ -603,7 +625,7 @@ function PdvShellView({
                 data-has-logo={logoSrc ? "true" : undefined}
                 onClick={onLogoClick}
               >
-                {logoSrc ? <img className="pdv-store-logo-img" src={logoSrc} alt="" /> : null}
+                {logoSrc ? <img className="pdv-store-logo-img" src={logoSrc} alt="" /> : <span className="pdv-store-logo-empty">Coloque sua logo aqui</span>}
               </button>
               <button
                 className="pdv-logo-edit"

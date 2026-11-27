@@ -304,8 +304,8 @@ function ActivitiesCalendar() {
 
 function DashboardBoard({ client }: { client: ClientUser }) {
   const navigate = useNavigate();
-  const { query, storeOwner } = usePdvSession();
-  const lojista = storeOwner || client.name;
+  const { query, nomeUsuario } = usePdvSession();
+  const lojista = nomeUsuario || client.name || client.username;
   const uiConfig = usePdvUiConfig();
   const boardRef = useRef<HTMLDivElement>(null);
 
