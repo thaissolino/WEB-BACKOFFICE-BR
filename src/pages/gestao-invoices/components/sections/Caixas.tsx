@@ -385,8 +385,15 @@ export const CaixasTab = () => {
         typeInvoice: "parceiro",
       }))
 
-      // Combine all items
-      const combined = [...carrierItems, ...supplierItems, ...partnerItems]
+      const porNome = (a: { name?: string }, b: { name?: string }) =>
+        String(a.name || "").localeCompare(String(b.name || ""), "pt-BR", { sensitivity: "base" })
+
+      // Tipo na ordem de hoje: transportadora, fornecedor, parceiro. Dentro de cada tipo, A–Z.
+      const combined = [
+        ...carrierItems.sort(porNome),
+        ...supplierItems.sort(porNome),
+        ...partnerItems.sort(porNome),
+      ]
       setCombinedItems(combined)
 
       console.log("combined", combined)

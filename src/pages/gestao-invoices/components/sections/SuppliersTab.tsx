@@ -16,6 +16,16 @@ export interface Supplier {
   active?: boolean;
 }
 
+function telefoneReal(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  const corpo = digits.startsWith("55") && digits.length > 11 ? digits.slice(2) : digits;
+  if (corpo.length < 10) return phone;
+  const ddd = corpo.slice(0, 2);
+  const resto = corpo.slice(2);
+  const meio = resto.length > 8 ? 5 : 4;
+  return `(${ddd}) ${resto.slice(0, meio)}-${resto.slice(meio)}`;
+}
+
 export interface SupplierAlias {
   id: string;
   pdfSupplierName: string;
@@ -353,7 +363,7 @@ export function SuppliersTab() {
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                           {supplier.name}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{supplier.phone}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{supplier.currency === "BRL" ? telefoneReal(supplier.phone) : supplier.phone}</td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm">
                           {supplier.currency === "BRL" ? (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
@@ -529,8 +539,8 @@ export function SuppliersTab() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Telefone</label>
                 <input
                   type="text"
-                  value={currentSupplier.phone}
-                  onChange={(e) => setCurrentSupplier({ ...currentSupplier, phone: e.target.value })}
+                  value={currentSupplier.currency === "BRL" ? telefoneReal(currentSupplier.phone) : currentSupplier.phone}
+                  onChange={(e) => setCurrentSupplier({ ...currentSupplier, phone: currentSupplier.currency === "BRL" ? telefoneReal(e.target.value) : e.target.value })}
                   className="w-full border border-gray-200 rounded-xl p-3 focus:ring-2 focus:ring-blue-400 focus:border-blue-300"
                   disabled={isSubmitting}
                 />
@@ -554,7 +564,7 @@ export function SuppliersTab() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setCurrentSupplier({ ...currentSupplier, currency: "BRL" })}
+                    onClick={() => setCurrentSupplier({ ...currentSupplier, currency: "BRL", phone: telefoneReal(currentSupplier.phone) })}
                     disabled={isSubmitting}
                     className={`flex-1 border rounded-xl p-3 font-semibold transition-colors ${
                       currentSupplier.currency === "BRL"

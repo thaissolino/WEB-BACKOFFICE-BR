@@ -153,6 +153,7 @@ export function ExchangeTab() {
       setBalance(getBalance.data);
       setHistoryPaymentBuy(history.data);
       setInvoices(invoiceResponse.data);
+      setLoading(false);
 
       // Debug: verificar invoices pendentes
       const pendingInvoices = invoiceResponse.data.filter((inv: any) => !inv.completed && !inv.paid);
@@ -173,13 +174,16 @@ export function ExchangeTab() {
       const carriersWithBalance = await Promise.all(
         carriersResponse.data.map(async (carrier: any) => {
           try {
-            const balanceRes = await api.get(`/invoice/box/transaction/${carrier.id}`);
+            const [balanceRes, invoicesRes] = await Promise.all([
+              api.get(`/invoice/box/transaction/${carrier.id}`),
+              api.get(`/invoice/list/carrier/${carrier.id}?resumo=1`),
+            ]);
             const transactions = balanceRes.data.TransactionBoxUserInvoice || [];
 
             // Buscar invoices do freteiro
             let invoices: any[] = [];
             try {
-              const { data: listInvoicesByCarrier } = await api.get(`/invoice/list/carrier/${carrier.id}`);
+              const listInvoicesByCarrier = invoicesRes.data;
               invoices = listInvoicesByCarrier.map((invoice: any) => ({
                 id: invoice.id,
                 date: invoice.date,
@@ -542,6 +546,27 @@ export function ExchangeTab() {
       }
     }
 
+    let abaterNoCaixa = false;
+    if (isBrlPayment) {
+      const nome = selectedInvoice?.supplier?.name || "fornecedor";
+      const numero = selectedInvoice?.number || "";
+      const valor = formatCurrency(Number(dataPayment.usd) || 0, 2, "BRL");
+      const pergunta = await Swal.fire({
+        icon: "question",
+        title: "Abater no caixa do fornecedor?",
+        text: `A nota ${numero} de ${nome} é em real. Abater ${valor} no caixa dele como pago em real?`,
+        showCancelButton: true,
+        confirmButtonText: "Sim, abater no caixa",
+        cancelButtonText: "Não, só o pagamento",
+        buttonsStyling: false,
+        customClass: {
+          confirmButton: "bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded font-semibold mx-2",
+          cancelButton: "bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded font-semibold mx-2",
+        },
+      });
+      abaterNoCaixa = pergunta.isConfirmed;
+    }
+
     try {
       setIsSaving2(true);
       await api.post("/invoice/exchange-records", {
@@ -552,6 +577,27 @@ export function ExchangeTab() {
         rate: balance?.averageRate,
         currency: isBrlPayment ? "BRL" : "USD",
       });
+
+      let caixaOk = !abaterNoCaixa;
+      if (abaterNoCaixa) {
+        const supplierId = selectedInvoice?.supplierId || selectedInvoice?.supplier?.id;
+        if (supplierId) {
+          try {
+            await api.post("/invoice/box/transaction", {
+              value: Math.abs(Number(dataPayment.usd) || 0),
+              entityId: supplierId,
+              direction: "IN",
+              date: new Date(`${dataPayment.date}T${new Date().toTimeString().split(" ")[0]}`).toISOString(),
+              description: `PAGAMENTO INVOICE - ${String(selectedInvoice?.number || "").toUpperCase()} | PAGO EM REAL`,
+              entityType: "SUPPLIER",
+            });
+            caixaOk = true;
+          } catch (caixaError) {
+            console.error(caixaError);
+            caixaOk = false;
+          }
+        }
+      }
       // Swal.fire({
       //   icon: "success",
       //   title: "Sucesso!",
@@ -565,17 +611,45 @@ export function ExchangeTab() {
       setOpenNotification({
         type: "success",
         title: "Sucesso!",
-        notification: "Pagamento realizado com sucesso!",
+        notification: abaterNoCaixa
+          ? caixaOk
+            ? "Pagamento registrado e abatido no caixa do fornecedor em real."
+            : "Pagamento registrado. O caixa do fornecedor não foi abatido."
+          : "Pagamento realizado com sucesso!",
       });
+      if (abaterNoCaixa && !caixaOk) {
+        Swal.fire({
+          icon: "warning",
+          title: "Caixa não abatido",
+          text: "O pagamento da nota entrou. O lançamento no caixa do fornecedor não foi gravado.",
+          confirmButtonText: "Ok",
+          buttonsStyling: false,
+          customClass: {
+            confirmButton: "bg-green-600 text-white hover:bg-green-700 px-4 py-2 rounded font-semibold",
+          },
+        });
+      }
       setValorRaw3("");
       setPaymentIsBrl(false);
+      const paidInvoiceId = dataPayment.invoiceId;
       setDataUpdated({
         invoiceId: "",
         date: new Date().toLocaleDateString("en-CA"),
         usd: 0,
       });
+      setInvoices((current) =>
+        current.map((invoice) => (invoice.id === paidInvoiceId ? { ...invoice, paid: true } : invoice))
+      );
+      setIsSaving2(false);
 
-      await fetchData();
+      void Promise.all([api.get("/invoice/exchange-balance"), api.get("/invoice/exchange-records")])
+        .then(([balanceRes, historyRes]) => {
+          setBalance(balanceRes.data);
+          setHistoryPaymentBuy(historyRes.data);
+        })
+        .catch((refreshError) => {
+          console.error("Erro ao atualizar saldo depois do pagamento:", refreshError);
+        });
     } catch (error) {
       console.log("error");
       Swal.fire({
