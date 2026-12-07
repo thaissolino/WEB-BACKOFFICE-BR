@@ -52,6 +52,14 @@ const SHORTCUT_COPY: Record<string, string> = {
   "meus-pedidos": "Abrir, acompanhar e fechar os pedidos da loja.",
 };
 
+const SHORTCUT_PHOTO: Record<string, string> = {
+  "cadastro-clientes": "/atalho-clientes-claro.jpg",
+  "cadastro-fornecedores": "/atalho-fornecedores-claro.jpg",
+  "cadastro-usuarios": "/atalho-usuarios-claro.jpg",
+  "produtos-listar": "/atalho-produtos-claro.jpg",
+  "meus-pedidos": "/atalho-pedidos-claro.jpg",
+};
+
 const MODULES = [
   "Novidades do Sistema",
   "Meu Plano",
@@ -396,6 +404,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
           <div className="pdv-home-shortcuts-grid">
             {shortcuts.map((item) => {
               const feature = item.id === "meus-pedidos";
+              const photo = SHORTCUT_PHOTO[item.id];
               const aviso = bloqueioDaRota(item.href);
               return (
                 <button
@@ -410,16 +419,14 @@ function DashboardBoard({ client }: { client: ClientUser }) {
                     navigate(item.href);
                   }}
                 >
-                  {feature ? null : (
+                  {photo ? null : (
                     <span className="pdv-home-shortcut-ico" aria-hidden="true">
                       {SHORTCUT_ICONS[item.id]}
                     </span>
                   )}
                   <span className="pdv-home-shortcut-label">{item.label}</span>
                   <span className="pdv-home-shortcut-copy">{SHORTCUT_COPY[item.id]}</span>
-                  {feature ? (
-                    <img className="pdv-home-shortcut-photo" src="/pedidos-gestao.jpg" alt="" />
-                  ) : null}
+                  {photo ? <img className="pdv-home-shortcut-photo" src={photo} alt="" /> : null}
                 </button>
               );
             })}

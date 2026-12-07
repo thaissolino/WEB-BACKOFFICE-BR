@@ -8,6 +8,9 @@ import { Logout } from "../pages/backoffice/Logout";
 import GuardedRoute from "./GuardedRoute";
 import { JSX, useEffect } from "react";
 import Dashboard from "../pages/dashboard";
+import AvisosPage from "../pages/backoffice/Avisos/AvisosPage";
+import AvisosCliente from "../pages/client/AvisosCliente";
+import AvisoCelular from "../pages/client/AvisoCelular";
 import Team from "../pages/team";
 import Contacts from "../pages/contacts";
 import Invoices from "../pages/invoices";
@@ -23,7 +26,7 @@ import OperatorManager2 from "../pages/form-operators-two/OperatorsManagement2";
 import OperatorManager from "../pages/form-operators/OperatorsManagement";
 import OperatorsManagementPerfilEdit from "../pages/form-operators-perfil-edit/OperatorsManagementPerfilEdit";
 import AdmManagementPerfilEdit from "../pages/form-adm-perfil-edit/AdmManagementPerfilEdit";
-import { useClientAuth } from "../hooks/clientAuth";
+import { clienteSoCompras, useClientAuth } from "../hooks/clientAuth";
 import PdvShell from "../pages/client/dashboard/PdvShell";
 // import { GestorVixHome } from "../pages/home/GestorVixHome"; // /home desativado
 import ClientLogin from "../pages/client/Login";
@@ -139,12 +142,20 @@ function ClientArea() {
     return <Navigate to="/client/trocar-senha" replace />;
   }
   if (location.pathname === "/client/trocar-senha") return <Outlet />;
+  const emPedidos = location.pathname === "/client/pedidos" || location.pathname.startsWith("/client/pedidos/");
+  if (clienteSoCompras(client) && !emPedidos) {
+    return <Navigate to="/client/pedidos" replace state={{ liberacao: true }} />;
+  }
   const menuAt = (location.state as { menuAt?: number } | null)?.menuAt ?? 0;
   const variant = location.pathname === "/client/dashboard" ? "board" : "form";
   return (
-    <PdvShell variant={variant}>
-      <Outlet key={menuAt} />
-    </PdvShell>
+    <>
+      <PdvShell variant={variant}>
+        <Outlet key={menuAt} />
+      </PdvShell>
+      <AvisosCliente />
+      <AvisoCelular />
+    </>
   );
 }
 
@@ -297,6 +308,7 @@ export function Router() {
           <Route path="backoffice/trocar-senha" element={<TrocarSenhaOperador />} />
           <Route path="backoffice/minha-senha" element={<TrocarSenhaOperador voluntaria />} />
           <Route path="backoffice" element={<Dashboard />} />
+          <Route path="backoffice/avisos" element={<AvisosPage />} />
           <Route path="cadastro-lojistas" element={<GestorCadastroLojistas />} />
           <Route path="cadastro-planos" element={<GestorCadastroPlanos />} />
           <Route path="cadastro-produtos" element={<GestorCadastroProdutos />} />

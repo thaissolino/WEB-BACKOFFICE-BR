@@ -15,10 +15,6 @@
         {
           "key": "Cache-Control",
           "value": "no-cache"
-        },
-        {
-          "key": "Clear-Site-Data",
-          "value": "\"cache\", \"storage\", \"executionContexts\""
         }
       ]
     },
@@ -28,10 +24,6 @@
         {
           "key": "Cache-Control",
           "value": "no-cache"
-        },
-        {
-          "key": "Clear-Site-Data",
-          "value": "\"cache\", \"storage\", \"executionContexts\""
         }
       ]
     },

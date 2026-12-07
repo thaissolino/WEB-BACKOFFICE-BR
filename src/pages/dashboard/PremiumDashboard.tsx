@@ -152,6 +152,7 @@ export default function PremiumDashboard() {
           <div>
             <h1 className="pdv-board-title">Visão geral</h1>
             <p className="pdv-board-lede">{hoje}</p>
+            <Link className="pdv-home-more" to="/backoffice/avisos">Avisos para os clientes</Link>
           </div>
         </header>
 

@@ -210,10 +210,10 @@ export default function MenuBar({ uiConfig }: { uiConfig: PdvUiConfig }) {
   const navRef = useRef<HTMLElement>(null);
   const closeTimer = useRef<number>();
   const visibleMenus = PDV_MENUS.flatMap((root) => {
-    if (!isNavVisible(uiConfig, root.id as PdvNavId)) return [];
-    const items = filterMenuItems(root.items, uiConfig, root.id as PdvNavId);
-    return [{ ...root, items } satisfies PdvMenuRoot];
-  });
+        if (!isNavVisible(uiConfig, root.id as PdvNavId)) return [];
+        const items = filterMenuItems(root.items, uiConfig, root.id as PdvNavId);
+        return [{ ...root, items } satisfies PdvMenuRoot];
+      });
 
   function cancelClose() {
     window.clearTimeout(closeTimer.current);

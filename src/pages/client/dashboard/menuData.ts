@@ -1,3 +1,4 @@
+import { clienteSoCompras } from "../../../hooks/clientAuth";
 import { bloqueioDaRota } from "../cadastros/usuarios/acessoEvento";
 
 export type PdvMenuItem = {
@@ -63,9 +64,39 @@ export function searchMenus(query: string): MenuSearchHit[] {
   return hits.slice(0, 12);
 }
 
+const ouvintesLiberacao = new Set<() => void>();
+
+export function pedirLiberacaoLoja() {
+  ouvintesLiberacao.forEach((ouvir) => ouvir());
+}
+
+export function observarLiberacaoLoja(ouvir: () => void) {
+  ouvintesLiberacao.add(ouvir);
+  return () => ouvintesLiberacao.delete(ouvir);
+}
+
+export function rotaDeCompra(href: string) {
+  const path = href.split("?")[0].split("#")[0].replace(/\/$/, "") || "/";
+  return path === "/client/trocar-senha" || path === "/client/pedidos" || path.startsWith("/client/pedidos/");
+}
+
+function sessaoSoCompras() {
+  try {
+    const salvo = localStorage.getItem("@client:user");
+    if (!salvo) return false;
+    return clienteSoCompras(JSON.parse(salvo) as { somenteCompras?: boolean });
+  } catch {
+    return false;
+  }
+}
+
 export function openMenuHref(href: string, navigate: (to: string, options?: { replace?: boolean; state?: unknown }) => void) {
   const path = href.split("?")[0];
   if (path.startsWith("/gestao")) return;
+  if (sessaoSoCompras() && !rotaDeCompra(path)) {
+    pedirLiberacaoLoja();
+    return;
+  }
   if (bloqueioDaRota(href)) return;
   const here = `${window.location.pathname}${window.location.search}`;
   navigate(href, { replace: here === href, state: { menuAt: Date.now() } });
@@ -81,6 +112,14 @@ export const DASHBOARD_SHORTCUTS: { id: string; label: string; href: string }[] 
   { id: "cadastro-usuarios", label: "Cadastro usuários", href: "/client/usuarios" },
   { id: "produtos-listar", label: "Produtos listar", href: "/client/produtos" },
   { id: "meus-pedidos", label: "Gestão de pedidos", href: "/client/pedidos" },
+];
+
+export const MENU_SO_COMPRAS: PdvMenuRoot[] = [
+  {
+    id: "compras",
+    label: "COMPRAS",
+    items: [{ id: "meus-pedidos", label: "Gestão de pedidos", href: "/client/pedidos" }],
+  },
 ];
 
 export const PDV_MENUS: PdvMenuRoot[] = [

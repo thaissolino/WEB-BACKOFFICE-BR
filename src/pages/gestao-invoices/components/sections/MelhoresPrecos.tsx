@@ -68,6 +68,7 @@ const MODELOS = [
   "17 pro max 256gb",
   "18 pro 512gb",
   "18 pro 256gb",
+  "17 pro 1tb",
   "17 pro 512gb",
   "17 pro 256gb",
   "17 air 256gb",
@@ -370,11 +371,20 @@ type PreferenciaLista = {
 
 const PREFERENCIA_VAZIA: PreferenciaLista = { excluidos: [], vinculos: {} };
 
+function exclusaoSeminovo17(chave: string) {
+  const partes = chave.split("|");
+  const modelo = partes[1] || "";
+  if (!/^17(?:e| pro max| pro| air)? \d/.test(modelo)) return false;
+  if (partes.length === 2) return true;
+  return partes[partes.length - 1] === "seminovos";
+}
+
 function lerPreferencia(): PreferenciaLista {
   try {
     const salvo = JSON.parse(localStorage.getItem("@gestorvix:lista-vinculos") || "");
     const excluidos = Array.isArray(salvo?.excluidos)
       ? [...new Set(salvo.excluidos.filter((item: unknown) => typeof item === "string").map((item: string) => migrarChaveVinculo(item)))]
+          .filter((chave) => !exclusaoSeminovo17(chave))
       : [];
     const vinculos: Record<string, string> = {};
     if (salvo?.vinculos && typeof salvo.vinculos === "object") {
@@ -911,7 +921,7 @@ export function MelhoresPrecos() {
             placeholder="Buscar produto..."
             className="mb-4 w-full rounded-md border border-gray-300 p-2"
           />
-          <div className="overflow-x-auto rounded-xl border border-gray-200">
+          <div className="melhores-grade rounded-xl border border-gray-200">
             <table className="min-w-full divide-y divide-gray-200 text-sm">
               <thead className="bg-gray-50">
                 <tr>
@@ -1081,7 +1091,7 @@ export function MelhoresPrecos() {
       {carregando ? (
         <p className="text-sm text-gray-500">Carregando produtos...</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
+        <div className="melhores-grade rounded-xl border border-gray-200">
           <table className="min-w-full divide-y divide-gray-200 text-sm">
             <thead className="bg-gray-50">
               <tr>

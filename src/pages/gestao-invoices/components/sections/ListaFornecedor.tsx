@@ -245,7 +245,9 @@ export function ehIphone(modelo: string) {
 }
 
 export function modeloAtivado(modelo: string) {
-  return /\bativados?\b/.test(semAcento(modelo));
+  const base = semAcento(modelo);
+  if (/\bnao\s+ativados?\b/.test(base)) return false;
+  return /\bativados?\b/.test(base);
 }
 
 function soIphones(blocos: BlocoLista[]) {
@@ -351,6 +353,13 @@ function filtroDaUrl(valor: string | null): Filtro {
   return "vincular";
 }
 
+function linhaNoFiltro(filtro: Filtro, linha: { excluida: boolean; ligada: boolean; pendente: boolean }) {
+  if (filtro === "excluidos") return linha.excluida;
+  if (filtro === "concluidos") return linha.ligada;
+  if (filtro === "vincular") return linha.pendente;
+  return !linha.ligada;
+}
+
 type Props = {
   listas: ListaFornecedorDados[];
   produtos: ProdutoVinculo[];
@@ -399,9 +408,7 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
         if (termoBusca && !`${bloco.modelo} ${bloco.itens.map((item) => item.cor).join(" ")}`.toLocaleLowerCase("pt-BR").includes(termoBusca)) continue;
         for (const item of coresDoBloco(bloco)) {
           const linha = classificar(lista.lugar, bloco, item.cor, item.preco);
-          const mostra =
-            filtro === "excluidos" ? linha.excluida : filtro === "concluidos" ? linha.ligada : filtro === "vincular" ? linha.pendente : true;
-          if (mostra) chaves.push(linha.chave);
+          if (linhaNoFiltro(filtro, linha)) chaves.push(linha.chave);
         }
       }
     }
@@ -478,7 +485,7 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
         ))}
       </div>
       <p className="mb-4 text-sm text-gray-600">
-        iPhones da {fornecedor}. Cada cor anda sozinha: a vinculada vai para Concluídos, e a que não trabalham fica em Não trabalhamos.
+        iPhones da {fornecedor}. A cor vinculada sai desta lista e fica em Concluídos. A que não trabalham fica em Não trabalhamos.
       </p>
       <div className="mb-4 flex flex-wrap gap-2">
         {(
@@ -549,9 +556,7 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
               }
               const linhas = coresDoBloco(bloco)
                 .map((item) => ({ item, ...classificar(lista.lugar, bloco, item.cor, item.preco) }))
-                .filter((linha) =>
-                  filtro === "excluidos" ? linha.excluida : filtro === "concluidos" ? linha.ligada : filtro === "vincular" ? linha.pendente : true,
-                );
+                .filter((linha) => linhaNoFiltro(filtro, linha));
               if (!linhas.length) return null;
               const chavesCard = linhas.map((linha) => linha.chave);
               const cardMarcado = chavesCard.every((chave) => selecionados.includes(chave));

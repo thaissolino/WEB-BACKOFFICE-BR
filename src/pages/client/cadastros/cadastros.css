@@ -355,9 +355,6 @@
 
 .pdv-prod-page .pdv-cad-table th.pdv-prod-cat,
 .pdv-prod-page .pdv-cad-table td.pdv-prod-cat {
-  width: 1%;
-  padding-left: 14px;
-  padding-right: 14px;
   text-align: left;
   white-space: nowrap;
 }
@@ -373,14 +370,14 @@
 
 .pdv-prod-page .pdv-cad-table th.pdv-prod-code,
 .pdv-prod-page .pdv-cad-table td.pdv-prod-code {
-  width: 8%;
+  width: 6%;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .pdv-prod-page .pdv-cad-table th.pdv-prod-cat,
 .pdv-prod-page .pdv-cad-table td.pdv-prod-cat {
-  width: 15%;
+  width: 11%;
   padding-left: 12px;
   padding-right: 12px;
   text-align: left;
@@ -389,25 +386,36 @@
 
 .pdv-prod-page .pdv-cad-table th.gestao-prod-photo,
 .pdv-prod-page .pdv-cad-table td.gestao-prod-photo {
-  width: 8%;
+  width: 6%;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .pdv-prod-page .pdv-cad-table th.gestao-prod-name,
 .pdv-prod-page .pdv-cad-table td.gestao-prod-name {
-  width: 27%;
-  padding-left: 8px;
+  width: 22%;
+  padding-left: 12px;
   padding-right: 12px;
   text-align: left;
 }
 
 .pdv-prod-page .pdv-cad-table th.num,
 .pdv-prod-page .pdv-cad-table td.num {
-  width: 10%;
+  width: 8%;
+}
+
+.pdv-prod-page .pdv-cad-table th.gestao-prod-cost,
+.pdv-prod-page .pdv-cad-table td.gestao-prod-cost,
+.pdv-prod-page .pdv-cad-table th.gestao-prod-sale,
+.pdv-prod-page .pdv-cad-table td.gestao-prod-sale,
+.pdv-prod-page .pdv-cad-table th.gestao-prod-table-price,
+.pdv-prod-page .pdv-cad-table td.gestao-prod-table-price {
+  width: 12%;
 }
 
 .pdv-prod-page .pdv-cad-table th.act,
 .pdv-prod-page .pdv-cad-table td.act {
-  width: 12%;
+  width: 7%;
 }
 
 .pdv-prod-page .pdv-cad-table td.gestao-prod-photo .pdv-prod-grade-photo {
@@ -420,8 +428,8 @@
 
 .pdv-prod-page .pdv-cad-table th.act,
 .pdv-prod-page .pdv-cad-table td.act {
-  padding-left: 18px;
-  padding-right: 22px;
+  padding-left: 12px;
+  padding-right: 12px;
   text-align: center;
 }
 

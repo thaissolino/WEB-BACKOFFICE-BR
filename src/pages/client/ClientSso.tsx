@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { casaDoCliente } from "../../hooks/clientAuth";
 import { api, parseError } from "../../services/api";
 import { BankSwitchOverlay } from "./dashboard/BankSwitch";
 import "./dashboard/dashboard.css";
@@ -26,7 +27,7 @@ export default function ClientSso() {
         if (cancelled) return;
         localStorage.setItem(CLIENT_TOKEN_KEY, data.token);
         localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(data.client));
-        window.location.replace("/client/dashboard");
+        window.location.replace(casaDoCliente(data.client));
       })
       .catch((error) => {
         if (cancelled) return;

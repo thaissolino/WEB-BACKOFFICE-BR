@@ -22,6 +22,7 @@ type Lojista = {
   priceTableId: string | null;
   priceTableName: string;
   creditLimit: number | null;
+  somenteCompras: boolean;
   createdAt: string | null;
   stores: LojistaStore[];
 };
@@ -105,7 +106,7 @@ export default function GestorCadastroLojistas() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [tables, setTables] = useState<PriceTable[]>([]);
-  const [form, setForm] = useState({ name: "", document: "", email: "", phone: "", priceTableId: "", creditLimit: "", storeName: "" });
+  const [form, setForm] = useState({ name: "", document: "", email: "", phone: "", priceTableId: "", creditLimit: "", storeName: "", somenteCompras: false });
   const [limits, setLimits] = useState<Record<string, string>>({});
   const [tableDrafts, setTableDrafts] = useState<Record<string, string>>({});
   const [savedNotes, setSavedNotes] = useState<Record<string, string>>({});
@@ -185,13 +186,14 @@ export default function GestorCadastroLojistas() {
         storeName: form.storeName.trim(),
         priceTableId: form.priceTableId || undefined,
         creditLimit,
+        somenteCompras: form.somenteCompras,
       });
       setCreated({
         lojista: data.lojista,
         generatedPassword: data.generatedPassword,
         emailSent: Boolean(data.emailSent),
       });
-      setForm({ name: "", document: "", email: "", phone: "", priceTableId: tables.find((item) => item.isDefault)?.id || "", creditLimit: "", storeName: "" });
+      setForm({ name: "", document: "", email: "", phone: "", priceTableId: tables.find((item) => item.isDefault)?.id || "", creditLimit: "", storeName: "", somenteCompras: false });
       await load();
     } catch (err) {
       const parsed = parseError(err);
@@ -201,17 +203,31 @@ export default function GestorCadastroLojistas() {
     }
   }
 
-  function marcarSalvo(id: string, field: "limite" | "tabela", text: string) {
+  function marcarSalvo(id: string, field: "limite" | "tabela" | "acesso", text: string) {
     setSavedNotes((current) => ({ ...current, [`${id}:${field}`]: text }));
   }
 
-  function limparSalvo(id: string, field: "limite" | "tabela") {
+  function limparSalvo(id: string, field: "limite" | "tabela" | "acesso") {
     setSavedNotes((current) => {
       if (!current[`${id}:${field}`]) return current;
       const next = { ...current };
       delete next[`${id}:${field}`];
       return next;
     });
+  }
+
+  async function saveSomenteCompras(lojista: Lojista, somenteCompras: boolean) {
+    setLojistas((current) => current.map((item) => (item.id === lojista.id ? { ...item, somenteCompras } : item)));
+    setError("");
+    try {
+      await api.put(`/backoffice/lojistas/${lojista.id}/somente-compras`, { somenteCompras });
+      marcarSalvo(lojista.id, "acesso", somenteCompras ? "Só compras ligado." : "Acesso completo ligado.");
+    } catch (err) {
+      const parsed = parseError(err);
+      setError(parsed.friend || parsed.message || "Não foi possível salvar a marcação.");
+      setLojistas((current) => current.map((item) => (item.id === lojista.id ? { ...item, somenteCompras: lojista.somenteCompras } : item)));
+      limparSalvo(lojista.id, "acesso");
+    }
   }
 
   async function saveLimit(lojista: Lojista) {
@@ -371,7 +387,7 @@ export default function GestorCadastroLojistas() {
                 <input
                   className="mt-1 w-full px-3"
                   value={form.name}
-                  onChange={(event) => setForm({ ...form, name: event.target.value })}
+                  onChange={(event) => setForm({ ...form, name: event.target.value.toLocaleUpperCase("pt-BR") })}
                   required
                   minLength={2}
                 />
@@ -424,12 +440,24 @@ export default function GestorCadastroLojistas() {
                 />
                 <span className="pdv-loj-hint">Quanto ele pode ficar devendo. Em branco, a compra segue sem teto.</span>
               </label>
+              <label className="pdv-loj-field sm:col-span-2 flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={form.somenteCompras}
+                  onChange={(event) => setForm({ ...form, somenteCompras: event.target.checked })}
+                />
+                <span>
+                  Só compras
+                  <span className="pdv-loj-hint block">Marcado, esse lojista entra só na gestão de pedidos para comprar mercadoria. O restante do sistema fica fechado.</span>
+                </span>
+              </label>
               <label className="pdv-loj-field sm:col-span-2">
                 Nome da loja *
                 <input
                   className="mt-1 w-full px-3"
                   value={form.storeName}
-                  onChange={(event) => setForm({ ...form, storeName: event.target.value })}
+                  onChange={(event) => setForm({ ...form, storeName: event.target.value.toLocaleUpperCase("pt-BR") })}
                   required
                   minLength={2}
                 />
@@ -508,6 +536,21 @@ export default function GestorCadastroLojistas() {
                           Doc.: {formatCpfCnpj(lojista.document)}
                           {lojista.mustChangePassword ? " · aguardando 1º acesso" : ""}
                         </p>
+                        <label className="mt-2 flex items-start gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            className="mt-1"
+                            checked={Boolean(lojista.somenteCompras)}
+                            onChange={(event) => saveSomenteCompras(lojista, event.target.checked)}
+                          />
+                          <span>
+                            Só compras
+                            <span className="pdv-loj-hint block">Entra só na gestão de pedidos. Compra mercadoria e não abre o restante do sistema.</span>
+                            {savedNotes[`${lojista.id}:acesso`] ? (
+                              <span className="pdv-loj-saved block">{savedNotes[`${lojista.id}:acesso`]}</span>
+                            ) : null}
+                          </span>
+                        </label>
                         <label className="pdv-loj-field mt-2">
                           Limite para comprar no estoque
                           <div className="flex items-center gap-2">

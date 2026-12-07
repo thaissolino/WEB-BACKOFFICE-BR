@@ -55,8 +55,14 @@ export default function ListarProdutos() {
   );
 }
 
-type PriceTable = { id: string; name: string; isDefault: boolean };
-type CellField = "sale" | "cost" | "stock" | "weight" | `table:${string}`;
+type PriceTable = { id: string; name: string; slug?: string; isDefault: boolean };
+
+function tabelaLojas(table: PriceTable) {
+  const slug = String(table.slug || "").trim().toLowerCase();
+  const name = table.name.trim().toLowerCase();
+  return slug === "lojas" || name === "lojas" || name === "preço lojas" || name === "preco lojas";
+}
+type CellField = "sale" | "cost" | "stock" | "fixed" | "weight" | `table:${string}`;
 
 function money(value: number) {
   return (Number(value) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -295,22 +301,24 @@ function ProdutosBoard() {
   const genders = facets.genders.length ? facets.genders : uniqField(rows, "gender");
   const suppliers = facets.suppliers.length ? facets.suppliers : uniqField(rows, "supplierName");
   const visible = rows;
+  const tabelas = gridTables.filter((table) => !tabelaLojas(table));
   const pageCount = Math.max(1, Math.ceil(total / PRODUCT_PAGE_SIZE));
   const totais = visible.reduce(
     (acc, item) => {
       const qtde = Number(item.lojaStock) || 0;
       acc.estoque += qtde;
+      acc.fixo += Number(item.fixedStock) || 0;
       acc.venda += (Number(item.lojaSalePrice) || 0) * qtde;
       acc.compra += (Number(item.lojaCostAverage) || 0) * qtde;
       acc.peso += (Number(item.weightAverage) || 0) * qtde;
-      for (const table of gridTables) {
+      for (const table of tabelas) {
         const preco = gridPrices[item.id]?.[table.id];
         if (preco == null) continue;
         acc.tabelas[table.id] = (acc.tabelas[table.id] || 0) + preco * qtde;
       }
       return acc;
     },
-    { estoque: 0, venda: 0, compra: 0, peso: 0, tabelas: {} as Record<string, number> },
+    { estoque: 0, fixo: 0, venda: 0, compra: 0, peso: 0, tabelas: {} as Record<string, number> },
   );
 
   function onSearch(event: FormEvent) {
@@ -345,12 +353,13 @@ function ProdutosBoard() {
     load(1, last);
   }
 
-  async function saveAmount(item: PdvProduct, field: "sale" | "cost" | "stock" | "weight", next: number) {
-    const key = field === "stock" ? "lojaStock" : field === "sale" ? "lojaSalePrice" : field === "cost" ? "lojaCostAverage" : "weightAverage";
+  async function saveAmount(item: PdvProduct, field: "sale" | "cost" | "stock" | "fixed" | "weight", next: number) {
+    const key = field === "stock" ? "lojaStock" : field === "fixed" ? "fixedStock" : field === "sale" ? "lojaSalePrice" : field === "cost" ? "lojaCostAverage" : "weightAverage";
     const previous = Number(item[key]) || 0;
     setRows((current) => current.map((row) => (row.id === item.id ? { ...row, [key]: next } : row)));
     try {
       if (field === "stock") await api.patch(`/clients/products/${item.id}/stock`, { stockQuantity: next, storeId });
+      else if (field === "fixed") await api.patch(`/clients/products/${item.id}/fixed-stock`, { fixedStock: next, storeId });
       else if (field === "weight") await api.put(`/clients/products/${item.id}`, { weightAverage: next });
       else await api.put(`/clients/products/${item.id}`, field === "sale" ? { lojaSalePrice: next } : { lojaCostAverage: next });
       avisarSalvo("Salvo.");
@@ -391,7 +400,7 @@ function ProdutosBoard() {
 
   function startCellEdit(item: PdvProduct, field: CellField) {
     if (field === "sale" && !editarVenda) return;
-    if (field === "stock" && !editarEstoque) return;
+    if ((field === "stock" || field === "fixed") && !editarEstoque) return;
     if (field === "weight" && !editarPeso) return;
     if (field.startsWith("table:")) {
       const current = gridPrices[item.id]?.[field.slice(6)];
@@ -403,6 +412,7 @@ function ProdutosBoard() {
       field === "sale" ? Number(item.lojaSalePrice) || 0
       : field === "cost" ? Number(item.lojaCostAverage) || 0
       : field === "stock" ? Number(item.lojaStock) || 0
+      : field === "fixed" ? Number(item.fixedStock) || 0
       : Number(item.weightAverage) || 0;
     setEditingCell({ id: item.id, field });
     setEditingValue(current === 0 ? "" : String(current));
@@ -433,8 +443,8 @@ function ProdutosBoard() {
       return;
     }
     cancelCellEdit();
-    if ((field === "sale" && !editarVenda) || (field === "stock" && !editarEstoque) || (field === "weight" && !editarPeso)) return;
-    if (field === "sale" || field === "cost" || field === "stock" || field === "weight") {
+    if ((field === "sale" && !editarVenda) || ((field === "stock" || field === "fixed") && !editarEstoque) || (field === "weight" && !editarPeso)) return;
+    if (field === "sale" || field === "cost" || field === "stock" || field === "fixed" || field === "weight") {
       void saveAmount(item, field, parsed);
     }
   }
@@ -596,12 +606,19 @@ function ProdutosBoard() {
                         <th className="pdv-prod-cat">Categoria</th>
                         <th className="gestao-prod-photo">Foto</th>
                         <th className="gestao-prod-name">Nome</th>
+                        <th className="num">Estoque</th>
+                        <th className="num" title="Quantidade que a loja precisa manter">Estoque fixo</th>
+                        {verCusto ? (
+                          <th className="num gestao-prod-cost">
+                            <span className="gestao-prod-money-title">Preço de compra</span>
+                          </th>
+                        ) : null}
                         {verVenda ? (
                           <th className="num gestao-prod-sale">
                             <span className="gestao-prod-money-title">Preço de venda</span>
                           </th>
                         ) : null}
-                        {gridTables.map((table) => (
+                        {tabelas.map((table) => (
                           <th
                             key={table.id}
                             className="num gestao-prod-sale gestao-prod-table-price"
@@ -610,12 +627,6 @@ function ProdutosBoard() {
                             <span className="gestao-prod-money-title">{table.name}</span>
                           </th>
                         ))}
-                        {verCusto ? (
-                          <th className="num gestao-prod-cost">
-                            <span className="gestao-prod-money-title">Preço de compra</span>
-                          </th>
-                        ) : null}
-                        <th className="num">Estoque</th>
                         <th className="num">Peso</th>
                         <th className="act">Ações</th>
                       </tr>
@@ -654,6 +665,35 @@ function ProdutosBoard() {
                               </button>
                               {title.linked ? <span className="pdv-prod-linked">Vinculado: {title.linked}</span> : null}
                             </td>
+                            <td
+                              className="num text-sm"
+                              title={editarEstoque ? "Clique duas vezes para editar o estoque" : "Estoque"}
+                              onClick={(event) => event.stopPropagation()}
+                              onDoubleClick={() => startCellEdit(item, "stock")}
+                            >
+                              {editingCell?.id === item.id && editingCell.field === "stock" ? cellInput(item) : <span className="cursor-text">{String(Number(item.lojaStock) || 0)}</span>}
+                            </td>
+                            <td
+                              className="num text-sm"
+                              title={editarEstoque ? "Clique duas vezes para definir o estoque fixo" : "Estoque fixo"}
+                              onClick={(event) => event.stopPropagation()}
+                              onDoubleClick={() => startCellEdit(item, "fixed")}
+                            >
+                              {editingCell?.id === item.id && editingCell.field === "fixed" ? cellInput(item) : <span className="cursor-text">{String(Number(item.fixedStock) || 0)}</span>}
+                            </td>
+                            {verCusto ? (
+                              <td
+                                className="num text-sm gestao-prod-cost"
+                                title="Clique duas vezes para editar o preço de compra"
+                                onClick={(event) => event.stopPropagation()}
+                                onDoubleClick={() => startCellEdit(item, "cost")}
+                              >
+                                <span className="gestao-prod-money">
+                                  <span className="gestao-prod-rs">R$</span>
+                                  {editingCell?.id === item.id && editingCell.field === "cost" ? cellInput(item) : <span className="cursor-text">{money(Number(item.lojaCostAverage) || 0)}</span>}
+                                </span>
+                              </td>
+                            ) : null}
                             {verVenda ? (
                               <td
                                 className="num text-sm gestao-prod-sale"
@@ -667,7 +707,7 @@ function ProdutosBoard() {
                                 </span>
                               </td>
                             ) : null}
-                            {gridTables.map((table) => {
+                            {tabelas.map((table) => {
                               const value = gridPrices[item.id]?.[table.id];
                               const editing = editingCell?.id === item.id && editingCell.field === `table:${table.id}`;
                               return (
@@ -695,27 +735,6 @@ function ProdutosBoard() {
                                 </td>
                               );
                             })}
-                            {verCusto ? (
-                              <td
-                                className="num text-sm gestao-prod-cost"
-                                title="Clique duas vezes para editar o preço de compra"
-                                onClick={(event) => event.stopPropagation()}
-                                onDoubleClick={() => startCellEdit(item, "cost")}
-                              >
-                                <span className="gestao-prod-money">
-                                  <span className="gestao-prod-rs">R$</span>
-                                  {editingCell?.id === item.id && editingCell.field === "cost" ? cellInput(item) : <span className="cursor-text">{money(Number(item.lojaCostAverage) || 0)}</span>}
-                                </span>
-                              </td>
-                            ) : null}
-                            <td
-                              className="num text-sm"
-                              title={editarEstoque ? "Clique duas vezes para editar o estoque" : "Estoque"}
-                              onClick={(event) => event.stopPropagation()}
-                              onDoubleClick={() => startCellEdit(item, "stock")}
-                            >
-                              {editingCell?.id === item.id && editingCell.field === "stock" ? cellInput(item) : <span className="cursor-text">{String(Number(item.lojaStock) || 0)}</span>}
-                            </td>
                             <td
                               className="num text-sm"
                               title={editarPeso ? "Clique duas vezes para editar o peso" : "Peso"}
@@ -785,6 +804,16 @@ function ProdutosBoard() {
                         <td />
                         <td className="gestao-prod-photo" />
                         <td className="gestao-prod-name">{rows.length < total ? "Total desta página" : "Total"}</td>
+                        <td className="num">{String(totais.estoque)}</td>
+                        <td className="num">{String(totais.fixo)}</td>
+                        {verCusto ? (
+                          <td className="num gestao-prod-cost">
+                            <span className="gestao-prod-money">
+                              <span className="gestao-prod-rs">R$</span>
+                              <span>{money(totais.compra)}</span>
+                            </span>
+                          </td>
+                        ) : null}
                         {verVenda ? (
                           <td className="num gestao-prod-sale">
                             <span className="gestao-prod-money">
@@ -793,7 +822,7 @@ function ProdutosBoard() {
                             </span>
                           </td>
                         ) : null}
-                        {gridTables.map((table) => (
+                        {tabelas.map((table) => (
                           <td key={table.id} className="num gestao-prod-sale" style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}>
                             {totais.tabelas[table.id] == null ? (
                               <span>—</span>
@@ -805,15 +834,6 @@ function ProdutosBoard() {
                             )}
                           </td>
                         ))}
-                        {verCusto ? (
-                          <td className="num gestao-prod-cost">
-                            <span className="gestao-prod-money">
-                              <span className="gestao-prod-rs">R$</span>
-                              <span>{money(totais.compra)}</span>
-                            </span>
-                          </td>
-                        ) : null}
-                        <td className="num">{String(totais.estoque)}</td>
                         <td className="num">{`${money(totais.peso)} kg`}</td>
                         <td className="act" />
                       </tr>

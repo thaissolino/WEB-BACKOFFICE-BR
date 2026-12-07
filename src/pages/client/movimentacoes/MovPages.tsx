@@ -494,8 +494,8 @@ export function RelatorioCaixa() {
                         <td className="pdv-col-num">{formatMoneyRs(grupo.fechamento)}</td>
                       </tr>
                     </tbody>
-                  </table>
-                ) : null}
+              </table>
+          ) : null}
                 <footer className="pdv-caixa-rel-tots">
                   {[...grupo.pays.entries()].map(([method, total]) => {
                     const qtd = anexos.filter((item) => item.caixaName === grupo.nome && item.method === method).length
@@ -523,7 +523,7 @@ export function RelatorioCaixa() {
               </article>
             )
           })}
-        </div>
+          </div>
       </section>
       {anexoAlvo ? (
         <AnexosCaixa
@@ -811,17 +811,17 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
       let code = codigoSalvo
       if (!code) {
         const item = await createCatalog("expense", {
-          name: form.descricao.trim(),
-          payload: {
-            ...form,
+        name: form.descricao.trim(),
+        payload: {
+          ...form,
             storeId: loja?.id || "",
             loja: geral ? nomeEstoque : loja?.nome || "",
-            tipo: receita ? "receita" : "despesa",
+          tipo: receita ? "receita" : "despesa",
             origem: geral || backoffice ? "backoffice" : "loja",
             ...(arquivo ? { comprovante: arquivo.name } : {}),
-            ...(clientId ? { clientId } : {}),
-          },
-        })
+          ...(clientId ? { clientId } : {}),
+        },
+      })
         code = item.code
         setCodigoSalvo(code)
       }
@@ -837,8 +837,8 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
     }
   }
 
-  return (
-    <CadastroFrame>
+    return (
+      <CadastroFrame>
       <section className="pdv-cad-page pdv-cli-page" aria-labelledby="pdv-desp-form">
         <div className="pdv-cad-sheet">
           <div className="cli-edit-head">
@@ -882,7 +882,7 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
             </FormRow>
             <FormRow label="Data">
               <span className="pdv-date-field">
-                <input type="date" value={form.data} onChange={(event) => setForm({ ...form, data: event.target.value })} />
+              <input type="date" value={form.data} onChange={(event) => setForm({ ...form, data: event.target.value })} />
                 <DatePreset onPick={(inicio) => setForm({ ...form, data: inicio || todayIso() })} />
               </span>
             </FormRow>
@@ -987,12 +987,12 @@ export function ListarDespesas() {
     })
   }, [busca.nome, busca.plano, itens])
   const rows = filtrados.map((item) => [
-    String(item.code),
-    item.name,
+          String(item.code),
+          item.name,
     String(item.payload.plano || "—"),
-    String(item.payload.tipo || "despesa"),
-    String(item.payload.data || "—"),
-    String(item.payload.caixa || "—"),
+          String(item.payload.tipo || "despesa"),
+          String(item.payload.data || "—"),
+          String(item.payload.caixa || "—"),
     lojaDoLancamento(item, nomeEstoque),
     formatValorLista(item.payload.total),
   ])
@@ -1406,7 +1406,7 @@ export function TransferenciaLojas() {
   }, [storeId])
 
   if (destino) {
-    return (
+  return (
       <AberturaTransferencia
         origemId={storeId}
         origemNome={storeName}
@@ -2245,9 +2245,9 @@ export function TransferenciasList({ title }: { title: string }) {
     if (!window.confirm(`Confirmar recebimento do pedido ${order.code}?`)) return
     confirmingRef.current = order.id
     setError("")
-    openRef.current = null
-    setOpenIndex(null)
-    setDetail(null)
+      openRef.current = null
+      setOpenIndex(null)
+      setDetail(null)
     setGrupos((current) => ({
       abertas: current.abertas.filter((item) => item.id !== order.id),
       concluidas: [{ ...order, received: true }, ...current.concluidas],

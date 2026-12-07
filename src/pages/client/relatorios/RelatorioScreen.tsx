@@ -444,15 +444,15 @@ export function AuditoriaEstoque() {
     mostrarVista(move)
   }
   const rows = visiveis.map((move) => [
-    move.at ? new Date(move.at).toLocaleString("pt-BR") : "—",
-    move.kind,
+          move.at ? new Date(move.at).toLocaleString("pt-BR") : "—",
+          move.kind,
     "",
     move.code || "—",
     move.name || move.product,
     estoqueTexto(move.before),
     movimentoTexto(move.qty),
     estoqueTexto(move.after),
-    move.detail,
+          move.detail,
     move.loja || storeName || "—",
     move.user || move.who || "—",
   ])
@@ -777,13 +777,13 @@ export function RelatorioEstoque() {
 
   return (
     <div className="pdv-venda-round">
-      <FilterPage
+    <FilterPage
         title="ESTOQUE"
         pageClass="pdv-cli-page"
         fields={[]}
         columns={[]}
         hideList
-        hint={hint || undefined}
+      hint={hint || undefined}
         extra={(
           <>
             <form className="pdv-cad-filters pdv-cad-filters-itens" onSubmit={aplicar}>

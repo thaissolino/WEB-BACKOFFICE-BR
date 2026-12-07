@@ -11,6 +11,8 @@ import { ReviewPdfModal } from "../modals/ReviewPdfModal";
 import { MultiInvoiceReviewModal } from "../modals/MultiInvoiceReviewModal";
 import {
   formatProductMoney,
+  parseProductMoney,
+  textoMoedaEditavel,
   isBrlSupplierCurrency,
   productCurrencySymbol,
   SupplierCurrency,
@@ -148,7 +150,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
   const applyProductSelection = (selectedProduct: (typeof products)[0]) => {
     const price = selectedProduct.priceweightAverage ?? 0;
     const priceString = price > 0 ? price.toString() : "";
-    setValorRaw(priceString);
+    setValorRaw(price > 0 ? formatProductMoney(price, supplierCurrency) : "");
 
     const weight = selectedProduct.weightAverage ?? 0;
     const weightString = weight > 0 ? weight.toString() : "";
@@ -237,7 +239,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
       total: product.total.toString(),
       price: product.price?.toString() || product.value.toString(),
     });
-    setValorRaw(product.value.toString());
+    setValorRaw(formatProductMoney(Number(product.value) || 0, supplierCurrency));
     setImeiDraft((product._imeis || []).join("\n"));
     setImeiRowIndex(null);
     setEditingProductIndex(index);
@@ -1095,56 +1097,26 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                 step="0.01"
                 value={valorRaw}
                 onChange={(e) => {
-                  // Permite números, ponto decimal e sinal negativo
-                  const cleanedValue = e.target.value.replace(/[^0-9.-]/g, "");
-
-                  // Garante que há apenas um sinal negativo no início
-                  let newValue = cleanedValue;
-                  if ((cleanedValue.match(/-/g) || []).length > 1) {
-                    newValue = cleanedValue.replace(/-/g, "");
-                  }
-
-                  // Garante que há apenas um ponto decimal
-                  if ((cleanedValue.match(/\./g) || []).length > 1) {
-                    const parts = cleanedValue.split(".");
-                    newValue = parts[0] + "." + parts.slice(1).join("");
-                  }
-
-                  setValorRaw(newValue);
-
-                  // Converte para número para o estado do pagamento
-                  const numericValue = parseFloat(newValue) || 0;
-                  setProductForm({ ...productForm, value: isNaN(numericValue) ? "" : numericValue.toString() });
+                  const texto = e.target.value.replace(/[^\d,.-]/g, "");
+                  setValorRaw(texto);
+                  const numericValue = parseProductMoney(texto);
+                  setProductForm({
+                    ...productForm,
+                    value: Number.isFinite(numericValue) ? numericValue.toString() : "",
+                  });
                 }}
-                onBlur={(e) => {
-                  // Formata apenas se houver valor
-                  if (valorRaw) {
-                    const numericValue = parseFloat(valorRaw);
-                    if (!isNaN(numericValue)) {
-                      // Formata mantendo o sinal negativo se existir
-                      const formattedValue = numericValue.toLocaleString(
-                        isBrlSupplier ? "pt-BR" : "en-US",
-                        {
-                          style: "currency",
-                          currency: isBrlSupplier ? "BRL" : "USD",
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        }
-                      );
-                      setValorRaw(formattedValue);
-                      setProductForm({ ...productForm, value: numericValue.toString() });
-                      // setValorOperacao(numericValue);
-                    }
-                  }
+                onBlur={() => {
+                  if (!valorRaw) return;
+                  const numericValue = parseProductMoney(valorRaw);
+                  if (!Number.isFinite(numericValue)) return;
+                  setValorRaw(formatProductMoney(numericValue, supplierCurrency));
+                  setProductForm({ ...productForm, value: numericValue.toString() });
                 }}
-                onFocus={(e) => {
-                  // Remove formatação quando o input recebe foco
-                  if (valorRaw) {
-                    const numericValue = parseFloat(valorRaw.replace(/[^0-9.-]/g, ""));
-                    if (!isNaN(numericValue)) {
-                      setValorRaw(numericValue.toString());
-                    }
-                  }
+                onFocus={() => {
+                  if (!valorRaw) return;
+                  const numericValue = parseProductMoney(valorRaw);
+                  if (!Number.isFinite(numericValue)) return;
+                  setValorRaw(textoMoedaEditavel(numericValue, supplierCurrency));
                 }}
                 className="w-full min-h-[40px] rounded-full border border-[#ddd4c6] bg-white px-4 text-sm focus:border-blue-500 focus:ring-blue-500 appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
@@ -1180,9 +1152,13 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Total ({moneySymbol})</label>
               <input
-                type="number"
-                step="0.01"
-                value={productForm.total}
+                type="text"
+                value={(() => {
+                  const total = parseProductMoney(String(productForm.total));
+                  return Number.isFinite(total) && productForm.total !== ""
+                    ? formatProductMoney(total, supplierCurrency)
+                    : "";
+                })()}
                 readOnly
                 className="w-full border border-gray-300 rounded-md p-2 bg-gray-100 focus:ring-blue-500 focus:border-blue-500"
               />
@@ -1269,7 +1245,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                                 if (p) {
                                   const price = p.priceweightAverage ?? 0;
                                   const weight = p.weightAverage ?? 0;
-                                  setValorRaw(price > 0 ? price.toString() : "");
+                                  setValorRaw(price > 0 ? formatProductMoney(price, supplierCurrency) : "");
                                   setProductForm({
                                     ...productForm,
                                     productId: e,

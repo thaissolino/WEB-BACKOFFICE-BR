@@ -34,6 +34,7 @@ import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalance
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import PriceCheckOutlinedIcon from "@mui/icons-material/PriceCheckOutlined";
 import ReportProblemOutlinedIcon from "@mui/icons-material/ReportProblemOutlined";
+import CampaignOutlinedIcon from "@mui/icons-material/CampaignOutlined";
 import { usePermissionStore } from "../../store/permissionsStore";
 import { api } from "../../services/api";
 
@@ -596,6 +597,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
                 {(user?.role === "MASTER" || user?.role === "ADMIN") && (
                   <>
                     <Item title="Lojistas" to="/cadastro-lojistas" icon={<GroupsOutlinedIcon />} selected={selected} setSelected={setSelected} />
+                    <Item title="Avisos" to="/backoffice/avisos" icon={<CampaignOutlinedIcon />} selected={selected} setSelected={setSelected} />
                     <Item title="Loja" to="/lojas/cadastrar" icon={<StorefrontOutlinedIcon />} selected={selected} setSelected={setSelected} />
                   </>
                 )}

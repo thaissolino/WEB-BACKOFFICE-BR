@@ -274,10 +274,13 @@
 
 /* Logo da loja: mais compacto e no marrom-tinta da paleta */
 .pdv-root[data-layout="classic"] .pdv-header button.pdv-store-logo[type="button"] {
-  width: 9rem;
-  min-width: 9rem;
+  width: 15rem;
+  min-width: 15rem;
+  max-width: 15rem;
+  height: 7.25rem;
+  min-height: 7.25rem;
   border-color: var(--ink);
-  border-radius: 0.85rem;
+  border-radius: 18px;
   background: var(--ink) !important;
   background-color: var(--ink) !important;
 }

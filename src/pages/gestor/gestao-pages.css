@@ -61,6 +61,27 @@
   color: var(--chrome-muted) !important;
 }
 
+.gestao-page .melhores-grade {
+  max-height: calc(100dvh - 230px);
+  overflow: auto;
+}
+
+.gestao-page .melhores-grade thead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.gestao-page .melhores-grade thead th {
+  background-color: #f9fafb;
+  box-shadow: inset 0 -1px 0 #e5e7eb;
+}
+
+.pdv-chrome .gestao-page .melhores-grade thead,
+.pdv-chrome .gestao-page .melhores-grade thead th {
+  background-color: var(--chrome-panel, #f9fafb) !important;
+}
+
 .pdv-chrome .gestao-page table tbody tr {
   background-color: var(--chrome-elevated) !important;
   color: var(--chrome-ink) !important;
@@ -662,8 +683,54 @@
 .gestao-page table.gestao-prod-table,
 .pdv-chrome .gestao-page table.gestao-prod-table {
   width: 100%;
-  border-collapse: collapse;
-  table-layout: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.gestao-page .gestao-prod-scroll,
+.pdv-chrome .gestao-page .gestao-prod-scroll {
+  overflow: visible;
+}
+
+.gestao-page table.gestao-prod-table col.gestao-prod-check,
+.pdv-chrome .gestao-page table.gestao-prod-table col.gestao-prod-check {
+  width: 3.5%;
+}
+
+.gestao-page table.gestao-prod-table col.gestao-prod-code,
+.pdv-chrome .gestao-page table.gestao-prod-table col.gestao-prod-code {
+  width: 6%;
+}
+
+.gestao-page table.gestao-prod-table col.gestao-prod-cat,
+.pdv-chrome .gestao-page table.gestao-prod-table col.gestao-prod-cat {
+  width: 11%;
+}
+
+.gestao-page table.gestao-prod-table col.gestao-prod-foto,
+.pdv-chrome .gestao-page table.gestao-prod-table col.gestao-prod-foto {
+  width: 6%;
+}
+
+.gestao-page table.gestao-prod-table col.gestao-prod-name,
+.pdv-chrome .gestao-page table.gestao-prod-table col.gestao-prod-name {
+  width: 22%;
+}
+
+.gestao-page table.gestao-prod-table col.gestao-prod-qty,
+.pdv-chrome .gestao-page table.gestao-prod-table col.gestao-prod-qty {
+  width: 8%;
+}
+
+.gestao-page table.gestao-prod-table col.gestao-prod-money,
+.pdv-chrome .gestao-page table.gestao-prod-table col.gestao-prod-money {
+  width: 12%;
+}
+
+.gestao-page table.gestao-prod-table col.gestao-prod-actions,
+.pdv-chrome .gestao-page table.gestao-prod-table col.gestao-prod-actions {
+  width: 7%;
 }
 
 .gestao-page table.gestao-prod-table th,
@@ -684,9 +751,24 @@
 
 .gestao-page table.gestao-prod-table thead th,
 .pdv-chrome .gestao-page table.gestao-prod-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 8;
   white-space: nowrap;
   letter-spacing: 0;
   text-align: left;
+  background: #f7f1e8 !important;
+  background-clip: padding-box;
+  box-shadow: inset 0 -1px 0 #d9d0c3, 0 0 0 1px #f7f1e8;
+}
+
+.gestao-page table.gestao-prod-table thead th::before,
+.pdv-chrome .gestao-page table.gestao-prod-table thead th::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #f7f1e8;
 }
 
 .gestao-page table.gestao-prod-table th.num,
@@ -706,7 +788,7 @@
 
 .gestao-page table.gestao-prod-table th.num,
 .pdv-chrome .gestao-page table.gestao-prod-table th.num {
-  min-width: 7.5rem;
+  min-width: 0;
   white-space: normal;
 }
 
@@ -719,15 +801,17 @@
 .pdv-chrome .gestao-page table.gestao-prod-table td.gestao-prod-name {
   text-align: left;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .gestao-page table.gestao-prod-table .gestao-prod-money-title,
-.pdv-chrome .gestao-page table.gestao-prod-table .gestao-prod-money-title,
-.gestao-page table.gestao-prod-table .gestao-prod-money,
-.pdv-chrome .gestao-page table.gestao-prod-table .gestao-prod-money {
-  width: calc(1.85em + 0.35rem + var(--money-ch, 9ch));
+.pdv-chrome .gestao-page table.gestao-prod-table .gestao-prod-money-title {
+  display: block;
+  width: 100%;
   margin-left: auto;
   margin-right: auto;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .gestao-page table.gestao-prod-table .gestao-prod-sale,
@@ -740,24 +824,43 @@
   --money-ch: var(--cost-ch, 9ch);
 }
 
-.gestao-page table.gestao-prod-table .gestao-prod-money-title,
-.pdv-chrome .gestao-page table.gestao-prod-table .gestao-prod-money-title {
-  display: block;
-  width: max-content;
-  min-width: calc(1.85em + 0.35rem + var(--money-ch, 9ch));
+.gestao-page table.gestao-prod-table th.gestao-prod-sale,
+.gestao-page table.gestao-prod-table td.gestao-prod-sale,
+.gestao-page table.gestao-prod-table th.gestao-prod-cost,
+.gestao-page table.gestao-prod-table td.gestao-prod-cost,
+.gestao-page table.gestao-prod-table th.gestao-prod-table-price,
+.gestao-page table.gestao-prod-table td.gestao-prod-table-price,
+.pdv-chrome .gestao-page table.gestao-prod-table th.gestao-prod-sale,
+.pdv-chrome .gestao-page table.gestao-prod-table td.gestao-prod-sale,
+.pdv-chrome .gestao-page table.gestao-prod-table th.gestao-prod-cost,
+.pdv-chrome .gestao-page table.gestao-prod-table td.gestao-prod-cost,
+.pdv-chrome .gestao-page table.gestao-prod-table th.gestao-prod-table-price,
+.pdv-chrome .gestao-page table.gestao-prod-table td.gestao-prod-table-price {
   text-align: center;
-  white-space: nowrap;
+}
+
+.gestao-page table.gestao-prod-table th.gestao-prod-sale,
+.gestao-page table.gestao-prod-table td.gestao-prod-sale,
+.gestao-page table.gestao-prod-table th.gestao-prod-cost,
+.gestao-page table.gestao-prod-table td.gestao-prod-cost,
+.gestao-page table.gestao-prod-table th.gestao-prod-table-price,
+.gestao-page table.gestao-prod-table td.gestao-prod-table-price,
+.pdv-chrome .gestao-page table.gestao-prod-table th.gestao-prod-sale,
+.pdv-chrome .gestao-page table.gestao-prod-table td.gestao-prod-sale,
+.pdv-chrome .gestao-page table.gestao-prod-table th.gestao-prod-cost,
+.pdv-chrome .gestao-page table.gestao-prod-table td.gestao-prod-cost,
+.pdv-chrome .gestao-page table.gestao-prod-table th.gestao-prod-table-price,
+.pdv-chrome .gestao-page table.gestao-prod-table td.gestao-prod-table-price {
+  width: auto;
 }
 
 .gestao-page table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title,
-.pdv-chrome .gestao-page table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title {
-  text-align: left;
-  transform: translateX(-0.85rem);
-}
-
+.gestao-page table.gestao-prod-table th.gestao-prod-cost .gestao-prod-money-title,
 .gestao-page table.gestao-prod-table th.gestao-prod-table-price .gestao-prod-money-title,
+.pdv-chrome .gestao-page table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title,
+.pdv-chrome .gestao-page table.gestao-prod-table th.gestao-prod-cost .gestao-prod-money-title,
 .pdv-chrome .gestao-page table.gestao-prod-table th.gestao-prod-table-price .gestao-prod-money-title {
-  width: calc(1.85em + 0.35rem + var(--money-ch, 9ch));
+  width: 100%;
   min-width: 0;
   margin-left: auto;
   margin-right: auto;
@@ -767,25 +870,36 @@
 
 .gestao-page table.gestao-prod-table .gestao-prod-money,
 .pdv-chrome .gestao-page table.gestao-prod-table .gestao-prod-money {
-  display: grid;
-  grid-template-columns: auto var(--money-ch, 9ch);
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
   column-gap: 0.35rem;
   align-items: baseline;
-  justify-content: start;
-  text-align: left;
+  justify-content: center;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
 .gestao-page table.gestao-prod-table .gestao-prod-money > *,
 .pdv-chrome .gestao-page table.gestao-prod-table .gestao-prod-money > * {
-  text-align: left;
-  justify-self: start;
+  text-align: center;
+  justify-self: center;
 }
 
 .gestao-page table.gestao-prod-table .gestao-prod-rs,
 .pdv-chrome .gestao-page table.gestao-prod-table .gestao-prod-rs {
   text-align: left;
   font-weight: 600;
+}
+
+.gestao-page table.gestao-prod-table tfoot td,
+.pdv-chrome .gestao-page table.gestao-prod-table tfoot td {
+  background: #f4f1ea;
+  color: #1a1511;
+  font-weight: 750;
+  border-top: 1px solid #b7aa98;
 }
 
 .gestao-page table.gestao-prod-table .gestao-prod-edit,

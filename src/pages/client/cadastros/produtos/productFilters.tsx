@@ -261,6 +261,7 @@ export function ProductFilterForm({
   busy = false,
   exibirPor,
   onExibirPor,
+  filtrosCompletos = false,
 }: {
   draft: ProductFilters;
   onChange: (next: ProductFilters) => void;
@@ -277,6 +278,7 @@ export function ProductFilterForm({
   busy?: boolean;
   exibirPor?: "name" | "code";
   onExibirPor?: (ordem: "name" | "code") => void;
+  filtrosCompletos?: boolean;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
@@ -357,7 +359,7 @@ export function ProductFilterForm({
       </div>
 
       {moreOpen ? (
-        <div className={onExibirPor ? "pdv-prod-more pdv-prod-exibir" : "pdv-prod-more"} aria-label="Mais filtros">
+        <div className={onExibirPor && !filtrosCompletos ? "pdv-prod-more pdv-prod-exibir" : "pdv-prod-more"} aria-label="Mais filtros">
           {onExibirPor ? (
             <label>
               Exibir por
@@ -368,7 +370,8 @@ export function ProductFilterForm({
                 onChange={(ordem) => onExibirPor(ordem === "Código" ? "code" : "name")}
               />
             </label>
-          ) : (
+          ) : null}
+          {!onExibirPor || filtrosCompletos ? (
           <>
           <label>
             Marca
@@ -424,7 +427,7 @@ export function ProductFilterForm({
             onChange={(estoque) => onChange({ ...draft, estoque })}
           />
           </>
-          )}
+          ) : null}
         </div>
       ) : null}
 

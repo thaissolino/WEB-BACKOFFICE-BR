@@ -333,6 +333,100 @@ type InvoiceHistoryReportProps = {
   invoicesReady?: boolean;
 };
 
+const CORES_CONHECIDAS = [
+  "SPACE GRAY",
+  "SPACE GREY",
+  "SPACE BLACK",
+  "STARLIGHT",
+  "MIDNIGHT",
+  "ULTRAMARINE",
+  "NATURAL TITANIUM",
+  "BLACK TITANIUM",
+  "WHITE TITANIUM",
+  "DESERT TITANIUM",
+  "PRETO",
+  "BRANCO",
+  "AZUL",
+  "ROSA",
+  "VERDE",
+  "LARANJA",
+  "ROXO",
+  "NATURAL",
+  "DOURADO",
+  "PRATA",
+  "GRAFITE",
+  "ROSE",
+  "PINK",
+  "GOLD",
+  "SILVER",
+  "BLUE",
+  "GREEN",
+  "PURPLE",
+  "BLACK",
+  "WHITE",
+  "YELLOW",
+  "AMARELO",
+  "BEGE",
+  "BORDO VINHO",
+  "VINHO BORDO",
+  "DEEP BURGUNDY",
+  "BURGUNDY",
+  "BURGUNDY RED",
+  "BORDO",
+  "VINHO",
+].sort((a, b) => b.length - a.length);
+
+function rotuloDaCor(cor: string) {
+  const chave = nomeLimpo(cor);
+  if (
+    chave === "BORDO VINHO" ||
+    chave === "VINHO BORDO" ||
+    chave === "DEEP BURGUNDY" ||
+    chave === "BURGUNDY" ||
+    chave === "BURGUNDY RED" ||
+    chave === "BORDO" ||
+    chave === "VINHO"
+  ) {
+    return "BORDO";
+  }
+  return cor;
+}
+
+function nomeLimpo(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim();
+}
+
+function idsDasTabelas(
+  tables: Array<{ id: string; slug?: string; name?: string; isDefault?: boolean }>
+) {
+  const nome = (value: string | undefined) =>
+    String(value || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase();
+  const padrao = tables.find((table) => table.isDefault || nome(table.slug) === "padrao" || nome(table.name) === "padrao");
+  const lojas = tables.find((table) => nome(table.slug) === "lojas" || nome(table.name) === "lojas");
+  return { padrao: padrao?.id || "", lojas: lojas?.id || "" };
+}
+
+function familiaDaCor(name: string) {
+  const limpo = nomeLimpo(name);
+  for (const cor of CORES_CONHECIDAS) {
+    if (limpo.endsWith(` ${cor}`)) {
+      return { familia: limpo.slice(0, -cor.length).trim(), cor: rotuloDaCor(cor) };
+    }
+  }
+  const partes = limpo.split(" ").filter(Boolean);
+  if (partes.length < 3) return null;
+  return { familia: partes.slice(0, -1).join(" "), cor: partes[partes.length - 1] };
+}
+
 export function InvoiceHistoryReport({
   invoiceHistory: invoices,
   setInvoiceHistory: setInvoices,
@@ -376,8 +470,15 @@ export function InvoiceHistoryReport({
   const [products, setProducts] = useState<Product[]>(() => (lerCatalogo() || []) as Product[]);
   const [carregandoNota, setCarregandoNota] = useState(false);
   const notaAberta = useRef("");
+  const notaVersao = useRef(0);
+  const productsRef = useRef(products);
+  productsRef.current = products;
   const [saleDrafts, setSaleDrafts] = useState<Record<string, { sale: string; lojas: string }>>({});
   const [priceTableIds, setPriceTableIds] = useState({ padrao: "", lojas: "" });
+  const [coresAlvo, setCoresAlvo] = useState<{ productId: string; nome: string } | null>(null);
+  const [coresMarcadas, setCoresMarcadas] = useState<Record<string, boolean>>({});
+  const [aplicandoCores, setAplicandoCores] = useState(false);
+  const [coresAviso, setCoresAviso] = useState("");
   const [selectedInvoice, setSelectedInvoiceRaw] = useState<InvoiceData | null>(null);
 
   // Imutabilidade da % do freteiro: ao selecionar uma nota, aplica o snapshot
@@ -456,52 +557,65 @@ export function InvoiceHistoryReport({
     setCurrentPage(0);
   }, [printTable]);
 
+  const precosChave = selectedInvoice
+    ? [
+        ...new Set(
+          selectedInvoice.products
+            .filter((item) => item.analising && item.quantityAnalizer > 0)
+            .map((item) => item.productId)
+        ),
+      ].join(",")
+    : "";
+
   useEffect(() => {
     if (!selectedInvoice) {
       setSaleDrafts({});
+      setCoresAlvo(null);
       return;
     }
-    const ids = [
-      ...new Set(
-        selectedInvoice.products
-          .filter((item) => item.analising && item.quantityAnalizer > 0)
-          .map((item) => item.productId)
-      ),
-    ];
+    const ids = precosChave ? precosChave.split(",") : [];
     if (!ids.length) return;
     let cancel = false;
     Promise.all([
       api.get("/clients/price-tables"),
-      api.get("/clients/price-tables/grid", { params: { ids: ids.join(",") } }),
+      api.get("/clients/price-tables/grid", { params: { ids: precosChave } }),
     ])
       .then(([tablesRes, gridRes]) => {
         if (cancel) return;
-        const tables = (tablesRes.data?.tables || []) as Array<{
-          id: string;
-          slug: string;
-          name: string;
-          isDefault: boolean;
-        }>;
-        const padrao = tables.find((table) => table.isDefault || table.slug === "padrao");
-        const lojas = tables.find((table) => table.slug === "lojas" || table.name.toLowerCase() === "lojas");
-        setPriceTableIds({ padrao: padrao?.id || "", lojas: lojas?.id || "" });
-        const lojasPrices: Record<string, number> = {};
-        for (const row of (gridRes.data?.prices || []) as Array<{
+        const tabelas = idsDasTabelas(tablesRes.data?.tables || []);
+        setPriceTableIds(tabelas);
+        const prices = (gridRes.data?.prices || []) as Array<{
           productId: string;
           priceTableId: string;
           price: number;
-        }>) {
-          if (lojas && row.priceTableId === lojas.id) lojasPrices[row.productId] = Number(row.price) || 0;
-        }
-        const next: Record<string, { sale: string; lojas: string }> = {};
-        for (const id of ids) {
-          const product = products.find((item) => item.id === id);
-          next[id] = {
-            sale: formatMoneyBr(Number(product?.salePrice) || 0),
-            lojas: formatMoneyBr(lojasPrices[id] || 0),
-          };
-        }
-        setSaleDrafts(next);
+        }>;
+        const sales = new Map(
+          ((gridRes.data?.sales || []) as Array<{ productId: string; salePrice: number }>).map((row) => [
+            String(row.productId),
+            Number(row.salePrice) || 0,
+          ])
+        );
+        const precoTabela = (productId: string, tableId: string) => {
+          if (!tableId) return null;
+          const row = prices.find((item) => item.productId === productId && item.priceTableId === tableId);
+          return row ? Number(row.price) : null;
+        };
+        const vazio = (valor?: string) => !valor || parseMoneyBr(valor) <= 0;
+        setSaleDrafts((current) => {
+          const next = { ...current };
+          for (const id of ids) {
+            const vendaTabela = precoTabela(id, tabelas.padrao);
+            const lojasTabela = precoTabela(id, tabelas.lojas);
+            const venda = vendaTabela != null && vendaTabela > 0 ? vendaTabela : sales.get(id) || 0;
+            const lojas = lojasTabela != null && lojasTabela > 0 ? lojasTabela : 0;
+            const atual = current[id];
+            next[id] = {
+              sale: atual && !vazio(atual.sale) ? atual.sale : venda > 0 ? formatMoneyBr(venda) : "",
+              lojas: atual && !vazio(atual.lojas) ? atual.lojas : lojas > 0 ? formatMoneyBr(lojas) : "",
+            };
+          }
+          return next;
+        });
       })
       .catch((error) => {
         console.error("Erro ao carregar preços de venda:", error);
@@ -509,23 +623,32 @@ export function InvoiceHistoryReport({
     return () => {
       cancel = true;
     };
-    // só ao abrir a nota: não recarrega enquanto a pessoa edita o preço
+    // recarrega quando os produtos da análise chegam; não enquanto a pessoa digita
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedInvoice?.id]);
+  }, [selectedInvoice?.id, precosChave]);
 
   async function gravarPrecosDaAnalise(productIds: string[]) {
     const unique = [...new Set(productIds.filter(Boolean))];
-    if (!unique.length || (!priceTableIds.padrao && !priceTableIds.lojas)) return;
+    if (!unique.length) return;
+    let tabelas = priceTableIds;
+    if (!tabelas.padrao && !tabelas.lojas) {
+      const { data } = await api.get("/clients/price-tables");
+      tabelas = idsDasTabelas(data?.tables || []);
+      setPriceTableIds(tabelas);
+    }
+    if (!tabelas.padrao && !tabelas.lojas) {
+      throw new Error("Tabelas de preço não encontradas.");
+    }
     await Promise.all(
       unique.map(async (productId) => {
         const draft = saleDrafts[productId];
         if (!draft) return;
         const prices: Array<{ priceTableId: string; price: number | null }> = [];
-        if (priceTableIds.padrao) {
-          prices.push({ priceTableId: priceTableIds.padrao, price: parseMoneyBr(draft.sale) });
+        if (tabelas.padrao) {
+          prices.push({ priceTableId: tabelas.padrao, price: parseMoneyBr(draft.sale) });
         }
-        if (priceTableIds.lojas) {
-          prices.push({ priceTableId: priceTableIds.lojas, price: parseMoneyBr(draft.lojas) });
+        if (tabelas.lojas) {
+          prices.push({ priceTableId: tabelas.lojas, price: parseMoneyBr(draft.lojas) });
         }
         if (!prices.length) return;
         await api.put(`/clients/products/${productId}/table-prices`, { prices });
@@ -538,6 +661,63 @@ export function InvoiceHistoryReport({
         return { ...product, salePrice: parseMoneyBr(draft.sale) };
       })
     );
+  }
+
+  const coresIrmas = useMemo(() => {
+    if (!coresAlvo) return [];
+    const base = familiaDaCor(coresAlvo.nome);
+    if (!base) return [];
+    return products
+      .filter((item) => item.id !== coresAlvo.productId && item.active !== false)
+      .map((item) => ({ item, parte: familiaDaCor(item.name) }))
+      .filter((row) => row.parte?.familia === base.familia)
+      .map((row) => ({
+        id: row.item.id,
+        code: row.item.code,
+        name: row.item.name,
+        cor: row.parte?.cor || row.item.name,
+      }))
+      .sort((a, b) => a.cor.localeCompare(b.cor, "pt-BR"));
+  }, [coresAlvo, products]);
+
+  async function aplicarPrecoNasCores() {
+    if (!coresAlvo || aplicandoCores) return;
+    const draft = saleDrafts[coresAlvo.productId];
+    const ids = coresIrmas.filter((item) => coresMarcadas[item.id]).map((item) => item.id);
+    if (!draft || !ids.length) return;
+    setAplicandoCores(true);
+    setCoresAviso("");
+    try {
+      let tabelas = priceTableIds;
+      if (!tabelas.padrao && !tabelas.lojas) {
+        const { data } = await api.get("/clients/price-tables");
+        tabelas = idsDasTabelas(data?.tables || []);
+        setPriceTableIds(tabelas);
+      }
+      if (!tabelas.padrao && !tabelas.lojas) {
+        setCoresAviso("Não achei a tabela Padrão nem a tabela Lojas.");
+        return;
+      }
+      const prices: Array<{ priceTableId: string; price: number | null }> = [];
+      if (tabelas.padrao) prices.push({ priceTableId: tabelas.padrao, price: parseMoneyBr(draft.sale) });
+      if (tabelas.lojas) prices.push({ priceTableId: tabelas.lojas, price: parseMoneyBr(draft.lojas) });
+      await Promise.all(ids.map((productId) => api.put(`/clients/products/${productId}/table-prices`, { prices })));
+      setSaleDrafts((current) => {
+        const next = { ...current };
+        for (const id of ids) next[id] = { sale: draft.sale, lojas: draft.lojas };
+        return next;
+      });
+      setProducts((current) =>
+        current.map((product) => (ids.includes(product.id) ? { ...product, salePrice: parseMoneyBr(draft.sale) } : product))
+      );
+      setCoresAlvo(null);
+      setCoresMarcadas({});
+    } catch (error) {
+      console.error("Erro ao aplicar preço nas cores:", error);
+      setCoresAviso("Não foi possível gravar o preço nessas cores.");
+    } finally {
+      setAplicandoCores(false);
+    }
   }
 
   useEffect(() => {
@@ -679,19 +859,21 @@ export function InvoiceHistoryReport({
     const canEdit = Boolean(editMode && invoice.paid && !invoice.completed);
     setIsEditMode(canEdit);
     notaAberta.current = invoice.id;
+    const versao = ++notaVersao.current;
     const pronta = invoice.products?.[0]?.id ? invoice : (lerNota(invoice.id) as InvoiceData | null);
     if (pronta?.products?.[0]?.id) {
       setCarregandoNota(false);
       setSelectedInvoice(pronta);
       setIsModalOpen(true);
-      return;
+    } else {
+      setSelectedInvoice({ ...invoice, products: [] });
+      setCarregandoNota(true);
+      setIsModalOpen(true);
     }
-    setSelectedInvoice({ ...invoice, products: [] });
-    setCarregandoNota(true);
-    setIsModalOpen(true);
     api
       .get(`/invoice/get/${invoice.id}`)
       .then(({ data }) => {
+        if (versao !== notaVersao.current) return;
         if (!data?.id || notaAberta.current !== data.id) return;
         guardarNota(data);
         setSelectedInvoice(data);
@@ -859,6 +1041,10 @@ export function InvoiceHistoryReport({
     if (!isModalOpen && !receiptHistoryModal.open && !viewingEntry) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      if (coresAlvo) {
+        setCoresAlvo(null);
+        return;
+      }
       if (selectedProductToAnalyze) return;
       event.preventDefault();
       if (viewingEntry) {
@@ -873,7 +1059,7 @@ export function InvoiceHistoryReport({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isModalOpen, receiptHistoryModal.open, viewingEntry, selectedProductToAnalyze]);
+  }, [isModalOpen, receiptHistoryModal.open, viewingEntry, selectedProductToAnalyze, coresAlvo]);
 
   const lineName = (line: InvoiceData["products"][number]) =>
     line.product?.name || products.find((item) => item.id === line.productId)?.name || "";
@@ -1640,7 +1826,7 @@ export function InvoiceHistoryReport({
                         </tr>
                       ))}
                     <tr className="bg-yellow-100 font-semibold">
-                      <td className="flex flex-start items-center px-4 py-2 text-sm text-right text-gray-800">
+                      <td className="px-4 py-2 text-sm text-left text-gray-800">
                         Subtotal pendente
                       </td>
                       <td className="px-4 py-2 text-sm text-right text-gray-800">
@@ -1685,30 +1871,30 @@ export function InvoiceHistoryReport({
               <div className="overflow-x-auto bg-white p-4 rounded-2xl shadow-md border border-gray-200">
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <tr className="align-bottom">
+                      <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                         Produto
                       </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                         Qtd
                       </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                         {isBrlSupplier ? `Valor (${moneySymbol})` : "Valor ($)"}
                       </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                         Peso (kg)
                       </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                         {isBrlSupplier ? `Total (${moneySymbol})` : "Total ($)"}
                       </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                         Venda sugerida (R$)
                       </th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                         Tabela lojas (R$)
                       </th>
                       {isEditMode && (
-                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-3 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
                           Ações
                         </th>
                       )}
@@ -1723,12 +1909,30 @@ export function InvoiceHistoryReport({
                         return nameA.localeCompare(nameB, "pt-BR", { sensitivity: "base" });
                       })
                       .map((product) => (
-                        <tr key={product.id}>
-                          <td className="px-4 py-2 text-sm text-gray-700">
-                            {lineName(product)}
+                        <tr key={product.id} className="align-middle">
+                          <td className="px-3 py-2 text-sm text-left text-gray-700">
+                            <div>{lineName(product)}</div>
+                            {isEditMode ? (
+                              <label className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-gray-600">
+                                <input
+                                  type="checkbox"
+                                  checked={coresAlvo?.productId === product.productId}
+                                  onChange={(event) => {
+                                    if (!event.target.checked) {
+                                      setCoresAlvo(null);
+                                      return;
+                                    }
+                                    setCoresAviso("");
+                                    setCoresMarcadas({});
+                                    setCoresAlvo({ productId: product.productId, nome: lineName(product) });
+                                  }}
+                                />
+                                Outras cores
+                              </label>
+                            ) : null}
                           </td>
-                          <td className="px-4 py-2 text-sm text-right">{Math.abs(product.quantityAnalizer)}</td>
-                          <td className="px-4 py-2 text-sm text-right">
+                          <td className="px-3 py-2 text-sm text-right whitespace-nowrap">{Math.abs(product.quantityAnalizer)}</td>
+                          <td className="px-3 py-2 text-sm text-right whitespace-nowrap">
                             {(() => {
                               const taxCarrie = selectedInvoice.carrier
                                 ? shippingStrategies[selectedInvoice.carrier?.type](selectedInvoice.carrier, product)
@@ -1747,16 +1951,16 @@ export function InvoiceHistoryReport({
                                 taxInvoice?.rate
                               );
 
-                              return valorBaseReal.toLocaleString("pt-BR", {
+                              return `R$ ${valorBaseReal.toLocaleString("pt-BR", {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2,
-                              });
+                              })}`;
                             })()}
                           </td>
-                          <td className="px-4 py-2 text-sm text-right">
+                          <td className="px-3 py-2 text-sm text-right whitespace-nowrap">
                             {(Number(product.weight) || 0).toFixed(2)}
                           </td>
-                          <td className="px-4 py-2 text-sm text-right">
+                          <td className="px-3 py-2 text-sm text-right whitespace-nowrap">
                             {(() => {
                               const taxCarrie = selectedInvoice.carrier
                                 ? shippingStrategies[selectedInvoice.carrier?.type](selectedInvoice.carrier, product)
@@ -1776,38 +1980,45 @@ export function InvoiceHistoryReport({
                               );
                               const custoFinal = valorBaseReal * product.quantityAnalizer;
 
-                              return custoFinal.toLocaleString("pt-BR", {
+                              return `R$ ${custoFinal.toLocaleString("pt-BR", {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2,
-                              });
+                              })}`;
                             })()}
                           </td>
-                          <td className="px-2 py-2 text-sm text-right">
+                          <td className="px-3 py-2 text-sm text-center">
                             {isEditMode ? (
-                              <input
-                                className="w-28 rounded border border-gray-300 px-2 py-1 text-right text-sm"
-                                inputMode="decimal"
-                                aria-label="Venda sugerida"
-                                value={saleDrafts[product.productId]?.sale ?? ""}
-                                onChange={(event) =>
-                                  setSaleDrafts((current) => ({
-                                    ...current,
-                                    [product.productId]: {
-                                      sale: event.target.value,
-                                      lojas: current[product.productId]?.lojas ?? "",
-                                    },
-                                  }))
-                                }
-                              />
+                              <div className="mx-auto flex w-full max-w-[11rem] items-center gap-1">
+                                <span className="shrink-0 text-xs font-medium text-gray-500">R$</span>
+                                <input
+                                  className="w-full min-w-0 rounded border border-gray-300 px-2 py-1 text-right text-sm"
+                                  inputMode="decimal"
+                                  aria-label="Venda sugerida"
+                                  value={saleDrafts[product.productId]?.sale ?? ""}
+                                  onChange={(event) =>
+                                    setSaleDrafts((current) => ({
+                                      ...current,
+                                      [product.productId]: {
+                                        sale: event.target.value,
+                                        lojas: current[product.productId]?.lojas ?? "",
+                                      },
+                                    }))
+                                  }
+                                />
+                              </div>
                             ) : (
-                              saleDrafts[product.productId]?.sale ||
-                              formatMoneyBr(Number(products.find((item) => item.id === product.productId)?.salePrice) || 0)
+                              `R$ ${
+                                saleDrafts[product.productId]?.sale ||
+                                formatMoneyBr(Number(products.find((item) => item.id === product.productId)?.salePrice) || 0)
+                              }`
                             )}
                           </td>
-                          <td className="px-2 py-2 text-sm text-right">
+                          <td className="px-3 py-2 text-sm text-center">
                             {isEditMode ? (
+                              <div className="mx-auto flex w-full max-w-[11rem] items-center gap-1">
+                              <span className="shrink-0 text-xs font-medium text-gray-500">R$</span>
                               <input
-                                className="w-28 rounded border border-gray-300 px-2 py-1 text-right text-sm"
+                                className="w-full min-w-0 rounded border border-gray-300 px-2 py-1 text-right text-sm"
                                 inputMode="decimal"
                                 aria-label="Tabela lojas"
                                 value={saleDrafts[product.productId]?.lojas ?? ""}
@@ -1821,18 +2032,18 @@ export function InvoiceHistoryReport({
                                   }))
                                 }
                               />
+                              </div>
                             ) : (
-                              saleDrafts[product.productId]?.lojas || "0,00"
+                              `R$ ${saleDrafts[product.productId]?.lojas || "0,00"}`
                             )}
                           </td>
                           {isEditMode && (
-                            <td className="px-4 py-2 text-sm text-right">
-                              <div className="flex justify-end items-center">
-                                <div className="flex justify-center items-center w-full h-full">
+                            <td className="px-3 py-2 text-sm text-center">
+                              <div className="flex justify-center">
                                   <button
                                     onClick={() => handleReturnToPending(product)}
                                     disabled={isSavingId === product.id}
-                                    className={`-mr-4 flex items-center gap-2 px-3 py-1 rounded-md text-sm font-medium shadow-sm transition
+                                    className={`inline-flex items-center gap-2 px-3 py-1 rounded-md text-sm font-medium shadow-sm transition
                                       ${
                                         isSavingId === product.id
                                           ? "bg-gray-400 cursor-not-allowed opacity-60 text-white"
@@ -1849,17 +2060,16 @@ export function InvoiceHistoryReport({
                                       </>
                                     )}
                                   </button>
-                                </div>
                               </div>
                             </td>
                           )}
                         </tr>
                       ))}
                     <tr className="bg-green-100 font-semibold">
-                      <td className="flex flex-start items-center px-4 py-2 text-sm text-right text-gray-800">
+                      <td className="px-3 py-2 text-sm text-left text-gray-800">
                         Subtotal
                       </td>
-                      <td className="px-4 py-2 text-sm text-right text-gray-800">
+                      <td className="px-3 py-2 text-sm text-right whitespace-nowrap text-gray-800">
                         {selectedInvoice.products
                           .filter((item) => item.analising && !item.received)
                           .reduce((sum, item) => sum + Math.abs(item.quantityAnalizer), 0)}
@@ -1895,15 +2105,17 @@ export function InvoiceHistoryReport({
                               return sum + valorBaseReal * item.quantityAnalizer;
                             }, 0);
 
-                          return total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                          return `R$ ${total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                         })()}
                       </td>
-                      <td className="px-4 py-2 text-sm text-right text-gray-800">—</td>
-                      <td className="px-4 py-2 text-sm text-right text-gray-800">—</td>
+                      <td className="px-3 py-2 text-sm text-center text-gray-800">—</td>
+                      <td className="px-3 py-2 text-sm text-center text-gray-800">—</td>
                       {isEditMode && (
-                        <td className="px-4 py-2 text-sm text-right">
+                        <td className="px-3 py-2 text-sm text-center">
+                          <div className="flex justify-center">
                           <button
                             onClick={async () => {
+                              const versao = ++notaVersao.current;
                               setIsSavingId("all");
                               try {
                               const productsToReceive = selectedInvoice.products.filter(
@@ -1928,6 +2140,7 @@ export function InvoiceHistoryReport({
 
                               const today = new Date().toISOString();
                               let anyDuplicate = false;
+                              let entrouMercadoria = false;
                               for (const item of productsToReceive) {
                                 const allreceived = item.receivedQuantity + item.quantityAnalizer >= item.quantity;
                                 const quantityReceived = item.quantityAnalizer;
@@ -1950,10 +2163,14 @@ export function InvoiceHistoryReport({
                                     });
                                     const isDuplicate = receiptRes?.headers?.["x-receipt-history-duplicate"] === "true";
                                     if (isDuplicate) anyDuplicate = true;
+                                    else entrouMercadoria = true;
                                   } catch (error) {
                                     console.error("Erro ao registrar histórico de recebimento:", error);
                                   }
                                 }
+                              }
+                              if (entrouMercadoria) {
+                                api.post("/invoice/mercadoria-chegou").catch(() => undefined);
                               }
                               if (anyDuplicate) {
                                 Swal.fire({
@@ -1968,8 +2185,31 @@ export function InvoiceHistoryReport({
                                 });
                               }
 
+                              const recebidos = new Set(productsToReceive.map((item) => item.id));
+                              const notaLocal = {
+                                ...selectedInvoice,
+                                products: selectedInvoice.products.map((item) => {
+                                  if (!recebidos.has(item.id)) return item;
+                                  const quantidade = Math.abs(Number(item.quantityAnalizer) || 0);
+                                  const recebido = (Number(item.receivedQuantity) || 0) + quantidade;
+                                  return {
+                                    ...item,
+                                    received: recebido >= item.quantity,
+                                    receivedQuantity: recebido,
+                                    quantityAnalizer: 0,
+                                  };
+                                }),
+                              };
+                              guardarNota(notaLocal);
+                              if (versao !== notaVersao.current) return;
+                              setSelectedInvoice(notaLocal);
+                              window.setTimeout(() => {
+                                document.getElementById("etiqueta-recebidos")?.scrollIntoView({ block: "start" });
+                              }, 50);
+
                               const updatedInvoice = await atualizarNota(selectedInvoice.id);
-                              setSelectedInvoice(updatedInvoice);
+                              if (versao !== notaVersao.current) return;
+                              if (updatedInvoice) setSelectedInvoice(updatedInvoice);
 
                               // Se invoice foi automaticamente concluída, fechar modal
                               if (updatedInvoice?.completed && updatedInvoice?.paid) {
@@ -1995,7 +2235,7 @@ export function InvoiceHistoryReport({
                               }
                             }}
                             disabled={isSavingId === "all"}
-                            className={`ml-auto flex items-center gap-2 px-3 py-1 rounded-md text-sm font-medium shadow-sm transition
+                            className={`inline-flex items-center gap-2 whitespace-nowrap px-3 py-1 rounded-md text-sm font-medium shadow-sm transition
     ${
       isSavingId === "all"
         ? "bg-gray-400 cursor-not-allowed opacity-60 text-white"
@@ -2012,6 +2252,7 @@ export function InvoiceHistoryReport({
                               </>
                             )}
                           </button>
+                          </div>
                         </td>
                       )}
                     </tr>
@@ -2226,7 +2467,7 @@ export function InvoiceHistoryReport({
                         </tr>
                       ))}
                     <tr className="bg-blue-100 font-semibold">
-                      <td className="flex flex-start items-center px-4 py-2 text-sm text-right text-gray-800">
+                      <td className="px-4 py-2 text-sm text-left text-gray-800">
                         Subtotal
                       </td>
                       <td className="px-4 py-2 text-sm text-right text-gray-800">
@@ -2485,6 +2726,90 @@ export function InvoiceHistoryReport({
           </div>
         </div>
       )}
+
+      {coresAlvo ? (
+        <div
+          className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 p-3 sm:items-center"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setCoresAlvo(null);
+          }}
+        >
+          <div
+            className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-2xl bg-white p-4 text-left shadow-xl"
+            role="dialog"
+            aria-labelledby="cores-preco-titulo"
+          >
+            <h2 id="cores-preco-titulo" className="text-lg font-semibold text-gray-900">
+              Aplicar este preço nas cores
+            </h2>
+            <p className="mt-1 text-sm text-gray-600">{coresAlvo.nome}</p>
+            <p className="mt-2 text-sm font-medium text-gray-800">
+              Venda R$ {saleDrafts[coresAlvo.productId]?.sale || "0,00"} · Lojas R${" "}
+              {saleDrafts[coresAlvo.productId]?.lojas || "0,00"}
+            </p>
+            <p className="mt-1 text-xs text-gray-500">A quantidade da nota fica como está. Só o preço muda.</p>
+            <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+              {coresIrmas.length ? (
+                <ul className="divide-y divide-gray-100">
+                  {coresIrmas.map((item) => (
+                    <li key={item.id}>
+                      <label className="flex min-h-11 items-center gap-3 py-2">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(coresMarcadas[item.id])}
+                          onChange={(event) =>
+                            setCoresMarcadas((current) => ({ ...current, [item.id]: event.target.checked }))
+                          }
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-gray-900">{item.cor}</span>
+                          <span className="block truncate text-xs text-gray-500">
+                            {item.code} · {item.name}
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="py-6 text-sm text-gray-500">Nenhuma outra cor desse produto.</p>
+              )}
+            </div>
+            {coresAviso ? <p className="mt-2 text-sm text-red-700">{coresAviso}</p> : null}
+            <div className="mt-3 flex flex-wrap justify-end gap-2">
+              {coresIrmas.length ? (
+                <button
+                  type="button"
+                  className="mr-auto min-h-11 rounded-xl border border-gray-200 px-3 text-sm font-medium text-gray-700"
+                  onClick={() => {
+                    const todas = coresIrmas.every((item) => coresMarcadas[item.id]);
+                    const next: Record<string, boolean> = {};
+                    if (!todas) for (const item of coresIrmas) next[item.id] = true;
+                    setCoresMarcadas(next);
+                  }}
+                >
+                  {coresIrmas.every((item) => coresMarcadas[item.id]) ? "Desmarcar" : "Marcar todas"}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="min-h-11 rounded-xl border border-gray-200 px-4 text-sm font-medium text-gray-700"
+                onClick={() => setCoresAlvo(null)}
+              >
+                Fechar
+              </button>
+              <button
+                type="button"
+                className="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
+                disabled={aplicandoCores || !coresIrmas.some((item) => coresMarcadas[item.id])}
+                onClick={() => void aplicarPrecoNasCores()}
+              >
+                {aplicandoCores ? "Aplicando..." : "Aplicar preço"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Modal de Histórico de Recebimentos */}
       {receiptHistoryModal.open && (

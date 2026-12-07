@@ -71,6 +71,54 @@ interface TransactionHistory {
   value: number;
   isInvoice: boolean;
   direction: "IN" | "OUT";
+  loja?: string;
+  lojaId?: string;
+}
+
+type LojaCaixa = { id: string; name: string; storeId?: string | null; storeLabel?: string | null; balance?: number };
+
+function rotuloLoja(loja: LojaCaixa) {
+  return loja.storeLabel || loja.name;
+}
+
+function agruparParceiros(items: any[]) {
+  const grupos = new Map<string, any>();
+  const avulsos: any[] = [];
+  for (const item of items) {
+    if (item.typeInvoice !== "parceiro" || !item.clientId) {
+      avulsos.push(item);
+      continue;
+    }
+    const atual = grupos.get(item.clientId) || {
+      id: `cliente:${item.clientId}`,
+      name: item.clientName || item.name,
+      typeInvoice: "parceiro",
+      clientId: item.clientId,
+      lojas: [] as LojaCaixa[],
+    };
+    atual.lojas.push({
+      id: item.id,
+      name: item.name,
+      storeId: item.storeId,
+      storeLabel: item.storeLabel,
+      balance: Number(item.balance) || 0,
+    });
+    if (item.clientName) atual.name = item.clientName;
+    grupos.set(item.clientId, atual);
+  }
+  return [...grupos.values(), ...avulsos];
+}
+
+function saldoLocal(item: any) {
+  if (Array.isArray(item?.lojas) && item.lojas.length) {
+    return item.lojas.reduce((sum: number, loja: LojaCaixa) => sum + (Number(loja.balance) || 0), 0);
+  }
+  return Number(item?.balance) || 0;
+}
+
+function idsDeCaixa(item: any) {
+  if (Array.isArray(item?.lojas) && item.lojas.length) return item.lojas.map((loja: LojaCaixa) => loja.id);
+  return item?.id ? [item.id] : [];
 }
 
 export const CaixasTabBrl = () => {
@@ -95,6 +143,7 @@ export const CaixasTabBrl = () => {
   } | null>(null);
 
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [selectedLojaId, setSelectedLojaId] = useState("");
   const [loadingFetch, setLoadingFetch] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [loadingFetch2, setLoadingFetch2] = useState(false);
@@ -120,14 +169,21 @@ export const CaixasTabBrl = () => {
   const [activeFilterEndDate, setActiveFilterEndDate] = useState<string>("");
   const {getPermissions, permissions,user} = usePermissionStore()
 
+  const aguardandoLoja = Boolean(selectedEntity?.lojas?.length > 1 && !selectedLojaId);
+  const lancamentosDaLoja = aguardandoLoja
+    ? []
+    : selectedEntity?.lojas?.length > 1 && selectedLojaId
+      ? transactionHistoryList.filter((transaction) => transaction.lojaId === selectedLojaId)
+      : transactionHistoryList;
+
   const filterTransactionsByDate = () => {
-    if (!activeFilterStartDate || !activeFilterEndDate) return transactionHistoryList;
+    if (!activeFilterStartDate || !activeFilterEndDate) return lancamentosDaLoja;
 
     const start =  new Date(`${activeFilterStartDate}T00:00:00`) 
     const end =  new Date(`${activeFilterEndDate}T23:59:59`) 
     // end.setDate(end.getDate() + 1);
 
-    return transactionHistoryList.filter((transaction) => {
+    return lancamentosDaLoja.filter((transaction) => {
        const dataTransacao = new Date(transaction.date);
 
     // Ajusta para o horário local sem afetar a data
@@ -156,7 +212,7 @@ export const CaixasTabBrl = () => {
     if (combinedItems.length > 0 && permissions && user && permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS && permissions.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS.length > 0) {
       calculateFilteredBalances();
     }
-  }, [combinedItems, permissions, user, selectedEntity, selectedFilter]);
+  }, [combinedItems, permissions, user, selectedEntity, selectedFilter, selectedLojaId]);
 
   useEffect(() => {
     if (!pedidoAberto) return;
@@ -183,7 +239,7 @@ export const CaixasTabBrl = () => {
 
       console.log("partinerItems", partnerItems);
 
-      setCombinedItems(partnerItems);
+      setCombinedItems(agruparParceiros(partnerItems));
 
       // Calculate total balance from all entities
       let total = 0;
@@ -212,29 +268,44 @@ export const CaixasTabBrl = () => {
     }
   };
 
-  const fetchEntityData = async (entityId: string) => {
+  const saldoDoItem = async (item: any) => {
+    const partes = await Promise.all(
+      idsDeCaixa(item).map(async (id: string) => {
+        const balanceRes = await api.get(`/invoice/box/transaction/${id}`);
+        const transactions = balanceRes.data.TransactionBoxUserInvoice || [];
+        return transactions.reduce((acc: number, t: any) => acc + (t.direction === "IN" ? t.value : -t.value), 0);
+      }),
+    );
+    return partes.reduce((sum, value) => sum + value, 0);
+  };
+
+  const fetchEntityData = async (entityId: string, lojaInicial?: string) => {
     console.log("foi?");
     try {
       setTransactionHistoryList([]);
       setLoadingFetch2(true);
 
-      const res = await api.get(`/invoice/box/transaction/${entityId}`);
-      console.log("res", res.data);
       const entity = combinedItems.find((item) => item.id === entityId);
-      setSelectedEntity({
-        ...entity,
-        ...res.data,
-      });
-
-      // Adiciona as transações normais
-      const transactions = res.data.TransactionBoxUserInvoice.map((transactionBox: any) => ({
-        id: transactionBox.id,
-        date: transactionBox.date,
-        description: transactionBox.description,
-        value: transactionBox.value,
-        isInvoice: false,
-        direction: transactionBox.direction,
-      }));
+      const lojas: LojaCaixa[] = entity?.lojas?.length ? entity.lojas : [{ id: entityId, name: entity?.name || "" }];
+      if (lojaInicial !== undefined) setSelectedLojaId(lojaInicial);
+      else if (lojas.length === 1) setSelectedLojaId(lojas[0].id);
+      const respostas = await Promise.all(
+        lojas.map(async (loja) => {
+          const res = await api.get(`/invoice/box/transaction/${loja.id}`);
+          return (res.data.TransactionBoxUserInvoice || []).map((transactionBox: any) => ({
+            id: transactionBox.id,
+            date: transactionBox.date,
+            description: transactionBox.description,
+            value: transactionBox.value,
+            isInvoice: false,
+            direction: transactionBox.direction,
+            loja: rotuloLoja(loja),
+            lojaId: loja.id,
+          }));
+        }),
+      );
+      const transactions = respostas.flat();
+      if (entity) setSelectedEntity(entity);
 
       // Busca invoices baseado no tipo da entidade
       let invoices = [];
@@ -286,8 +357,8 @@ export const CaixasTabBrl = () => {
     }
   };
   const getTotalBalance = () => {
-    // Calcula o saldo baseado nas transações e invoices
-    return transactionHistoryList.reduce((acc, transaction) => {
+    const lista = aguardandoLoja ? transactionHistoryList : lancamentosDaLoja;
+    return lista.reduce((acc, transaction) => {
       // Para transações normais (não invoices)
       if (!transaction.isInvoice) {
         return acc + (transaction.direction === "IN" ? transaction.value : -transaction.value);
@@ -299,106 +370,72 @@ export const CaixasTabBrl = () => {
     }, 0);
   };
 
-  const caixaLiberada = (item?: { name?: string; clientId?: string | null }) => {
-    const allowed = permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS || [];
+  const caixaLiberada = (item?: { name?: string; clientId?: string | null; lojas?: LojaCaixa[] }) => {
+    if (user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG") return true;
+    const allowed = (permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS || []).map((nome: string) =>
+      String(nome || "").toLocaleUpperCase("pt-BR"),
+    );
     if (!allowed.length) return false;
-    return Boolean(item?.clientId) || allowed.includes(item?.name || "");
+    const nomes = [item?.name, ...(item?.lojas || []).flatMap((loja) => [loja.name, loja.storeLabel])]
+      .filter(Boolean)
+      .map((nome) => String(nome).toLocaleUpperCase("pt-BR"));
+    if (nomes.some((nome) => allowed.includes(nome))) return true;
+    return Boolean(item?.clientId);
   };
 
   const getFilteredItems = () => {
+    if (user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG") return combinedItems;
     if (!permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS || permissions.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS.length === 0) {
       return [];
     }
     return combinedItems.filter((item) => caixaLiberada(item));
   };
 
+  const saldoDoCard = (item: any) => {
+    const lojas: LojaCaixa[] = item?.lojas || [];
+    const escolhida = item?.id === selectedEntity?.id ? lojas.find((loja) => loja.id === selectedLojaId) : undefined;
+    if (escolhida && typeof escolhida.balance === "number") return escolhida.balance;
+    if (typeof item?.balance === "number" || lojas.some((loja) => typeof loja.balance === "number")) return saldoLocal(item);
+    return null;
+  };
+
   const calculateFilteredBalances = async () => {
-    // Se tiver um filtro de categoria selecionado (Todos, Parceiros)
-    if (selectedFilter && !selectedEntity) {
-      const filteredItems = getFilteredItems();
-      
-      let totalPartners = 0;
-
-      // Filtrar por categoria se necessário
-      const itemsToProcess = selectedFilter === "all" 
-        ? filteredItems 
-        : filteredItems.filter((item) => {
-            if (selectedFilter === "partners") return item.typeInvoice === "parceiro";
-            return true;
-          });
-
-      await Promise.all(
-        itemsToProcess.map(async (item) => {
+    const somar = async (items: any[]) => {
+      const partes = await Promise.all(
+        items.map(async (item) => {
+          const local = saldoDoCard(item);
+          if (local !== null) return local;
           try {
-            const balanceRes = await api.get(`/invoice/box/transaction/${item.id}`);
-            const transactions = balanceRes.data.TransactionBoxUserInvoice || [];
-
-            const transactionBalance = transactions.reduce((acc: number, t: any) => {
-              return acc + (t.direction === "IN" ? t.value : -t.value);
-            }, 0);
-
-            totalPartners += transactionBalance;
+            return await saldoDoItem(item);
           } catch (error) {
             console.error(`Erro ao buscar saldo de ${item.name}:`, error);
+            return 0;
           }
-        })
+        }),
       );
+      return partes.reduce((sum, value) => sum + value, 0);
+    };
 
-      setFilteredBalances({
-        partners: totalPartners,
-        general: totalPartners
-      });
+    if (selectedFilter && !selectedEntity) {
+      const filteredItems = getFilteredItems();
+      const itemsToProcess = selectedFilter === "all"
+        ? filteredItems
+        : filteredItems.filter((item) => item.typeInvoice === "parceiro" || selectedFilter !== "partners");
+      const totalPartners = await somar(itemsToProcess);
+      setFilteredBalances({ partners: totalPartners, general: totalPartners });
       return;
     }
 
-    // Se tiver um item selecionado, calcular apenas daquele item
     if (selectedEntity) {
-      try {
-        const balanceRes = await api.get(`/invoice/box/transaction/${selectedEntity.id}`);
-        const transactions = balanceRes.data.TransactionBoxUserInvoice || [];
-        
-        const transactionBalance = transactions.reduce((acc: number, t: any) => {
-          return acc + (t.direction === "IN" ? t.value : -t.value);
-        }, 0);
-
-        if (selectedEntity.typeInvoice === "parceiro") {
-          setFilteredBalances({
-            partners: transactionBalance,
-            general: transactionBalance
-          });
-        }
-        return;
-      } catch (error) {
-        console.error(`Erro ao buscar saldo de ${selectedEntity.name}:`, error);
+      const totalPartners = await somar([selectedEntity]);
+      if (selectedEntity.typeInvoice === "parceiro") {
+        setFilteredBalances({ partners: totalPartners, general: totalPartners });
       }
+      return;
     }
 
-    // Se não tiver item selecionado, calcular de todos os itens permitidos
-    const filteredItems = getFilteredItems();
-    
-    let totalPartners = 0;
-
-    await Promise.all(
-      filteredItems.map(async (item) => {
-        try {
-          const balanceRes = await api.get(`/invoice/box/transaction/${item.id}`);
-          const transactions = balanceRes.data.TransactionBoxUserInvoice || [];
-
-          const transactionBalance = transactions.reduce((acc: number, t: any) => {
-            return acc + (t.direction === "IN" ? t.value : -t.value);
-          }, 0);
-
-          totalPartners += transactionBalance;
-        } catch (error) {
-          console.error(`Erro ao buscar saldo de ${item.name}:`, error);
-        }
-      })
-    );
-
-    setFilteredBalances({
-      partners: totalPartners,
-      general: totalPartners
-    });
+    const totalPartners = await somar(combinedItems);
+    setFilteredBalances({ partners: totalPartners, general: totalPartners });
   };
 
   const salvarCaixa = async (nome: string, description: string) => {
@@ -584,9 +621,27 @@ export const CaixasTabBrl = () => {
         parceiro: "PARTNER",
       };
 
+      const lojas: LojaCaixa[] = selectedEntity.lojas || [];
+      const entityId = lojas.length
+        ? selectedLojaId || (lojas.length === 1 ? lojas[0].id : "")
+        : selectedEntity.id;
+      if (!entityId) {
+        Swal.fire({
+          icon: "error",
+          title: "Erro!",
+          text: "Selecione a loja deste débito",
+          confirmButtonText: "Ok",
+          buttonsStyling: false,
+          customClass: {
+            confirmButton: "bg-red-600 text-white hover:bg-red-700 px-4 py-2 rounded font-semibold",
+          },
+        });
+        return;
+      }
+
       await api.post(`/invoice/box/transaction`, {
         value: Math.abs(numericValue),
-        entityId: selectedEntity.id,
+        entityId,
         direction: numericValue > 0 ? "IN" : "OUT",
         date: fullDate.toISOString(),
         description: formData.description,
@@ -594,7 +649,7 @@ export const CaixasTabBrl = () => {
         userId: caixaUser?.id,
       });
 
-      await fetchEntityData(selectedEntity.id);
+      await fetchEntityData(selectedEntity.id, selectedLojaId);
       getBalances();
       setFormData({ date: new Date().toLocaleDateString("en-CA"), value: "", description: "" });
       // Swal.fire({
@@ -770,7 +825,7 @@ export const CaixasTabBrl = () => {
                     <span className="flex items-center font-semibold">
                       {p.typeInvoice === "parceiro" && <i className="fas fa-handshake mr-2 text-red-600"></i>}
                       {p.typeInvoice === "all" && <i className="fas fa-list mr-2 text-purple-600"></i>}
-                      {p.name}
+                      {String(p.name || "").toLocaleUpperCase("pt-BR")}
                     </span>
                   )
                 }
@@ -780,7 +835,7 @@ export const CaixasTabBrl = () => {
                     {p.typeInvoice === "freteiro" && <i className="fas fa-truck mr-2 text-blue-600"></i>}
                     {p.typeInvoice === "fornecedor" && <i className="fas fa-hand-holding-usd mr-2 text-green-600"></i>}
                     {p.typeInvoice === "parceiro" && <i className="fas fa-handshake mr-2 text-red-600"></i>}
-                    {p.name} (
+                    {String(p.name || "").toLocaleUpperCase("pt-BR")} (
                     {
                       (
                         {
@@ -811,7 +866,9 @@ export const CaixasTabBrl = () => {
                 const entity = combinedItems?.find((item) => item?.id === id);
                 if (entity) {
                   setSelectedEntity(entity);
-                  fetchEntityData(id);
+                  const unica = entity.lojas?.length === 1 ? entity.lojas[0].id : "";
+                  setSelectedLojaId(unica);
+                  fetchEntityData(id, unica);
                 } else {
                   setSelectedEntity(null);
                 }
@@ -839,7 +896,7 @@ export const CaixasTabBrl = () => {
                   : selectedEntity.typeInvoice === "parceiro"
                   ? "PARCEIRO"
                   : ""}{" "}
-                : {selectedEntity.name}
+                : {String(selectedEntity.name || "").toLocaleUpperCase("pt-BR")}
               </span>
             </h2>
             <div className="text-sm text-right">
@@ -883,6 +940,25 @@ export const CaixasTabBrl = () => {
                 <i className="fas fa-hand-holding-usd mr-2"></i> REGISTRAR TRANSAÇÃO
               </h3>
               <div className="space-y-3">
+                {selectedEntity.lojas?.length > 1 ? (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">LOJA</label>
+                    <select
+                      className="mt-1 block w-full border border-gray-300 rounded-md p-2"
+                      value={selectedLojaId}
+                      onChange={(e) => {
+                        setSelectedLojaId(e.target.value);
+                        setCurrentPage(0);
+                      }}
+                    >
+                      <option value="">Selecione a loja</option>
+                      {selectedEntity.lojas.map((loja: LojaCaixa) => (
+                        <option key={loja.id} value={loja.id}>{rotuloLoja(loja)}</option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-xs text-gray-500">Sem loja, o saldo soma todas. Na loja escolhida, o saldo e o histórico são só dela.</p>
+                  </div>
+                ) : null}
                 <div>
                   <label className="block text-sm font-medium text-gray-700">DATA</label>
                   <input
@@ -969,8 +1045,8 @@ export const CaixasTabBrl = () => {
             </div>
 
             <div>
-              <div className="mb-2 border-b pb-2 w-full flex flex-row items-center justify-between max-w-[100%]">
-                <div className="w-full flex justify-between items-start">
+              <div className="mb-2 w-full max-w-full border-b pb-2">
+                <div className="flex w-full flex-col gap-3 md:flex-row md:items-start md:justify-between">
                   <div className="flex flex-col whitespace-nowrap">
                     <span className="text-xs font-medium text-gray-700 mb-1">
                       {activeFilterStartDate || activeFilterEndDate
@@ -980,7 +1056,7 @@ export const CaixasTabBrl = () => {
                     <h3 className="font-medium">HISTÓRICO DE TRANSAÇÕES</h3>
                   </div>
 
-                  <div className="flex items-end gap-2">
+                  <div className="flex flex-wrap items-end gap-2">
                     <div className="flex flex-col">
                       <label className="text-xs font-medium text-gray-700 mb-1">Data Inicial</label>
                       <input
@@ -1035,6 +1111,7 @@ export const CaixasTabBrl = () => {
                   <thead>
                     <tr className="bg-gray-200">
                       <th className="py-2 px-4 border">DATA</th>
+                      {selectedEntity.lojas?.length > 1 ? <th className="py-2 px-4 border">LOJA</th> : null}
                       <th className="py-2 px-4 border">DESCRIÇÃO</th>
                       <th className="py-2 px-4 border">VALOR</th>
                       <th className="py-2 px-4 border">AÇÕES</th>
@@ -1043,7 +1120,7 @@ export const CaixasTabBrl = () => {
                   <tbody>
                     {loadingFetch2 ? (
                       <tr>
-                        <td colSpan={4} className="text-center py-4">
+                        <td colSpan={selectedEntity.lojas?.length > 1 ? 5 : 4} className="text-center py-4">
                           <Loader2 className="inline animate-spin w-4 h-4 mr-2" />
                           Carregando...
                         </td>
@@ -1069,6 +1146,9 @@ export const CaixasTabBrl = () => {
                               minute: "2-digit",
                             })}
                           </td>
+                          {selectedEntity.lojas?.length > 1 ? (
+                            <td className="py-2 px-4 border">{t.loja || "—"}</td>
+                          ) : null}
                           <td className="py-2 px-4 border">
                             {/Pedido\s+[A-Za-z0-9]{4,8}/i.test(t.description) ? (
                               <button
@@ -1113,10 +1193,12 @@ export const CaixasTabBrl = () => {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={4} className="text-center py-4 text-gray-500">
-                          {filterStartDate || filterEndDate
-                            ? "Nenhuma transação encontrada no período"
-                            : "Nenhuma transação registrada"}
+                        <td colSpan={selectedEntity.lojas?.length > 1 ? 5 : 4} className="text-center py-4 text-gray-500">
+                          {aguardandoLoja
+                            ? "Selecione a loja para ver o histórico"
+                            : filterStartDate || filterEndDate
+                              ? "Nenhuma transação encontrada no período"
+                              : "Nenhuma transação registrada"}
                         </td>
                       </tr>
                     )}
