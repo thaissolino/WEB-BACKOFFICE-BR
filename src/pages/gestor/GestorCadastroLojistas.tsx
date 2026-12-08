@@ -1,7 +1,13 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Loader2, Mail, Plus, Store as StoreIcon, Trash2, UserRound, X } from "lucide-react";
+import { Landmark, Loader2, Mail, Plus, Store as StoreIcon, Trash2, UserRound, X } from "lucide-react";
 import { api, parseError } from "../../services/api";
 import GestaoShell from "./GestaoShell";
+import ModalVinculoBanco from "../gestao-invoices/components/modals/ModalVinculoBanco";
+import {
+  formatarDocumentoBanco,
+  listarVinculosBanco,
+  type VilaVaultLinkItem,
+} from "../../services/vilaVault";
 
 type LojistaStore = {
   id: string;
@@ -76,16 +82,20 @@ export default function GestorCadastroLojistas() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [tableChange, setTableChange] = useState<{ lojista: Lojista; priceTableId: string } | null>(null);
   const [savingTable, setSavingTable] = useState(false);
+  const [bankLinks, setBankLinks] = useState<VilaVaultLinkItem[]>([]);
+  const [bankTarget, setBankTarget] = useState<Lojista | null>(null);
 
   async function load() {
     setIsLoading(true);
     try {
-      const [{ data }, tablesRes] = await Promise.all([
+      const [{ data }, tablesRes, linksRes] = await Promise.all([
         api.get("/backoffice/lojistas"),
         api.get("/backoffice/price-tables"),
+        listarVinculosBanco().catch(() => [] as VilaVaultLinkItem[]),
       ]);
       const loaded = (tablesRes.data.tables || []) as PriceTable[];
       setTables(loaded);
+      setBankLinks(linksRes);
       setForm((current) => ({
         ...current,
         priceTableId: current.priceTableId || loaded.find((item) => item.isDefault)?.id || loaded[0]?.id || "",
@@ -350,7 +360,9 @@ export default function GestorCadastroLojistas() {
               <p>Nenhum lojista cadastrado ainda.</p>
             ) : (
               <ul className="flex flex-col gap-3">
-                {lojistas.map((lojista) => (
+                {lojistas.map((lojista) => {
+                  const bankLink = bankLinks.find((item) => item.clientId === lojista.id) || null;
+                  return (
                   <li key={lojista.id} className="pdv-loj-row">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
@@ -362,6 +374,20 @@ export default function GestorCadastroLojistas() {
                         <p className="pdv-loj-hint">
                           Doc.: {formatCpfCnpj(lojista.document)}
                           {lojista.mustChangePassword ? " · aguardando 1º acesso" : ""}
+                        </p>
+                        <p className="pdv-loj-hint mt-1">
+                          {bankLink
+                            ? `Banco vinculado · ${
+                                [
+                                  bankLink.accountDocument ? formatarDocumentoBanco(bankLink.accountDocument) : null,
+                                  bankLink.accountNumber ? `Conta #${bankLink.accountNumber}` : null,
+                                  bankLink.autoDebit ? "Repasse debita" : null,
+                                  bankLink.abaterFornecedor ? "Fornecedor abate" : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")
+                              }`
+                            : "Conta do banco não vinculada"}
                         </p>
                         <label className="pdv-loj-field mt-2">
                           Tabela de preço
@@ -377,6 +403,15 @@ export default function GestorCadastroLojistas() {
                         </label>
                       </div>
                       <div className="flex flex-wrap gap-1">
+                        <button
+                          className="pdv-loj-btn"
+                          type="button"
+                          onClick={() => setBankTarget(lojista)}
+                          title="Vincular caixa deste lojista à conta do banco Vila Vault"
+                        >
+                          <Landmark size={12} aria-hidden />
+                          {bankLink ? "Conta do banco" : "Vincular banco"}
+                        </button>
                         <button
                           className="pdv-loj-btn"
                           type="button"
@@ -420,7 +455,8 @@ export default function GestorCadastroLojistas() {
                       )}
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -574,6 +610,23 @@ export default function GestorCadastroLojistas() {
             </div>
           </div>
         ) : null}
+
+        <ModalVinculoBanco
+          open={Boolean(bankTarget)}
+          title={bankTarget ? `Lojista: ${bankTarget.name}` : ""}
+          clientId={bankTarget?.id || null}
+          defaultDocument={bankTarget?.document || null}
+          defaultName={bankTarget?.name || null}
+          currentLink={bankTarget ? bankLinks.find((item) => item.clientId === bankTarget.id) || null : null}
+          onClose={() => setBankTarget(null)}
+          onSaved={(saved) => {
+            if (!bankTarget) return;
+            setBankLinks((prev) => {
+              const filtered = prev.filter((item) => item.clientId !== bankTarget.id);
+              return saved ? [saved, ...filtered] : filtered;
+            });
+          }}
+        />
       </div>
     </GestaoShell>
   );

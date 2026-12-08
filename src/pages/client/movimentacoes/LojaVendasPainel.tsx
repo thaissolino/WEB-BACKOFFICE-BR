@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { Copy, Mail, Printer, RotateCcw, Search, Settings, Share2, Trash2, X } from "lucide-react"
+import { Copy, FileText, Mail, Printer, RotateCcw, Search, Settings, Share2, Trash2, X } from "lucide-react"
+import ModalEmitirNota from "../cadastros/fiscal/ModalEmitirNota"
 import { useClientAuth } from "../../../hooks/clientAuth"
 import { STORE_STORAGE_KEY } from "../dashboard/mockData"
 import FilterPage, { type FilterPageProps } from "../pdv/FilterPage"
@@ -354,6 +355,7 @@ export function SaleActionsMenu({
   const gestao = useLocation().pathname.startsWith("/gestao")
   const podeEstornar = usePodeEstornarVenda()
   const [busy, setBusy] = useState(false)
+  const [modalNota, setModalNota] = useState(false)
   const [slip, setSlip] = useState<null | "a4" | "cupom">(null)
   const [destinatario, setDestinatario] = useState<ReciboDestinatario>({ nome: sale.customerName })
   const [textosNota, setTextosNota] = useState<TextoImpressao[]>([])
@@ -519,6 +521,11 @@ export function SaleActionsMenu({
         <button className="venda-gear-item" type="button" role="menuitem" onClick={() => void abrirImpressao("a4")}>
           <Printer size={15} /> Imprimir(A4)
         </button>
+        {!gestao && sale.status === "finalizada" ? (
+          <button className="venda-gear-item" type="button" role="menuitem" onClick={() => setModalNota(true)}>
+            <FileText size={15} /> Emitir NFC-e / NF-e (SEFAZ)
+          </button>
+        ) : null}
         <button className="venda-gear-item" type="button" role="menuitem" disabled={busy} onClick={() => void duplicar()}>
           <Copy size={15} /> Duplicar Venda
         </button>
@@ -541,6 +548,23 @@ export function SaleActionsMenu({
         <div className={`cx-print nf-print${slip === "cupom" ? " nf-cupom" : ""}`} aria-hidden="true">
           <FolhaVenda sale={sale} emitente={emitenteNota.name ? emitenteNota : emitente} cupom={slip === "cupom"} lines={linhasNota} destinatario={destinatario} textos={textosNota} />
         </div>
+      ) : null}
+      {modalNota ? (
+        <ModalEmitirNota
+          saleId={sale.id}
+          saleCode={sale.code}
+          customerName={sale.customerName}
+          total={sale.total}
+          onClose={() => {
+            setModalNota(false)
+            onClose()
+          }}
+          onIssued={(nota) => {
+            onNotice(
+              `${nota.modelo === "65" ? "NFC-e" : "NF-e"} #${nota.numero} (${nota.status})${nota.xMotivo ? ` — ${nota.xMotivo}` : ""}`,
+            )
+          }}
+        />
       ) : null}
     </>
   )

@@ -18,6 +18,7 @@ import { usePdvSession } from "../dashboard/PdvShell"
 import { STORE_STORAGE_KEY } from "../dashboard/mockData"
 import { filterLojaSales, EMPTY_SALE_FILTERS, type SaleFilters } from "./lojaSalesFilters"
 import { SaleDetailPanel, VendasMovimento, listLojaSales, type LojaPdvSale } from "./LojaVendasPainel"
+import NfeListPainel from "../cadastros/fiscal/NfeListPainel"
 import { formatMoneyRs } from "../cadastros/produtos/types"
 import { buscarTransferencias, gruposTransferencias, lerTransferencias, transferenciaPronta } from "./transferenciasCache"
 
@@ -1683,18 +1684,7 @@ export function ContagemEstoque() {
   )
 }
 export function NfeList() {
-  return (
-    <FilterPage
-      title="NF-E / NFC-E"
-      fields={[
-        { key: "numero", label: "Número" },
-        { key: "inicio", label: "Data inicio", kind: "date" },
-        { key: "fim", label: "Data fim", kind: "date" },
-      ]}
-      columns={["Número", "Série", "Cliente", "Data", "Valor", "Status"]}
-      hint="Emissão SEFAZ não está conectada. A lista permanece vazia."
-    />
-  )
+  return <NfeListPainel />
 }
 export function NfseList() {
   return (

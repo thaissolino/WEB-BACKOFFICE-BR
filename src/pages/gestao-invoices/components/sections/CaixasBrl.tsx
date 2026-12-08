@@ -3,7 +3,7 @@ import ModalCaixa from "../modals/ModalCaixa";
 import { api } from "../../../../services/api";
 import Swal from "sweetalert2";
 import { GenericSearchSelect } from "./SearchSelect";
-import { Loader2 } from "lucide-react";
+import { Loader2, Landmark, ArrowDownCircle, Building2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Truck, HandCoins, Handshake, CircleDollarSign, X } from "lucide-react";
 import { useBalanceStore } from "../../../../store/useBalanceStore";
@@ -11,6 +11,13 @@ import { BalanceSharp } from "@mui/icons-material";
 import { useNotification } from "../../../../hooks/notification";
 import { formatDateIn } from "../../../tokens-management/components/format";
 import { usePermissionStore } from "../../../../store/permissionsStore";
+import ModalVinculoBanco from "../modals/ModalVinculoBanco";
+import ModalAbatimentoBanco from "../modals/ModalAbatimentoBanco";
+import {
+  formatarDocumentoBanco,
+  obterVinculoPorCaixa,
+  type VilaVaultLinkItem,
+} from "../../../../services/vilaVault";
 
 function formatBrl(value: number, decimals = 2) {
   return new Intl.NumberFormat("pt-BR", {
@@ -119,6 +126,33 @@ export const CaixasTabBrl = () => {
   const [activeFilterStartDate, setActiveFilterStartDate] = useState<string>("");
   const [activeFilterEndDate, setActiveFilterEndDate] = useState<string>("");
   const {getPermissions, permissions,user} = usePermissionStore()
+
+  const [bankLink, setBankLink] = useState<VilaVaultLinkItem | null>(null);
+  const [loadingBankLink, setLoadingBankLink] = useState(false);
+  const [bankModalOpen, setBankModalOpen] = useState(false);
+  const [abateModalMode, setAbateModalMode] = useState<"REPASSE" | "PAGAR_FORNECEDOR" | null>(null);
+
+  useEffect(() => {
+    if (!selectedEntity?.id || selectedEntity?.typeInvoice !== "parceiro") {
+      setBankLink(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingBankLink(true);
+    obterVinculoPorCaixa(selectedEntity.id)
+      .then((res) => {
+        if (!cancelled) setBankLink(res.link);
+      })
+      .catch(() => {
+        if (!cancelled) setBankLink(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingBankLink(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEntity?.id, selectedEntity?.typeInvoice]);
 
   const filterTransactionsByDate = () => {
     if (!activeFilterStartDate || !activeFilterEndDate) return transactionHistoryList;
@@ -876,6 +910,83 @@ export const CaixasTabBrl = () => {
             </div>
           </div>
 
+          {selectedEntity.typeInvoice === "parceiro" && (
+            <div className="mb-5 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Landmark className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-gray-900">Conta do Banco (Vila Vault)</span>
+                    {loadingBankLink ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                    ) : bankLink ? (
+                      <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                        Vinculado
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                        Sem conta vinculada
+                      </span>
+                    )}
+                    {bankLink?.autoDebit && (
+                      <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-800">
+                        Repasse debita
+                      </span>
+                    )}
+                    {bankLink?.abaterFornecedor && (
+                      <span className="inline-flex items-center rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-medium text-teal-800">
+                        Pagar fornecedor abate
+                      </span>
+                    )}
+                  </div>
+                  {bankLink ? (
+                    <p className="text-xs text-gray-600 mt-0.5 truncate">
+                      {[
+                        bankLink.accountName,
+                        bankLink.accountDocument ? `Doc. ${formatarDocumentoBanco(bankLink.accountDocument)}` : null,
+                        bankLink.accountNumber ? `Conta #${bankLink.accountNumber}` : null,
+                        bankLink.accountId ? `ID ${bankLink.accountId.slice(0, 8)}…` : "Aguardando 1º pareamento automático",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-gray-600 mt-0.5">
+                      Vincule a conta do banco deste cliente para que repasses e pagamentos de fornecedor abatam automaticamente aqui.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBankModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
+                >
+                  <Landmark className="w-3.5 h-3.5" aria-hidden="true" />
+                  {bankLink ? "Configurar conta" : "Vincular conta do banco"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAbateModalMode("REPASSE")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100 transition-colors"
+                >
+                  <ArrowDownCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  Debitar repasse
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAbateModalMode("PAGAR_FORNECEDOR")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition-colors"
+                >
+                  <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Abater pag. fornecedor
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-gray-50 p-4 rounded border">
               <h3 className="font-medium mb-3 text-blue-700 border-b pb-2">
@@ -1087,7 +1198,19 @@ export const CaixasTabBrl = () => {
                                 {t.description}
                               </button>
                             ) : (
-                              t.description
+                              <span className="inline-flex flex-wrap items-center gap-1.5">
+                                {/Repasse\s+Vila\s+Vault/i.test(t.description) && (
+                                  <span className="inline-flex items-center rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-800">
+                                    Repasse
+                                  </span>
+                                )}
+                                {/Pagamento\s+fornecedor/i.test(t.description) && (
+                                  <span className="inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-800">
+                                    Fornecedor
+                                  </span>
+                                )}
+                                <span>{t.description}</span>
+                              </span>
                             )}
                           </td>
                           <td
@@ -1212,6 +1335,45 @@ export const CaixasTabBrl = () => {
           </div>
         </div>
       ) : null}
+      {selectedEntity && selectedEntity.typeInvoice === "parceiro" && (
+        <>
+          <ModalVinculoBanco
+            open={bankModalOpen}
+            title={`Caixa BR: ${selectedEntity.name}`}
+            partnerId={selectedEntity.id}
+            clientId={selectedEntity.clientId || null}
+            defaultName={selectedEntity.name}
+            currentLink={bankLink}
+            onClose={() => setBankModalOpen(false)}
+            onSaved={(saved) => {
+              setBankLink(saved);
+              setOpenNotification({
+                type: "success",
+                title: saved ? "Conta vinculada!" : "Vínculo removido!",
+                notification: saved
+                  ? `Conta do banco vinculada ao caixa ${selectedEntity.name}.`
+                  : `Conta do banco desvinculada do caixa ${selectedEntity.name}.`,
+              });
+            }}
+          />
+          <ModalAbatimentoBanco
+            open={abateModalMode !== null}
+            mode={abateModalMode || "REPASSE"}
+            partnerId={selectedEntity.id}
+            partnerName={selectedEntity.name}
+            onClose={() => setAbateModalMode(null)}
+            onSuccess={(msg) => {
+              setOpenNotification({
+                type: "success",
+                title: "Abatimento registrado!",
+                notification: msg,
+              });
+              fetchEntityData(selectedEntity.id);
+              getBalances();
+            }}
+          />
+        </>
+      )}
       {/* Modal de adicionar caixa */}
       {/* <ModalCaixa
         isOpen={showModal}
