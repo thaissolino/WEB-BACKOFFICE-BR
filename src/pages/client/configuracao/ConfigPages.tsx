@@ -146,7 +146,7 @@ export function TipoAtividadePage() {
                       </td>
                       <td>
                         <button
-                          className="pdv-cad-icon-btn"
+                          className="pdv-prod-gear"
                           type="button"
                           aria-label={`Atualizar ${item.name}`}
                           onClick={() => save(item)}
@@ -809,7 +809,7 @@ export function EstoqueCompartilhadoPage() {
                     </td>
                     <td>
                       <button
-                        className="pdv-cad-icon-btn"
+                        className="pdv-prod-gear"
                         type="button"
                         aria-label={`Atualizar ${row.loja}`}
                         onClick={() => save(row)}

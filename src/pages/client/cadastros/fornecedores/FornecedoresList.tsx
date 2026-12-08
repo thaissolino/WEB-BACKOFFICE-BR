@@ -95,7 +95,7 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page pdv-cli-page pdv-cli-list" aria-labelledby="pdv-cad-forn-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-cli-list pdv-padrao-lista" aria-labelledby="pdv-cad-forn-title">
         <div className="pdv-cad-sheet">
           <h1 id="pdv-cad-forn-title">{isInactive ? "FORNECEDORES INATIVOS" : "FORNECEDORES"}</h1>
           <div className="pdv-cad-actions">
@@ -123,7 +123,7 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
               </button>
             )}
             <button
-              className="pdv-cad-btn"
+              className={isInactive ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
               type="button"
               disabled={!picked.length || acting}
               onClick={() => void runOnPicked(isInactive ? "reativar" : "inativar")}
@@ -175,15 +175,15 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
             <table className="pdv-cad-table">
               <thead>
                 <tr>
-                  <th>Código</th>
-                  <th>Fantasia</th>
-                  <th>Razão</th>
-                  <th>CNPJ</th>
-                  <th>Telefone</th>
-                  <th>Cidade</th>
-                  <th>Atividade</th>
-                  <th>Atualizar</th>
-                  <th>
+                  <th className="pdv-col-num">Código</th>
+                  <th className="pdv-col-texto">Fantasia</th>
+                  <th className="pdv-col-texto">Razão</th>
+                  <th className="pdv-col-texto">CNPJ</th>
+                  <th className="pdv-col-texto">Telefone</th>
+                  <th className="pdv-col-texto">Cidade</th>
+                  <th className="pdv-col-num">Atividade</th>
+                  <th className="pdv-col-num">Atualizar</th>
+                  <th className="pdv-col-mark">
                     <input
                       type="checkbox"
                       checked={allSelected}
@@ -196,33 +196,35 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
               <tbody>
                 {visible.map((item) => (
                   <tr key={item.code}>
-                    <td>{item.code}</td>
-                    <td>{item.fantasia}</td>
-                    <td>{item.razao}</td>
-                    <td>{item.document}</td>
-                    <td>{item.phone}</td>
-                    <td>{cityLabel(item)}</td>
-                    <td>
+                    <td className="pdv-col-num">{item.code}</td>
+                    <td className="pdv-col-texto">{item.fantasia}</td>
+                    <td className="pdv-col-texto">{item.razao}</td>
+                    <td className="pdv-col-texto">{item.document}</td>
+                    <td className="pdv-col-texto">{item.phone}</td>
+                    <td className="pdv-col-texto">{cityLabel(item)}</td>
+                    <td className="pdv-col-num">
                       <button
-                        className="pdv-cad-icon-btn"
+                        className="pdv-prod-senha"
                         type="button"
+                        title="Atividade"
                         aria-label={`Atividade ${item.fantasia || item.razao}`}
                         onClick={() => navigate(`/client/atividades?fornecedor=${item.code}`)}
                       >
-                        <Calendar size={16} strokeWidth={2.2} aria-hidden="true" />
+                        <Calendar size={15} aria-hidden="true" />
                       </button>
                     </td>
-                    <td>
+                    <td className="pdv-col-num">
                       <button
-                        className="pdv-cad-icon-btn"
+                        className="pdv-prod-gear"
                         type="button"
+                        title="Atualizar"
                         aria-label={`Atualizar ${item.fantasia || item.razao}`}
                         onClick={() => navigate(`/client/fornecedores/${item.code}/atualizar`)}
                       >
-                        <RefreshCw size={16} strokeWidth={2.2} aria-hidden="true" />
+                        <RefreshCw size={15} aria-hidden="true" />
                       </button>
                     </td>
-                    <td>
+                    <td className="pdv-col-mark">
                       <input
                         type="checkbox"
                         checked={Boolean(selected[item.code])}

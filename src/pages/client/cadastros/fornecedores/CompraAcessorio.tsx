@@ -169,7 +169,7 @@ export default function CompraAcessorio() {
             </div>
             <div className="pdv-cad-compra-meta">
               <div className="pdv-cad-compra-id">
-                <button className="pdv-cad-icon-btn" type="button" aria-label="Atualizar fornecedor">
+                <button className="pdv-prod-gear" type="button" aria-label="Atualizar fornecedor">
                   <RefreshCw size={16} aria-hidden="true" />
                 </button>
                 <div>

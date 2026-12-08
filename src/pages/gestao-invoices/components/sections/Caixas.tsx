@@ -49,6 +49,14 @@ interface TransactionHistory {
   direction: "IN" | "OUT"
 }
 
+function saldoFechado(description: string): number | null {
+  const texto = String(description || "")
+  const marca = texto.match(/^CAIXA FECHADO\|(-?\d+(?:\.\d+)?)$/)
+  if (!marca) return null
+  const valor = Number(marca[1])
+  return Number.isFinite(valor) ? valor : null
+}
+
 export const CaixasTab = () => {
   const [combinedItems, setCombinedItems] = useState<any[]>([])
   const [caixaUser, setCaixaUser] = useState<Caixa>()
@@ -66,6 +74,7 @@ export const CaixasTab = () => {
   const [loadingFetch2, setLoadingFetch2] = useState(false)
   const [loadingFetch3, setLoadingFetch3] = useState(false)
   const [loadingClearId, setLoadingClearId] = useState<string | null>(null)
+  const [fechandoCaixa, setFechandoCaixa] = useState(false)
   const [valorRaw, setValorRaw] = useState("")
   const { setOpenNotification } = useNotification();
 
@@ -385,8 +394,15 @@ export const CaixasTab = () => {
         typeInvoice: "parceiro",
       }))
 
-      // Combine all items
-      const combined = [...carrierItems, ...supplierItems, ...partnerItems]
+      const porNome = (a: { name?: string }, b: { name?: string }) =>
+        String(a.name || "").localeCompare(String(b.name || ""), "pt-BR", { sensitivity: "base" })
+
+      // Tipo na ordem de hoje: transportadora, fornecedor, parceiro. Dentro de cada tipo, A–Z.
+      const combined = [
+        ...carrierItems.sort(porNome),
+        ...supplierItems.sort(porNome),
+        ...partnerItems.sort(porNome),
+      ]
       setCombinedItems(combined)
 
       console.log("combined", combined)
@@ -744,6 +760,68 @@ export const CaixasTab = () => {
     }
   }
 
+  const fecharCaixa = async () => {
+    if (!selectedEntity || fechandoCaixa || loadingFetch2) return
+    const saldo = getTotalBalance()
+    const dia = new Date().toLocaleDateString("pt-BR")
+    const valorTexto = saldo.toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "USD",
+    })
+    const pergunta = await Swal.fire({
+      icon: "question",
+      title: "Fechar caixa",
+      text: `Marcar ${dia} como fechado, com saldo ${valorTexto}? O histórico continua. Os próximos lançamentos entram acima deste fechamento.`,
+      showCancelButton: true,
+      confirmButtonText: "Fechar caixa",
+      cancelButtonText: "Cancelar",
+      buttonsStyling: false,
+      customClass: {
+        confirmButton: "bg-[#1a1511] hover:bg-black text-white px-6 py-2 rounded font-semibold mx-2",
+        cancelButton: "bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded font-semibold mx-2",
+      },
+    })
+    if (!pergunta.isConfirmed) return
+
+    setFechandoCaixa(true)
+    try {
+      await api.post(`/invoice/box/transaction`, {
+        value: 0,
+        entityId: selectedEntity.id,
+        direction: "IN",
+        date: new Date().toISOString(),
+        description: `CAIXA FECHADO|${saldo.toFixed(2)}`,
+        entityType:
+          selectedEntity.typeInvoice === "freteiro"
+            ? "CARRIER"
+            : selectedEntity.typeInvoice === "parceiro"
+              ? "PARTNER"
+              : "SUPPLIER",
+        userId: caixaUser?.id,
+      })
+      await fetchEntityData(selectedEntity.id)
+      setOpenNotification({
+        type: "success",
+        title: "Caixa fechado",
+        notification: `Fechamento de ${dia} gravado com saldo ${valorTexto}.`,
+      })
+    } catch (error) {
+      console.error(error)
+      Swal.fire({
+        icon: "error",
+        title: "Erro",
+        text: "Não foi possível fechar o caixa.",
+        confirmButtonText: "Ok",
+        buttonsStyling: false,
+        customClass: {
+          confirmButton: "bg-red-600 text-white hover:bg-red-700 px-4 py-2 rounded font-semibold",
+        },
+      })
+    } finally {
+      setFechandoCaixa(false)
+    }
+  }
+
   const saldoVisivel = loadingFetch2 ? null : getTotalBalance()
 
   return (
@@ -1016,7 +1094,7 @@ export const CaixasTab = () => {
                       {p.typeInvoice === "fornecedor" && <i className="fas fa-hand-holding-usd mr-2 text-green-600"></i>}
                       {p.typeInvoice === "parceiro" && <i className="fas fa-handshake mr-2 text-red-600"></i>}
                       {p.typeInvoice === "all" && <i className="fas fa-list mr-2 text-purple-600"></i>}
-                      {p.name}
+                      {String(p.name || "").toLocaleUpperCase("pt-BR")}
                     </span>
                   )
                 }
@@ -1025,7 +1103,7 @@ export const CaixasTab = () => {
                     {p.typeInvoice === "freteiro" && <i className="fas fa-truck mr-2 text-blue-600"></i>}
                     {p.typeInvoice === "fornecedor" && <i className="fas fa-hand-holding-usd mr-2 text-green-600"></i>}
                     {p.typeInvoice === "parceiro" && <i className="fas fa-handshake mr-2 text-red-600"></i>}
-                    {p.name} (
+                    {String(p.name || "").toLocaleUpperCase("pt-BR")} (
                     {
                       (
                         {
@@ -1075,7 +1153,7 @@ export const CaixasTab = () => {
                     : selectedEntity.typeInvoice === "parceiro"
                       ? "PARCEIRO"
                       : ""}{" "}
-                : {selectedEntity.name}
+                      : {String(selectedEntity.name || "").toLocaleUpperCase("pt-BR")}
               </span>
             </h2>
             <div className="text-sm text-right">
@@ -1112,6 +1190,14 @@ export const CaixasTab = () => {
                   })}`
                 )}
               </span>
+              <button
+                type="button"
+                onClick={fecharCaixa}
+                disabled={fechandoCaixa || loadingFetch2}
+                className="mt-2 ml-auto flex h-8 items-center rounded-full bg-[#1a1511] px-4 text-xs font-bold text-white disabled:opacity-50"
+              >
+                {fechandoCaixa ? "Fechando..." : "Fechar caixa"}
+              </button>
             </div>
           </div>
 
@@ -1300,14 +1386,16 @@ export const CaixasTab = () => {
                         </td>
                       </tr>
                     ) : paginatedTransactions.length ? (
-                      paginatedTransactions.map((t: TransactionHistory) => (
+                      paginatedTransactions.map((t: TransactionHistory) => {
+                        const fechado = saldoFechado(t.description)
+                        return (
                         <motion.tr
                           key={t.id}
                           initial={{ opacity: 0, y: 10 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -10 }}
                           transition={{ duration: 0.3 }}
-                          className="odd:bg-blue-50 even:bg-green-50"
+                          className={fechado == null ? "odd:bg-blue-50 even:bg-green-50" : "bg-[#f4f1ea]"}
                         >
                           <td className="py-2 px-4 border text-center">
                             <i className="fas fa-clock text-green-500 mr-2"></i>
@@ -1319,18 +1407,35 @@ export const CaixasTab = () => {
                               minute: "2-digit",
                             })}
                           </td>
-                          <td className="py-2 px-4 border">{t.description}</td>
+                          <td className={`py-2 px-4 border ${fechado == null ? "" : "font-semibold"}`}>
+                            {fechado == null ? t.description : "CAIXA FECHADO"}
+                          </td>
                           <td
-                            className={`py-2 px-4 border text-right ${
-                              t.direction === "OUT" ? "text-red-600" : "text-green-600"
+                            className={`py-2 px-4 border text-right ${fechado == null ? "" : "font-semibold"} ${
+                              fechado == null
+                                ? t.direction === "OUT"
+                                  ? "text-red-600"
+                                  : "text-green-600"
+                                : fechado < 0
+                                  ? "text-red-600"
+                                  : "text-green-600"
                             }`}
                           >
-                            {t.direction === "OUT" ? "-" : "+"}
-                            {new Intl.NumberFormat("en-US", {
-                              style: "currency",
-                              currency: "USD",
-                              minimumFractionDigits: 2,
-                            }).format(t.value)}{" "}
+                            {fechado == null ? (
+                              <>
+                                {t.direction === "OUT" ? "-" : "+"}
+                                {new Intl.NumberFormat("en-US", {
+                                  style: "currency",
+                                  currency: "USD",
+                                  minimumFractionDigits: 2,
+                                }).format(t.value)}{" "}
+                              </>
+                            ) : (
+                              fechado.toLocaleString("pt-BR", {
+                                style: "currency",
+                                currency: "USD",
+                              })
+                            )}
                           </td>
                           <td className="py-2 px-4 border text-center">
                             <motion.button
@@ -1344,7 +1449,8 @@ export const CaixasTab = () => {
                             </motion.button>
                           </td>
                         </motion.tr>
-                      ))
+                        )
+                      })
                     ) : (
                       <tr>
                         <td colSpan={4} className="text-center py-4 text-gray-500">

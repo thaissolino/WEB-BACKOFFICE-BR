@@ -157,6 +157,37 @@
   }
 }
 
+.pdvc-shortcut-photo {
+  position: relative;
+  justify-content: flex-end;
+  min-height: 180px;
+  overflow: hidden;
+}
+
+.pdvc-shortcut-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.pdvc-shortcut-photo .pdvc-shortcut-label {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 719px) {
+  .pdvc-shortcut-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pdvc-shortcut-photo {
+    min-height: 220px;
+  }
+}
+
 .pdvc-shortcut {
   display: flex;
   flex-direction: column;
@@ -274,10 +305,13 @@
 
 /* Logo da loja: mais compacto e no marrom-tinta da paleta */
 .pdv-root[data-layout="classic"] .pdv-header button.pdv-store-logo[type="button"] {
-  width: 9rem;
-  min-width: 9rem;
+  width: 15rem;
+  min-width: 15rem;
+  max-width: 15rem;
+  height: 7.25rem;
+  min-height: 7.25rem;
   border-color: var(--ink);
-  border-radius: 0.85rem;
+  border-radius: 18px;
   background: var(--ink) !important;
   background-color: var(--ink) !important;
 }
@@ -285,6 +319,11 @@
 .pdv-root[data-layout="classic"] .pdv-header button.pdv-store-logo[type="button"]:hover,
 .pdv-root[data-layout="classic"] .pdv-header button.pdv-store-logo[type="button"]:focus-visible {
   border-color: var(--accent-soft);
+}
+
+.pdv-root[data-layout="classic"] .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-empty {
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
 }
 
 /* Seletor de loja: pill compacta ao lado do logo */

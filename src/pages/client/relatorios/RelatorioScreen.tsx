@@ -6,17 +6,23 @@ import SearchableSelect from "../cadastros/produtos/SearchableSelect"
 import { VendasRelatorio } from "../movimentacoes/LojaVendasPainel"
 import { BuscarImei } from "../movimentacoes/BuscarImei"
 import { RelatorioItensVenda } from "./RelatorioItensVenda"
+import { RelatorioEtiquetas } from "./RelatorioEtiquetas"
 import { lancamentoDaLoja, listCatalog } from "../cadastros/catalog/catalogApi"
 import DreGerencial from "../../gestor/DreGerencial"
+import RelatorioDespesaMensal from "./RelatorioDespesaMensal"
 import { api, parseError } from "../../../services/api"
 import { useNomeEstoque } from "../../../services/nomeEstoque"
 import { usePdvSession } from "../dashboard/PdvShell"
-import { useVerCusto } from "../cadastros/usuarios/useVerCusto"
+import { useVerCusto, useVerCustoGestao } from "../cadastros/usuarios/useVerCusto"
 import { formatMoneyRs, lojaProductName, type PdvProduct } from "../cadastros/produtos/types"
 import { loadProductCategories, toFlatOptions } from "../cadastros/produtos/categoryModel"
+import { DatePreset } from "../cadastros/catalog/FormBits"
+import "../cadastros/cadastros.css"
 
 type FiltroEstoque = {
   loja: string
+  inicio: string
+  fim: string
   codigo: string
   produto: string
   categoria: string
@@ -25,11 +31,14 @@ type FiltroEstoque = {
   genero: string
   fornecedor: string
   estoque: string
+  precoVenda: string
   ordem: string
 }
 
 const ESTOQUE_LIMPO: FiltroEstoque = {
   loja: "",
+  inicio: "",
+  fim: "",
   codigo: "",
   produto: "",
   categoria: "Todas",
@@ -38,6 +47,7 @@ const ESTOQUE_LIMPO: FiltroEstoque = {
   genero: "Todos",
   fornecedor: "Todos",
   estoque: "Todos",
+  precoVenda: "Sem preço de venda",
   ordem: "Nome",
 }
 
@@ -438,15 +448,15 @@ export function AuditoriaEstoque() {
     mostrarVista(move)
   }
   const rows = visiveis.map((move) => [
-    move.at ? new Date(move.at).toLocaleString("pt-BR") : "—",
-    move.kind,
+          move.at ? new Date(move.at).toLocaleString("pt-BR") : "—",
+          move.kind,
     "",
     move.code || "—",
     move.name || move.product,
     estoqueTexto(move.before),
     movimentoTexto(move.qty),
     estoqueTexto(move.after),
-    move.detail,
+          move.detail,
     move.loja || storeName || "—",
     move.user || move.who || "—",
   ])
@@ -519,7 +529,8 @@ export function AuditoriaEstoque() {
 export function RelatorioEstoque() {
   const gestao = useLocation().pathname.startsWith("/gestao")
   const podeCusto = useVerCusto()
-  const verCusto = gestao || podeCusto
+  const podeCustoGestao = useVerCustoGestao()
+  const verCusto = gestao ? podeCustoGestao : podeCusto
   const nomeEstoque = useNomeEstoque(gestao ? "backoffice" : "loja")
   const { storeId, storeName, stores } = usePdvSession()
   const lojaAberta = storeName || stores.find((item) => item.id === storeId)?.name || stores[0]?.name || ""
@@ -534,6 +545,7 @@ export function RelatorioEstoque() {
   const [facets, setFacets] = useState({ brands: [] as string[], collections: [] as string[], genders: [] as string[], suppliers: [] as string[] })
   const [draft, setDraft] = useState<FiltroEstoque>(() => ({ ...ESTOQUE_LIMPO, loja: gestao ? "Estoque" : "" }))
   const [filtros, setFiltros] = useState<FiltroEstoque>(() => ({ ...ESTOQUE_LIMPO, loja: gestao ? "Estoque" : "" }))
+  const [codigosPeriodo, setCodigosPeriodo] = useState<Set<string> | null>(null)
   const pedido = useRef(0)
 
   function carregar(ativos: FiltroEstoque) {
@@ -558,6 +570,17 @@ export function RelatorioEstoque() {
       order: ativos.ordem === "Código" ? "code" : "name",
       _t: Date.now(),
     }
+    const periodo = Boolean(ativos.inicio || ativos.fim)
+    const movimentos = periodo
+      ? api.get(gestao ? "/backoffice/estoque/movimentos" : "/clients/estoque/movimentos", {
+          params: {
+            ...(ativos.inicio ? { inicio: ativos.inicio } : {}),
+            ...(ativos.fim ? { fim: ativos.fim } : {}),
+          },
+        }).then(({ data }) => new Set(
+          ((data.moves || []) as Array<{ code?: string }>).map((item) => String(item.code || "").trim()).filter(Boolean),
+        )).catch(() => new Set<string>())
+      : Promise.resolve(null as Set<string> | null)
     api.get("/clients/products", { params })
       .then(async ({ data }) => {
         if (id !== pedido.current) return
@@ -573,6 +596,9 @@ export function RelatorioEstoque() {
           if (!lote.length) break
           todos.push(...lote)
         }
+        const codes = await movimentos
+        if (id !== pedido.current) return
+        setCodigosPeriodo(codes)
         setProducts(todos)
         setHint(todos.length ? "" : central ? "Nenhum produto no estoque." : "Nenhum produto no estoque da loja.")
         soltar()
@@ -599,6 +625,7 @@ export function RelatorioEstoque() {
       .catch((err) => {
         if (id !== pedido.current) return
         setProducts([])
+        setCodigosPeriodo(null)
         setHint(parseError(err).friend || "Não foi possível carregar o estoque.")
         soltar()
       })
@@ -650,11 +677,21 @@ export function RelatorioEstoque() {
     setDraft((atual) => ({ ...atual, [chave]: valor }))
   }
 
+  function aplicarFiltro(pedidoFiltro: FiltroEstoque) {
+    setDraft(pedidoFiltro)
+    setFiltros(pedidoFiltro)
+    carregar(pedidoFiltro)
+  }
+
   function aplicar(event: FormEvent) {
     event.preventDefault()
     const pedidoFiltro = { ...draft, loja: draft.loja || (gestao ? "Estoque" : lugar) }
-    setFiltros(pedidoFiltro)
-    carregar(pedidoFiltro)
+    if (pedidoFiltro.inicio && pedidoFiltro.fim && pedidoFiltro.inicio > pedidoFiltro.fim) {
+      const inicio = pedidoFiltro.fim
+      pedidoFiltro.fim = pedidoFiltro.inicio
+      pedidoFiltro.inicio = inicio
+    }
+    aplicarFiltro(pedidoFiltro)
   }
 
   const lojas = useMemo(() => {
@@ -688,12 +725,13 @@ export function RelatorioEstoque() {
     if (filtros.fornecedor !== "Todos" && (fornecedorNota[product.id] || "") !== filtros.fornecedor) return false
     if (filtros.estoque === "Com estoque" && estoque <= 0) return false
     if (filtros.estoque === "Sem estoque" && estoque > 0) return false
+    if (codigosPeriodo && !codigosPeriodo.has((product.code || "").trim())) return false
     return true
   }).sort((a, b) => (
     filtros.ordem === "Código"
       ? (a.code || "").localeCompare(b.code || "", "pt-BR", { numeric: true })
       : lojaProductName(a).localeCompare(lojaProductName(b), "pt-BR")
-  )), [products, filtros, fornecedorNota, central])
+  )), [products, filtros, fornecedorNota, central, codigosPeriodo])
   const linhas = useMemo(() => visiveis.map((product) => {
     const estoque = Math.max(0, Math.floor(Number(central ? product.stockQuantity : product.lojaStock) || 0))
     const compra = central
@@ -720,15 +758,18 @@ export function RelatorioEstoque() {
     return acc
   }, { qtd: 0, compra: 0, venda: 0, comEstoque: 0 }), [linhas])
   const lucroTotal = totais.venda > 0 ? ((totais.venda - totais.compra) / totais.venda) * 100 : 0
-  const colunas = verCusto ? 10 : 7
+  const mostraVenda = filtros.precoVenda === "Com preço de venda"
+  const colunas = 5 + (verCusto ? 2 : 0) + (mostraVenda ? 2 : 0) + (verCusto && mostraVenda ? 1 : 0)
   const chips = [
     `Loja: ${filtros.loja || lugar || "—"}`,
+    filtros.inicio || filtros.fim ? `Período de ${filtros.inicio ? filtros.inicio.split("-").reverse().join("/") : "…"} a ${filtros.fim ? filtros.fim.split("-").reverse().join("/") : "…"}` : "",
     filtros.categoria !== "Todas" ? `Categoria: ${filtros.categoria}` : "",
     filtros.marca !== "Todas" ? `Marca: ${filtros.marca}` : "",
     filtros.colecao !== "Todas" ? `Coleção: ${filtros.colecao}` : "",
     filtros.genero !== "Todos" ? `Gênero: ${filtros.genero}` : "",
     filtros.fornecedor !== "Todos" ? `Fornecedor: ${filtros.fornecedor}` : "",
     filtros.estoque !== "Todos" ? `Estoque: ${filtros.estoque}` : "",
+    filtros.precoVenda === "Com preço de venda" ? "Preço de venda: visível" : "",
     filtros.codigo.trim() ? `Código: ${filtros.codigo.trim()}` : "",
     filtros.produto.trim() ? `Produto: ${filtros.produto.trim()}` : "",
     `Ordenar: ${filtros.ordem || "Nome"}`,
@@ -736,16 +777,30 @@ export function RelatorioEstoque() {
 
   return (
     <div className="pdv-venda-round">
-      <FilterPage
+    <FilterPage
         title="ESTOQUE"
         pageClass="pdv-cli-page"
         fields={[]}
         columns={[]}
         hideList
-        hint={hint || undefined}
+      hint={hint || undefined}
         extra={(
           <>
             <form className="pdv-cad-filters pdv-cad-filters-itens" onSubmit={aplicar}>
+              <label>
+                Data início
+                <span className="pdv-date-field">
+                  <input type="date" value={draft.inicio} onChange={(event) => setCampo("inicio", event.target.value)} />
+                  <DatePreset onPick={(inicio, fim) => setDraft((atual) => ({ ...atual, inicio, fim }))} />
+                </span>
+              </label>
+              <label>
+                Data fim
+                <span className="pdv-date-field">
+                  <input type="date" value={draft.fim} onChange={(event) => setCampo("fim", event.target.value)} />
+                  <DatePreset onPick={(inicio, fim) => setDraft((atual) => ({ ...atual, inicio, fim }))} />
+                </span>
+              </label>
               <label>
                 Loja
                 <SearchableSelect
@@ -788,23 +843,28 @@ export function RelatorioEstoque() {
                 <SearchableSelect hideEmpty value={draft.estoque} options={["Todos", "Com estoque", "Sem estoque"]} onChange={(value) => setCampo("estoque", value)} />
               </label>
               <label>
+                Preço de venda
+                <SearchableSelect hideEmpty value={draft.precoVenda || "Sem preço de venda"} options={["Sem preço de venda", "Com preço de venda"]} onChange={(value) => setCampo("precoVenda", value)} />
+              </label>
+              <label>
                 Ordenar
                 <SearchableSelect hideEmpty value={draft.ordem || "Nome"} options={["Nome", "Código"]} onChange={(value) => setCampo("ordem", value)} />
               </label>
-              <div className="pdv-cad-filters-go">
-                <button className="pdv-cad-btn" type="button" onClick={() => { const limpo = { ...ESTOQUE_LIMPO, loja: gestao ? "Estoque" : lojaAberta }; setDraft(limpo); setFiltros(limpo); setBuscou(false); setAtualizando(false); setProducts([]); setFornecedorNota({}); setHint("") }}>Limpar</button>
-                <button className={`pdv-cad-btn pdv-cad-btn-blue${atualizando ? " is-busy" : ""}`} type="submit">
+              <div className="pdv-cad-filters-go est-acoes">
+                <button className="pdv-cad-btn" type="button" onClick={() => { const limpo = { ...ESTOQUE_LIMPO, loja: gestao ? "Estoque" : lojaAberta }; setDraft(limpo); setFiltros(limpo); setBuscou(false); setAtualizando(false); setProducts([]); setFornecedorNota({}); setCodigosPeriodo(null); setHint("") }}>Limpar</button>
+                <button className="pdv-cad-btn" type="button" onClick={() => window.print()} disabled={!linhas.length || atualizando}>Imprimir</button>
+                <button className={`pdv-cad-btn pdv-cad-btn-ink${atualizando ? " is-busy" : ""}`} type="submit">
                   {atualizando ? <span className="pdv-cad-spin" aria-hidden="true" /> : null}
                   {atualizando ? "Buscando..." : "Buscar"}
                 </button>
               </div>
             </form>
             {buscou ? (
+            <div className="est-print">
+            <h2 className="est-print-titulo">Estoque</h2>
             <div className="pdv-itens-chips">
               {chips.map((chip) => <span key={chip}>{chip}</span>)}
             </div>
-            ) : null}
-            {buscou ? (
             <div className={`dre-sheet iv-sheet est-sheet${atualizando ? " pdv-prod-refreshing" : ""}`}>
               <table>
                 <thead>
@@ -816,15 +876,15 @@ export function RelatorioEstoque() {
                     <th className="iv-num">Estoque</th>
                     {verCusto ? <th className="iv-num">Pr. Compra</th> : null}
                     {verCusto ? <th className="iv-num">Total Compra</th> : null}
-                    <th className="iv-num">Pr. Venda</th>
-                    <th className="iv-num">Total Venda</th>
-                    {verCusto ? <th className="iv-num">Lucro Bruto</th> : null}
+                    {mostraVenda ? <th className="iv-num">Pr. Venda</th> : null}
+                    {mostraVenda ? <th className="iv-num">Total Venda</th> : null}
+                    {verCusto && mostraVenda ? <th className="iv-num">Lucro Bruto</th> : null}
                   </tr>
                 </thead>
                 <tbody>
                   {linhas.length === 0 ? (
                     <tr>
-                      <td className="iv-vazio" colSpan={colunas}>{hint || "Nenhum produto para o filtro atual."}</td>
+                      <td className="iv-vazio" colSpan={colunas}>{codigosPeriodo && !codigosPeriodo.size ? "Nenhum produto movimentado neste período." : (hint || "Nenhum produto para o filtro atual.")}</td>
                     </tr>
                   ) : linhas.map((linha) => (
                     <tr key={linha.product.id}>
@@ -835,9 +895,9 @@ export function RelatorioEstoque() {
                       <td className="iv-num">{linha.estoque.toLocaleString("pt-BR")}</td>
                       {verCusto ? <td className="iv-num">{formatMoneyRs(linha.compra)}</td> : null}
                       {verCusto ? <td className="iv-num">{formatMoneyRs(linha.totalCompra)}</td> : null}
-                      <td className="iv-num">{formatMoneyRs(linha.venda)}</td>
-                      <td className="iv-num">{formatMoneyRs(linha.totalVenda)}</td>
-                      {verCusto ? <td className="iv-num">{linha.lucro.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</td> : null}
+                      {mostraVenda ? <td className="iv-num">{linha.venda > 0 ? formatMoneyRs(linha.venda) : ""}</td> : null}
+                      {mostraVenda ? <td className="iv-num">{linha.venda > 0 ? formatMoneyRs(linha.totalVenda) : ""}</td> : null}
+                      {verCusto && mostraVenda ? <td className="iv-num">{linha.venda > 0 ? `${linha.lucro.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : ""}</td> : null}
                     </tr>
                   ))}
                   {linhas.length ? (
@@ -846,9 +906,9 @@ export function RelatorioEstoque() {
                       <td className="iv-num">{totais.qtd.toLocaleString("pt-BR")}</td>
                       {verCusto ? <td className="iv-num" /> : null}
                       {verCusto ? <td className="iv-num">{formatMoneyRs(totais.compra)}</td> : null}
-                      <td className="iv-num" />
-                      <td className="iv-num">{formatMoneyRs(totais.venda)}</td>
-                      {verCusto ? <td className="iv-num">{lucroTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</td> : null}
+                      {mostraVenda ? <td className="iv-num" /> : null}
+                      {mostraVenda ? <td className="iv-num">{totais.venda > 0 ? formatMoneyRs(totais.venda) : ""}</td> : null}
+                      {verCusto && mostraVenda ? <td className="iv-num">{lucroTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</td> : null}
                     </tr>
                   ) : null}
                   {linhas.length ? (
@@ -857,13 +917,14 @@ export function RelatorioEstoque() {
                       <td className="iv-num">{totais.qtd.toLocaleString("pt-BR")}</td>
                       {verCusto ? <td className="iv-num" /> : null}
                       {verCusto ? <td className="iv-num">{formatMoneyRs(totais.compra)}</td> : null}
-                      <td className="iv-num" />
-                      <td className="iv-num">{formatMoneyRs(totais.venda)}</td>
-                      {verCusto ? <td className="iv-num">{lucroTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</td> : null}
+                      {mostraVenda ? <td className="iv-num" /> : null}
+                      {mostraVenda ? <td className="iv-num">{totais.venda > 0 ? formatMoneyRs(totais.venda) : ""}</td> : null}
+                      {verCusto && mostraVenda ? <td className="iv-num">{lucroTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%</td> : null}
                     </tr>
                   ) : null}
                 </tbody>
               </table>
+            </div>
             </div>
             ) : null}
           </>
@@ -887,9 +948,10 @@ export function RelatorioScreen({ def }: { def: FilterPageProps & { path?: strin
     return <VendasRelatorio def={{ ...def, path: def.path }} />
   }
   if (def.path === "dre") return <DreGerencial scope="loja" />
-  if (def.path === "despesa") return <LancamentosRelatorio title={def.title} tipo="despesa" />
+  if (def.path === "despesa") return <RelatorioDespesaMensal scope="loja" />
   if (def.path === "financeiro/recebimento") return <LancamentosRelatorio title="RECEITAS" tipo="receita" />
   if (def.path === "auditoria/estoque") return <AuditoriaEstoque />
   if (def.path === "estoque") return <RelatorioEstoque />
+  if (def.path === "etiquetas/produtos") return <RelatorioEtiquetas />
   return <FilterPage {...semPrecoCusto(def, verCusto)} />
 }

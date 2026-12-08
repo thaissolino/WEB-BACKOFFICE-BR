@@ -220,14 +220,43 @@
   }
 }
 
-@media (max-width: 480px) {
-  .auth-split-copy {
-    padding: 16px;
-    max-width: min(32rem, 92vw);
+@media (max-width: 719px) {
+  .auth-split {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: auto;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    background: #0c0b0a;
   }
 
   .auth-split-stage {
-    padding: 16px 12px 24px;
+    order: 1;
+    flex: 0 0 auto;
+    min-height: 0;
+    align-items: flex-start;
+    padding: 16px 16px 8px;
+  }
+
+  .auth-split-copy {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    order: 2;
+    width: 100%;
+    max-width: none;
+    padding: 4px 20px 8px;
+  }
+
+  .auth-split-hero-brand {
+    font-size: 1.7rem;
   }
 
   .auth-split-sheet {

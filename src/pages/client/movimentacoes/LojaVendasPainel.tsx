@@ -62,21 +62,75 @@ export async function listLojaSales(status?: "espera" | "finalizada" | "estornad
   return (data.sales || []) as LojaPdvSale[]
 }
 
-async function listVendasGestao(status?: "espera" | "finalizada" | "estornada") {
-  const { data } = await api.get("/backoffice/lojistas")
-  const lojistas = (data.lojistas || []) as Array<{ id: string; name: string; stores?: Array<{ name?: string }> }>
-  const listas = await Promise.all(lojistas.map(async (loja) => {
-    try {
-      const resposta = await api.get(`/backoffice/lojistas/${loja.id}/vendas`, {
-        params: { status: status || "todas", _t: Date.now() },
-      })
-      const nome = loja.stores?.find((item) => item.name)?.name || loja.name
-      return ((resposta.data.sales || []) as LojaPdvSale[]).map((sale) => ({ ...sale, lojaNome: nome }))
-    } catch {
-      return [] as LojaPdvSale[]
+type PedidoEstoque = {
+  id?: string
+  lines?: unknown
+  address?: { nome?: string }
+  total?: number
+  observacao?: string
+  createdAt?: string
+  closedAt?: string | null
+  estornada?: boolean
+  dispatchStatus?: string
+  client?: { name?: string; storeName?: string } | null
+}
+
+function pedidoEnviado(status?: string) {
+  return status === "ENVIADO" || status === "CONFERIDO"
+}
+
+function textoPedido(value: unknown) {
+  return String(value ?? "").trim()
+}
+
+function linhasDoPedido(value: unknown): LojaPdvLine[] {
+  const lista = Array.isArray(value) ? value : []
+  return lista.map((item, index) => {
+    const line = (item || {}) as { id?: string; code?: string; name?: string; qty?: number; price?: number; discount?: number; category?: string }
+    return {
+      productId: textoPedido(line.id) || `${textoPedido(line.code)}-${index}`,
+      code: textoPedido(line.code),
+      name: textoPedido(line.name) || "—",
+      qty: Number(line.qty) || 0,
+      price: Number(line.price) || 0,
+      discount: Number(line.discount) || 0,
+      category: textoPedido(line.category),
     }
-  }))
-  return listas.flat().sort((a, b) => {
+  })
+}
+
+function vendaDoEstoque(order: PedidoEstoque): LojaPdvSale | null {
+  const id = textoPedido(order.id)
+  if (!id) return null
+  const lines = linhasDoPedido(order.lines)
+  const total = Number(order.total) || lines.reduce((soma, line) => soma + line.qty * Math.max(0, line.price - line.discount), 0)
+  const lojista = textoPedido(order.client?.storeName) || textoPedido(order.client?.name) || textoPedido(order.address?.nome)
+  return {
+    id,
+    code: id.slice(0, 8).toUpperCase() || "—",
+    caixaCode: 0,
+    caixaName: "Estoque",
+    status: order.estornada ? "estornada" : pedidoEnviado(order.dispatchStatus) ? "finalizada" : "espera",
+    customerName: lojista || "Consumidor final",
+    sellerName: textoPedido(order.client?.name),
+    lojaNome: "Estoque",
+    notes: textoPedido(order.observacao),
+    lines,
+    payments: [],
+    total,
+    received: total,
+    changeAmount: 0,
+    stockPosted: true,
+    createdAt: textoPedido(order.createdAt),
+    finalizedAt: textoPedido(order.closedAt) || null,
+  }
+}
+
+export async function listVendasGestao(status?: "espera" | "finalizada" | "estornada") {
+  const { data } = await api.get("/backoffice/vendas-concluidas", { params: { _t: Date.now() } })
+  const estoque = ((data.orders || []) as PedidoEstoque[]).map(vendaDoEstoque).filter((sale): sale is LojaPdvSale => Boolean(sale))
+  const doEstoque = estoque.filter((sale) => !status || sale.status === status)
+  return doEstoque.sort((a, b) => {
     const da = new Date(a.finalizedAt || a.createdAt).getTime()
     const db = new Date(b.finalizedAt || b.createdAt).getTime()
     return db - da
@@ -570,7 +624,7 @@ export function SaleActionsMenu({
   )
 }
 
-function SaleFilterBar({
+export function SaleFilterBar({
   draft,
   onDraft,
   onApply,
@@ -747,7 +801,7 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
   const [actions, setActions] = useState<{ sale: LojaPdvSale; anchor: GearAnchor } | null>(null)
   const [aviso, setAviso] = useState("")
   const [hint, setHint] = useState("")
-  const filtrosIniciais = status === "finalizada" && !gestao ? mesAtualSaleFilters() : ALL_SALE_FILTERS
+  const filtrosIniciais = gestao ? ALL_SALE_FILTERS : status === "finalizada" ? mesAtualSaleFilters() : ALL_SALE_FILTERS
   const [draft, setDraft] = useState<SaleFilters>(filtrosIniciais)
   const [filters, setFilters] = useState<SaleFilters>(filtrosIniciais)
   const [marcadas, setMarcadas] = useState<string[]>([])
@@ -757,8 +811,8 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
   const todas = status === "todas"
   const concluida = status !== "espera"
   const titulo = todas ? "VENDAS" : status === "espera" ? "VENDAS ABERTAS" : status === "estornada" ? "VENDAS ESTORNADAS" : "VENDAS CONCLUÍDAS"
-  const vazio = todas ? "Nenhuma venda." : status === "espera" ? "Nenhuma venda em aberto." : status === "estornada" ? "Nenhuma venda estornada." : "Nenhuma venda concluída."
-  const statusLabel = status === "espera" ? "Em aberto" : status === "estornada" ? "Estornada" : "Concluída"
+  const vazio = todas ? "Nenhuma venda." : status === "espera" ? (gestao ? "Nenhuma venda em separação." : "Nenhuma venda em aberto.") : status === "estornada" ? "Nenhuma venda estornada." : "Nenhuma venda concluída."
+  const statusLabel = status === "espera" ? (gestao ? "Em separação" : "Em aberto") : status === "estornada" ? "Estornada" : "Concluída"
   const [totais, setTotais] = useState<VendaTotais>(() => cache.totais)
   const abertas = sales.filter((sale) => sale.status === "espera").length
   const concluidas = sales.filter((sale) => sale.status === "finalizada").length
@@ -865,14 +919,14 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
         lead={(
           <div className="pdv-compra-cards pdv-compra-cards-3">
             <button type="button" className={`pdv-compra-card pdv-compra-card-abertas${faixaCard === "abertas" ? " is-on" : ""}`} onClick={() => navigate(`${raizVendas}/abertas`)}>
-              <span>Abertas</span>
+              <span>{gestao ? "Em separação" : "Abertas"}</span>
               <strong>{numeros.abertas}</strong>
-              <em>Em aberto</em>
+              <em>{gestao ? "Falta conferir" : "Em aberto"}</em>
             </button>
             <button type="button" className={`pdv-compra-card pdv-compra-card-concluidas${faixaCard === "concluidas" ? " is-on" : ""}`} onClick={() => navigate(`${raizVendas}/concluidas`)}>
               <span>Concluídas</span>
               <strong>{numeros.concluidas}</strong>
-              <em>Vendas fechadas</em>
+              <em>{gestao ? "Já enviadas" : "Vendas fechadas"}</em>
             </button>
             <button type="button" className={`pdv-compra-card pdv-compra-card-estornadas${faixaCard === "estornadas" ? " is-on" : ""}`} onClick={() => navigate(`${raizVendas}/estornadas`)}>
               <span>Estornadas</span>
@@ -889,7 +943,7 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
             onDraft={setDraft}
             onApply={(next) => { setFilters(next); recarregar() }}
             onClear={() => {
-              const limpo = status === "finalizada" ? mesAtualSaleFilters() : ALL_SALE_FILTERS
+              const limpo = gestao ? ALL_SALE_FILTERS : status === "finalizada" ? mesAtualSaleFilters() : ALL_SALE_FILTERS
               setDraft(limpo)
               setFilters(limpo)
               recarregar()
@@ -921,7 +975,7 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
           when(sale.finalizedAt),
           formatMoneyRs(sale.total),
           payText(sale),
-          "Em aberto",
+          statusLabel,
         ])}
         hint={visible.length
           ? (filtroAtivo ? `${visible.length} ${visible.length === 1 ? "venda neste filtro." : "vendas neste filtro."}` : hint || undefined)
@@ -1161,10 +1215,10 @@ export function VendasRelatorio({ def }: { def: FilterPageProps & { path: string
   const [filters, setFilters] = useState<SaleFilters>(filtrosIniciais)
 
   function carregar() {
-    const pedido = gestao ? listVendasGestao("finalizada") : listLojaSales("finalizada")
+    const pedido = gestao ? listVendasGestao() : listLojaSales("finalizada")
     pedido
       .then((list) => {
-        setSales(list)
+        setSales(gestao ? list.filter((sale) => sale.status !== "estornada") : list)
         setErro("")
         setPronto(true)
       })

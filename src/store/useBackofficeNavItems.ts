@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuthBackoffice } from "../hooks/authBackoffice";
 import { usePermissionStore } from "./permissionsStore";
 import { CHAVE_DO_MENU, podeCaixa, podeGestao, podeVendas } from "./acessoGestao";
+import { ESTOQUE_DOIS, estoqueAtual } from "../services/estoqueAtual";
 
 export type BackofficeNavChild = {
   id: string;
@@ -27,6 +28,18 @@ const LOJISTAS_CHILD: BackofficeNavChild = {
   id: "cadastro-lojistas",
   label: "Lojistas",
   to: "/cadastro-lojistas",
+};
+
+const AVISOS_CHILD: BackofficeNavChild = {
+  id: "cadastro-avisos",
+  label: "Avisos",
+  to: "/backoffice/avisos",
+};
+
+const LOJA_CHILD: BackofficeNavChild = {
+  id: "cadastro-lojas",
+  label: "Loja",
+  to: "/lojas/cadastrar",
 };
 
 const PRODUTOS_CHILD: BackofficeNavChild = {
@@ -74,10 +87,10 @@ const TABELA_PRECO_CHILD: BackofficeNavChild = {
 
 function cadastroChildren(includeLojistas: boolean, operadores: BackofficeNavChild | null): BackofficeNavChild[] {
   return [
-    ...(includeLojistas ? [LOJISTAS_CHILD] : []),
-    FORNECEDORES_CHILD,
-    PRODUTOS_CHILD,
+    ...(includeLojistas ? [LOJISTAS_CHILD, AVISOS_CHILD, LOJA_CHILD] : []),
     ...(operadores ? [operadores] : []),
+    PRODUTOS_CHILD,
+    FORNECEDORES_CHILD,
     FRETEIROS_CHILD,
     OUTROS_CHILD,
     TABELA_PRECO_CHILD,
@@ -97,6 +110,7 @@ const COMPRAS_CHILDREN: BackofficeNavChild[] = [
 const CAIXAS_CHILDREN: BackofficeNavChild[] = [
   { id: "caixas", label: "Caixas", to: "/gestao/caixas?aba=caixas" },
   { id: "caixas-br", label: "Caixas BR", to: "/gestao/caixas?aba=caixas-brl" },
+  { id: "caixas-lojas", label: "Caixas Lojas", to: "/gestao/caixas?aba=caixas-lojas" },
 ];
 
 const MOVIMENTACOES_ITEM: BackofficeNavItem = {
@@ -115,10 +129,36 @@ const MOVIMENTACOES_ITEM: BackofficeNavItem = {
           label: "Despesas / Receitas",
           children: [
             { id: "mov-fin-despesas-listar", label: "Listar despesas / receitas", to: "/gestao/movimentacoes/financeiro/despesas" },
-            { id: "mov-fin-despesas-cadastrar-despesa", label: "Cadastrar despesas", to: "/gestao/movimentacoes/financeiro/despesas/cadastrar" },
-            { id: "mov-fin-despesas-cadastrar-receita", label: "Cadastrar receitas", to: "/gestao/movimentacoes/financeiro/receitas/cadastrar" },
           ],
         },
+      ],
+    },
+    {
+      id: "mov-transferencias",
+      label: "Transferências",
+      children: [
+        { id: "mov-transf-estoques", label: "Listar estoques", to: "/gestao/movimentacoes/transferencias/estoques" },
+        {
+          id: "mov-transf-enviadas",
+          label: "Enviadas",
+          children: [
+            { id: "mov-transf-enviadas-abertas", label: "Abertas", to: "/gestao/movimentacoes/transferencias/enviadas/abertas" },
+            { id: "mov-transf-enviadas-concluidas", label: "Concluídas", to: "/gestao/movimentacoes/transferencias/enviadas/concluidas" },
+            { id: "mov-transf-enviadas-estornadas", label: "Estornadas", to: "/gestao/movimentacoes/transferencias/enviadas/estornadas" },
+            { id: "mov-transf-enviadas-excluidas", label: "Excluídas", to: "/gestao/movimentacoes/transferencias/enviadas/excluidas" },
+          ],
+        },
+        {
+          id: "mov-transf-recebidas",
+          label: "Recebidas",
+          children: [
+            { id: "mov-transf-recebidas-abertas", label: "Abertas", to: "/gestao/movimentacoes/transferencias/recebidas/abertas" },
+            { id: "mov-transf-recebidas-concluidas", label: "Concluídas", to: "/gestao/movimentacoes/transferencias/recebidas/concluidas" },
+            { id: "mov-transf-recebidas-estornadas", label: "Estornadas", to: "/gestao/movimentacoes/transferencias/recebidas/estornadas" },
+            { id: "mov-transf-recebidas-excluidas", label: "Excluídas", to: "/gestao/movimentacoes/transferencias/recebidas/excluidas" },
+          ],
+        },
+        { id: "mov-transf-buscar", label: "Buscar", to: "/gestao/movimentacoes/transferencias/buscar" },
       ],
     },
   ],
@@ -131,9 +171,11 @@ const RELATORIOS_ITEM: BackofficeNavItem = {
   group: "Gestão",
   children: [
     { id: "relatorio-dre", label: "DRE GERENCIAL", to: "/gestao/relatorios/dre" },
+    { id: "relatorio-despesa", label: "DESPESA MENSAL", to: "/gestao/relatorios/despesa" },
     { id: "relatorio-itens-vendas", label: "ITENS DAS VENDAS", to: "/gestao/relatorios/itens-vendas" },
     { id: "relatorio-auditoria-estoque", label: "AUDITORIA ESTOQUE", to: "/gestao/relatorios/auditoria/estoque" },
     { id: "relatorio-estoque", label: "ESTOQUE", to: "/gestao/relatorios/estoque" },
+    { id: "relatorio-etiquetas", label: "ETIQUETAS", to: "/gestao/relatorios/etiquetas" },
     { id: "relatorio-imei", label: "BUSCAR IMEI", to: "/gestao/relatorios/imei" },
   ],
 };
@@ -145,6 +187,13 @@ export function useBackofficeNavItems() {
   const { getPermissions, permissions } = usePermissionStore();
   const activePermissions = permissions || user?.permissions;
   const location = useLocation();
+  const [estoqueId, setEstoqueId] = useState(estoqueAtual);
+
+  useEffect(() => {
+    function ouvir() { setEstoqueId(estoqueAtual()); }
+    window.addEventListener("br-estoque", ouvir);
+    return () => window.removeEventListener("br-estoque", ouvir);
+  }, []);
 
   useEffect(() => {
     getPermissions();
@@ -203,6 +252,9 @@ export function useBackofficeNavItems() {
     if (child.id === "mov-vendas-concluidas") return podeVendas(activePermissions) ? child : null;
     if (child.id === "caixas") return podeCaixa(invoices, "CAIXAS_PERMITIDOS") ? child : null;
     if (child.id === "caixas-br") return podeCaixa(invoices, "CAIXAS_BR_PERMITIDOS") ? child : null;
+    if (child.id === "caixas-lojas") {
+      return podeCaixa(invoices, "CAIXAS_PERMITIDOS") || podeCaixa(invoices, "CAIXAS_BR_PERMITIDOS") ? child : null;
+    }
     const chave = CHAVE_DO_MENU[child.id];
     if (chave) return podeGestao(invoices, chave) ? child : null;
     if (child.children) {
@@ -262,12 +314,61 @@ export function useBackofficeNavItems() {
   }
 
   const podeAlterarSenha = isGestor || activePermissions?.ALTERAR_SENHA?.enabled === true;
-
   const displayName = user?.name
     ? `${user.name.split(" ")[0]} ${user.name.split(" ").slice(-1)[0]}`.trim()
     : "Operação";
   const roleLabel =
     user?.role === "OPERATOR" ? "Operador" : user?.role === "MASTER" ? "Administrador" : user?.role || "";
+
+  if (estoqueId === ESTOQUE_DOIS) {
+    const enxuto: BackofficeNavItem[] = [];
+    if (isGestor || podeGestao(invoices, "PRODUTOS") || podeGestao(invoices, "TRANSFERENCIAS")) {
+      enxuto.push({
+        id: "gestao-cadastro",
+        label: "Cadastro",
+        to: "/gestao/cadastro?aba=products",
+        group: "Gestão",
+        children: [{
+          id: "cadastro-produtos",
+          label: "Produtos",
+          to: "/gestao/cadastro?aba=products",
+          children: [{ id: "cadastro-produtos-listar", label: "Listar", to: "/gestao/cadastro?aba=products" }],
+        }],
+      });
+    }
+    if (isGestor || podeGestao(invoices, "TRANSFERENCIAS")) {
+      const transferencias = MOVIMENTACOES_ITEM.children?.find((item) => item.id === "mov-transferencias");
+      if (transferencias) {
+        enxuto.push({
+          id: "gestao-movimentacoes",
+          label: "Movimentações",
+          to: "/gestao/movimentacoes/transferencias/estoques",
+          group: "Gestão",
+          children: [transferencias],
+        });
+      }
+    }
+    return {
+      items: enxuto,
+      user,
+      displayName,
+      roleLabel,
+      onLogout,
+      canBackup: false,
+      podeAlterarSenha,
+      isActive: (to: string) => {
+        const [path, search = ""] = to.split("?");
+        if (location.pathname !== path) return false;
+        const wanted = new URLSearchParams(search);
+        if (![...wanted.keys()].length) return !location.search;
+        const current = new URLSearchParams(location.search);
+        for (const [key, value] of wanted) {
+          if (current.get(key) !== value) return false;
+        }
+        return true;
+      },
+    };
+  }
 
   return {
     items,
@@ -280,6 +381,7 @@ export function useBackofficeNavItems() {
     isActive: (to: string) => {
       const [path, search = ""] = to.split("?");
       if (path === "/gerenciar-lojistas" && location.pathname.startsWith("/gerenciar-lojistas")) return true;
+      if (path === "/lojas/cadastrar" && location.pathname === "/lojas/cadastrar") return true;
       if (location.pathname !== path) return false;
       const wanted = new URLSearchParams(search);
       if (![...wanted.keys()].length) return !location.search;

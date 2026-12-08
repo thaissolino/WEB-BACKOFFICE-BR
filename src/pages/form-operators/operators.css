@@ -44,12 +44,13 @@
 
 .op-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
   align-items: start;
-  gap: 24px;
+  gap: 18px;
 }
 
 .op-card {
+  min-width: 0;
   background: #fffdf8;
   border: 1px solid #ddd4c6;
   border-radius: 22px;
@@ -64,14 +65,14 @@
 }
 
 .op-side {
-  order: 0;
+  order: -1;
   position: static;
   display: flex;
   flex-direction: column;
   gap: 10px;
   height: auto;
   min-height: 0;
-  max-height: none;
+  max-height: calc(100vh - 140px);
   border-right: 0;
   background: #fffdf8;
 }
@@ -162,8 +163,8 @@
 .op-field select:focus,
 .op-filter:focus {
   outline: none;
-  border-color: #2e86c1;
-  box-shadow: 0 0 0 2px rgba(46, 134, 193, 0.25);
+  border-color: #1a1511;
+  box-shadow: 0 0 0 2px rgba(26, 21, 17, 0.12);
 }
 
 .op-list {
@@ -241,8 +242,8 @@
 
 .op-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 16px;
 }
 
 .op-field {
@@ -312,10 +313,11 @@
   -webkit-text-fill-color: #fff;
 }
 
+.op-hint,
 .op-note {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   color: #6d645b;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
 }
 
 .op-liberacoes {
@@ -377,7 +379,7 @@
 
 .op-grupo-body {
   display: none;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   border-top: 1px solid #ddd4c6;
 }
 
@@ -396,10 +398,11 @@
   border-right: 1px solid #eee6da;
 }
 
-.op-perm:nth-child(-n + 2) {
+.op-perm:first-child {
   border-top: 0;
 }
 
+.op-perm,
 .op-perm:nth-child(2n) {
   border-right: 0;
 }
@@ -580,28 +583,20 @@
   cursor: pointer;
 }
 
-@media (max-width: 900px) {
-  .op-split,
-  .op-grid,
-  .op-grupo-body {
+@media (max-width: 1100px) {
+  .op-split {
     grid-template-columns: 1fr;
   }
 
-  .op-perm,
-  .op-perm:nth-child(2n) {
-    border-right: 0;
-  }
-
   .op-side {
-    position: static;
-    order: 0;
-    max-height: none;
-    border-right: 0;
-    border-bottom: 0;
+    order: -1;
+    max-height: 320px;
   }
 
-  .op-list {
-    max-height: 280px;
+  .op-grid,
+  .op-loja .op-grid,
+  .op-loja-linha {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -637,4 +632,121 @@
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
   border-color: #c62828 !important;
+}
+
+.op-loja {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 4px;
+  padding: 14px;
+  border: 1px solid #cfc6b8;
+  border-radius: 16px;
+  background: #f7f3ec;
+}
+
+.op-loja h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.op-loja-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.op-loja-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #1a1511;
+}
+
+.op-loja p {
+  margin: 0;
+  color: #6d645b;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.op-loja-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(180px, 0.8fr);
+  gap: 14px 16px;
+  align-items: start;
+}
+
+.op-loja-bloco {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.op-loja-bloco > span {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1a1511;
+}
+
+.op-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.op-chip {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #fff;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.op-chip small {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #6d645b;
+}
+
+.pdv-chrome .op-page button.op-chip {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  background: #fff !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px !important;
+  font-size: 0.82rem !important;
+  font-weight: 500 !important;
+}
+
+.pdv-chrome .op-page button.op-chip[data-on="true"],
+.op-chip[data-on="true"] {
+  background: #efe8dc !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  border-color: #1a1511 !important;
+  font-weight: 700 !important;
+}
+
+.pdv-chrome .op-page button.op-chip small,
+.op-chip small {
+  color: #6d645b !important;
+  -webkit-text-fill-color: #6d645b !important;
 }

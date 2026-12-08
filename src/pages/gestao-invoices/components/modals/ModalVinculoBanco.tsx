@@ -15,6 +15,7 @@ type Props = {
   title: string
   partnerId?: string | null
   clientId?: string | null
+  storeId?: string | null
   defaultDocument?: string | null
   defaultName?: string | null
   currentLink: VilaVaultLinkItem | null
@@ -27,6 +28,7 @@ export default function ModalVinculoBanco({
   title,
   partnerId,
   clientId,
+  storeId,
   defaultDocument,
   defaultName,
   currentLink,
@@ -50,7 +52,11 @@ export default function ModalVinculoBanco({
   useEffect(() => {
     if (!open) return
     setAccountDocument(formatarDocumentoBanco(currentLink?.accountDocument || defaultDocument || ""))
-    setAccountName(currentLink?.accountName || defaultName || "")
+    const nomeSalvo = (currentLink?.accountName || "").trim()
+    const nomeLoja = (defaultName || "").trim()
+    setAccountName(
+      nomeSalvo && nomeSalvo.toLocaleUpperCase("pt-BR") !== nomeLoja.toLocaleUpperCase("pt-BR") ? nomeSalvo : "",
+    )
     setAccountNumber(currentLink?.accountNumber || "")
     setAccountId(currentLink?.accountId || "")
     setAutoDebit(currentLink ? currentLink.autoDebit : true)
@@ -60,6 +66,32 @@ export default function ModalVinculoBanco({
     setSearchedOnce(false)
     setError("")
   }, [open, currentLink, defaultDocument, defaultName])
+
+  useEffect(() => {
+    if (!open) return
+    const doc = (currentLink?.accountDocument || defaultDocument || "").replace(/\D/g, "")
+    const number = (currentLink?.accountNumber || "").trim()
+    const id = (currentLink?.accountId || "").trim()
+    const term = doc || number || id
+    if (term.length < 3) return
+    let cancel = false
+    void buscarContasBanco(term)
+      .then((list) => {
+        if (cancel || !list.length) return
+        const sameDoc = doc ? list.filter((item) => item.document.replace(/\D/g, "") === doc && item.name) : []
+        const pool = sameDoc.length ? sameDoc : list.filter((item) => item.name)
+        const names = new Set(pool.map((item) => item.name.toLocaleUpperCase("pt-BR")))
+        if (names.size !== 1 || !pool[0]?.name) return
+        const match = pool[0]
+        setAccountName(match.name)
+        if (match.accountId) setAccountId((prev) => prev || match.accountId)
+        if (match.accountNumber) setAccountNumber((prev) => prev || match.accountNumber || "")
+      })
+      .catch(() => undefined)
+    return () => {
+      cancel = true
+    }
+  }, [open, currentLink, defaultDocument])
 
   useEffect(() => {
     if (!open) return
@@ -115,6 +147,7 @@ export default function ModalVinculoBanco({
       const saved = await salvarVinculoBanco({
         partnerId: partnerId || null,
         clientId: clientId || null,
+        storeId: storeId || null,
         accountDocument: docDigits || null,
         accountName: accountName.trim() || null,
         accountNumber: accountNumber.trim() || null,
@@ -154,9 +187,6 @@ export default function ModalVinculoBanco({
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-vinculo-banco-titulo"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !saving && !unlinking) onClose()
-      }}
     >
       <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl border border-gray-200">
         <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3 mb-4">
@@ -269,14 +299,14 @@ export default function ModalVinculoBanco({
 
           <div>
             <label htmlFor="vv-name" className="block text-xs font-medium text-gray-700 mb-1">
-              Titular / identificação da conta (opcional)
+              Nome da conta no banco
             </label>
             <input
               id="vv-name"
               type="text"
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
-              placeholder="Nome do cliente no Vila Vault"
+              placeholder="Nome real da conta no banco"
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-400"
             />
           </div>

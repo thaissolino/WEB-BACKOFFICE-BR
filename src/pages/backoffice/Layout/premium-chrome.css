@@ -94,9 +94,17 @@
 
 .pdv-chrome:not([data-theme="light"]) .pdv-chrome-header,
 .pdv-chrome[data-theme="light"] .pdv-chrome-header {
-  background: transparent !important;
   border-bottom-color: transparent !important;
   box-shadow: none;
+}
+
+.pdv-chrome:not([data-theme="light"]) .pdv-chrome-header {
+  background: transparent !important;
+}
+
+.pdv-chrome[data-theme="light"] .pdv-chrome-header {
+  z-index: 30;
+  background: #f4f1ea !important;
 }
 
 .pdv-chrome:not([data-theme="light"]) .pdv-chrome-aside {
@@ -114,6 +122,26 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.pdv-chrome-estoque {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--chrome-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-chrome-estoque select {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #b7aa98;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #1a1511;
+  font: inherit;
 }
 
 .pdv-chrome-kicker {
@@ -621,6 +649,59 @@
 
   .pdv-chrome-mobile-toggle {
     display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .pdv-chrome-header {
+    flex-wrap: wrap;
+    align-items: center;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+
+  .pdv-chrome-header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  .pdv-chrome-estoque {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .pdv-chrome-estoque select {
+    max-width: 42vw;
+  }
+
+  .pdv-chrome-drawer {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .pdv-chrome-drawer .pdv-chrome-aside {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .pdv-chrome-main {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (max-width: 899px) and (display-mode: standalone) {
+  .pdv-chrome-header {
+    padding-top: calc(max(59px, env(safe-area-inset-top)) + 8px);
+    background-image: linear-gradient(#1a1511, #1a1511);
+    background-size: 100% max(59px, env(safe-area-inset-top));
+    background-repeat: no-repeat;
+    background-color: var(--chrome-panel);
+  }
+
+  .pdv-chrome[data-theme="light"] .pdv-chrome-header {
+    background-color: #f4f1ea !important;
   }
 }
 

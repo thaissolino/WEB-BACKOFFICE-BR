@@ -155,7 +155,6 @@ export function productFilterParams(
     estoqueOp: filters.estoque.op,
     estoque: filters.estoque.op === "Todos" ? undefined : filters.estoque.value,
     comEstoque: filters.comEstoque ? "1" : undefined,
-    light: "1",
     _t: Date.now(),
   };
 }
@@ -261,6 +260,7 @@ export function ProductFilterForm({
   busy = false,
   exibirPor,
   onExibirPor,
+  filtrosCompletos = false,
 }: {
   draft: ProductFilters;
   onChange: (next: ProductFilters) => void;
@@ -277,6 +277,7 @@ export function ProductFilterForm({
   busy?: boolean;
   exibirPor?: "name" | "code";
   onExibirPor?: (ordem: "name" | "code") => void;
+  filtrosCompletos?: boolean;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
@@ -357,7 +358,7 @@ export function ProductFilterForm({
       </div>
 
       {moreOpen ? (
-        <div className={onExibirPor ? "pdv-prod-more pdv-prod-exibir" : "pdv-prod-more"} aria-label="Mais filtros">
+        <div className={onExibirPor && !filtrosCompletos ? "pdv-prod-more pdv-prod-exibir" : "pdv-prod-more"} aria-label="Mais filtros">
           {onExibirPor ? (
             <label>
               Exibir por
@@ -368,7 +369,8 @@ export function ProductFilterForm({
                 onChange={(ordem) => onExibirPor(ordem === "Código" ? "code" : "name")}
               />
             </label>
-          ) : (
+          ) : null}
+          {!onExibirPor || filtrosCompletos ? (
           <>
           <label>
             Marca
@@ -424,7 +426,7 @@ export function ProductFilterForm({
             onChange={(estoque) => onChange({ ...draft, estoque })}
           />
           </>
-          )}
+          ) : null}
         </div>
       ) : null}
 
@@ -458,7 +460,7 @@ export function ProductFilterForm({
         </button>
         {showCatalog ? <div className="pdv-prod-catalog-wrap" ref={catalogRef}>
           <button
-            className="pdv-prod-btn pdv-prod-btn-blue"
+            className="pdv-prod-btn pdv-prod-btn-ink"
             type="button"
             aria-haspopup="menu"
             aria-expanded={catalogOpen}
@@ -483,7 +485,7 @@ export function ProductFilterForm({
             </ul>
           ) : null}
         </div> : null}
-        <button className={`pdv-prod-btn pdv-prod-btn-blue${busy ? " is-busy" : ""}`} type="submit" aria-busy={busy || undefined}>
+        <button className={`pdv-prod-btn pdv-prod-btn-ink${busy ? " is-busy" : ""}`} type="submit" aria-busy={busy || undefined}>
           {busy ? <span className="pdv-cad-spin" aria-hidden="true" /> : <Search size={15} strokeWidth={2.2} aria-hidden="true" />}
           Buscar
         </button>

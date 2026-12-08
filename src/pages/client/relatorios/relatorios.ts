@@ -25,7 +25,7 @@ export const RELATORIOS: Array<FilterPageProps & { path: string }> = [
   rel("clientes/movimentacao", "MOVIMENTAÇÃO", [txt("cliente", "Cliente"), date("inicio", "Data inicio")], ["Cliente", "Data", "Tipo", "Valor"]),
   rel("compras/detalhada", "COMPRAS DETALHADA", [date("inicio", "Data inicio"), txt("fornecedor", "Fornecedor")], ["Código", "Fornecedor", "Data", "Total"]),
   rel("compras/sugestao", "SUGESTÃO DE COMPRA", [txt("produto", "Produto"), sel("categoria", "Categoria", ["Todas"])], ["Produto", "Estoque", "Mínimo", "Sugerido"]),
-  rel("despesa", "DESPESA", [date("inicio", "Data inicio")], ["Mês", "Plano de conta", "Total"]),
+  rel("despesa", "RELATÓRIO DE DESPESA MENSAL", [date("inicio", "Data inicio")], ["Despesa", "Mês", "Total"]),
   rel("documentos-fiscais", "DOCUMENTOS FISCAIS", [date("inicio", "Data inicio")], ["Número", "Tipo", "Valor", "Status"], "Relatório fiscal sem SEFAZ conectada."),
   rel("documentos-fiscais/totalizador", "TOTALIZADOR", [date("inicio", "Data inicio")], ["CFOP", "Base", "ICMS", "Total"]),
   rel("documentos-fiscais/nfse", "NFS-E", [date("inicio", "Data inicio")], ["Número", "Tomador", "Valor"], "NFS-e de terceiro."),

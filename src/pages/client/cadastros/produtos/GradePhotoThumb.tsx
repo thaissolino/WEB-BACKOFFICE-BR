@@ -9,11 +9,24 @@ let flushTimer = 0;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Endereço direto da foto, para a imagem já estar no lugar quando a lista abre. */
+function textoUrl(value: unknown) {
+  if (typeof value !== "string" && typeof value !== "number") return "";
+  const text = String(value).trim();
+  if (!text) return "";
+  try {
+    return encodeURIComponent(text);
+  } catch {
+    return "";
+  }
+}
+
 export function urlFotoProduto(productId?: string | null, photoFileId?: string | null) {
-  if (!productId || !photoFileId || !UUID.test(productId)) return "";
+  const id = typeof productId === "string" ? productId.trim() : "";
+  const versao = textoUrl(photoFileId);
+  if (!id || !versao || !UUID.test(id)) return "";
   const base = String(process.env.REACT_APP_API_URL || "").replace(/\/$/, "");
   if (!base) return "";
-  return `${base}/public/produto-foto/${productId}?v=${encodeURIComponent(photoFileId)}`;
+  return `${base}/public/produto-foto/${id}?v=${versao}`;
 }
 
 function notify() {
@@ -43,7 +56,7 @@ function flushPhotoUrls() {
 }
 
 export function useProductPhotoUrl(photoFileId?: string | null) {
-  const fileId = photoFileId || "";
+  const fileId = typeof photoFileId === "string" ? photoFileId : "";
   const [, bump] = useState(0);
 
   useEffect(() => {

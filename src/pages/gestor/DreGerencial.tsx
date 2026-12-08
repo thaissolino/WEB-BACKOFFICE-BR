@@ -9,7 +9,7 @@ import { CadastroFrame } from "../client/cadastros/CadastroShell";
 import SearchableSelect from "../client/cadastros/produtos/SearchableSelect";
 import GestaoShell from "./GestaoShell";
 import { usePdvSession } from "../client/dashboard/PdvShell";
-import { useVerCusto } from "../client/cadastros/usuarios/useVerCusto";
+import { useVerCusto, useVerCustoGestao } from "../client/cadastros/usuarios/useVerCusto";
 import "./gestao-pages.css";
 
 type DreScope = "backoffice" | "loja";
@@ -202,7 +202,8 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
   const { storeId } = usePdvSession();
   const nomeEstoque = useNomeEstoque(scope === "loja" ? "loja" : "backoffice");
   const podeCusto = useVerCusto();
-  const verCusto = scope !== "loja" || podeCusto;
+  const podeCustoGestao = useVerCustoGestao();
+  const verCusto = scope === "loja" ? podeCusto : podeCustoGestao;
   const filtroKey = scope === "loja" ? "loja-dre-ultimo-filtro" : "gestao-dre-ultimo-filtro";
   const lojaId = scope === "loja" ? clientIdDoLojista() : "";
   const base = filtrosDoMes();
@@ -327,25 +328,18 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
     }
   }
 
-  useEffect(() => {
-    void buscar(undefined, base);
-    // a primeira leitura é o mês corrente, sem esperar o clique
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   function limpar() {
-    const proximo = filtrosDoMes();
-    setDraft(proximo);
-    void buscar(undefined, proximo);
+    setDraft(filtrosDoMes());
+    setPronto(false);
+    setErro("");
   }
 
   function ultimo() {
     const salvo = sessionStorage.getItem(filtroKey);
     if (!salvo) return;
     try {
-      const proximo = { ...filtrosDoMes(), ...JSON.parse(salvo) } as Filtros;
-      setDraft(proximo);
-      void buscar(undefined, proximo);
+      setDraft({ ...filtrosDoMes(), ...JSON.parse(salvo) } as Filtros);
+      setErro("");
     } catch {
       setErro("Não foi possível recuperar o último filtro.");
     }

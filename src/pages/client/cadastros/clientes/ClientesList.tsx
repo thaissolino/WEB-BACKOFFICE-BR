@@ -171,7 +171,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page pdv-cli-page pdv-cli-list" aria-labelledby="pdv-cad-clientes-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-cli-list pdv-padrao-lista" aria-labelledby="pdv-cad-clientes-title">
         <div className="pdv-cad-sheet">
           <h1 id="pdv-cad-clientes-title">CLIENTES</h1>
           <div className="pdv-cad-actions">
@@ -203,7 +203,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
               </button>
             )}
             <button
-              className="pdv-cad-btn"
+              className={isInactive ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
               type="button"
               disabled={!picked.length || acting}
               onClick={() => void runOnPicked(isInactive ? "reativar" : "inativar")}
@@ -358,16 +358,16 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
             <table className="pdv-cad-table">
               <thead>
                 <tr>
-                  <th>Gerenciar</th>
-                  <th>Código</th>
-                  <th>Nome</th>
-                  <th>Responsável</th>
-                  <th>Carteira de Clientes</th>
-                  <th>Telefone</th>
-                  <th>Data de Cadastro</th>
-                  <th>Atividade</th>
-                  <th>Atualizar</th>
-                  <th>
+                  <th className="pdv-col-num">Gerenciar</th>
+                  <th className="pdv-col-num">Código</th>
+                  <th className="pdv-col-texto">Nome</th>
+                  <th className="pdv-col-texto">Responsável</th>
+                  <th className="pdv-col-texto">Carteira de Clientes</th>
+                  <th className="pdv-col-texto">Telefone</th>
+                  <th className="pdv-col-texto">Data de Cadastro</th>
+                  <th className="pdv-col-num">Atividade</th>
+                  <th className="pdv-col-num">Atualizar</th>
+                  <th className="pdv-col-mark">
                     <input
                       type="checkbox"
                       checked={allSelected}
@@ -384,43 +384,46 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
                     ref={item.code === returnedCode ? returnedRef : undefined}
                     className={item.code === returnedCode ? "pdv-cli-returned" : undefined}
                   >
-                    <td>
+                    <td className="pdv-col-num">
                       <button
-                        className="pdv-cad-icon-btn"
+                        className="pdv-prod-mais"
                         type="button"
+                        title="Gerenciar"
                         aria-label={`Gerenciar ${item.name}`}
                         onClick={() => setManage(item)}
                       >
-                        <Plus size={16} strokeWidth={2.6} aria-hidden="true" />
+                        <Plus size={15} aria-hidden="true" />
                       </button>
                     </td>
-                    <td>{item.code}</td>
-                    <td>{item.name}</td>
-                    <td>{item.responsible || (isInactive ? "-" : "")}</td>
-                    <td>{item.portfolio}</td>
-                    <td>{item.phone}</td>
-                    <td>{item.registeredAt}</td>
-                    <td>
+                    <td className="pdv-col-num">{item.code}</td>
+                    <td className="pdv-col-texto">{item.name}</td>
+                    <td className="pdv-col-texto">{item.responsible || (isInactive ? "-" : "")}</td>
+                    <td className="pdv-col-texto">{item.portfolio}</td>
+                    <td className="pdv-col-texto">{item.phone}</td>
+                    <td className="pdv-col-texto">{item.registeredAt}</td>
+                    <td className="pdv-col-num">
                       <button
-                        className="pdv-cad-icon-btn"
+                        className="pdv-prod-senha"
                         type="button"
+                        title="Atividade"
                         aria-label={`Atividade ${item.name}`}
                         onClick={() => navigate(`/client/atividades?cliente=${item.code}`)}
                       >
-                        <Calendar size={16} strokeWidth={2.2} aria-hidden="true" />
+                        <Calendar size={15} aria-hidden="true" />
                       </button>
                     </td>
-                    <td>
+                    <td className="pdv-col-num">
                       <button
-                        className="pdv-cad-icon-btn"
+                        className="pdv-prod-gear"
                         type="button"
+                        title="Atualizar"
                         aria-label={`Atualizar ${item.name}`}
                         onClick={() => navigate(`/client/clientes/${item.code}/atualizar`)}
                       >
-                        <RefreshCw size={16} strokeWidth={2.2} aria-hidden="true" />
+                        <RefreshCw size={15} aria-hidden="true" />
                       </button>
                     </td>
-                    <td>
+                    <td className="pdv-col-mark">
                       <input
                         type="checkbox"
                         checked={Boolean(selected[item.id])}

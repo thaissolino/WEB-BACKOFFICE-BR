@@ -174,11 +174,11 @@ export function FornecedorFields({
               {docLabel}
               <input value={form.document} onChange={(event) => onDocument(event.target.value)} autoComplete="off" />
             </label>
-            <label>
+            <label className="cli-edit-span">
               Razão
               <input value={form.razao} onChange={(event) => setField("razao", event.target.value)} autoComplete="organization" />
             </label>
-            <label>
+            <label className="cli-edit-span">
               Fantasia
               <input value={form.fantasia} onChange={(event) => setField("fantasia", event.target.value)} autoComplete="off" />
             </label>

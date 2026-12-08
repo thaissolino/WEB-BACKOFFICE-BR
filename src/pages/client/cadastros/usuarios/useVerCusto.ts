@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useClientAuth } from "../../../../hooks/clientAuth"
+import { useAuthBackoffice } from "../../../../hooks/authBackoffice"
 import { listCatalog } from "../catalog/catalogApi"
 import { EVENTO_ALTERAR_PRECO, EVENTO_ATUALIZAR_ESTOQUE, EVENTO_ATUALIZAR_PESO, EVENTO_ESTOQUE_LISTA, EVENTO_ESTORNAR_COMPRA, EVENTO_ESTORNAR_VENDA, EVENTO_VER_CUSTO, EVENTO_VER_VENDA, eventoPermitido } from "./groupEvents"
 
@@ -36,6 +37,13 @@ export function useVerCusto() {
   }, [client])
 
   return pode
+}
+
+export function useVerCustoGestao() {
+  const { user } = useAuthBackoffice()
+  if (!user) return false
+  if (user.role === "MASTER" || user.role === "ADMIN" || user.role === "ADMIN_BAG") return true
+  return user.permissions?.GERENCIAR_INVOICES?.VER_PRECO_CUSTO === true
 }
 
 export function usePermissoesProduto() {

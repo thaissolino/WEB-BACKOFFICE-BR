@@ -1,9 +1,10 @@
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { formatMoneyRs } from "../../../client/cadastros/produtos/types";
 
 export type ItemLista = { cor: string; preco: number | null };
-export type BlocoLista = { secao: "lacrados" | "cpo" | "outros"; modelo: string; itens: ItemLista[] };
+export type BlocoLista = { secao: "lacrados" | "cpo" | "seminovos" | "outros"; modelo: string; itens: ItemLista[] };
 export type ListaFornecedorDados = { lugar: string; quando: string; blocos: BlocoLista[]; moeda?: "usd" | "brl" };
 export type ProdutoVinculo = { id: string; name: string; code: string; category?: string };
 
@@ -72,26 +73,85 @@ export function chaveItemLista(lugar: string, modelo: string, cor: string, secao
   return `${chaveModeloLista(lugar, modelo)}|${semAcento(cor)}|${secao}`;
 }
 
+type IndiceBusca = {
+  id: string;
+  code: string;
+  name: string;
+  codigo: string;
+  tokens: string[];
+  seminovo: boolean;
+  mix: boolean;
+};
+
+function montarIndiceBusca(produtos: ProdutoVinculo[]): IndiceBusca[] {
+  return produtos.map((item) => {
+    const texto = `${item.name} ${item.category || ""}`;
+    return {
+      id: item.id,
+      code: item.code,
+      name: item.name,
+      codigo: semAcento(item.code || ""),
+      tokens: tokensDeBusca(texto),
+      seminovo: semAcento(texto).includes("seminovo"),
+      mix: /(^|\s)mix$/i.test(item.name.trim()),
+    };
+  });
+}
+
+function buscarVinculo(indice: IndiceBusca[], termo: string, seminovos: boolean, lacrado: boolean) {
+  const pedidos = tokensDeBusca(termo);
+  if (!pedidos.length) return [];
+  const pedidosSet = new Set(pedidos);
+  const achados: { item: IndiceBusca; nota: number; folga: number }[] = [];
+  for (const item of indice) {
+    const confere = pedidos.every((pedido) => pedido === item.codigo || item.tokens.some((token) => tokenConfere(pedido, token)));
+    if (!confere) continue;
+    const nota = lacrado && item.seminovo ? 1 : seminovos && !item.seminovo ? 1 : 0;
+    const folga = ["max", "plus", "mini", "air", "ultra"].filter((palavra) => item.tokens.includes(palavra) && !pedidosSet.has(palavra)).length;
+    achados.push({ item, nota, folga });
+  }
+  achados.sort((a, b) => a.nota - b.nota || Number(a.item.mix) - Number(b.item.mix) || a.folga - b.folga || a.item.name.localeCompare(b.item.name, "pt-BR"));
+  return achados.slice(0, 8).map((entrada) => entrada.item);
+}
+
 function BuscaVinculo({
-  termo,
-  onTermo,
-  sugestoes,
+  inicial,
+  indice,
+  seminovos,
+  lacrado,
   onEscolher,
+  onFechar,
 }: {
-  termo: string;
-  onTermo: (valor: string) => void;
-  sugestoes: ProdutoVinculo[];
-  onEscolher: (produto: ProdutoVinculo) => void;
+  inicial: string;
+  indice: IndiceBusca[];
+  seminovos: boolean;
+  lacrado: boolean;
+  onEscolher: (produto: IndiceBusca) => void;
+  onFechar: () => void;
 }) {
   const campo = useRef<HTMLInputElement>(null);
+  const [termo, setTermo] = useState(inicial);
   const [caixa, setCaixa] = useState({ top: 0, left: 0, width: 280 });
+  const sugestoes = useMemo(() => buscarVinculo(indice, termo, seminovos, lacrado), [indice, termo, seminovos, lacrado]);
+
+  useEffect(() => {
+    function tecla(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      onFechar();
+    }
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [onFechar]);
 
   useLayoutEffect(() => {
     function lugar() {
       const el = campo.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      setCaixa({ top: rect.bottom + 4, left: rect.left, width: Math.max(rect.width, 280) });
+      const proxima = { top: rect.bottom + 4, left: rect.left, width: Math.max(rect.width, 280) };
+      setCaixa((atual) => (atual.top === proxima.top && atual.left === proxima.left && atual.width === proxima.width ? atual : proxima));
     }
     lugar();
     window.addEventListener("resize", lugar);
@@ -100,14 +160,14 @@ function BuscaVinculo({
       window.removeEventListener("resize", lugar);
       window.removeEventListener("scroll", lugar, true);
     };
-  }, [termo, sugestoes.length]);
+  }, [sugestoes.length]);
 
   return (
     <>
       <input
         ref={campo}
         value={termo}
-        onChange={(event) => onTermo(event.target.value)}
+        onChange={(event) => setTermo(event.target.value)}
         placeholder="Nome do produto no estoque"
         className="w-full rounded-md border border-gray-300 bg-white p-1"
         autoFocus
@@ -133,6 +193,20 @@ function BuscaVinculo({
       )}
     </>
   );
+}
+
+function tokensDeBusca(texto: string) {
+  return semAcento(texto)
+    .replace(/(\d+)\s*(gb|tb|g)\b/g, (_, numero: string, unidade: string) => `${numero}${unidade === "g" ? "gb" : unidade}`)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function tokenConfere(pedido: string, token: string) {
+  if (pedido === token) return true;
+  if (/^\d+$/.test(pedido)) return token === `${pedido}gb` || token === `${pedido}tb`;
+  if (/^\d+(gb|tb)$/.test(pedido)) return false;
+  return token.startsWith(pedido);
 }
 
 function dicaBusca(modelo: string, cor: string) {
@@ -178,6 +252,12 @@ function soIphones(blocos: BlocoLista[]) {
   return blocos.filter((bloco) => ehIphone(bloco.modelo));
 }
 
+function corDeTipo(cor: string) {
+  const base = semAcento(cor).replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+  if (!base) return false;
+  return base.split(" ").every((palavra) => /^(gradea?|asis|as|is|a+)$/.test(palavra));
+}
+
 function juntarBlocos(blocos: BlocoLista[]) {
   const ordem: BlocoLista[] = [];
   const indice = new Map<string, number>();
@@ -186,11 +266,12 @@ function juntarBlocos(blocos: BlocoLista[]) {
     const pos = indice.get(id);
     if (pos == null) {
       indice.set(id, ordem.length);
-      ordem.push({ ...bloco, itens: bloco.itens.map((item) => ({ ...item })) });
+      ordem.push({ ...bloco, itens: bloco.itens.filter((item) => !corDeTipo(item.cor)).map((item) => ({ ...item })) });
       continue;
     }
     const destino = ordem[pos];
     for (const item of bloco.itens) {
+      if (corDeTipo(item.cor)) continue;
       const cor = semAcento(item.cor);
       const ja = destino.itens.find((atual) => semAcento(atual.cor) === cor);
       if (!ja) destino.itens.push({ ...item });
@@ -204,20 +285,36 @@ function chaveDoCard(lugar: string, bloco: BlocoLista) {
   return `${chaveModeloLista(lugar, bloco.modelo)}|${bloco.secao}|${bloco.modelo}`;
 }
 
-function faltaVincular(
-  lugar: string,
-  bloco: BlocoLista,
-  vinculos: Record<string, string>,
-  casar: (modelo: string, cor: string, secao: BlocoLista["secao"]) => ProdutoVinculo | null,
-) {
-  return bloco.itens.some((item) => {
-    if (!item.cor || item.cor === "único") return false;
-    const chave = chaveItemLista(lugar, bloco.modelo, item.cor, bloco.secao);
-    if (vinculos[chave]) return false;
-    if (item.preco == null) return false;
-    if (bloco.secao === "cpo" || modeloAtivado(bloco.modelo)) return true;
-    return !casar(bloco.modelo, item.cor, bloco.secao);
-  });
+function chavesDoBloco(lugar: string, modelo: string, secao: string) {
+  const base = chaveModeloLista(lugar, modelo);
+  const chaves = [`${base}|${secao}`];
+  if (secao !== "lacrados") chaves.push(base);
+  return chaves;
+}
+
+function coresDoBloco(bloco: BlocoLista) {
+  return bloco.itens.filter((item) => item.cor && item.cor !== "único" && !corDeTipo(item.cor));
+}
+
+function corMarcada(fora: Set<string>, lugar: string, bloco: BlocoLista, cor: string, temVinculo: boolean) {
+  if (temVinculo) return false;
+  if (fora.has(chaveItemLista(lugar, bloco.modelo, cor, bloco.secao))) return true;
+  return blocoExcluido(fora, lugar, bloco.modelo, bloco.secao);
+}
+
+function ajusteDaCor(fora: Set<string>, lugar: string, bloco: BlocoLista, cor: string, quererFora: boolean) {
+  const item = chaveItemLista(lugar, bloco.modelo, cor, bloco.secao);
+  const herdadas = chavesDoBloco(lugar, bloco.modelo, bloco.secao).filter((chave) => fora.has(chave));
+  const outras = coresDoBloco(bloco)
+    .filter((entrada) => semAcento(entrada.cor) !== semAcento(cor))
+    .map((entrada) => chaveItemLista(lugar, bloco.modelo, entrada.cor, bloco.secao));
+  if (herdadas.length) {
+    const por = outras.filter((chave) => !fora.has(chave));
+    if (quererFora) por.push(item);
+    return { tirar: [...herdadas, item], por };
+  }
+  if (quererFora) return { tirar: [] as string[], por: fora.has(item) ? [] : [item] };
+  return { tirar: fora.has(item) ? [item] : [], por: [] as string[] };
 }
 
 function fornecedorDaLista(lugar: string) {
@@ -236,10 +333,23 @@ function textoPreco(preco: number | null, moeda?: "usd" | "brl") {
 const ROTULO_SECAO: Record<BlocoLista["secao"], string> = {
   lacrados: "Lacrado",
   cpo: "CPO",
+  seminovos: "Seminovo",
   outros: "Outros",
 };
 
 type Filtro = "vincular" | "completa" | "concluidos" | "excluidos";
+
+const NOMES_FORNECEDOR = new Set<string>([...FORNECEDORES, ...FORNECEDORES_PY].map((item) => item.nome));
+
+function fornecedorDaUrl(valor: string | null) {
+  if (valor && NOMES_FORNECEDOR.has(valor)) return valor;
+  return FORNECEDORES[0].nome;
+}
+
+function filtroDaUrl(valor: string | null): Filtro {
+  if (valor === "vincular" || valor === "completa" || valor === "concluidos" || valor === "excluidos") return valor;
+  return "vincular";
+}
 
 type Props = {
   listas: ListaFornecedorDados[];
@@ -247,77 +357,56 @@ type Props = {
   excluidos: string[];
   vinculos: Record<string, string>;
   casar: (modelo: string, cor: string, secao: BlocoLista["secao"]) => ProdutoVinculo | null;
-  onExcluir: (chaves: string | string[], excluido: boolean) => void;
+  onExcluir: (tirar: string[], por: string[]) => void;
   onVincular: (chave: string, produtoId: string | null) => void;
 };
 
 export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, onExcluir, onVincular }: Props) {
-  const [fornecedor, setFornecedor] = useState<string>(FORNECEDORES[0].nome);
-  const [filtro, setFiltro] = useState<Filtro>("vincular");
+  const [, setSearchParams] = useSearchParams();
+  const [fornecedor, setFornecedor] = useState<string>(() => fornecedorDaUrl(new URLSearchParams(window.location.search).get("lista")));
+  const [filtro, setFiltro] = useState<Filtro>(() => filtroDaUrl(new URLSearchParams(window.location.search).get("filtro")));
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useState("");
-  const [termo, setTermo] = useState("");
-  const [ok, setOk] = useState("");
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const fora = useMemo(() => new Set(excluidos), [excluidos]);
   const listasUnicas = useMemo(
     () => listas.map((lista) => ({ ...lista, blocos: juntarBlocos(lista.blocos) })),
     [listas],
   );
-  const pendentesAntes = useRef<Set<string> | null>(null);
-
-  const sugestoes = useMemo(() => {
-    const palavras = semAcento(termo).split(" ").filter(Boolean);
-    const lacrado = aberto.endsWith("|lacrados");
-    const base = palavras.length
-      ? produtos.filter((item) => {
-          const nome = semAcento(`${item.name} ${item.code}`);
-          return palavras.every((palavra) => nome.includes(palavra));
-        })
-      : produtos;
-    return [...base].sort((a, b) => {
-      const seminovo = (item: ProdutoVinculo) => semAcento(`${item.category || ""} ${item.name}`).includes("seminovo");
-      const nota = (item: ProdutoVinculo) => (lacrado && seminovo(item) ? 1 : 0);
-      const mix = (nome: string) => (/(^|\s)mix$/i.test(nome.trim()) ? 1 : 0);
-      return nota(a) - nota(b) || mix(a.name) - mix(b.name) || a.name.localeCompare(b.name, "pt-BR");
-    });
-  }, [produtos, termo, aberto]);
+  const indiceBusca = useMemo(() => montarIndiceBusca(produtos), [produtos]);
+  const produtoPorId = useMemo(() => new Map(produtos.map((item) => [item.id, item])), [produtos]);
 
   const termoBusca = busca.trim().toLocaleLowerCase("pt-BR");
 
-  const pendentes = useMemo(() => {
-    const chaves = new Set<string>();
-    for (const lista of listasUnicas) {
-      if (fornecedorDaLista(lista.lugar) !== fornecedor) continue;
-      for (const bloco of lista.blocos) {
-        const chaveCard = chaveDoCard(lista.lugar, bloco);
-        if (blocoExcluido(fora, lista.lugar, bloco.modelo, bloco.secao)) continue;
-        if (faltaVincular(lista.lugar, bloco, vinculos, casar)) chaves.add(chaveCard);
-      }
-    }
-    return chaves;
-  }, [listasUnicas, fornecedor, fora, vinculos, casar]);
+  function classificar(lugar: string, bloco: BlocoLista, cor: string, preco: number | null) {
+    const chave = chaveItemLista(lugar, bloco.modelo, cor, bloco.secao);
+    const manual = produtoPorId.get(vinculos[chave]);
+    const excluida = corMarcada(fora, lugar, bloco, cor, Boolean(manual));
+    const automatico =
+      preco == null || manual || excluida || bloco.secao === "cpo" || modeloAtivado(bloco.modelo)
+        ? undefined
+        : casar(bloco.modelo, cor, bloco.secao);
+    const ligada = Boolean(manual || automatico);
+    const pendente = !ligada && !excluida && preco != null;
+    return { chave, manual, automatico, excluida, ligada, pendente };
+  }
 
   const visiveis = useMemo(() => {
     const chaves: string[] = [];
     for (const lista of listasUnicas) {
       if (fornecedorDaLista(lista.lugar) !== fornecedor) continue;
       for (const bloco of soIphones(lista.blocos)) {
-        const chaveBloco = `${chaveModeloLista(lista.lugar, bloco.modelo)}|${bloco.secao}`;
-        const chaveCard = chaveDoCard(lista.lugar, bloco);
-        const excluido = blocoExcluido(fora, lista.lugar, bloco.modelo, bloco.secao);
         if (termoBusca && !`${bloco.modelo} ${bloco.itens.map((item) => item.cor).join(" ")}`.toLocaleLowerCase("pt-BR").includes(termoBusca)) continue;
-        if (filtro === "excluidos" && !excluido) continue;
-        if (filtro !== "excluidos" && excluido) continue;
-        const pendente = pendentes.has(chaveCard);
-        const concluido = !excluido && !pendente;
-        if (filtro === "vincular" && !pendente) continue;
-        if (filtro === "concluidos" && !concluido) continue;
-        chaves.push(chaveBloco);
+        for (const item of coresDoBloco(bloco)) {
+          const linha = classificar(lista.lugar, bloco, item.cor, item.preco);
+          const mostra =
+            filtro === "excluidos" ? linha.excluida : filtro === "concluidos" ? linha.ligada : filtro === "vincular" ? linha.pendente : true;
+          if (mostra) chaves.push(linha.chave);
+        }
       }
     }
     return chaves;
-  }, [listasUnicas, fornecedor, fora, termoBusca, filtro, pendentes]);
+  }, [listasUnicas, fornecedor, fora, termoBusca, filtro, vinculos, casar, produtoPorId]);
 
   useEffect(() => {
     setSelecionados([]);
@@ -327,40 +416,44 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
   const marcados = selecionados.filter((chave) => visiveis.includes(chave));
   const todosMarcados = visiveis.length > 0 && marcados.length === visiveis.length;
 
-  function alternar(chave: string) {
-    setSelecionados((atual) => (atual.includes(chave) ? atual.filter((item) => item !== chave) : [...atual, chave]));
-  }
-
   function marcarVisiveis() {
     setSelecionados(todosMarcados ? [] : visiveis);
   }
 
-  function aplicarSelecao(excluido: boolean) {
+  function aplicarSelecao(quererFora: boolean) {
     if (marcados.length === 0) return;
-    onExcluir(marcados, excluido);
+    const alvo = new Set(marcados);
+    const tirar = new Set<string>();
+    const por = new Set<string>();
+    for (const lista of listasUnicas) {
+      for (const bloco of soIphones(lista.blocos)) {
+        const cores = coresDoBloco(bloco);
+        const chaves = cores.map((item) => chaveItemLista(lista.lugar, bloco.modelo, item.cor, bloco.secao));
+        if (!chaves.some((chave) => alvo.has(chave))) continue;
+        const herdadas = chavesDoBloco(lista.lugar, bloco.modelo, bloco.secao).filter((chave) => fora.has(chave));
+        herdadas.forEach((chave) => tirar.add(chave));
+        for (const chave of chaves) {
+          const marcada = herdadas.length > 0 || fora.has(chave);
+          const ficaFora = alvo.has(chave) ? quererFora : marcada;
+          if (ficaFora) por.add(chave);
+          else if (fora.has(chave)) tirar.add(chave);
+        }
+      }
+    }
+    onExcluir([...tirar], [...por].filter((chave) => !tirar.has(chave)));
     setSelecionados([]);
   }
 
-  const prontoParaOk = useRef(false);
-  const assinaturaPendentes = [...pendentes].sort().join("\n");
-
-  useEffect(() => {
-    if (produtos.length === 0) return;
-    const antes = pendentesAntes.current;
-    const agora = new Set(assinaturaPendentes ? assinaturaPendentes.split("\n") : []);
-    pendentesAntes.current = agora;
-    if (!prontoParaOk.current) {
-      prontoParaOk.current = true;
-      return;
-    }
-    for (const chave of antes || []) {
-      if (!agora.has(chave) && !fora.has(chave)) {
-        setOk(chave);
-        const timer = window.setTimeout(() => setOk((atual) => (atual === chave ? "" : atual)), 1200);
-        return () => window.clearTimeout(timer);
+  function gravarLista(mudancas: Record<string, string | null>) {
+    setSearchParams((atual) => {
+      const params = new URLSearchParams(atual);
+      for (const [chave, valor] of Object.entries(mudancas)) {
+        if (valor) params.set(chave, valor);
+        else params.delete(chave);
       }
-    }
-  }, [assinaturaPendentes, fora, produtos.length]);
+      return params;
+    }, { replace: true });
+  }
 
   return (
     <div>
@@ -372,7 +465,10 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
               <button
                 key={item.nome}
                 type="button"
-                onClick={() => startTransition(() => setFornecedor(item.nome))}
+                onClick={() => {
+                  startTransition(() => setFornecedor(item.nome));
+                  gravarLista({ lista: item.nome === FORNECEDORES[0].nome ? null : item.nome });
+                }}
                 className={`pb-1 text-base font-semibold ${fornecedor === item.nome ? "border-b-2 border-blue-700 text-blue-700" : "text-gray-400"}`}
               >
                 {item.nome}
@@ -382,7 +478,7 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
         ))}
       </div>
       <p className="mb-4 text-sm text-gray-600">
-        iPhones da {fornecedor}. O que não casar com o estoque fica em Falta vincular para você ligar no cadastro, ou marcar que não trabalham.
+        iPhones da {fornecedor}. Cada cor anda sozinha: a vinculada vai para Concluídos, e a que não trabalham fica em Não trabalhamos.
       </p>
       <div className="mb-4 flex flex-wrap gap-2">
         {(
@@ -396,7 +492,10 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
           <button
             key={id}
             type="button"
-            onClick={() => setFiltro(id)}
+            onClick={() => {
+              setFiltro(id);
+              gravarLista({ filtro: id === "vincular" ? null : id });
+            }}
             className={`rounded-full px-3 py-1 text-sm ${filtro === id ? "bg-blue-700 text-white" : "bg-gray-100 text-gray-600"}`}
           >
             {rotulo}
@@ -445,82 +544,81 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
           </h3>
           <div className="space-y-3">
             {soIphones(lista.blocos).map((bloco) => {
-              const chaveBloco = `${chaveModeloLista(lista.lugar, bloco.modelo)}|${bloco.secao}`;
-              const chaveCard = chaveDoCard(lista.lugar, bloco);
-              const excluido = blocoExcluido(fora, lista.lugar, bloco.modelo, bloco.secao);
               if (termoBusca && !`${bloco.modelo} ${bloco.itens.map((item) => item.cor).join(" ")}`.toLocaleLowerCase("pt-BR").includes(termoBusca)) {
                 return null;
               }
-              if (filtro === "excluidos" && !excluido) return null;
-              if (filtro !== "excluidos" && excluido) return null;
-              const pendente = pendentes.has(chaveCard);
-              const concluido = !excluido && !pendente;
-              if (filtro === "vincular" && !pendente && ok !== chaveCard) return null;
-              if (filtro === "concluidos" && !concluido) return null;
-              if (ok === chaveCard && filtro !== "concluidos") {
-                return (
-                  <article key={chaveCard} className="rounded-xl border border-green-200 bg-green-50 px-3 py-3 text-sm font-semibold text-green-700">
-                    OK · {bloco.modelo}
-                  </article>
+              const linhas = coresDoBloco(bloco)
+                .map((item) => ({ item, ...classificar(lista.lugar, bloco, item.cor, item.preco) }))
+                .filter((linha) =>
+                  filtro === "excluidos" ? linha.excluida : filtro === "concluidos" ? linha.ligada : filtro === "vincular" ? linha.pendente : true,
                 );
-              }
+              if (!linhas.length) return null;
+              const chavesCard = linhas.map((linha) => linha.chave);
+              const cardMarcado = chavesCard.every((chave) => selecionados.includes(chave));
               return (
-                <article key={chaveCard} className="rounded-xl border border-gray-200">
+                <article key={chaveDoCard(lista.lugar, bloco)} className="rounded-xl border border-gray-200">
                   <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-3 py-2">
                     <label className="flex items-center gap-2">
-                      <input type="checkbox" checked={selecionados.includes(chaveBloco)} onChange={() => alternar(chaveBloco)} />
+                      <input
+                        type="checkbox"
+                        checked={cardMarcado}
+                        onChange={() => {
+                          setSelecionados((atual) =>
+                            cardMarcado ? atual.filter((chave) => !chavesCard.includes(chave)) : [...new Set([...atual, ...chavesCard])],
+                          );
+                        }}
+                      />
                       <span>
                         <span className="mr-2 text-xs font-semibold uppercase text-gray-400">{ROTULO_SECAO[bloco.secao]}</span>
                         <span className="font-medium text-gray-800">{bloco.modelo}</span>
                       </span>
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => onExcluir(chaveBloco, !excluido)}
-                      className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-600"
-                    >
-                      {excluido ? "Trabalhamos com este" : "Não trabalhamos"}
-                    </button>
                   </header>
                   <table className="min-w-full text-sm">
                     <tbody>
-                      {bloco.itens.filter((item) => item.cor && item.cor !== "único").map((item, indice) => {
-                        const chave = chaveItemLista(lista.lugar, bloco.modelo, item.cor, bloco.secao);
-                        const chaveLinha = `${chave}|${indice}`;
-                        const manual = produtos.find((produto) => produto.id === vinculos[chave]);
-                        const automatico = item.preco == null || manual || bloco.secao === "cpo" || modeloAtivado(bloco.modelo) ? null : casar(bloco.modelo, item.cor, bloco.secao);
-                        const ligado = manual || automatico;
-                        const abrir = () => {
-                          setAberto(chaveLinha);
-                          setTermo(dicaBusca(bloco.modelo, item.cor));
+                      {linhas.map((linha) => {
+                        const chaveLinha = linha.chave;
+                        const ligado = linha.manual || linha.automatico;
+                        const abrir = () => setAberto(chaveLinha);
+                        const marcar = (quererFora: boolean) => {
+                          const ajuste = ajusteDaCor(fora, lista.lugar, bloco, linha.item.cor, quererFora);
+                          startTransition(() => {
+                            if (ajuste.tirar.length || ajuste.por.length) onExcluir(ajuste.tirar, ajuste.por);
+                            if (quererFora && linha.manual) onVincular(linha.chave, null);
+                          });
                         };
                         return (
-                          <tr key={`${chave}|${indice}`} className="border-t border-gray-50">
-                            <td className="px-3 py-2 capitalize text-gray-800">{item.cor && item.cor !== "único" ? item.cor : "—"}</td>
+                          <tr key={chaveLinha} className="border-t border-gray-50">
+                            <td className="px-3 py-2 capitalize text-gray-800">{linha.item.cor}</td>
                             <td className="px-3 py-2 text-center tabular-nums text-gray-700">
-                              {textoPreco(item.preco, lista.moeda)}
+                              {textoPreco(linha.item.preco, lista.moeda)}
                             </td>
                             <td className="px-3 py-2 text-left">
                               {aberto === chaveLinha ? (
                                 <BuscaVinculo
-                                  termo={termo}
-                                  onTermo={setTermo}
-                                  sugestoes={sugestoes}
+                                  inicial={dicaBusca(bloco.modelo, linha.item.cor)}
+                                  indice={indiceBusca}
+                                  seminovos={bloco.secao === "seminovos"}
+                                  lacrado={bloco.secao === "lacrados"}
                                   onEscolher={(produto) => {
-                                    onVincular(chave, produto.id);
                                     setAberto("");
-                                    setTermo("");
+                                    const ajuste = ajusteDaCor(fora, lista.lugar, bloco, linha.item.cor, false);
+                                    startTransition(() => {
+                                      if (ajuste.tirar.length || ajuste.por.length) onExcluir(ajuste.tirar, ajuste.por);
+                                      onVincular(linha.chave, produto.id);
+                                    });
                                   }}
+                                  onFechar={() => setAberto("")}
                                 />
                               ) : ligado ? (
                                 <span className="text-gray-700">
-                                  {manual ? "Vinculado: " : "No estoque: "}
+                                  {linha.manual ? "Vinculado: " : "No estoque: "}
                                   <span className="font-medium">{ligado.name}</span>
                                   <button type="button" className="ml-2 text-xs text-blue-700" onClick={abrir}>
                                     trocar
                                   </button>
-                                  {manual ? (
-                                    <button type="button" className="ml-2 text-xs text-blue-700" onClick={() => onVincular(chave, null)}>
+                                  {linha.manual ? (
+                                    <button type="button" className="ml-2 text-xs text-blue-700" onClick={() => onVincular(linha.chave, null)}>
                                       desfazer
                                     </button>
                                   ) : null}
@@ -530,6 +628,15 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
                                   Vincular
                                 </button>
                               )}
+                            </td>
+                            <td className="px-3 py-2 text-right">
+                              <button
+                                type="button"
+                                onClick={() => marcar(!linha.excluida)}
+                                className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-600"
+                              >
+                                {linha.excluida ? "Trabalhamos com este" : "Não trabalhamos"}
+                              </button>
                             </td>
                           </tr>
                         );

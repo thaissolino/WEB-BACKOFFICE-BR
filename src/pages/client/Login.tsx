@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useClientAuth } from "../../hooks/clientAuth";
+import { casaDoCliente, useClientAuth } from "../../hooks/clientAuth";
 import { VitrineAuthLayout } from "./vitrine/VitrineAuthLayout";
 import { VitrineField } from "./vitrine/VitrineField";
 import { digitsOnly, FALLBACK_SIGNUP_CONFIG } from "./vitrine/signupConfig";
@@ -49,7 +49,7 @@ export default function ClientLogin() {
       const value = byDocument ? digitsOnly(identifier) : identifier.trim();
       const client = await clientSignIn({ identifier: value, password });
       // Primeiro acesso com senha provisória gerada pela Central: força a troca.
-      navigate(client?.mustChangePassword ? "/client/trocar-senha" : "/client/dashboard");
+      navigate(casaDoCliente(client));
     } catch (_error) {
       setErrorMessage(
         byDocument

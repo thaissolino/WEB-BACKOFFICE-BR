@@ -1,8 +1,10 @@
 import { CSSProperties, FormEvent, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Plus, Ban, RotateCcw, Boxes, Loader2, Settings, Copy, X } from "lucide-react";
+import { Plus, Ban, RotateCcw, Loader2, Settings, Copy, X } from "lucide-react";
 import Swal from "sweetalert2";
 import { api } from "../../../../services/api";
+import { ESTOQUE_DOIS, estoqueAtual } from "../../../../services/estoqueAtual";
+import { useVerCustoGestao } from "../../../client/cadastros/usuarios/useVerCusto";
 import { sameProductCode } from "../utils/productBarcode";
 import { useNotification } from "../../../../hooks/notification";
 import { useActionLoading } from "../../context/ActionLoadingContext";
@@ -72,6 +74,20 @@ function pinProduct(rows: Product[], leadId: string, lead: Product | null, page:
   return rows;
 }
 
+type SomaColunas = { estoque: number; compra: number; venda: number; peso: number };
+
+function somaVazia(): SomaColunas {
+  return { estoque: 0, compra: 0, venda: 0, peso: 0 };
+}
+
+function somarProdutoGestao(acc: SomaColunas, product: { stockQuantity?: number; costPrice?: number; salePrice?: number; weightAverage?: number }) {
+  const qtde = Math.floor(Number(product.stockQuantity) || 0);
+  acc.estoque += qtde;
+  acc.compra += (Number(product.costPrice) || 0) * qtde;
+  acc.venda += (Number(product.salePrice) || 0) * qtde;
+  acc.peso += (Number(product.weightAverage) || 0) * qtde;
+}
+
 function parseMoneyDraft(raw: string) {
   const text = raw.trim();
   if (!text) return null;
@@ -128,41 +144,24 @@ const PRODUCT_COLUMNS: { id: ProductColumn; label: string; numeric?: boolean }[]
   { id: "category", label: "Categoria" },
   { id: "photo", label: "Foto" },
   { id: "name", label: "Nome" },
-  { id: "sale", label: "Preço de venda", numeric: true },
-  { id: "cost", label: "Preço de compra", numeric: true },
   { id: "stock", label: "Estoque", numeric: true },
+  { id: "cost", label: "Preço de compra", numeric: true },
+  { id: "sale", label: "Preço de venda", numeric: true },
   { id: "weight", label: "Peso", numeric: true },
 ];
 
 const DEFAULT_COLUMN_ORDER = PRODUCT_COLUMNS.map((column) => column.id);
-const COLUMN_ORDER_KEY = "gestao-prod-column-order";
 
-function isColumnId(id: string): id is ProductColumn {
-  return (DEFAULT_COLUMN_ORDER as string[]).includes(id) || id.startsWith("table:");
-}
-
-function readColumnOrder(): ProductColumn[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(COLUMN_ORDER_KEY) || "null");
-    if (!Array.isArray(raw)) return [...DEFAULT_COLUMN_ORDER];
-    const next = raw.filter((id): id is ProductColumn => typeof id === "string" && isColumnId(id));
-    for (const id of DEFAULT_COLUMN_ORDER) {
-      if (!next.includes(id)) next.push(id);
-    }
-    return next;
-  } catch {
-    return [...DEFAULT_COLUMN_ORDER];
-  }
-}
-
-function placeTableColumns(order: ProductColumn[], tables: Array<{ id: string }>): ProductColumn[] {
-  const tableIds = tables.map((table) => `table:${table.id}` as ProductColumn);
+function placeTableColumns(order: ProductColumn[], tables: Array<{ id: string; slug?: string }>): ProductColumn[] {
+  const ordered = [...tables].sort((a, b) => Number(a.slug !== "lojas") - Number(b.slug !== "lojas"));
+  const tableIds = ordered.map((table) => `table:${table.id}` as ProductColumn);
   const allowed = new Set<string>([...DEFAULT_COLUMN_ORDER, ...tableIds]);
   const next = order.filter((id) => allowed.has(id));
   for (const id of DEFAULT_COLUMN_ORDER) {
     if (!next.includes(id)) next.push(id);
   }
-  let at = next.indexOf("sale") + 1;
+  const costAt = next.indexOf("cost");
+  let at = costAt >= 0 ? costAt + 1 : Math.max(next.indexOf("sale"), 0);
   for (const id of tableIds) {
     if (next.includes(id)) continue;
     next.splice(at, 0, id);
@@ -249,6 +248,8 @@ export function ProductsTab() {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [somaLista, setSomaLista] = useState<{ geral: SomaColunas; pagina: SomaColunas; completo: boolean } | null>(null);
+  const somaRef = useRef(0);
   const [facets, setFacets] = useState<ProductFacets>({ brands: [], collections: [], genders: [], suppliers: [] });
   const [showModal, setShowModal] = useState(false);
   const [duplicando, setDuplicando] = useState(false);
@@ -290,9 +291,8 @@ export function ProductsTab() {
   const [searched, setSearched] = useState(false);
   const searchedRef = useRef(false);
   const [categoryOptions, setCategoryOptions] = useState<FlatOption[]>([]);
-  const [columns, setColumns] = useState<ProductColumn[]>(readColumnOrder);
-  const [draggingColumn, setDraggingColumn] = useState<ProductColumn | null>(null);
-  const draggingColumnRef = useRef<ProductColumn | null>(null);
+  const verCusto = useVerCustoGestao();
+  const colunas = placeTableColumns(DEFAULT_COLUMN_ORDER, gridTables).filter((id) => verCusto || id !== "cost");
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const [showInactive, setShowInactive] = useState(false);
   const [editingCell, setEditingCell] = useState<{
@@ -300,7 +300,7 @@ export function ProductsTab() {
     field: "price" | "weight" | "sale" | "cost" | "stock" | `table:${string}`;
   } | null>(null);
   const [editingValue, setEditingValue] = useState("");
-  const [cellNotice, setCellNotice] = useState("");
+  const [cellNotice, setCellNotice] = useState<{ title: string; text: string } | null>(null);
   const { setOpenNotification } = useNotification();
   const { isLoading: isActionLoading, executeAction } = useActionLoading();
 
@@ -327,7 +327,6 @@ export function ProductsTab() {
       }
       setGridTables(tables);
       setGridPrices(prices);
-      setColumns((current) => placeTableColumns(current, tables));
     } catch (error) {
       console.error("Erro ao buscar tabelas de preço:", error);
     }
@@ -338,18 +337,78 @@ export function ProductsTab() {
     setIsLoading(true);
     setAllProducts([]);
     setTotal(0);
+    setSomaLista(null);
     setPage(nextPage);
     try {
+      if (estoqueAtual() === ESTOQUE_DOIS) {
+        const { data } = await api.get(`/backoffice/estoques/${ESTOQUE_DOIS}/itens`);
+        const rows = ((data.produtos || []) as Array<{ id: string; code: string; name: string; quantity: number; cost: number; sale: number; photoFileId?: string | null }>).map((item) => ({
+          id: item.id,
+          code: item.code,
+          name: item.name,
+          stockQuantity: Math.floor(Number(item.quantity) || 0),
+          costPrice: Number(item.cost) || 0,
+          salePrice: Number(item.sale) || 0,
+          priceweightAverage: 0,
+          weightAverage: 0,
+          description: "",
+          active: true,
+          photoFileId: item.photoFileId || null,
+        }));
+        setAllProducts(rows);
+        setTotal(rows.length);
+        const tudo = somaVazia();
+        for (const product of rows) somarProdutoGestao(tudo, product);
+        setSomaLista({ geral: tudo, pagina: tudo, completo: true });
+        setGridTables([]);
+        setGridPrices({});
+        return;
+      }
       const { data } = await api.get("/clients/products", {
         params: productFilterParams(filters, nextPage, "backoffice", {
           ativo: inactiveRef.current ? "0" : "1",
           order: sortRef.current,
         }),
       });
-      const rows = pinProduct((data.products || []) as Product[], leadIdRef.current, leadProductRef.current, nextPage);
+      const lista = (data.products || []) as Product[];
+      const rows = pinProduct(lista, leadIdRef.current, leadProductRef.current, nextPage);
       setAllProducts(rows);
       void loadGridPrices(rows.map((product) => product.id));
-      setTotal(Number(data.total) || 0);
+      const totalNum = Number(data.total) || lista.length;
+      setTotal(totalNum);
+      const tokenSoma = ++somaRef.current;
+      const pagina = somaVazia();
+      for (const product of lista) somarProdutoGestao(pagina, product);
+      if (totalNum <= lista.length) {
+        setSomaLista({ geral: { ...pagina }, pagina, completo: true });
+      } else {
+        void (async () => {
+          const geral = { ...pagina };
+          const vistos = new Set(lista.map((item) => item.id));
+          const paginas = Math.min(40, Math.ceil(totalNum / PRODUCT_PAGE_SIZE));
+          try {
+            for (let paginaNum = 2; paginaNum <= paginas; paginaNum += 1) {
+              const resposta = await api.get("/clients/products", {
+                params: productFilterParams(filters, paginaNum, "backoffice", {
+                  ativo: inactiveRef.current ? "0" : "1",
+                  order: sortRef.current,
+                }),
+              });
+              if (tokenSoma !== somaRef.current) return;
+              for (const product of (resposta.data.products || []) as Product[]) {
+                if (!product?.id || vistos.has(product.id)) continue;
+                vistos.add(product.id);
+                somarProdutoGestao(geral, product);
+              }
+            }
+            if (tokenSoma !== somaRef.current) return;
+            setSomaLista({ geral, pagina, completo: true });
+          } catch {
+            if (tokenSoma !== somaRef.current) return;
+            setSomaLista({ geral: { ...pagina }, pagina, completo: false });
+          }
+        })();
+      }
       if (data.facets) setFacets(data.facets as ProductFacets);
     } catch (error) {
       console.error("Erro ao buscar produtos:", error);
@@ -357,6 +416,7 @@ export function ProductsTab() {
       setGridTables([]);
       setGridPrices({});
       setTotal(0);
+      setSomaLista(null);
     } finally {
       setIsLoading(false);
       if (scrollTop) requestAnimationFrame(() => scrollPageToTop());
@@ -385,8 +445,41 @@ export function ProductsTab() {
     void fetchData(appliedRef.current, 1);
   }, [showInactive, sortBy]);
 
+  useEffect(() => {
+    function ouvir() {
+      searchedRef.current = true;
+      void fetchData(appliedRef.current, 1);
+    }
+    window.addEventListener("br-estoque", ouvir);
+    return () => window.removeEventListener("br-estoque", ouvir);
+  }, []);
+
   const products = allProducts;
   const pageCount = Math.max(1, Math.ceil(total / PRODUCT_PAGE_SIZE));
+  const totais = products.reduce(
+    (acc, product) => {
+      const qtde = Math.floor(Number(product.stockQuantity) || 0);
+      acc.estoque += qtde;
+      acc.compra += (Number(product.costPrice) || 0) * qtde;
+      acc.venda += (Number(product.salePrice) || 0) * qtde;
+      acc.peso += (Number(product.weightAverage) || 0) * qtde;
+      for (const table of gridTables) {
+        const preco = gridPrices[product.id]?.[table.id];
+        if (preco == null) continue;
+        acc.tabelas[table.id] = (acc.tabelas[table.id] || 0) + preco * qtde;
+      }
+      return acc;
+    },
+    { estoque: 0, compra: 0, venda: 0, peso: 0, tabelas: {} as Record<string, number> },
+  );
+  const somaPronta = Boolean(somaLista?.completo);
+  const aguardandoTotal = products.length < total && !somaPronta;
+  function rodape(campo: keyof SomaColunas) {
+    if (!somaLista?.completo) return totais[campo];
+    return somaLista.geral[campo] - somaLista.pagina[campo] + totais[campo];
+  }
+  const dinheiro = (value: number) =>
+    (Number(value) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const brands = facets.brands.length ? facets.brands : fieldOptions(allProducts, "brand");
   const collections = facets.collections.length ? facets.collections : fieldOptions(allProducts, "collection");
   const genders = facets.genders.length ? facets.genders : fieldOptions(allProducts, "gender");
@@ -401,6 +494,10 @@ export function ProductsTab() {
     setSearched(true);
     void fetchData(filters, 1);
   }
+
+  useEffect(() => {
+    if (estoqueAtual() === ESTOQUE_DOIS) runSearch(appliedRef.current);
+  }, []);
 
   function onSearch(event: FormEvent) {
     event.preventDefault();
@@ -436,10 +533,7 @@ export function ProductsTab() {
     } catch (error) {
       console.error("Erro ao abrir o produto salvo:", error);
     }
-    const filters: ProductFilters = {
-      ...EMPTY_PRODUCT_FILTERS,
-      codProduto: String(product.code || fallback.code || "").trim(),
-    };
+    const filters: ProductFilters = { ...EMPTY_PRODUCT_FILTERS };
     leadIdRef.current = "";
     leadProductRef.current = null;
     setCopyNotice("");
@@ -487,9 +581,9 @@ export function ProductsTab() {
       return "";
     });
     setCurrentProduct(null);
-    if (leadIdRef.current && searchedRef.current) {
-      void fetchData(appliedRef.current, 1, true);
-    }
+    setDraft({ ...EMPTY_PRODUCT_FILTERS });
+    setApplied({ ...EMPTY_PRODUCT_FILTERS });
+    sessionStorage.setItem(OFFICE_PRODUCT_FILTER_KEY, JSON.stringify(EMPTY_PRODUCT_FILTERS));
   }
 
   useEffect(() => {
@@ -800,6 +894,7 @@ export function ProductsTab() {
       }
 
       setSalvando(true);
+      const eraCopia = !currentProduct.id && Boolean(copyNotice);
       try {
       let createdProduct: Product | null = null;
       if (currentProduct.id) {
@@ -830,6 +925,7 @@ export function ProductsTab() {
           title: "Sucesso!",
           notification: "Produto atualizado com sucesso!",
         });
+        setCellNotice({ title: "Editado", text: "Produto editado com sucesso." });
       } else {
         const { data: created } = await api.post("/invoice/product", currentProduct);
         createdProduct = created;
@@ -875,17 +971,45 @@ export function ProductsTab() {
       }
         window.dispatchEvent(new Event("productsUpdated"));
         const savedId = currentProduct.id || createdProduct?.id || "";
-        setShowModal(false);
-        setDuplicando(false);
-        setCopyNotice("");
-        pendingPhotoRef.current = null;
-        setDraftPhotoUrl((current) => {
-          if (current) URL.revokeObjectURL(current);
-          return "";
-        });
-        setCurrentProduct(null);
-        if (savedId) {
-          await showSavedProduct(savedId, { ...currentProduct, ...(createdProduct || {}), id: savedId });
+        if (eraCopia && savedId) {
+          let salvo: Product = {
+            ...currentProduct,
+            ...(createdProduct || {}),
+            id: savedId,
+            name: trimmedName,
+            code: String(createdProduct?.code || currentProduct.code || "").trim(),
+            costPrice: parseMoneyDraft(costDraft) ?? (Number(currentProduct.costPrice) || 0),
+          };
+          try {
+            const { data } = await api.get(`/clients/products/${savedId}`);
+            if (data?.product?.id) salvo = { ...salvo, ...(data.product as Product), id: savedId, name: trimmedName };
+          } catch (error) {
+            console.error("Erro ao abrir o produto duplicado:", error);
+          }
+          setCurrentProduct(salvo);
+          setCopyNotice("");
+          setDuplicando(false);
+          setShowModal(true);
+          void loadTablePrices(salvo);
+          setAllProducts((current) => {
+            const next = [salvo, ...current.filter((item) => item.id !== savedId)];
+            void loadGridPrices(next.map((item) => item.id));
+            return next;
+          });
+          setTotal((current) => current + 1);
+        } else {
+          setShowModal(false);
+          setDuplicando(false);
+          setCopyNotice("");
+          pendingPhotoRef.current = null;
+          setDraftPhotoUrl((current) => {
+            if (current) URL.revokeObjectURL(current);
+            return "";
+          });
+          setCurrentProduct(null);
+          if (savedId) {
+            await showSavedProduct(savedId, { ...currentProduct, ...(createdProduct || {}), id: savedId });
+          }
         }
       } catch (error: any) {
         console.error("Erro ao salvar produto:", error);
@@ -952,6 +1076,7 @@ export function ProductsTab() {
 
   const startCellEdit = (product: Product, field: "price" | "weight" | "sale" | "cost" | "stock" | `table:${string}`) => {
     if (isActionLoading) return;
+    if (estoqueAtual() === ESTOQUE_DOIS && (field === "cost" || field === "stock")) return;
     if (field.startsWith("table:")) {
       const current = gridPrices[product.id]?.[field.slice(6)];
       setEditingCell({ id: product.id, field });
@@ -1000,6 +1125,7 @@ export function ProductsTab() {
         await api.put(`/clients/products/${product.id}/table-prices`, {
           prices: [{ priceTableId: tableId, price: parsed }],
         });
+        setCellNotice({ title: "Editado", text: "Produto editado com sucesso." });
       } catch (error: any) {
         console.error("Erro ao atualizar tabela de preço:", error);
         setGridPrices((current) => {
@@ -1009,7 +1135,10 @@ export function ProductsTab() {
           return next;
         });
         const serverMessage = String(error?.response?.data?.message || "");
-        setCellNotice(serverMessage && serverMessage !== "Internal server error." ? serverMessage : `Não foi possível atualizar a tabela ${table?.name || ""}.`);
+        setCellNotice({
+          title: "Não atualizou",
+          text: serverMessage && serverMessage !== "Internal server error." ? serverMessage : `Não foi possível atualizar a tabela ${table?.name || ""}.`,
+        });
       }
       return;
     }
@@ -1057,6 +1186,7 @@ export function ProductsTab() {
       if (saleField) await api.put(`/clients/products/${product.id}`, payload);
       else await api.patch(`/invoice/product/${product.id}`, payload);
       window.dispatchEvent(new Event("productsUpdated"));
+      setCellNotice({ title: "Editado", text: "Produto editado com sucesso." });
     } catch (error: any) {
       console.error("Erro ao atualizar produto:", error);
       setAllProducts((prev) => prev.map((p) => (p.id === product.id ? previous : p)));
@@ -1065,7 +1195,7 @@ export function ProductsTab() {
         serverMessage &&
         serverMessage !== "Internal server error." &&
         serverMessage !== "Validation error.";
-      setCellNotice(useful ? serverMessage : `Não foi possível atualizar o ${fieldLabel}.`);
+      setCellNotice({ title: "Não atualizou", text: useful ? serverMessage : `Não foi possível atualizar o ${fieldLabel}.` });
     }
   };
 
@@ -1107,32 +1237,25 @@ export function ProductsTab() {
         busy={isLoading}
         exibirPor={sortBy}
         onExibirPor={setSortBy}
+        filtrosCompletos
       />
 
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl font-semibold text-blue-700">
-          <Boxes className="mr-2 inline" size={18} />
-          Cadastro de Produtos
-        </h2>
-        <div className="flex flex-wrap items-center gap-4">
+      <div className="pdv-prod-toolbar">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {selectedProducts.length > 0 && (
             <button
               onClick={() => setProductsActive(selectedProducts, showInactive)}
-              className={
-                showInactive
-                  ? "bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl flex items-center shadow-sm"
-                  : "bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl flex items-center shadow-sm"
-              }
+              className="pdv-prod-btn"
               disabled={isActionLoading}
             >
               {showInactive ? <RotateCcw className="mr-2" size={16} /> : <Ban className="mr-2" size={16} />}
               {showInactive ? "Ativar" : "Inativar"} selecionados ({selectedProducts.length})
             </button>
           )}
-          {selectedProducts.length > 0 && (
+          {verCusto && selectedProducts.length > 0 && (
             <button
               onClick={() => void applyAverageCost()}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl flex items-center shadow-sm"
+              className="pdv-prod-btn"
               disabled={isActionLoading}
             >
               Custo médio
@@ -1190,7 +1313,7 @@ export function ProductsTab() {
                 );
               }
             }}
-            className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl flex items-center shadow-sm"
+            className="pdv-prod-btn pdv-prod-btn-ink"
             disabled={isActionLoading}
           >
             <Plus className="mr-2" size={16} />
@@ -1204,7 +1327,7 @@ export function ProductsTab() {
           <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />
         </div>
       ) : searched ? (
-        <div className="overflow-x-auto rounded-2xl border border-gray-100 shadow-sm">
+        <div className="gestao-prod-scroll rounded-2xl border border-gray-100 shadow-sm">
           <table
             className="gestao-prod-table min-w-full divide-y divide-gray-100"
             style={{
@@ -1214,7 +1337,7 @@ export function ProductsTab() {
           >
             <colgroup>
               <col className="gestao-prod-check" />
-              {columns.map((id) => (
+              {colunas.map((id) => (
                 <col
                   key={id}
                   className={
@@ -1244,44 +1367,19 @@ export function ProductsTab() {
                     className="rounded"
                   />
                 </th>
-                {columns.map((id) => {
+                {colunas.map((id) => {
                   const column = PRODUCT_COLUMNS.find((item) => item.id === id);
                   const table = id.startsWith("table:") ? gridTables.find((item) => `table:${item.id}` === id) : undefined;
                   if (!column && !table) return null;
-                  const label = column?.label || table?.name || "";
-                  const active = draggingColumn === id;
+                  const label = column?.label || (table?.slug === "lojas" ? "Preço lojas" : table?.name) || "";
                   const tableWidth = table
                     ? `${moneyWidthCh(products.map((product) => gridPrices[product.id]?.[table.id]))}ch`
                     : undefined;
                   return (
                     <th
                       key={id}
-                      draggable
-                      title="Segure e arraste para mudar a posição"
                       style={tableWidth ? ({ "--money-ch": tableWidth } as CSSProperties) : undefined}
-                      className={`${column?.numeric || table ? "num" : ""} ${id === "sale" ? "gestao-prod-sale" : ""} ${table ? "gestao-prod-sale gestao-prod-table-price" : ""} ${id === "cost" ? "gestao-prod-cost" : ""} ${id === "photo" ? "gestao-prod-photo" : ""} cursor-grab select-none ${active ? "bg-blue-100 opacity-60" : ""}`}
-                      onDragStart={(event) => {
-                        draggingColumnRef.current = id;
-                        setDraggingColumn(id);
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData("text/plain", id);
-                      }}
-                      onDragOver={(event) => {
-                        event.preventDefault();
-                        const from = draggingColumnRef.current;
-                        if (!from || from === id) return;
-                        setColumns((current) => {
-                          const next = current.filter((item) => item !== from);
-                          next.splice(next.indexOf(id), 0, from);
-                          localStorage.setItem(COLUMN_ORDER_KEY, JSON.stringify(next));
-                          return next;
-                        });
-                      }}
-                      onDrop={(event) => event.preventDefault()}
-                      onDragEnd={() => {
-                        draggingColumnRef.current = null;
-                        setDraggingColumn(null);
-                      }}
+                      className={`${column?.numeric || table ? "num" : ""} ${id === "sale" ? "gestao-prod-sale" : ""} ${table ? "gestao-prod-table-price" : ""} ${id === "cost" ? "gestao-prod-cost" : ""} ${id === "photo" ? "gestao-prod-photo" : ""}`}
                     >
                       {id === "sale" || id === "cost" || table ? (
                         <span className="gestao-prod-money-title">{label}</span>
@@ -1297,7 +1395,7 @@ export function ProductsTab() {
             <tbody className="bg-white divide-y divide-gray-100">
               {products.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length + 2} className="px-6 py-4 text-center text-gray-500">
+                  <td colSpan={colunas.length + 2} className="px-6 py-4 text-center text-gray-500">
                     {isLoading
                       ? "Carregando..."
                       : "Nenhum produto para esse filtro."}
@@ -1368,7 +1466,7 @@ export function ProductsTab() {
                           className="rounded"
                         />
                       </td>
-                      {columns.map((id) => {
+                      {colunas.map((id) => {
                         if (id === "code") {
                           return <td key={id} className="text-sm">{product.code}</td>;
                         }
@@ -1402,7 +1500,7 @@ export function ProductsTab() {
                           return (
                             <td
                               key={id}
-                              className="num text-sm gestao-prod-sale"
+                              className="num text-sm gestao-prod-table-price"
                               style={{ "--money-ch": width } as CSSProperties}
                               onDoubleClick={() => startCellEdit(product, id)}
                               title={
@@ -1457,28 +1555,28 @@ export function ProductsTab() {
                           "peso",
                         );
                       })}
-                      <td className="act text-sm font-medium">
-                        <div className="flex flex-wrap justify-center gap-2">
+                      <td className="act pdv-prod-actions-cell">
+                        <div className="pdv-prod-row-actions">
                           <button
                             type="button"
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => handleEdit(product)}
-                            className="rounded-lg border border-gray-300 p-1.5 text-gray-700 hover:bg-gray-100"
+                            className="pdv-prod-gear"
                             title="Abrir produto"
+                            aria-label={`Abrir ${product.name}`}
                             disabled={isActionLoading}
                           >
-                            <Settings size={16} />
+                            <Settings size={15} aria-hidden="true" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => setProductsActive([product.id], showInactive)}
-                            className={
-                              showInactive
-                                ? "rounded-lg border border-blue-200 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50"
-                                : "rounded-lg border border-amber-300 px-2 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-50"
-                            }
+                            className="pdv-prod-off"
+                            title={showInactive ? "Ativar" : "Inativar"}
+                            aria-label={`${showInactive ? "Ativar" : "Inativar"} ${product.name}`}
                             disabled={isActionLoading}
                           >
-                            {showInactive ? "Ativar" : "Inativar"}
+                            {showInactive ? <RotateCcw size={15} aria-hidden="true" /> : <Ban size={15} aria-hidden="true" />}
                           </button>
                         </div>
                       </td>
@@ -1487,6 +1585,57 @@ export function ProductsTab() {
                 })
               )}
             </tbody>
+            {products.length > 0 ? (
+              <tfoot>
+                <tr className="gestao-prod-total">
+                  <td className="gestao-prod-check" />
+                  {colunas.map((id) => {
+                    if (id === "name") {
+                      return <td key={id} className="gestao-prod-name">Total</td>;
+                    }
+                    if (id === "stock") return <td key={id} className="num">{aguardandoTotal ? "…" : String(rodape("estoque"))}</td>;
+                    if (id === "cost") {
+                      return (
+                        <td key={id} className="num gestao-prod-cost">
+                          <span className="gestao-prod-money">
+                            <span className="gestao-prod-rs">R$</span>
+                            <span>{aguardandoTotal ? "…" : dinheiro(rodape("compra"))}</span>
+                          </span>
+                        </td>
+                      );
+                    }
+                    if (id === "sale") {
+                      return (
+                        <td key={id} className="num gestao-prod-sale">
+                          <span className="gestao-prod-money">
+                            <span className="gestao-prod-rs">R$</span>
+                            <span>{aguardandoTotal ? "…" : dinheiro(rodape("venda"))}</span>
+                          </span>
+                        </td>
+                      );
+                    }
+                    if (id.startsWith("table:")) {
+                      const tableId = id.slice(6);
+                      const valor = totais.tabelas[tableId];
+                      const width = `${moneyWidthCh(products.map((item) => gridPrices[item.id]?.[tableId]))}ch`;
+                      return (
+                        <td key={id} className="num gestao-prod-table-price" style={{ "--money-ch": width } as CSSProperties}>
+                          {valor == null ? <span>—</span> : (
+                            <span className="gestao-prod-money">
+                              <span className="gestao-prod-rs">R$</span>
+                              <span>{dinheiro(valor)}</span>
+                            </span>
+                          )}
+                        </td>
+                      );
+                    }
+                    if (id === "weight") return <td key={id} className="num">{aguardandoTotal ? "…" : `${dinheiro(rodape("peso"))} kg`}</td>;
+                    return <td key={id} />;
+                  })}
+                  <td className="act" />
+                </tr>
+              </tfoot>
+            ) : null}
           </table>
         </div>
       ) : null}
@@ -1721,6 +1870,7 @@ export function ProductsTab() {
                   />
                 </div>
               </div>
+              {verCusto ? (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Preço de custo</label>
                 <MoneyInput
@@ -1730,6 +1880,7 @@ export function ProductsTab() {
                   disabled={isActionLoading}
                 />
               </div>
+              ) : null}
               {[...tablePrices]
                 .sort((a, b) => {
                   if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
@@ -1817,10 +1968,10 @@ export function ProductsTab() {
         <div className="pdv-chrome-dialog" role="alertdialog" aria-labelledby="cell-notice-title">
           <div className="pdv-chrome-dialog-card">
             <p className="pdv-chrome-kicker">Produto</p>
-            <h2 id="cell-notice-title">Não atualizou</h2>
-            <p style={{ margin: "0 0 4px", color: "var(--chrome-muted)" }}>{cellNotice}</p>
+            <h2 id="cell-notice-title">{cellNotice.title}</h2>
+            <p style={{ margin: "0 0 4px", color: "var(--chrome-muted)" }}>{cellNotice.text}</p>
             <div className="pdv-chrome-dialog-actions">
-              <button className="primary" type="button" onClick={() => setCellNotice("")}>
+              <button className="primary" type="button" onClick={() => setCellNotice(null)}>
                 Ok
               </button>
             </div>

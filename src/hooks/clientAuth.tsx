@@ -20,7 +20,20 @@ export type ClientUser = {
   updatedAt: string;
   /** true = senha provisória gerada pela Central; PDV exige troca no 1º acesso. */
   mustChangePassword?: boolean;
+  /** true = entra só na gestão de pedidos. */
+  somenteCompras?: boolean;
 };
+
+export function clienteSoCompras(client: { somenteCompras?: boolean | number | string } | null | undefined) {
+  const valor = client?.somenteCompras;
+  return valor === true || valor === 1 || valor === "true" || valor === "1";
+}
+
+export function casaDoCliente(client: { mustChangePassword?: boolean; somenteCompras?: boolean | number | string } | null | undefined) {
+  if (client?.mustChangePassword) return "/client/trocar-senha";
+  if (clienteSoCompras(client)) return "/client/pedidos";
+  return "/client/dashboard";
+}
 
 type RegisterClientParams = {
   name?: string;

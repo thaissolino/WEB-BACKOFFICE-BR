@@ -64,6 +64,7 @@ export async function obterVinculoPorCaixa(partnerId: string): Promise<{
 export async function salvarVinculoBanco(payload: {
   partnerId?: string | null
   clientId?: string | null
+  storeId?: string | null
   accountId?: string | null
   accountDocument?: string | null
   accountName?: string | null

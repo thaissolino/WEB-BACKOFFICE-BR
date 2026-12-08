@@ -63,15 +63,58 @@ export interface FinancialTransaction {
   updatedAt: string;
 }
 
+const CACHE_MEDIA = "gv-media-dolar";
+
+type CacheMedia = {
+  balance?: { balance: number; averageRate: number; totalBRL?: number };
+  history?: FinancialTransaction[];
+  invoices?: InvoiceData[];
+  carriers?: any[];
+};
+
+function lerCacheMedia(): CacheMedia | null {
+  try {
+    const cru = localStorage.getItem(CACHE_MEDIA);
+    if (!cru) return null;
+    const json = JSON.parse(cru) as CacheMedia;
+    if (!json || typeof json !== "object") return null;
+    return json;
+  } catch {
+    return null;
+  }
+}
+
+function gravarCacheMedia(parcial: Partial<CacheMedia>) {
+  const atual = lerCacheMedia() || {};
+  const proximo = { ...atual, ...parcial };
+  try {
+    localStorage.setItem(CACHE_MEDIA, JSON.stringify(proximo));
+  } catch {
+    try {
+      localStorage.setItem(
+        CACHE_MEDIA,
+        JSON.stringify({
+          balance: proximo.balance,
+          history: proximo.history?.slice(0, 40),
+          carriers: proximo.carriers,
+        }),
+      );
+    } catch {
+      /* a tela segue com o saldo que já está aberto */
+    }
+  }
+}
+
 export function ExchangeTab() {
-  const [invoices, setInvoices] = useState<InvoiceData[]>([]);
-  const [carriers, setCarriers] = useState<any[]>([]);
+  const [cacheInicial] = useState(lerCacheMedia);
+  const [invoices, setInvoices] = useState<InvoiceData[]>(cacheInicial?.invoices || []);
+  const [carriers, setCarriers] = useState<any[]>(cacheInicial?.carriers || []);
   const [isSaving, setIsSaving] = useState(false);
   const [isSaving2, setIsSaving2] = useState(false);
   const [isSaving3, setIsSaving3] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cacheInicial?.balance);
 
-  const [historyPaymentBuy, setHistoryPaymentBuy] = useState<FinancialTransaction[] | undefined>(undefined);
+  const [historyPaymentBuy, setHistoryPaymentBuy] = useState<FinancialTransaction[] | undefined>(cacheInicial?.history);
   const [currentPage, setCurrentPage] = useState(0);
   const itemsPerPage = 10;
   const [selectedTransactions, setSelectedTransactions] = useState<string[]>([]);
@@ -120,18 +163,15 @@ export function ExchangeTab() {
   });
 
   console.log(addBalance);
-  const [balance, setBalance] = useState<{ balance: number; averageRate: number; totalBRL?: number }>();
+  const [balance, setBalance] = useState<{ balance: number; averageRate: number; totalBRL?: number } | undefined>(cacheInicial?.balance);
 
   const getBalance = async () => {
     try {
-      setLoading(true);
-      const [getBalance] = await Promise.all([api.get("/invoice/exchange-balance")]);
-
-      setBalance(getBalance.data);
+      const resposta = await api.get("/invoice/exchange-balance");
+      setBalance(resposta.data);
+      gravarCacheMedia({ balance: resposta.data });
     } catch (error) {
       console.error("Erro ao atualizar balance:", error);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -142,10 +182,16 @@ export function ExchangeTab() {
 
   const fetchData = async () => {
     try {
-      setLoading(true);
+      if (!lerCacheMedia()?.balance) setLoading(true);
+      const saldoReq = api.get("/invoice/exchange-balance").then((resposta) => {
+        setBalance(resposta.data);
+        setLoading(false);
+        gravarCacheMedia({ balance: resposta.data });
+        return resposta;
+      });
       const [invoiceResponse, getBalance, history, carriersResponse] = await Promise.all([
         api.get("/invoice/get"),
-        api.get("/invoice/exchange-balance"),
+        saldoReq,
         api.get("/invoice/exchange-records"),
         api.get("/invoice/carriers"),
       ]);
@@ -153,6 +199,12 @@ export function ExchangeTab() {
       setBalance(getBalance.data);
       setHistoryPaymentBuy(history.data);
       setInvoices(invoiceResponse.data);
+      gravarCacheMedia({
+        balance: getBalance.data,
+        history: history.data,
+        invoices: invoiceResponse.data,
+      });
+      setLoading(false);
 
       // Debug: verificar invoices pendentes
       const pendingInvoices = invoiceResponse.data.filter((inv: any) => !inv.completed && !inv.paid);
@@ -173,13 +225,16 @@ export function ExchangeTab() {
       const carriersWithBalance = await Promise.all(
         carriersResponse.data.map(async (carrier: any) => {
           try {
-            const balanceRes = await api.get(`/invoice/box/transaction/${carrier.id}`);
+            const [balanceRes, invoicesRes] = await Promise.all([
+              api.get(`/invoice/box/transaction/${carrier.id}`),
+              api.get(`/invoice/list/carrier/${carrier.id}?resumo=1`),
+            ]);
             const transactions = balanceRes.data.TransactionBoxUserInvoice || [];
 
             // Buscar invoices do freteiro
             let invoices: any[] = [];
             try {
-              const { data: listInvoicesByCarrier } = await api.get(`/invoice/list/carrier/${carrier.id}`);
+              const listInvoicesByCarrier = invoicesRes.data;
               invoices = listInvoicesByCarrier.map((invoice: any) => ({
                 id: invoice.id,
                 date: invoice.date,
@@ -238,6 +293,7 @@ export function ExchangeTab() {
         })
       );
       setCarriers(carriersWithBalance);
+      gravarCacheMedia({ carriers: carriersWithBalance });
 
       // Debug: mostrar todos os freteiros e seus saldos
       console.log("=== TODOS OS FRETEIROS E SEUS SALDOS ===");
@@ -542,6 +598,27 @@ export function ExchangeTab() {
       }
     }
 
+    let abaterNoCaixa = false;
+    if (isBrlPayment) {
+      const nome = selectedInvoice?.supplier?.name || "fornecedor";
+      const numero = selectedInvoice?.number || "";
+      const valor = formatCurrency(Number(dataPayment.usd) || 0, 2, "BRL");
+      const pergunta = await Swal.fire({
+        icon: "question",
+        title: "Abater no caixa do fornecedor?",
+        text: `A nota ${numero} de ${nome} é em real. Abater ${valor} no caixa dele como pago em real?`,
+        showCancelButton: true,
+        confirmButtonText: "Sim, abater no caixa",
+        cancelButtonText: "Não, só o pagamento",
+        buttonsStyling: false,
+        customClass: {
+          confirmButton: "bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded font-semibold mx-2",
+          cancelButton: "bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded font-semibold mx-2",
+        },
+      });
+      abaterNoCaixa = pergunta.isConfirmed;
+    }
+
     try {
       setIsSaving2(true);
       await api.post("/invoice/exchange-records", {
@@ -552,6 +629,27 @@ export function ExchangeTab() {
         rate: balance?.averageRate,
         currency: isBrlPayment ? "BRL" : "USD",
       });
+
+      let caixaOk = !abaterNoCaixa;
+      if (abaterNoCaixa) {
+        const supplierId = selectedInvoice?.supplierId || selectedInvoice?.supplier?.id;
+        if (supplierId) {
+          try {
+            await api.post("/invoice/box/transaction", {
+              value: Math.abs(Number(dataPayment.usd) || 0),
+              entityId: supplierId,
+              direction: "IN",
+              date: new Date(`${dataPayment.date}T${new Date().toTimeString().split(" ")[0]}`).toISOString(),
+              description: `PAGAMENTO INVOICE - ${String(selectedInvoice?.number || "").toUpperCase()} | PAGO EM REAL`,
+              entityType: "SUPPLIER",
+            });
+            caixaOk = true;
+          } catch (caixaError) {
+            console.error(caixaError);
+            caixaOk = false;
+          }
+        }
+      }
       // Swal.fire({
       //   icon: "success",
       //   title: "Sucesso!",
@@ -565,17 +663,46 @@ export function ExchangeTab() {
       setOpenNotification({
         type: "success",
         title: "Sucesso!",
-        notification: "Pagamento realizado com sucesso!",
+        notification: abaterNoCaixa
+          ? caixaOk
+            ? "Pagamento registrado e abatido no caixa do fornecedor em real."
+            : "Pagamento registrado. O caixa do fornecedor não foi abatido."
+          : "Pagamento realizado com sucesso!",
       });
+      if (abaterNoCaixa && !caixaOk) {
+        Swal.fire({
+          icon: "warning",
+          title: "Caixa não abatido",
+          text: "O pagamento da nota entrou. O lançamento no caixa do fornecedor não foi gravado.",
+          confirmButtonText: "Ok",
+          buttonsStyling: false,
+          customClass: {
+            confirmButton: "bg-green-600 text-white hover:bg-green-700 px-4 py-2 rounded font-semibold",
+          },
+        });
+      }
       setValorRaw3("");
       setPaymentIsBrl(false);
+      const paidInvoiceId = dataPayment.invoiceId;
       setDataUpdated({
         invoiceId: "",
         date: new Date().toLocaleDateString("en-CA"),
         usd: 0,
       });
+      setInvoices((current) =>
+        current.map((invoice) => (invoice.id === paidInvoiceId ? { ...invoice, paid: true } : invoice))
+      );
+      setIsSaving2(false);
 
-      await fetchData();
+      void Promise.all([api.get("/invoice/exchange-balance"), api.get("/invoice/exchange-records")])
+        .then(([balanceRes, historyRes]) => {
+          setBalance(balanceRes.data);
+          setHistoryPaymentBuy(historyRes.data);
+          gravarCacheMedia({ balance: balanceRes.data, history: historyRes.data });
+        })
+        .catch((refreshError) => {
+          console.error("Erro ao atualizar saldo depois do pagamento:", refreshError);
+        });
     } catch (error) {
       console.log("error");
       Swal.fire({
@@ -1045,13 +1172,13 @@ export function ExchangeTab() {
             <div className="flex justify-between">
               <span className="text-gray-700">Saldo em Dólar:</span>
               <span className="font-bold">
-                {loading ? "Carregando..." : formatCurrency(balance?.balance ?? 0, 2, "USD")}
+                {balance || !loading ? formatCurrency(balance?.balance ?? 0, 2, "USD") : "Carregando..."}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-700">Custo Médio:</span>
               <span className="font-bold">
-                {loading
+                {!balance && loading
                   ? "Carregando..."
                   : balance?.balance === 0
                   ? formatCurrency(0, 4)
@@ -1061,7 +1188,7 @@ export function ExchangeTab() {
             <div className="flex justify-between">
               <span className="text-gray-700">Total BRL:</span>
               <span className="font-bold">
-                {loading
+                {!balance && loading
                   ? "Carregando..."
                   : formatCurrency(
                       balance?.totalBRL ??
@@ -1116,7 +1243,7 @@ export function ExchangeTab() {
               className="w-full h-11 border border-gray-300 rounded-md p-2 focus:ring-blue-500 focus:border-blue-500 carrier-payment-select"
             >
               <option value="">Selecione um freteiro</option>
-              {loading ? (
+              {carriers.length === 0 && loading ? (
                 <option>Carregando...</option>
               ) : (
                 <>
@@ -1435,7 +1562,7 @@ export function ExchangeTab() {
               className="w-full h-11 border border-gray-300 rounded-md p-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="">Selecione uma invoice</option>
-              {loading ? (
+              {invoices.length === 0 && loading ? (
                 <option>Carregando...</option>
               ) : (
                 <>

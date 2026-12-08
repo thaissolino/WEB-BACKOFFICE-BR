@@ -87,3 +87,11 @@ export const NENHUM_CAIXA = "Nenhum >>";
 export const STORE_STORAGE_KEY = "pdv-store-id";
 export const CAIXA_STORAGE_KEY = "pdv-selected-caixa";
 export const CAIXA_SNAP_KEY = "pdv-selected-caixa-snap";
+
+export function chaveDoCaixa(storeId: string) {
+  return storeId ? `${CAIXA_STORAGE_KEY}:${storeId}` : CAIXA_STORAGE_KEY;
+}
+
+export function chaveDoCaixaSnap(storeId: string) {
+  return storeId ? `${CAIXA_SNAP_KEY}:${storeId}` : CAIXA_SNAP_KEY;
+}

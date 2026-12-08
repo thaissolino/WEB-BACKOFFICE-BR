@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Eraser, Eye, FolderPlus, Pencil, Plus, Search, X } from "lucide-react";
+import { Eraser, Eye, FolderPlus, Plus, RefreshCw, Search, X } from "lucide-react";
 import CadastroShell from "../CadastroShell";
 import "../cadastros.css";
 import "../../../gestor/gestao-pages.css";
@@ -133,7 +133,7 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
       await updateCatalog("product_category", item.code, { payload: { requireSerial } });
       clearProductCategoryCache();
       setAll((current) => current.map((row) => (row.code === item.code ? { ...row, requireSerial } : row)));
-      setToast(requireSerial ? `${item.name}: serial obrigatório.` : `${item.name}: serial não obrigatório.`);
+      setToast(requireSerial ? `${item.name}: serial/IMEI obrigatório.` : `${item.name}: serial/IMEI não obrigatório.`);
     } catch (err) {
       setError(parseError(err).friend || "Não foi possível salvar a categoria.");
     }
@@ -239,7 +239,7 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
                   <th>Comissão %</th>
                   <th>Desconto %</th>
                   <th>Lucro %</th>
-                  <th>Serial</th>
+                  <th>Serial/IMEI</th>
                   <th>
                     Todos
                     <input
@@ -292,7 +292,7 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
                           type="button"
                           role="switch"
                           aria-checked={item.requireSerial}
-                          aria-label={item.requireSerial ? `Serial obrigatório em ${item.name}` : `Serial não obrigatório em ${item.name}`}
+                          aria-label={item.requireSerial ? `Serial/IMEI obrigatório em ${item.name}` : `Serial/IMEI não obrigatório em ${item.name}`}
                           onClick={() => void toggleSerial(item)}
                         >
                           {item.requireSerial ? "Obrigatório" : "Não"}
@@ -310,7 +310,7 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
                             <Eye size={16} aria-hidden="true" />
                           </button>
                           <button
-                            className="pdv-cad-icon-btn"
+                            className="pdv-prod-gear"
                             type="button"
                             aria-label={`Atualizar Categoria ${item.name}`}
                             title="Atualizar Categoria"
@@ -318,7 +318,7 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
                               navigate(`${paths.create}?id=${item.code}`)
                             }
                           >
-                            <Pencil size={16} aria-hidden="true" />
+                            <RefreshCw size={15} aria-hidden="true" />
                           </button>
                           <button
                             className="pdv-cad-icon-btn pdv-cad-icon-add"

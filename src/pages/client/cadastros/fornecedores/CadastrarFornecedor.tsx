@@ -45,7 +45,7 @@ export default function CadastrarFornecedor() {
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page pdv-cli-page" aria-labelledby="pdv-cad-forn-form-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista" aria-labelledby="pdv-cad-forn-form-title">
         <div className="pdv-cad-sheet cli-edit">
           <div className="cli-edit-head">
             <h1 id="pdv-cad-forn-form-title">{editing ? "ATUALIZAR FORNECEDOR" : "CADASTRAR FORNECEDOR"}</h1>
@@ -61,7 +61,7 @@ export default function CadastrarFornecedor() {
               form={form}
               onChange={setForm}
               saving={saving}
-              submitLabel={editing ? "Salvar" : "Cadastrar Fornecedor"}
+              submitLabel={editing ? "Salvar" : "Cadastrar"}
               onSubmit={onSubmit}
             />
           ) : null}

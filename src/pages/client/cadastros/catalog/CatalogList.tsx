@@ -1,6 +1,6 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { Landmark, Pencil, Plus } from "lucide-react"
+import { Landmark, Pencil, Plus, RefreshCw, Ban, Check } from "lucide-react"
 import { CadastroFrame } from "../CadastroShell"
 import { colunaNumero } from "../../pdv/FilterPage"
 import "../cadastros.css"
@@ -53,8 +53,16 @@ export type CatalogListConfig = {
 }
 
 function classeColuna(column: CatalogColumn) {
-  if (column.from === "action" || column.key === "atualizar") return "pdv-col-num"
-  return colunaNumero(column.label) ? "pdv-col-num" : undefined
+  if (
+    column.from === "action" ||
+    column.from === "active" ||
+    column.key === "senha" ||
+    column.key === "eventos" ||
+    column.key === "atualizar" ||
+    column.key === "inativar"
+  ) return "pdv-col-num"
+  if (column.from === "createdAt" || column.key === "createdAt") return "pdv-col-texto"
+  return colunaNumero(column.label) ? "pdv-col-num" : "pdv-col-texto"
 }
 
 export default function CatalogList({
@@ -218,9 +226,22 @@ export default function CatalogList({
       if (custom !== undefined) return custom
     }
     if (column.from === "action" || column.key === "atualizar") {
+      if (layout !== "gestao") {
+        return (
+          <button
+            className="pdv-prod-gear"
+            type="button"
+            aria-label={`${column.label} ${item.name}`}
+            title={column.label}
+            onClick={() => navigate(`${config.cadastrarPath}?id=${item.code}`)}
+          >
+            <RefreshCw size={15} aria-hidden="true" />
+          </button>
+        )
+      }
       return (
         <button
-          className={layout === "gestao" ? "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-700" : "pdv-cad-icon-btn"}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-700"
           type="button"
           aria-label={`${column.label} ${item.name}`}
           title={column.label}
@@ -251,6 +272,20 @@ export default function CatalogList({
           </button>
         )
       }
+      if (config.kind !== "group") {
+        const ligado = item.active
+        return (
+          <button
+            className={ligado ? "pdv-prod-off" : "pdv-prod-gear"}
+            type="button"
+            title={ligado ? "Inativar" : "Ativar"}
+            aria-label={ligado ? `Inativar ${item.name}` : `Ativar ${item.name}`}
+            onClick={() => void toggleActive(item, !item.active)}
+          >
+            {ligado ? <Ban size={15} aria-hidden="true" /> : <Check size={15} aria-hidden="true" />}
+          </button>
+        )
+      }
       return <AtivoToggle value={item.active} onChange={(next) => toggleActive(item, next)} />
     }
     if (column.key === "ordem") {
@@ -277,7 +312,7 @@ export default function CatalogList({
   }
 
   const page = (
-      <section className={["pdv-cad-page", config.pageClass].filter(Boolean).join(" ")} aria-labelledby={`pdv-cat-${config.kind}`}>
+      <section className={["pdv-cad-page", "pdv-padrao-lista", config.pageClass].filter(Boolean).join(" ")} aria-labelledby={`pdv-cat-${config.kind}`}>
         <div className="pdv-cad-sheet pdv-cad-sheet-wide">
           <h1 id={`pdv-cat-${config.kind}`}>{config.title}</h1>
           <div className="pdv-cad-actions">

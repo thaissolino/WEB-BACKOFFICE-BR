@@ -330,7 +330,7 @@ export default function ClassificacaoClientes() {
                       </td>
                       <td>
                         <button
-                          className="pdv-cad-icon-btn"
+                          className="pdv-prod-gear"
                           type="button"
                           aria-label={`Atualizar ${row.name}`}
                           onClick={() => saveRow(row)}

@@ -1,0 +1,171 @@
+import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
+import { api } from "../../services/api"
+import "../backoffice/Avisos/avisos.css"
+
+const GRAVADO = "gv-notificacao"
+
+function noIphone() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent)
+}
+
+function naTelaDeInicio() {
+  const nav = navigator as Navigator & { standalone?: boolean }
+  return window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true
+}
+
+function bytesDaChave(chave: string) {
+  const padding = "=".repeat((4 - (chave.length % 4)) % 4)
+  const base64 = (chave + padding).replace(/-/g, "+").replace(/_/g, "/")
+  const raw = window.atob(base64)
+  const bytes = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i)
+  return bytes
+}
+
+function textoDaChave(buffer: ArrayBuffer | null) {
+  if (!buffer) return ""
+  const bytes = new Uint8Array(buffer)
+  let raw = ""
+  for (let i = 0; i < bytes.length; i += 1) raw += String.fromCharCode(bytes[i])
+  return window.btoa(raw).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "")
+}
+
+type Pronto = { registro: ServiceWorkerRegistration; chave: Uint8Array }
+
+async function preparar(): Promise<Pronto | null> {
+  const registro = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
+  await navigator.serviceWorker.ready
+  const { data } = await api.get("/clients/avisos/aparelho/chave")
+  const chave = String(data?.chave || "")
+  if (!chave) return null
+  return { registro, chave: bytesDaChave(chave) }
+}
+
+async function guardar(aparelho: PushSubscription) {
+  const json = aparelho.toJSON()
+  const endpoint = json.endpoint || aparelho.endpoint
+  const p256dh = json.keys?.p256dh || textoDaChave(aparelho.getKey("p256dh"))
+  const auth = json.keys?.auth || textoDaChave(aparelho.getKey("auth"))
+  if (!endpoint || !p256dh || !auth) return false
+  await api.post("/clients/avisos/aparelho", { endpoint, keys: { p256dh, auth } })
+  return true
+}
+
+export default function AvisoCelular() {
+  const pronto = useRef<Pronto | null>(null)
+  const [modo, setModo] = useState<"oculto" | "pedir" | "receber" | "instalar" | "falhou">("oculto")
+
+  useEffect(() => {
+    const iphone = noIphone()
+    if (iphone && !naTelaDeInicio()) {
+      setModo("instalar")
+      return
+    }
+    const pode = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window
+    if (!pode) {
+      if (iphone) setModo("instalar")
+      return
+    }
+    if (Notification.permission !== "granted") {
+      localStorage.removeItem(GRAVADO)
+      setModo("pedir")
+    } else if (iphone) {
+      setModo("receber")
+    }
+    let vivo = true
+    void preparar()
+      .then(async (base) => {
+        if (!vivo || !base) return
+        pronto.current = base
+        const atual = await base.registro.pushManager.getSubscription()
+        if (atual && (await guardar(atual).catch(() => false))) {
+          localStorage.setItem(GRAVADO, "ok")
+          setModo("oculto")
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      vivo = false
+    }
+  }, [])
+
+  async function concluir(aparelho: PushSubscription) {
+    const ok = await guardar(aparelho).catch(() => false)
+    if (!ok) {
+      setModo("falhou")
+      return
+    }
+    localStorage.setItem(GRAVADO, "ok")
+    setModo("oculto")
+  }
+
+  async function permitir() {
+    const perm = await Notification.requestPermission()
+    if (perm !== "granted") {
+      setModo("pedir")
+      return
+    }
+    if (noIphone()) {
+      setModo("receber")
+      return
+    }
+    inscrever()
+  }
+
+  function inscrever() {
+    const base = pronto.current
+    if (!base) {
+      setModo("receber")
+      return
+    }
+    void base.registro.pushManager
+      .subscribe({ userVisibleOnly: true, applicationServerKey: base.chave })
+      .then((aparelho) => concluir(aparelho))
+      .catch(async () => {
+        const atual = await base.registro.pushManager.getSubscription().catch(() => null)
+        if (atual) {
+          await concluir(atual)
+          return
+        }
+        setModo("falhou")
+      })
+  }
+
+  if (modo === "oculto") return null
+
+  const titulo =
+    modo === "instalar"
+      ? "No iPhone, abre o GestorVix pelo ícone da Tela de Início. Só assim o aviso entra na central."
+      : modo === "falhou"
+        ? "Ainda não entrou neste iPhone. Toca em Receber na central outra vez."
+        : modo === "receber"
+          ? "Autorizado. Toca em Receber na central para este iPhone passar a receber os avisos."
+          : "Permite as notificações para o GestorVix voltar para a central do iPhone."
+
+  const rotulo = modo === "instalar" ? "Entendi" : modo === "pedir" ? "Permitir" : "Receber na central"
+
+  return createPortal(
+    <div className="aviso-celular" role="dialog" aria-labelledby="aviso-celular-titulo">
+      <p id="aviso-celular-titulo">{titulo}</p>
+      <div className="aviso-celular-acoes">
+        <button
+          type="button"
+          onClick={() => {
+            if (modo === "instalar") setModo("oculto")
+            else if (modo === "pedir") void permitir()
+            else inscrever()
+          }}
+        >
+          {rotulo}
+        </button>
+        {modo === "instalar" ? null : (
+          <button type="button" className="aviso-celular-depois" onClick={() => setModo("oculto")}>
+            Agora não
+          </button>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
+}

@@ -7,6 +7,7 @@ import PdvOverlayModal from "./PdvOverlayModal";
 export default function LogoModal({
   open,
   storeKey,
+  storeName,
   onClose,
   onSaved,
 }: {
@@ -75,7 +76,7 @@ export default function LogoModal({
   return (
     <PdvOverlayModal
       open={open}
-      title="Logo da loja"
+      title={storeName ? `Logo de ${storeName}` : "Logo da loja"}
       titleId="pdv-logo-title"
       size="form"
       icon={<ImagePlus size={18} strokeWidth={2.2} />}
@@ -110,7 +111,7 @@ export default function LogoModal({
       }
     >
       <div className="pdv-logo">
-        <p className="pdv-logo-lede">Escolha a imagem da logo (PNG, JPG, WEBP, GIF ou SVG) e salve.</p>
+        <p className="pdv-logo-lede">Esta logo fica só em {storeName || "esta loja"}. Escolha PNG, JPG, WEBP, GIF ou SVG e salve.</p>
         <div className="pdv-logo-pane">
           <label className="pdv-logo-file">
             <span>Arquivo da logo</span>
