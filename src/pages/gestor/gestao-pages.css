@@ -68,7 +68,7 @@
 
 .gestao-page .melhores-grade table.gestao-prod-table,
 .pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table {
-  table-layout: auto;
+  table-layout: fixed;
   width: max-content;
   min-width: 100%;
 }
@@ -84,13 +84,12 @@
 
 .gestao-page .melhores-grade table.gestao-prod-table .gestao-prod-money,
 .pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table .gestao-prod-money {
-  display: grid;
-  grid-template-columns: auto var(--money-ch, 9ch);
-  column-gap: 0.35rem;
-  width: max-content;
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  width: auto;
   margin-left: auto;
-  margin-right: auto;
-  justify-content: start;
+  margin-right: 0;
   text-align: left;
 }
 

@@ -683,6 +683,18 @@ function extrairPainel(painel: PainelCarregado) {
   };
 }
 
+function precosJaNaTela(
+  atual: { brutas: CotacaoBruta[]; listas: ListaFornecedorDados[]; paraguai: PainelParaguai; listasFechadas: boolean } | null,
+  extraido: ReturnType<typeof extrairPainel>,
+) {
+  if (!atual) return false;
+  if (atual.listasFechadas !== extraido.listasFechadas) return false;
+  if (atual.paraguai.fechadas !== extraido.paraguai.fechadas) return false;
+  return JSON.stringify(atual.brutas) === JSON.stringify(extraido.brutas)
+    && JSON.stringify(atual.listas) === JSON.stringify(extraido.listas)
+    && JSON.stringify(atual.paraguai.modelos || []) === JSON.stringify(extraido.paraguai.modelos || []);
+}
+
 function mesmoCatalogo(atual: Catalogo[], lista: Catalogo[]) {
   if (atual.length !== lista.length) return false;
   for (let i = 0; i < atual.length; i += 1) {
@@ -741,13 +753,7 @@ export function MelhoresPrecos() {
     const extraido = extrairPainel(painel);
     const atual = pacoteRef.current;
     setPainelLido(true);
-    if (
-      atual &&
-      atual.atualizadoEm === extraido.atualizadoEm &&
-      atual.precosEm === extraido.precosEm &&
-      atual.paraguaiEm === extraido.paraguaiEm &&
-      atual.listasFechadas === extraido.listasFechadas
-    ) {
+    if (precosJaNaTela(atual, extraido)) {
       return;
     }
     const proximo: CachePainel = {
@@ -825,7 +831,7 @@ export function MelhoresPrecos() {
       carregarPainel()
         .then((painel) => receberPainel.current(painel))
         .catch(() => undefined);
-    }, 20_000);
+    }, 60_000);
     const estoque = window.setInterval(() => {
       if (document.hidden) return;
       api
@@ -964,6 +970,17 @@ export function MelhoresPrecos() {
   }, [abas, categoriaSelecionada, busca]);
 
   const semPreco = linhas.filter((produto) => !LISTAS_SP.some((lista) => precoDe.has(`${produto.id}|${lista.nome}`))).length;
+  const [limite, setLimite] = useState(80);
+  const gradeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setLimite(80);
+  }, [categoriaSelecionada, busca, visao]);
+  function maisLinhas() {
+    const el = gradeRef.current;
+    if (!el) return;
+    if (el.scrollTop + el.clientHeight < el.scrollHeight - 400) return;
+    setLimite((atual) => atual + 80);
+  }
 
   const larguraSp = useMemo(() => {
     const porLista: Record<string, string> = {};
@@ -984,6 +1001,8 @@ export function MelhoresPrecos() {
   }, [linhas, precoDe]);
 
   const tabelaParaguai = useMemo(() => {
+    const vazio = { linhasLojas: [] as Array<{ produto: Catalogo; precos: { nome: string; preco: number | null }[]; ganhadora: { nome: string; preco: number } | null }>, colunas: LOJAS_PY.map((coluna) => coluna.nome) };
+    if (visao !== "paraguai") return vazio;
     const porChave = new Map<string, LojaParaguai[]>();
     for (const modelo of paraguai.modelos || []) {
       const chave = modeloDoNome(modelo.modelo);
@@ -1026,7 +1045,7 @@ export function MelhoresPrecos() {
       return { produto, precos, ganhadora };
     });
     return { linhasLojas, colunas: LOJAS_PY.map((coluna) => coluna.nome) };
-  }, [paraguai, linhas]);
+  }, [visao, paraguai, linhas]);
 
   const larguraPy = useMemo(() => {
     const porLoja: Record<string, string> = {};
@@ -1128,7 +1147,7 @@ export function MelhoresPrecos() {
             placeholder="Buscar produto..."
             className="mb-4 w-full rounded-md border border-gray-300 p-2"
           />
-          <div className="melhores-grade rounded-2xl border border-gray-100 shadow-sm">
+          <div ref={gradeRef} onScroll={maisLinhas} className="melhores-grade rounded-2xl border border-gray-100 shadow-sm">
             <table className="gestao-prod-table min-w-full divide-y divide-gray-100">
               <thead>
                 <tr>
@@ -1201,7 +1220,7 @@ export function MelhoresPrecos() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 bg-white">
-                {tabelaParaguai.linhasLojas.map((linha) => (
+                {tabelaParaguai.linhasLojas.slice(0, limite).map((linha) => (
                   <tr key={linha.produto.id}>
                     <td className="num">{linha.produto.code || "—"}</td>
                     <td className="gestao-prod-name">{linha.produto.name}</td>
@@ -1306,7 +1325,7 @@ export function MelhoresPrecos() {
       />
       {erro ? <p className="text-sm text-red-600">{erro}</p> : null}
       {produtos.length > 0 ? (
-        <div className="melhores-grade rounded-2xl border border-gray-100 shadow-sm">
+        <div ref={gradeRef} onScroll={maisLinhas} className="melhores-grade rounded-2xl border border-gray-100 shadow-sm">
           <table className="gestao-prod-table min-w-full divide-y divide-gray-100">
             <thead>
               <tr>
@@ -1328,7 +1347,7 @@ export function MelhoresPrecos() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {linhas.map((produto) => {
+              {linhas.slice(0, limite).map((produto) => {
                 const melhor = menor(produto.id);
                 return (
                   <tr key={produto.id}>
