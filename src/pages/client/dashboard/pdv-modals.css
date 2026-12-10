@@ -440,7 +440,10 @@ a.pdv-sup-tube:focus-visible {
 @media (max-width: 720px) {
   .pdv-modal-scrim {
     align-items: flex-start;
-    padding: 0.75rem;
+    padding:
+      max(0.75rem, env(safe-area-inset-top))
+      0.75rem
+      max(0.75rem, env(safe-area-inset-bottom));
   }
 
   .pdv-modal-card,

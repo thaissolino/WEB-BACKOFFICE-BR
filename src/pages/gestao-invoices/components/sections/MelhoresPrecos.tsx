@@ -1,8 +1,8 @@
-import { startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../../../services/api";
 import { loadProductCategories, openCategoryRank, slugifyCategory, toFlatOptions } from "../../../client/cadastros/produtos/categoryModel";
-import { formatMoneyRs } from "../../../client/cadastros/produtos/types";
+import { formatMoneyBr, moneyWidthCh } from "../../../client/cadastros/produtos/types";
 import {
   blocoExcluido,
   chaveItemLista,
@@ -76,8 +76,60 @@ const MODELOS = [
   "17 e 256gb",
   "watch ultra 4",
   "17 256gb",
+  "16 pro max 1tb",
+  "16 pro max 512gb",
+  "16 pro max 256gb",
+  "16 pro 1tb",
+  "16 pro 512gb",
+  "16 pro 256gb",
+  "16 pro 128gb",
+  "16 plus 256gb",
+  "16 plus 128gb",
+  "16e 128gb",
+  "16 256gb",
   "16 128gb",
+  "15 pro max 1tb",
+  "15 pro max 512gb",
+  "15 pro max 256gb",
+  "15 pro 1tb",
+  "15 pro 512gb",
+  "15 pro 256gb",
+  "15 pro 128gb",
+  "15 plus 256gb",
+  "15 plus 128gb",
+  "15 256gb",
   "15 128gb",
+  "14 pro max 1tb",
+  "14 pro max 512gb",
+  "14 pro max 256gb",
+  "14 pro max 128gb",
+  "14 pro 1tb",
+  "14 pro 512gb",
+  "14 pro 256gb",
+  "14 pro 128gb",
+  "14 plus 256gb",
+  "14 plus 128gb",
+  "14 256gb",
+  "14 128gb",
+  "13 pro max 1tb",
+  "13 pro max 512gb",
+  "13 pro max 256gb",
+  "13 pro max 128gb",
+  "13 pro 1tb",
+  "13 pro 512gb",
+  "13 pro 256gb",
+  "13 pro 128gb",
+  "13 mini 256gb",
+  "13 mini 128gb",
+  "13 256gb",
+  "13 128gb",
+  "12 pro max 256gb",
+  "12 pro max 128gb",
+  "12 pro 256gb",
+  "12 pro 128gb",
+  "12 mini 128gb",
+  "12 256gb",
+  "12 128gb",
   "duo 512gb",
   "duo 256gb",
 ];
@@ -157,7 +209,9 @@ function semAcento(texto: string) {
 
 function chaveModelo(texto: string) {
   return semAcento(texto)
-    .replace(/[()*·•|*]/g, " ")
+    .replace(/[()*·•|*.]/g, " ")
+    .replace(/promax/g, "pro max")
+    .replace(/(\d)(pro|plus|mini|air)\b/g, "$1 $2")
     .replace(/\biphones?(?=\d)/g, "iphone ")
     .replace(/\bapple\b/g, " ")
     .replace(/\biphones?\b/g, " ")
@@ -333,16 +387,25 @@ function listasDoDiaProntas(listas: ListaFornecedorDados[], hoje: string) {
 type CotacaoBruta = { produto: string; cor: string; preco: number; lugar: string };
 
 function encaixar(produtos: Catalogo[], brutas: CotacaoBruta[]): Cotacao[] {
+  const porProduto = new Map<string, CotacaoBruta[]>();
+  for (const item of brutas) {
+    if (!Number.isFinite(item.preco)) continue;
+    const lista = porProduto.get(item.produto);
+    if (lista) lista.push(item);
+    else porProduto.set(item.produto, [item]);
+  }
   const saida: Cotacao[] = [];
   for (const produto of produtos) {
     if (ehSeminovo(produto)) continue;
     const id = identificar(nomeDoProduto(produto));
     if (!id) continue;
+    const candidatos = porProduto.get(id.produto);
+    if (!candidatos) continue;
     const cores = coresAceitas(id.cor);
-    for (const item of brutas) {
-      if (item.produto !== id.produto || !cores.includes(item.cor)) continue;
+    for (const item of candidatos) {
+      if (!cores.includes(item.cor)) continue;
       const lista = listaDoLugar(item.lugar);
-      if (!lista || !Number.isFinite(item.preco)) continue;
+      if (!lista) continue;
       saida.push({ produtoId: produto.id, lista, preco: item.preco });
     }
   }
@@ -356,6 +419,8 @@ type Catalogo = {
   category?: string;
   lojaName?: string;
   salePrice?: number;
+  stockQuantity?: number;
+  custoMedio?: number | null;
 };
 
 type Cotacao = {
@@ -502,7 +567,21 @@ function montarCotacoes(
 }
 
 function dolar(valor: number) {
-  return `US$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `US$ ${formatMoneyBr(valor)}`;
+}
+
+function larguraDinheiro(valores: Array<number | null | undefined>) {
+  return `${moneyWidthCh(valores)}ch`;
+}
+
+function CelulaDinheiro({ valor, cifra, largura }: { valor: number | null | undefined; cifra: string; largura?: string }) {
+  if (valor == null || !Number.isFinite(valor)) return <>—</>;
+  return (
+    <span className="gestao-prod-money" style={largura ? ({ "--money-ch": largura } as CSSProperties) : undefined}>
+      <span className="gestao-prod-rs">{cifra}</span>
+      <span>{formatMoneyBr(valor)}</span>
+    </span>
+  );
 }
 
 const FRETE_PARAGUAI = "@gestorvix:frete-paraguai";
@@ -560,6 +639,79 @@ async function carregarPainel() {
   };
 }
 
+const CACHE_PAINEL = "gv-melhores-precos";
+
+type CachePainel = {
+  produtos: Catalogo[];
+  brutas: CotacaoBruta[];
+  listas: ListaFornecedorDados[];
+  paraguai: PainelParaguai;
+  paraguaiEm: string;
+  listasFechadas: boolean;
+  atualizadoEm: string;
+  precosEm: string;
+};
+
+type PainelCarregado = {
+  melhores?: { cotacoes?: CotacaoBruta[]; atualizadoEm?: string };
+  listas?: { listas?: ListaFornecedorDados[]; atualizadoEm?: string; fechadas?: boolean };
+  paraguai?: PainelParaguai;
+};
+
+function lerCachePainel(): CachePainel | null {
+  try {
+    const cru = localStorage.getItem(CACHE_PAINEL) || sessionStorage.getItem(CACHE_PAINEL);
+    if (!cru) return null;
+    const json = JSON.parse(cru) as CachePainel;
+    if (!Array.isArray(json?.produtos) || !Array.isArray(json?.listas)) return null;
+    return json;
+  } catch {
+    return null;
+  }
+}
+
+let gravacaoDoPainel = 0;
+function gravarCachePainel(cache: CachePainel) {
+  window.clearTimeout(gravacaoDoPainel);
+  gravacaoDoPainel = window.setTimeout(() => {
+    try {
+      const texto = JSON.stringify(cache);
+      if (texto.length > 4_000_000) return;
+      localStorage.setItem(CACHE_PAINEL, texto);
+    } catch {
+      /* a tela segue com os preços que já carregou */
+    }
+  }, 800);
+}
+
+function extrairPainel(painel: PainelCarregado) {
+  const precosRes = painel.melhores;
+  const listasRes = painel.listas;
+  return {
+    brutas: Array.isArray(precosRes?.cotacoes) ? precosRes.cotacoes : [],
+    listas: Array.isArray(listasRes?.listas) ? listasRes.listas : [],
+    paraguai: painel.paraguai && Array.isArray(painel.paraguai.modelos) ? painel.paraguai : { modelos: [] },
+    paraguaiEm: typeof painel.paraguai?.atualizadoEm === "string" ? painel.paraguai.atualizadoEm : "",
+    listasFechadas: listasRes?.fechadas === true,
+    atualizadoEm: typeof listasRes?.atualizadoEm === "string" ? listasRes.atualizadoEm : typeof precosRes?.atualizadoEm === "string" ? precosRes.atualizadoEm : "",
+    precosEm: typeof precosRes?.atualizadoEm === "string" ? precosRes.atualizadoEm : "",
+  };
+}
+
+function mesmoCatalogo(atual: Catalogo[], lista: Catalogo[]) {
+  if (atual.length !== lista.length) return false;
+  for (let i = 0; i < atual.length; i += 1) {
+    const antes = atual[i];
+    const depois = lista[i];
+    if (antes.id !== depois.id || antes.name !== depois.name || antes.category !== depois.category) return false;
+    if (Number(antes.stockQuantity) !== Number(depois.stockQuantity)) return false;
+    const custoAntes = antes.custoMedio == null ? null : Number(antes.custoMedio);
+    const custoDepois = depois.custoMedio == null ? null : Number(depois.custoMedio);
+    if (custoAntes !== custoDepois) return false;
+  }
+  return true;
+}
+
 type VisaoPrecos = "estoque" | "fornecedor" | "paraguai";
 
 function visaoDaUrl(valor: string | null): VisaoPrecos {
@@ -576,57 +728,118 @@ function visaoNaUrl(visao: VisaoPrecos) {
 
 export function MelhoresPrecos() {
   const [, setSearchParams] = useSearchParams();
-  const [produtos, setProdutos] = useState<Catalogo[]>([]);
+  const [cacheInicial] = useState<CachePainel | null>(null);
+  const [produtos, setProdutos] = useState<Catalogo[]>(cacheInicial?.produtos || []);
   const [ordemCategorias, setOrdemCategorias] = useState<string[]>([]);
-  const [brutas, setBrutas] = useState<CotacaoBruta[]>([]);
-  const [listas, setListas] = useState<ListaFornecedorDados[]>([]);
+  const [brutas, setBrutas] = useState<CotacaoBruta[]>(cacheInicial?.brutas || []);
+  const [listas, setListas] = useState<ListaFornecedorDados[]>(cacheInicial?.listas || []);
   const [preferencia, setPreferencia] = useState<PreferenciaLista>(lerPreferencia);
-  const [atualizadoEm, setAtualizadoEm] = useState("");
-  const [precosEm, setPrecosEm] = useState("");
-  const [listasFechadas, setListasFechadas] = useState(false);
+  const [atualizadoEm, setAtualizadoEm] = useState(cacheInicial?.atualizadoEm || "");
+  const [precosEm, setPrecosEm] = useState(cacheInicial?.precosEm || "");
+  const [listasFechadas, setListasFechadas] = useState(cacheInicial?.listasFechadas === true);
   const [visao, setVisao] = useState<VisaoPrecos>(() => visaoDaUrl(new URLSearchParams(window.location.search).get("visao")));
-  const [paraguai, setParaguai] = useState<PainelParaguai>({ modelos: [] });
-  const [paraguaiEm, setParaguaiEm] = useState("");
+  const [paraguai, setParaguai] = useState<PainelParaguai>(cacheInicial?.paraguai || { modelos: [] });
+  const [paraguaiEm, setParaguaiEm] = useState(cacheInicial?.paraguaiEm || "");
   const [categoriaAtiva, setCategoriaAtiva] = useState(() => new URLSearchParams(window.location.search).get("cat") || "");
   const [busca, setBusca] = useState("");
-  const [carregando, setCarregando] = useState(true);
+  const [painelLido, setPainelLido] = useState(() => Array.isArray(cacheInicial?.listas));
   const [erro, setErro] = useState("");
+  const pacoteRef = useRef<CachePainel | null>(cacheInicial);
   const [dolarHoje, setDolarHoje] = useState<number | null>(null);
   const [fretePercentual, setFretePercentual] = useState(lerFreteParaguai);
   const [freteTexto, setFreteTexto] = useState(() => String(lerFreteParaguai()).replace(".", ","));
   const [editandoFrete, setEditandoFrete] = useState(false);
   const freteCampo = useRef<HTMLInputElement>(null);
 
+  const receberPainel = useRef<(painel: PainelCarregado) => void>(() => undefined);
+  receberPainel.current = (painel) => {
+    const extraido = extrairPainel(painel);
+    const atual = pacoteRef.current;
+    setPainelLido(true);
+    if (
+      atual &&
+      atual.atualizadoEm === extraido.atualizadoEm &&
+      atual.precosEm === extraido.precosEm &&
+      atual.paraguaiEm === extraido.paraguaiEm &&
+      atual.listasFechadas === extraido.listasFechadas
+    ) {
+      return;
+    }
+    const proximo: CachePainel = {
+      produtos: atual?.produtos || [],
+      ...extraido,
+    };
+    pacoteRef.current = proximo;
+    gravarCachePainel(proximo);
+    startTransition(() => {
+      setBrutas(extraido.brutas);
+      setListas(extraido.listas);
+      setParaguai(extraido.paraguai);
+      setParaguaiEm(extraido.paraguaiEm);
+      setListasFechadas(extraido.listasFechadas);
+      setAtualizadoEm(extraido.atualizadoEm);
+      setPrecosEm(extraido.precosEm);
+    });
+  };
+
+  const receberProdutos = useRef<(lista: Catalogo[]) => void>(() => undefined);
+  receberProdutos.current = (lista) => {
+    const atual = pacoteRef.current?.produtos || [];
+    if (mesmoCatalogo(atual, lista)) return;
+    const base = pacoteRef.current;
+    const proximo: CachePainel = {
+      produtos: lista,
+      brutas: base?.brutas || [],
+      listas: base?.listas || [],
+      paraguai: base?.paraguai || { modelos: [] },
+      paraguaiEm: base?.paraguaiEm || "",
+      listasFechadas: base?.listasFechadas === true,
+      atualizadoEm: base?.atualizadoEm || "",
+      precosEm: base?.precosEm || "",
+    };
+    pacoteRef.current = proximo;
+    gravarCachePainel(proximo);
+    startTransition(() => setProdutos(lista));
+  };
+
   useEffect(() => {
     let cancel = false;
-    setCarregando(true);
-    Promise.all([
-      api.get("/clients/products", { params: { ativo: "true" } }),
-      loadProductCategories().catch(() => []),
-      carregarPainel(),
-    ])
-      .then(([produtosRes, categorias, painel]) => {
-        const precosRes = painel.melhores;
-        const listasRes = painel.listas;
+    const cache = lerCachePainel();
+    if (cache) {
+      pacoteRef.current = cache;
+      startTransition(() => {
+        setProdutos(cache.produtos);
+        setBrutas(cache.brutas);
+        setListas(cache.listas);
+        setParaguai(cache.paraguai || { modelos: [] });
+        setParaguaiEm(cache.paraguaiEm || "");
+        setListasFechadas(cache.listasFechadas === true);
+        setAtualizadoEm(cache.atualizadoEm || "");
+        setPrecosEm(cache.precosEm || "");
+        setPainelLido(true);
+      });
+    }
+    loadProductCategories()
+      .then((categorias) => {
+        if (!cancel) setOrdemCategorias(toFlatOptions(categorias).map((item) => item.label));
+      })
+      .catch(() => undefined);
+    carregarPainel()
+      .then((painel) => {
+        if (!cancel) receberPainel.current(painel);
+      })
+      .catch(() => undefined);
+    api
+      .get("/clients/products", { params: { ativo: "true", painel: "1" } })
+      .then((produtosRes) => {
         if (cancel) return;
         const lista = ((Array.isArray(produtosRes.data) ? produtosRes.data : produtosRes.data?.products || []) as Catalogo[]).filter(
           (item) => item?.name || item?.lojaName
         );
-        setProdutos(lista);
-        setOrdemCategorias(toFlatOptions(categorias).map((item) => item.label));
-        setBrutas(Array.isArray(precosRes?.cotacoes) ? (precosRes.cotacoes as CotacaoBruta[]) : []);
-        setListas(Array.isArray(listasRes?.listas) ? (listasRes.listas as ListaFornecedorDados[]) : []);
-        setParaguai(painel.paraguai && Array.isArray(painel.paraguai.modelos) ? painel.paraguai : { modelos: [] });
-        setParaguaiEm(typeof painel.paraguai?.atualizadoEm === "string" ? painel.paraguai.atualizadoEm : "");
-        setListasFechadas(listasRes?.fechadas === true);
-        setAtualizadoEm(typeof listasRes?.atualizadoEm === "string" ? listasRes.atualizadoEm : typeof precosRes?.atualizadoEm === "string" ? precosRes.atualizadoEm : "");
-        setPrecosEm(typeof precosRes?.atualizadoEm === "string" ? precosRes.atualizadoEm : "");
+        receberProdutos.current(lista);
       })
       .catch(() => {
-        if (!cancel) setErro("Não foi possível carregar os produtos.");
-      })
-      .finally(() => {
-        if (!cancel) setCarregando(false);
+        if (!cancel && (pacoteRef.current?.produtos.length || 0) === 0) setErro("Não foi possível carregar os produtos.");
       });
     return () => {
       cancel = true;
@@ -637,35 +850,29 @@ export function MelhoresPrecos() {
   const listasProntas = minutoEmSaoPaulo() >= 12 * 60 && (listasFechadas || listasDoDiaProntas(listas, hoje));
 
   useEffect(() => {
-    let cancel = false;
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       carregarPainel()
-        .then((painel) => {
-          const precosRes = painel.melhores;
-          const listasRes = painel.listas;
-          if (cancel || !precosRes || !listasRes) return;
-          const quando = typeof listasRes.atualizadoEm === "string"
-            ? listasRes.atualizadoEm
-            : typeof precosRes.atualizadoEm === "string"
-              ? precosRes.atualizadoEm
-              : "";
-          const lidoParaguai = typeof painel.paraguai?.atualizadoEm === "string" ? painel.paraguai.atualizadoEm : "";
-          if (quando && quando === atualizadoEm && precosRes?.atualizadoEm === precosEm && lidoParaguai === paraguaiEm) return;
-          setBrutas(Array.isArray(precosRes.cotacoes) ? (precosRes.cotacoes as CotacaoBruta[]) : []);
-          setListas(Array.isArray(listasRes.listas) ? (listasRes.listas as ListaFornecedorDados[]) : []);
-          setParaguai(painel.paraguai && Array.isArray(painel.paraguai.modelos) ? painel.paraguai : { modelos: [] });
-          setParaguaiEm(lidoParaguai);
-          setListasFechadas(listasRes?.fechadas === true);
-          if (quando) setAtualizadoEm(quando);
-          if (typeof precosRes.atualizadoEm === "string") setPrecosEm(precosRes.atualizadoEm);
+        .then((painel) => receberPainel.current(painel))
+        .catch(() => undefined);
+    }, 60_000);
+    const estoque = window.setInterval(() => {
+      if (document.hidden) return;
+      api
+        .get("/clients/products", { params: { ativo: "true", painel: "1" } })
+        .then((produtosRes) => {
+          const lista = ((Array.isArray(produtosRes.data) ? produtosRes.data : produtosRes.data?.products || []) as Catalogo[]).filter(
+            (item) => item?.name || item?.lojaName
+          );
+          receberProdutos.current(lista);
         })
         .catch(() => undefined);
-    }, 20_000);
+    }, 60_000);
     return () => {
-      cancel = true;
       window.clearInterval(timer);
+      window.clearInterval(estoque);
     };
-  }, [atualizadoEm, precosEm, paraguaiEm]);
+  }, []);
 
   useEffect(() => {
     if (visao !== "paraguai") return;
@@ -734,20 +941,6 @@ export function MelhoresPrecos() {
     };
   }, [produtos]);
   const brutasHoje = useMemo(() => (diaDe(precosEm) === hoje ? brutas : []), [brutas, precosEm, hoje]);
-  const cotacoes = useMemo(
-    () => (visao === "estoque" ? montarCotacoes(produtos, brutasHoje, listasHoje, preferencia) : []),
-    [visao, produtos, brutasHoje, listasHoje, preferencia],
-  );
-
-  const precoDe = useMemo(() => {
-    const mapa = new Map<string, number>();
-    for (const item of cotacoes) {
-      const chave = `${item.produtoId}|${item.lista}`;
-      const atual = mapa.get(chave);
-      if (atual == null || item.preco < atual) mapa.set(chave, item.preco);
-    }
-    return mapa;
-  }, [cotacoes]);
 
   const abas = useMemo(() => {
     const rank = new Map(ordemCategorias.map((nome, index) => [nome.toLocaleLowerCase("pt-BR"), index]));
@@ -786,7 +979,51 @@ export function MelhoresPrecos() {
     return grupo.itens.filter((item) => `${item.name} ${item.code}`.toLocaleLowerCase("pt-BR").includes(termo));
   }, [abas, categoriaSelecionada, busca]);
 
+  const cotacoes = useMemo(
+    () => (visao === "estoque" ? montarCotacoes(linhas, brutasHoje, listasHoje, preferencia) : []),
+    [visao, linhas, brutasHoje, listasHoje, preferencia],
+  );
+
+  const precoDe = useMemo(() => {
+    const mapa = new Map<string, number>();
+    for (const item of cotacoes) {
+      const chave = `${item.produtoId}|${item.lista}`;
+      const atual = mapa.get(chave);
+      if (atual == null || item.preco < atual) mapa.set(chave, item.preco);
+    }
+    return mapa;
+  }, [cotacoes]);
+
   const semPreco = linhas.filter((produto) => !LISTAS_SP.some((lista) => precoDe.has(`${produto.id}|${lista.nome}`))).length;
+  const [limite, setLimite] = useState(80);
+  const gradeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setLimite(80);
+  }, [categoriaSelecionada, busca, visao]);
+  function maisLinhas() {
+    const el = gradeRef.current;
+    if (!el) return;
+    if (el.scrollTop + el.clientHeight < el.scrollHeight - 400) return;
+    setLimite((atual) => atual + 80);
+  }
+
+  const larguraSp = useMemo(() => {
+    const porLista: Record<string, string> = {};
+    for (const lista of LISTAS_SP) {
+      porLista[lista.nome] = larguraDinheiro(linhas.map((item) => precoDe.get(`${item.id}|${lista.nome}`)));
+    }
+    porLista.custo = larguraDinheiro(linhas.map((item) => (Number(item.stockQuantity) > 0 ? item.custoMedio : null)));
+    porLista.melhor = larguraDinheiro(linhas.map((item) => {
+      let menorValor: number | null = null;
+      for (const lista of LISTAS_SP) {
+        const preco = precoDe.get(`${item.id}|${lista.nome}`);
+        if (preco == null) continue;
+        if (menorValor == null || preco < menorValor) menorValor = preco;
+      }
+      return menorValor;
+    }));
+    return porLista;
+  }, [linhas, precoDe]);
 
   const tabelaParaguai = useMemo(() => {
     const porChave = new Map<string, LojaParaguai[]>();
@@ -832,6 +1069,18 @@ export function MelhoresPrecos() {
     });
     return { linhasLojas, colunas: LOJAS_PY.map((coluna) => coluna.nome) };
   }, [paraguai, linhas]);
+
+  const larguraPy = useMemo(() => {
+    const porLoja: Record<string, string> = {};
+    for (const nome of tabelaParaguai.colunas) {
+      porLoja[nome] = larguraDinheiro(tabelaParaguai.linhasLojas.map((linha) => linha.precos.find((coluna) => coluna.nome === nome)?.preco));
+    }
+    porLoja.preco = larguraDinheiro(tabelaParaguai.linhasLojas.map((linha) => linha.ganhadora?.preco));
+    porLoja.frete = larguraDinheiro(tabelaParaguai.linhasLojas.map((linha) => linha.ganhadora ? freteDoPreco(linha.ganhadora.preco, fretePercentual) : null));
+    porLoja.dolar = larguraDinheiro(tabelaParaguai.linhasLojas.map((linha) => linha.ganhadora ? linha.ganhadora.preco + freteDoPreco(linha.ganhadora.preco, fretePercentual) : null));
+    porLoja.real = larguraDinheiro(tabelaParaguai.linhasLojas.map((linha) => linha.ganhadora && dolarHoje != null ? (linha.ganhadora.preco + freteDoPreco(linha.ganhadora.preco, fretePercentual)) * dolarHoje : null));
+    return porLoja;
+  }, [tabelaParaguai, fretePercentual, dolarHoje]);
 
   function menor(produtoId: string) {
     let melhor: { lista: string; preco: number } | null = null;
@@ -921,9 +1170,9 @@ export function MelhoresPrecos() {
             placeholder="Buscar produto..."
             className="mb-4 w-full rounded-md border border-gray-300 p-2"
           />
-          <div className="melhores-grade rounded-xl border border-gray-200">
-            <table className="min-w-full divide-y divide-gray-200 text-sm">
-              <thead className="bg-gray-50">
+          <div ref={gradeRef} onScroll={maisLinhas} className="melhores-grade rounded-2xl border border-gray-100 shadow-sm">
+            <table className="gestao-prod-table min-w-full divide-y divide-gray-100">
+              <thead>
                 <tr>
                   <th colSpan={2 + tabelaParaguai.colunas.length} />
                   <th colSpan={5} className="border-l border-gray-200 px-3 py-2 text-left normal-case">
@@ -967,51 +1216,63 @@ export function MelhoresPrecos() {
                   </th>
                 </tr>
                 <tr>
-                  <th className="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">Código</th>
-                  <th className="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">Produto</th>
+                  <th className="num">Código</th>
+                  <th className="gestao-prod-name">Produto</th>
                   {tabelaParaguai.colunas.map((loja) => (
-                    <th key={loja} className="px-3 py-2 text-center text-xs font-medium uppercase text-gray-500">{loja}</th>
+                    <th
+                      key={loja}
+                      className="num gestao-prod-sale"
+                      style={{ "--money-ch": larguraPy[loja] } as CSSProperties}
+                    >
+                      <span className="gestao-prod-money-title">{loja}</span>
+                    </th>
                   ))}
-                  <th className="border-l border-gray-200 px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">Ganhadora</th>
-                  <th className="px-3 py-2 text-right text-xs font-medium uppercase text-gray-500">Preço</th>
-                  <th className="px-3 py-2 text-right text-xs font-medium uppercase text-gray-500">Frete</th>
-                  <th className="px-3 py-2 text-right text-xs font-medium uppercase text-gray-500">Total em dólar</th>
-                  <th className="px-3 py-2 text-right text-xs font-medium uppercase text-gray-500">Total em real</th>
+                  <th className="border-l border-gray-200">Ganhadora</th>
+                  <th className="num gestao-prod-sale" style={{ "--money-ch": larguraPy.preco } as CSSProperties}>
+                    <span className="gestao-prod-money-title">Preço</span>
+                  </th>
+                  <th className="num gestao-prod-sale" style={{ "--money-ch": larguraPy.frete } as CSSProperties}>
+                    <span className="gestao-prod-money-title">Frete</span>
+                  </th>
+                  <th className="num gestao-prod-sale" style={{ "--money-ch": larguraPy.dolar } as CSSProperties}>
+                    <span className="gestao-prod-money-title">Total em dólar</span>
+                  </th>
+                  <th className="num gestao-prod-sale" style={{ "--money-ch": larguraPy.real } as CSSProperties}>
+                    <span className="gestao-prod-money-title">Total em real</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 bg-white">
-                {tabelaParaguai.linhasLojas.map((linha) => (
+                {tabelaParaguai.linhasLojas.slice(0, limite).map((linha) => (
                   <tr key={linha.produto.id}>
-                    <td className="px-3 py-2 text-left text-gray-500">{linha.produto.code || "—"}</td>
-                    <td className="px-3 py-2 text-left text-gray-800">{linha.produto.name}</td>
+                    <td className="num">{linha.produto.code || "—"}</td>
+                    <td className="gestao-prod-name">{linha.produto.name}</td>
                     {linha.precos.map((coluna) => {
                       const marcado = linha.ganhadora?.nome === coluna.nome;
                       return (
-                        <td key={coluna.nome} className={`px-3 py-2 text-center tabular-nums ${marcado ? "font-semibold text-green-700" : "text-gray-700"}`}>
-                          {coluna.preco == null ? "—" : dolar(coluna.preco)}
+                        <td key={coluna.nome} className={`num gestao-prod-sale${marcado ? " melhor" : ""}`}>
+                          <CelulaDinheiro valor={coluna.preco} cifra="US$" largura={larguraPy[coluna.nome]} />
                         </td>
                       );
                     })}
-                    <td className="border-l border-gray-200 px-3 py-2 text-left text-gray-700">
+                    <td className="border-l border-gray-200">
                       {linha.ganhadora ? <span className="font-semibold text-green-700">{linha.ganhadora.nome}</span> : "Sem preço"}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-gray-700">
-                      {linha.ganhadora ? <span className="font-semibold text-green-700">{dolar(linha.ganhadora.preco)}</span> : "—"}
+                    <td className="num gestao-prod-sale">
+                      <CelulaDinheiro valor={linha.ganhadora?.preco} cifra="US$" largura={larguraPy.preco} />
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-gray-700">
-                      {linha.ganhadora ? dolar(freteDoPreco(linha.ganhadora.preco, fretePercentual)) : "—"}
+                    <td className="num gestao-prod-sale">
+                      <CelulaDinheiro valor={linha.ganhadora ? freteDoPreco(linha.ganhadora.preco, fretePercentual) : null} cifra="US$" largura={larguraPy.frete} />
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-gray-900">
-                      {linha.ganhadora ? (
-                        <span className="font-semibold">{dolar(linha.ganhadora.preco + freteDoPreco(linha.ganhadora.preco, fretePercentual))}</span>
-                      ) : "—"}
+                    <td className="num gestao-prod-sale">
+                      <CelulaDinheiro valor={linha.ganhadora ? linha.ganhadora.preco + freteDoPreco(linha.ganhadora.preco, fretePercentual) : null} cifra="US$" largura={larguraPy.dolar} />
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-gray-900">
-                      {linha.ganhadora && dolarHoje != null ? (
-                        <span className="font-semibold">
-                          {formatMoneyRs((linha.ganhadora.preco + freteDoPreco(linha.ganhadora.preco, fretePercentual)) * dolarHoje)}
-                        </span>
-                      ) : "—"}
+                    <td className="num gestao-prod-sale">
+                      <CelulaDinheiro
+                        valor={linha.ganhadora && dolarHoje != null ? (linha.ganhadora.preco + freteDoPreco(linha.ganhadora.preco, fretePercentual)) * dolarHoje : null}
+                        cifra="R$"
+                        largura={larguraPy.real}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -1027,10 +1288,7 @@ export function MelhoresPrecos() {
           </div>
         </div>
       ) : null}
-      {visao === "fornecedor" ? (
-        carregando ? (
-          <p className="text-sm text-gray-500">Carregando a lista...</p>
-        ) : (
+      {visao === "fornecedor" && (listas.length > 0 || produtos.length > 0) ? (
           <ListaFornecedor
             listas={[...listasHoje, ...listasParaguai]}
             produtos={produtos}
@@ -1053,7 +1311,6 @@ export function MelhoresPrecos() {
               });
             }}
           />
-        )
       ) : null}
       {visao === "estoque" ? (
       <div>
@@ -1072,15 +1329,17 @@ export function MelhoresPrecos() {
           );
         })}
       </div>
+      {painelLido ? (
       <p className="mb-4 text-sm text-gray-600">
         {listasHoje.length === 0
           ? `Nenhuma lista de hoje. A última leitura foi ${atualizadoEm ? new Date(atualizadoEm).toLocaleString("pt-BR") : "de outro dia"}, e esse preço não entra.`
           : listasProntas
-            ? "Listas de hoje já estão gravadas. Não fica buscando de novo."
-            : "Entram só as listas de hoje. Ainda faltando algum fornecedor, o painel atualiza sozinho."}
+            ? "Listas de hoje já estão gravadas."
+            : "Entram só as listas de hoje. Ainda falta lista de algum fornecedor."}
         {listasHoje.length && linhas.length ? ` ${linhas.length} produtos, ${semPreco} sem preço.` : ""}
         {listasHoje.length && atualizadoEm ? ` Lido em ${new Date(atualizadoEm).toLocaleString("pt-BR")}.` : ""}
       </p>
+      ) : null}
       <input
         value={busca}
         onChange={(event) => setBusca(event.target.value)}
@@ -1088,55 +1347,63 @@ export function MelhoresPrecos() {
         className="mb-4 w-full rounded-md border border-gray-300 p-2"
       />
       {erro ? <p className="text-sm text-red-600">{erro}</p> : null}
-      {carregando ? (
-        <p className="text-sm text-gray-500">Carregando produtos...</p>
-      ) : (
-        <div className="melhores-grade rounded-xl border border-gray-200">
-          <table className="min-w-full divide-y divide-gray-200 text-sm">
-            <thead className="bg-gray-50">
+      {produtos.length === 0 && !erro ? <p className="text-sm text-gray-600">Carregando os preços.</p> : null}
+      {produtos.length > 0 ? (
+        <div ref={gradeRef} onScroll={maisLinhas} className="melhores-grade rounded-2xl border border-gray-100 shadow-sm">
+          <table className="gestao-prod-table min-w-full divide-y divide-gray-100">
+            <thead>
               <tr>
-                <th className="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">Código</th>
-                <th className="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">Produto</th>
+                <th className="num">Código</th>
+                <th className="gestao-prod-name">Produto</th>
+                <th className="num">Em estoque</th>
+                <th className="num gestao-prod-sale" style={{ "--money-ch": larguraSp.custo } as CSSProperties}>
+                  <span className="gestao-prod-money-title">Custo médio</span>
+                </th>
                 {LISTAS_SP.map((lista) => (
-                  <th key={lista.nome} className="px-3 py-2 text-center text-xs font-medium uppercase text-gray-500">
-                    {lista.nome}
+                  <th key={lista.nome} className="num gestao-prod-sale" style={{ "--money-ch": larguraSp[lista.nome] } as CSSProperties}>
+                    <span className="gestao-prod-money-title">{lista.nome}</span>
                   </th>
                 ))}
-                <th className="border-l border-gray-200 px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">Ganhadora</th>
-                <th className="px-3 py-2 text-right text-xs font-medium uppercase text-gray-500">Preço</th>
+                <th className="border-l border-gray-200">Ganhadora</th>
+                <th className="num gestao-prod-sale" style={{ "--money-ch": larguraSp.melhor } as CSSProperties}>
+                  <span className="gestao-prod-money-title">Preço</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 bg-white">
-              {linhas.map((produto) => {
+            <tbody className="divide-y divide-gray-100">
+              {linhas.slice(0, limite).map((produto) => {
                 const melhor = menor(produto.id);
                 return (
                   <tr key={produto.id}>
-                    <td className="px-3 py-2 text-left text-gray-500">{produto.code || "—"}</td>
-                    <td className="px-3 py-2 text-left text-gray-800">{produto.name}</td>
+                    <td className="num">{produto.code || "—"}</td>
+                    <td className="gestao-prod-name">{produto.name}</td>
+                    <td className="num">
+                      {produto.stockQuantity == null ? "—" : String(Math.max(0, Math.floor(Number(produto.stockQuantity) || 0)))}
+                    </td>
+                    <td className="num gestao-prod-sale">
+                      <CelulaDinheiro valor={Number(produto.stockQuantity) > 0 ? produto.custoMedio : null} cifra="R$" largura={larguraSp.custo} />
+                    </td>
                     {LISTAS_SP.map((lista) => {
                       const preco = precoDe.get(`${produto.id}|${lista.nome}`);
                       const marcado = melhor?.lista === lista.nome;
                       return (
-                        <td
-                          key={lista.nome}
-                          className={`px-3 py-2 text-center tabular-nums ${marcado ? "font-semibold text-green-700" : "text-gray-700"}`}
-                        >
-                          {preco == null ? "—" : formatMoneyRs(preco)}
+                        <td key={lista.nome} className={`num gestao-prod-sale${marcado ? " melhor" : ""}`}>
+                          <CelulaDinheiro valor={preco} cifra="R$" largura={larguraSp[lista.nome]} />
                         </td>
                       );
                     })}
-                    <td className="border-l border-gray-200 px-3 py-2 text-left text-gray-700">
+                    <td className="border-l border-gray-200">
                       {melhor ? <span className="font-semibold text-green-700">{melhor.lista}</span> : "Sem preço"}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums text-gray-700">
-                      {melhor ? <span className="font-semibold text-green-700">{formatMoneyRs(melhor.preco)}</span> : "—"}
+                    <td className={`num gestao-prod-sale${melhor ? " melhor" : ""}`}>
+                      <CelulaDinheiro valor={melhor?.preco} cifra="R$" largura={larguraSp.melhor} />
                     </td>
                   </tr>
                 );
               })}
               {linhas.length === 0 ? (
                 <tr>
-                  <td className="px-3 py-4 text-gray-500" colSpan={LISTAS_SP.length + 4}>
+                  <td className="px-3 py-4 text-gray-500" colSpan={LISTAS_SP.length + 6}>
                     Nenhum produto encontrado.
                   </td>
                 </tr>
@@ -1144,7 +1411,7 @@ export function MelhoresPrecos() {
             </tbody>
           </table>
         </div>
-      )}
+      ) : null}
       </div>
       ) : null}
     </div>

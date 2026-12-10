@@ -4,9 +4,9 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { useClientAuth } from "../../hooks/clientAuth";
 import { CODIGO_CRIAR_CAIXA, EVENTO_CRIAR_CAIXA, eventoPermitido } from "./cadastros/usuarios/groupEvents";
 import { listCatalog } from "./cadastros/catalog/catalogApi";
-import PdvShell, { PdvLoading } from "./dashboard/PdvShell";
+import PdvShell, { PdvLoading, usePdvSession } from "./dashboard/PdvShell";
 import PdvTip from "./dashboard/PdvTip";
-import { CAIXA_SNAP_KEY, CAIXA_STORAGE_KEY, NENHUM_CAIXA } from "./dashboard/mockData";
+import { NENHUM_CAIXA, chaveDoCaixa, chaveDoCaixaSnap } from "./dashboard/mockData";
 import { createLojaCaixa, listLojaCaixas, type LojaCaixa } from "./cadastros/financeiro/caixaApi";
 import { parseError } from "../../services/api";
 
@@ -117,6 +117,7 @@ function CaixaCombo({
 function TrocarCaixaBoard() {
   const navigate = useNavigate();
   const { client } = useClientAuth();
+  const { storeId } = usePdvSession();
   const [podeCriar, setPodeCriar] = useState(false);
   const [names, setNames] = useState<string[]>([NENHUM_CAIXA]);
   const [picked, setPicked] = useState(NENHUM_CAIXA);
@@ -131,17 +132,28 @@ function TrocarCaixaBoard() {
   const [pendingAction, setPendingAction] = useState<"select" | "pdv" | null>(null);
 
   function loadCaixas(prefer?: string) {
-    listLojaCaixas(true)
+    if (!storeId) {
+      setRows([]);
+      setNames([NENHUM_CAIXA]);
+      setPicked(NENHUM_CAIXA);
+      setActive(NENHUM_CAIXA);
+      return;
+    }
+    listLojaCaixas(true, storeId)
       .then((items) => {
         setRows(items);
         const next = [NENHUM_CAIXA, ...items.map((item) => item.name)];
         setNames(next);
         const stored =
-          typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(CAIXA_STORAGE_KEY) || "";
+          typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || "";
         const wanted = prefer && next.includes(prefer) ? prefer : stored;
         const current = wanted && next.includes(wanted) ? wanted : NENHUM_CAIXA;
         setPicked(current);
         if (!prefer) setActive(current);
+        if (current === NENHUM_CAIXA) {
+          sessionStorage.removeItem(chaveDoCaixa(storeId));
+          sessionStorage.removeItem(chaveDoCaixaSnap(storeId));
+        }
         setError("");
       })
       .catch((err) => {
@@ -151,7 +163,7 @@ function TrocarCaixaBoard() {
 
   useEffect(() => {
     loadCaixas();
-  }, []);
+  }, [storeId]);
 
   useEffect(() => {
     if (!client) return;
@@ -183,10 +195,10 @@ function TrocarCaixaBoard() {
 
   async function onNovoCaixa() {
     const name = novo.trim();
-    if (!name || creating || !podeCriar) return;
+    if (!name || creating || !podeCriar || !storeId) return;
     setCreating(true);
     try {
-      await createLojaCaixa(name);
+      await createLojaCaixa(name, storeId);
       setNovo("");
       setNotice(`Caixa ${name} criado.`);
       loadCaixas(name);
@@ -204,12 +216,12 @@ function TrocarCaixaBoard() {
     }
     if (persist) {
       setActive(name);
-      sessionStorage.setItem(CAIXA_STORAGE_KEY, name);
+      sessionStorage.setItem(chaveDoCaixa(storeId), name);
       const item = rows.find((row) => row.name === name);
       if (item) {
         const payload = { ...item.payload };
         delete payload.senhaAcesso;
-        sessionStorage.setItem(CAIXA_SNAP_KEY, JSON.stringify({ code: item.code, name: item.name, payload }));
+        sessionStorage.setItem(chaveDoCaixaSnap(storeId), JSON.stringify({ code: item.code, name: item.name, payload }));
       }
       setNotice("");
     }

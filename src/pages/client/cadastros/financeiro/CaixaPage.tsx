@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react"
+import { FormEvent, useEffect, useMemo, useState } from "react"
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { CreditCard, KeyRound, Plus, RefreshCw, Settings, Users, X } from "lucide-react"
 import { CadastroFrame } from "../CadastroShell"
@@ -8,11 +8,13 @@ import { createLojaCaixa, deleteLojaCaixas, listLojaCaixas, updateLojaCaixa, typ
 import { parseError } from "../../../../services/api"
 import { avisarSalvo } from "../../avisoSalvo"
 import { AtivoToggle } from "../produtos/QuickCadWindows"
+import { usePdvSession } from "../../dashboard/PdvShell"
 
 const TRANSF = ["Manual", "Automática", "Abertura de Caixa"]
 const PRINTERS = ["Nenhuma", "Bematech", "Daruma"]
 
 export default function CaixaPage() {
+  const { storeId } = usePdvSession()
   const [rows, setRows] = useState<LojaCaixa[]>([])
   const [picked, setPicked] = useState<number[]>([])
   const [nome, setNome] = useState("")
@@ -32,12 +34,16 @@ export default function CaixaPage() {
   const [gearSaving, setGearSaving] = useState(false)
 
   function load() {
-    listLojaCaixas()
+    if (!storeId) {
+      setRows([])
+      return
+    }
+    listLojaCaixas(undefined, storeId)
       .then(setRows)
       .catch((err) => setError(parseError(err).friend || "Não foi possível carregar."))
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [storeId])
 
   useEffect(() => {
     if (!askDelete && !gear) return
@@ -109,7 +115,7 @@ export default function CaixaPage() {
     const chosen = rows.filter((item) => picked.includes(item.code))
     if (!chosen.length) return
     try {
-      await Promise.all(chosen.map((item) => updateLojaCaixa(item.code, { name: item.name, payload: item.payload, active: false })))
+      await Promise.all(chosen.map((item) => updateLojaCaixa(item.code, { name: item.name, payload: item.payload, active: false, storeId })))
       setPicked([])
       load()
     } catch (err) {
@@ -122,7 +128,7 @@ export default function CaixaPage() {
     setDeleting(true)
     setError("")
     try {
-      await deleteLojaCaixas(picked)
+      await deleteLojaCaixas(picked, storeId)
       setPicked([])
       setAskDelete(false)
       load()
@@ -135,18 +141,18 @@ export default function CaixaPage() {
   }
 
   async function patch(item: LojaCaixa, payload: Record<string, unknown>, active = item.active) {
-    await updateLojaCaixa(item.code, { name: item.name, payload: { ...item.payload, ...payload }, active })
+    await updateLojaCaixa(item.code, { name: item.name, payload: { ...item.payload, ...payload }, active, storeId })
     load()
   }
 
   async function onCreate(event: FormEvent) {
     event.preventDefault()
     const name = nome.trim()
-    if (!name || creating) return
+    if (!name || creating || !storeId) return
     setCreating(true)
     setError("")
     try {
-      await createLojaCaixa(name)
+      await createLojaCaixa(name, storeId)
       avisarSalvo("Caixa criado.")
       setNome("")
       load()
@@ -415,6 +421,20 @@ export default function CaixaPage() {
   )
 }
 
+type ContaPlano = { codigo: string; nome: string }
+
+function lerContas(payload: Record<string, unknown>): ContaPlano[] {
+  const raw = payload.contas
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((item) => {
+    if (!item || typeof item !== "object") return []
+    const codigo = String((item as { codigo?: unknown }).codigo ?? "").trim()
+    const nomeConta = String((item as { nome?: unknown }).nome ?? "").trim()
+    if (!nomeConta) return []
+    return [{ codigo, nome: nomeConta }]
+  })
+}
+
 export function PlanoContaForm() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -424,7 +444,30 @@ export function PlanoContaForm() {
   const [nome, setNome] = useState("")
   const [ordem, setOrdem] = useState("")
   const [descricao, setDescricao] = useState("")
+  const [grupo, setGrupo] = useState("")
+  const [contas, setContas] = useState<ContaPlano[]>([])
+  const [contasProntas, setContasProntas] = useState(!editId)
+  const [novoNome, setNovoNome] = useState("")
+  const [teto, setTeto] = useState(0)
+  const [tetoPronto, setTetoPronto] = useState(false)
+  const [busca, setBusca] = useState("")
   const [status, setStatus] = useState("")
+
+  useEffect(() => {
+    listCatalog("account_plan")
+      .then((rows) => {
+        let max = 0
+        for (const row of rows) {
+          for (const conta of lerContas(row.payload)) {
+            const n = Number(conta.codigo)
+            if (Number.isInteger(n) && n > max) max = n
+          }
+        }
+        setTeto(max)
+        setTetoPronto(true)
+      })
+      .catch(() => setTetoPronto(true))
+  }, [])
 
   useEffect(() => {
     if (!editId) return
@@ -432,8 +475,26 @@ export function PlanoContaForm() {
       setNome(item.name)
       setOrdem(String(item.payload.ordem ?? ""))
       setDescricao(String(item.payload.descricao ?? ""))
+      setGrupo(String(item.payload.grupo ?? ""))
+      setContas(lerContas(item.payload))
+      setContasProntas(true)
     }).catch(() => setStatus("Não foi possível carregar."))
   }, [editId])
+
+  const visiveis = useMemo(() => {
+    const q = busca.trim().toLowerCase()
+    if (!q) return contas
+    return contas.filter((conta) => `${conta.codigo} ${conta.nome}`.toLowerCase().includes(q))
+  }, [busca, contas])
+
+  function payloadDoCentro(lista: ContaPlano[]) {
+    return {
+      ordem,
+      descricao,
+      ...(grupo ? { grupo } : {}),
+      ...(contasProntas ? { contas: lista } : {}),
+    }
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -442,7 +503,7 @@ export function PlanoContaForm() {
       return
     }
     try {
-      const payload = { ordem, descricao }
+      const payload = payloadDoCentro(contas)
       if (editId) await updateCatalog("account_plan", editId, { name: nome, payload })
       else await createCatalog("account_plan", { name: nome, payload })
       avisarSalvo("Centro de custo salvo.")
@@ -450,6 +511,41 @@ export function PlanoContaForm() {
     } catch (err) {
       const parsed = parseError(err)
       setStatus(parsed.friend || parsed.message || "Não foi possível salvar.")
+    }
+  }
+
+  function maiorCodigo(lista: ContaPlano[]) {
+    let max = teto
+    for (const conta of lista) {
+      const n = Number(conta.codigo)
+      if (Number.isInteger(n) && n > max) max = n
+    }
+    return max
+  }
+
+  async function incluirConta() {
+    const nomeConta = novoNome.trim()
+    if (!nomeConta) {
+      setStatus("Informe o nome da conta.")
+      return
+    }
+    if (!tetoPronto) {
+      setStatus("Aguarde o próximo código.")
+      return
+    }
+    const codigo = String(maiorCodigo(contas) + 1)
+    const proximas = [...contas, { codigo, nome: nomeConta }]
+    setContas(proximas)
+    setTeto(Number(codigo))
+    setNovoNome("")
+    setStatus("")
+    if (!editId || !contasProntas) return
+    try {
+      await updateCatalog("account_plan", editId, { name: nome.trim() || nomeConta, payload: payloadDoCentro(proximas) })
+      avisarSalvo("Conta incluída.")
+    } catch (err) {
+      const parsed = parseError(err)
+      setStatus(parsed.friend || parsed.message || "Não foi possível incluir a conta.")
     }
   }
 
@@ -472,6 +568,42 @@ export function PlanoContaForm() {
             <FormRow label="Descrição Interna">
               <textarea rows={4} value={descricao} onChange={(event) => setDescricao(event.target.value)} />
             </FormRow>
+            <div className="pdv-plano-contas">
+              <h2>Plano de contas</h2>
+              <p>{contas.length ? `${contas.length} contas neste centro.` : "Nenhuma conta neste centro."}</p>
+              <label className="pdv-plano-busca">
+                Cod Despesa
+                <input value={busca} onChange={(event) => setBusca(event.target.value)} autoComplete="off" placeholder="Código ou nome" />
+              </label>
+              <div className="pdv-cad-table-wrap">
+                <table className="pdv-cad-table">
+                  <thead>
+                    <tr>
+                      <th>Cod Despesa</th>
+                      <th>Nome</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visiveis.map((conta) => (
+                      <tr key={`${conta.codigo}-${conta.nome}`}>
+                        <td>{conta.codigo}</td>
+                        <td>{conta.nome}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="pdv-plano-add">
+                <p className="pdv-plano-seq">Código {tetoPronto ? maiorCodigo(contas) + 1 : "…"}</p>
+                <label>
+                  Nome
+                  <input name="nome" value={novoNome} onChange={(event) => setNovoNome(event.target.value)} autoComplete="off" />
+                </label>
+                <button className="pdv-cad-btn pdv-cad-btn-green" type="button" onClick={() => void incluirConta()}>
+                  Incluir conta
+                </button>
+              </div>
+            </div>
             {status ? <p className="pdv-prod-status" role="status">{status}</p> : null}
             <div className="pdv-cad-form-go">
               <button className="pdv-cad-btn pdv-cad-btn-green" type="submit">

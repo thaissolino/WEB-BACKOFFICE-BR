@@ -628,8 +628,6 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
                 <LegacySubMenu title="Financeiro" icon={<AccountBalanceWalletOutlinedIcon />}>
                   <Item title="Plano de Conta" to="/gestao/cadastro/financeiro/plano-conta" icon={<ListIcon />} selected={selected} setSelected={setSelected} />
                   <LegacySubMenu title="Despesas / Receitas" icon={<AccountBalanceWalletOutlinedIcon />}>
-                    <Item title="Cadastrar Despesa" to="/gestao/movimentacoes/financeiro/despesas/cadastrar" icon={<PersonAddIcon />} selected={selected} setSelected={setSelected} />
-                    <Item title="Cadastrar Receita" to="/gestao/movimentacoes/financeiro/receitas/cadastrar" icon={<PersonAddIcon />} selected={selected} setSelected={setSelected} />
                     <Item title="Listar Receitas / Despesas" to="/gestao/movimentacoes/financeiro/despesas" icon={<ListIcon />} selected={selected} setSelected={setSelected} />
                   </LegacySubMenu>
                 </LegacySubMenu>
@@ -645,9 +643,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
             {(user?.role === "MASTER" || user?.role === "ADMIN" || canShowTab("GERENCIAR_INVOICES")) && (
               <LegacySubMenu title="Relatórios" icon={<AssessmentOutlinedIcon />} style={{ color: colors.grey[100] }}>
                 <Item title="DRE GERENCIAL" to="/gestao/relatorios/dre" icon={<AssessmentOutlinedIcon />} selected={selected} setSelected={setSelected} />
+                <Item title="DESPESA MENSAL" to="/gestao/relatorios/despesa" icon={<AssessmentOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="ITENS DAS VENDAS" to="/gestao/relatorios/itens-vendas" icon={<AssessmentOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="AUDITORIA ESTOQUE" to="/gestao/relatorios/auditoria/estoque" icon={<AssessmentOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="ESTOQUE" to="/gestao/relatorios/estoque" icon={<AssessmentOutlinedIcon />} selected={selected} setSelected={setSelected} />
+                <Item title="ETIQUETAS" to="/gestao/relatorios/etiquetas" icon={<AssessmentOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="BUSCAR IMEI" to="/gestao/relatorios/imei" icon={<AssessmentOutlinedIcon />} selected={selected} setSelected={setSelected} />
               </LegacySubMenu>
             )}

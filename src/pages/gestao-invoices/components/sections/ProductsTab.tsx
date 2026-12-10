@@ -74,6 +74,20 @@ function pinProduct(rows: Product[], leadId: string, lead: Product | null, page:
   return rows;
 }
 
+type SomaColunas = { estoque: number; compra: number; venda: number; peso: number };
+
+function somaVazia(): SomaColunas {
+  return { estoque: 0, compra: 0, venda: 0, peso: 0 };
+}
+
+function somarProdutoGestao(acc: SomaColunas, product: { stockQuantity?: number; costPrice?: number; salePrice?: number; weightAverage?: number }) {
+  const qtde = Math.floor(Number(product.stockQuantity) || 0);
+  acc.estoque += qtde;
+  acc.compra += (Number(product.costPrice) || 0) * qtde;
+  acc.venda += (Number(product.salePrice) || 0) * qtde;
+  acc.peso += (Number(product.weightAverage) || 0) * qtde;
+}
+
 function parseMoneyDraft(raw: string) {
   const text = raw.trim();
   if (!text) return null;
@@ -234,6 +248,8 @@ export function ProductsTab() {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [somaLista, setSomaLista] = useState<{ geral: SomaColunas; pagina: SomaColunas; completo: boolean } | null>(null);
+  const somaRef = useRef(0);
   const [facets, setFacets] = useState<ProductFacets>({ brands: [], collections: [], genders: [], suppliers: [] });
   const [showModal, setShowModal] = useState(false);
   const [duplicando, setDuplicando] = useState(false);
@@ -284,7 +300,7 @@ export function ProductsTab() {
     field: "price" | "weight" | "sale" | "cost" | "stock" | `table:${string}`;
   } | null>(null);
   const [editingValue, setEditingValue] = useState("");
-  const [cellNotice, setCellNotice] = useState("");
+  const [cellNotice, setCellNotice] = useState<{ title: string; text: string } | null>(null);
   const { setOpenNotification } = useNotification();
   const { isLoading: isActionLoading, executeAction } = useActionLoading();
 
@@ -321,6 +337,7 @@ export function ProductsTab() {
     setIsLoading(true);
     setAllProducts([]);
     setTotal(0);
+    setSomaLista(null);
     setPage(nextPage);
     try {
       if (estoqueAtual() === ESTOQUE_DOIS) {
@@ -340,6 +357,9 @@ export function ProductsTab() {
         }));
         setAllProducts(rows);
         setTotal(rows.length);
+        const tudo = somaVazia();
+        for (const product of rows) somarProdutoGestao(tudo, product);
+        setSomaLista({ geral: tudo, pagina: tudo, completo: true });
         setGridTables([]);
         setGridPrices({});
         return;
@@ -350,10 +370,45 @@ export function ProductsTab() {
           order: sortRef.current,
         }),
       });
-      const rows = pinProduct((data.products || []) as Product[], leadIdRef.current, leadProductRef.current, nextPage);
+      const lista = (data.products || []) as Product[];
+      const rows = pinProduct(lista, leadIdRef.current, leadProductRef.current, nextPage);
       setAllProducts(rows);
       void loadGridPrices(rows.map((product) => product.id));
-      setTotal(Number(data.total) || 0);
+      const totalNum = Number(data.total) || lista.length;
+      setTotal(totalNum);
+      const tokenSoma = ++somaRef.current;
+      const pagina = somaVazia();
+      for (const product of lista) somarProdutoGestao(pagina, product);
+      if (totalNum <= lista.length) {
+        setSomaLista({ geral: { ...pagina }, pagina, completo: true });
+      } else {
+        void (async () => {
+          const geral = { ...pagina };
+          const vistos = new Set(lista.map((item) => item.id));
+          const paginas = Math.min(40, Math.ceil(totalNum / PRODUCT_PAGE_SIZE));
+          try {
+            for (let paginaNum = 2; paginaNum <= paginas; paginaNum += 1) {
+              const resposta = await api.get("/clients/products", {
+                params: productFilterParams(filters, paginaNum, "backoffice", {
+                  ativo: inactiveRef.current ? "0" : "1",
+                  order: sortRef.current,
+                }),
+              });
+              if (tokenSoma !== somaRef.current) return;
+              for (const product of (resposta.data.products || []) as Product[]) {
+                if (!product?.id || vistos.has(product.id)) continue;
+                vistos.add(product.id);
+                somarProdutoGestao(geral, product);
+              }
+            }
+            if (tokenSoma !== somaRef.current) return;
+            setSomaLista({ geral, pagina, completo: true });
+          } catch {
+            if (tokenSoma !== somaRef.current) return;
+            setSomaLista({ geral: { ...pagina }, pagina, completo: false });
+          }
+        })();
+      }
       if (data.facets) setFacets(data.facets as ProductFacets);
     } catch (error) {
       console.error("Erro ao buscar produtos:", error);
@@ -361,6 +416,7 @@ export function ProductsTab() {
       setGridTables([]);
       setGridPrices({});
       setTotal(0);
+      setSomaLista(null);
     } finally {
       setIsLoading(false);
       if (scrollTop) requestAnimationFrame(() => scrollPageToTop());
@@ -402,7 +458,7 @@ export function ProductsTab() {
   const pageCount = Math.max(1, Math.ceil(total / PRODUCT_PAGE_SIZE));
   const totais = products.reduce(
     (acc, product) => {
-      const qtde = Number(product.stockQuantity) || 0;
+      const qtde = Math.floor(Number(product.stockQuantity) || 0);
       acc.estoque += qtde;
       acc.compra += (Number(product.costPrice) || 0) * qtde;
       acc.venda += (Number(product.salePrice) || 0) * qtde;
@@ -416,6 +472,12 @@ export function ProductsTab() {
     },
     { estoque: 0, compra: 0, venda: 0, peso: 0, tabelas: {} as Record<string, number> },
   );
+  const somaPronta = Boolean(somaLista?.completo);
+  const aguardandoTotal = products.length < total && !somaPronta;
+  function rodape(campo: keyof SomaColunas) {
+    if (!somaLista?.completo) return totais[campo];
+    return somaLista.geral[campo] - somaLista.pagina[campo] + totais[campo];
+  }
   const dinheiro = (value: number) =>
     (Number(value) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const brands = facets.brands.length ? facets.brands : fieldOptions(allProducts, "brand");
@@ -863,6 +925,7 @@ export function ProductsTab() {
           title: "Sucesso!",
           notification: "Produto atualizado com sucesso!",
         });
+        setCellNotice({ title: "Editado", text: "Produto editado com sucesso." });
       } else {
         const { data: created } = await api.post("/invoice/product", currentProduct);
         createdProduct = created;
@@ -1058,6 +1121,7 @@ export function ProductsTab() {
         return next;
       });
       cancelCellEdit();
+      setCellNotice({ title: "Editado", text: "Produto editado com sucesso." });
       try {
         await api.put(`/clients/products/${product.id}/table-prices`, {
           prices: [{ priceTableId: tableId, price: parsed }],
@@ -1071,7 +1135,10 @@ export function ProductsTab() {
           return next;
         });
         const serverMessage = String(error?.response?.data?.message || "");
-        setCellNotice(serverMessage && serverMessage !== "Internal server error." ? serverMessage : `Não foi possível atualizar a tabela ${table?.name || ""}.`);
+        setCellNotice({
+          title: "Não atualizou",
+          text: serverMessage && serverMessage !== "Internal server error." ? serverMessage : `Não foi possível atualizar a tabela ${table?.name || ""}.`,
+        });
       }
       return;
     }
@@ -1114,6 +1181,7 @@ export function ProductsTab() {
       prev.map((p) => (p.id === product.id ? { ...p, ...payload } : p))
     );
     cancelCellEdit();
+    setCellNotice({ title: "Editado", text: "Produto editado com sucesso." });
 
     try {
       if (saleField) await api.put(`/clients/products/${product.id}`, payload);
@@ -1127,12 +1195,28 @@ export function ProductsTab() {
         serverMessage &&
         serverMessage !== "Internal server error." &&
         serverMessage !== "Validation error.";
-      setCellNotice(useful ? serverMessage : `Não foi possível atualizar o ${fieldLabel}.`);
+      setCellNotice({ title: "Não atualizou", text: useful ? serverMessage : `Não foi possível atualizar o ${fieldLabel}.` });
     }
   };
 
+  const noticeOkRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!cellNotice) return;
+    noticeOkRef.current?.focus();
+    if (cellNotice.title !== "Editado") return;
+    const timer = window.setTimeout(() => setCellNotice(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [cellNotice]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (cellNotice && (e.key === "Enter" || e.key === "NumpadEnter" || e.key === "Escape")) {
+        e.preventDefault();
+        e.stopPropagation();
+        setCellNotice(null);
+        return;
+      }
       if (e.key === "Escape") {
         setShowModal(false);
       }
@@ -1142,7 +1226,7 @@ export function ProductsTab() {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [cellNotice]);
 
   const handleSelectAll = () => {
     if (selectedProducts.length === products.length) {
@@ -1523,15 +1607,15 @@ export function ProductsTab() {
                   <td className="gestao-prod-check" />
                   {colunas.map((id) => {
                     if (id === "name") {
-                      return <td key={id} className="gestao-prod-name">{products.length < total ? "Total desta página" : "Total"}</td>;
+                      return <td key={id} className="gestao-prod-name">Total</td>;
                     }
-                    if (id === "stock") return <td key={id} className="num">{String(totais.estoque)}</td>;
+                    if (id === "stock") return <td key={id} className="num">{aguardandoTotal ? "…" : String(rodape("estoque"))}</td>;
                     if (id === "cost") {
                       return (
                         <td key={id} className="num gestao-prod-cost">
                           <span className="gestao-prod-money">
                             <span className="gestao-prod-rs">R$</span>
-                            <span>{dinheiro(totais.compra)}</span>
+                            <span>{aguardandoTotal ? "…" : dinheiro(rodape("compra"))}</span>
                           </span>
                         </td>
                       );
@@ -1541,7 +1625,7 @@ export function ProductsTab() {
                         <td key={id} className="num gestao-prod-sale">
                           <span className="gestao-prod-money">
                             <span className="gestao-prod-rs">R$</span>
-                            <span>{dinheiro(totais.venda)}</span>
+                            <span>{aguardandoTotal ? "…" : dinheiro(rodape("venda"))}</span>
                           </span>
                         </td>
                       );
@@ -1561,7 +1645,7 @@ export function ProductsTab() {
                         </td>
                       );
                     }
-                    if (id === "weight") return <td key={id} className="num">{`${dinheiro(totais.peso)} kg`}</td>;
+                    if (id === "weight") return <td key={id} className="num">{aguardandoTotal ? "…" : `${dinheiro(rodape("peso"))} kg`}</td>;
                     return <td key={id} />;
                   })}
                   <td className="act" />
@@ -1897,13 +1981,13 @@ export function ProductsTab() {
         document.body,
       )}
       {cellNotice ? (
-        <div className="pdv-chrome-dialog" role="alertdialog" aria-labelledby="cell-notice-title">
+        <div className="pdv-chrome-dialog pdv-cell-notice" role="alertdialog" aria-labelledby="cell-notice-title">
           <div className="pdv-chrome-dialog-card">
             <p className="pdv-chrome-kicker">Produto</p>
-            <h2 id="cell-notice-title">Não atualizou</h2>
-            <p style={{ margin: "0 0 4px", color: "var(--chrome-muted)" }}>{cellNotice}</p>
+            <h2 id="cell-notice-title">{cellNotice.title}</h2>
+            <p style={{ margin: "0 0 4px", color: "var(--chrome-muted)" }}>{cellNotice.text}</p>
             <div className="pdv-chrome-dialog-actions">
-              <button className="primary" type="button" onClick={() => setCellNotice("")}>
+              <button ref={noticeOkRef} className="primary" type="button" onClick={() => setCellNotice(null)}>
                 Ok
               </button>
             </div>

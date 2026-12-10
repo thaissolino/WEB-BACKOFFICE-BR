@@ -1,14 +1,26 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Mail, Plus, Store as StoreIcon, Trash2, UserRound, X } from "lucide-react";
+import { Landmark, Loader2, Mail, Plus, Store as StoreIcon, Trash2, UserRound, X } from "lucide-react";
 import { api, parseError } from "../../services/api";
 import GestaoShell from "./GestaoShell";
+import ModalVinculoBanco from "../gestao-invoices/components/modals/ModalVinculoBanco";
+import {
+  formatarDocumentoBanco,
+  listarVinculosBanco,
+  type VilaVaultLinkItem,
+} from "../../services/vilaVault";
 
 type LojistaStore = {
   id: string;
   name: string;
   storeCode: string | null;
   status: string;
+  caixaId?: string | null;
+};
+
+type BankAlvo = {
+  lojista: Lojista;
+  store: LojistaStore | null;
 };
 
 type Lojista = {
@@ -25,9 +37,47 @@ type Lojista = {
   somenteCompras: boolean;
   createdAt: string | null;
   stores: LojistaStore[];
+  caixaId?: string | null;
 };
 
 type PriceTable = { id: string; name: string; isDefault: boolean };
+
+function dadosDaConta(link: VilaVaultLinkItem) {
+  return [
+    link.accountDocument ? formatarDocumentoBanco(link.accountDocument) : null,
+    link.accountNumber ? `Conta #${link.accountNumber}` : null,
+    link.accountId ? `ID ${link.accountId.slice(0, 8)}…` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function LinhaBanco({
+  link,
+  onClick,
+  title,
+}: {
+  link: VilaVaultLinkItem | null;
+  onClick: () => void;
+  title: string;
+}) {
+  const confirmada = Boolean((link?.accountId || "").trim());
+  const documentoSolto = Boolean(link && !confirmada);
+  const dados = confirmada && link ? dadosDaConta(link) : "";
+  const nome = confirmada ? (link?.accountName || "").trim() : "";
+  return (
+    <div className="pdv-loj-banco">
+      <button className="pdv-loj-btn pdv-loj-banco-btn" type="button" onClick={onClick} title={title}>
+        <Landmark size={12} aria-hidden />
+        {confirmada ? "Conta do banco" : documentoSolto ? "Sem vínculo" : "Vincular banco"}
+      </button>
+      <span className="pdv-loj-banco-dados">
+        {confirmada ? dados : documentoSolto ? "Esse documento não está no banco." : "Conta do banco não vinculada"}
+      </span>
+      {nome ? <span className="pdv-loj-banco-nome">{nome}</span> : null}
+    </div>
+  );
+}
 
 function formatCpfCnpj(value: string) {
   const d = (value || "").replace(/\D/g, "").slice(0, 14);
@@ -77,7 +127,7 @@ function editMoney(anterior: string, digitado: string) {
 
 function parseLimit(value: string) {
   const text = value.trim();
-  if (!text) return null;
+  if (!text) return 0;
   const normalized = text.includes(",") ? text.replace(/\./g, "").replace(",", ".") : text;
   const number = Number(normalized.replace(/[^\d.-]/g, ""));
   if (!Number.isFinite(number) || number < 0) return undefined;
@@ -90,6 +140,29 @@ function formatPhone(value: string) {
     return d.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{4})(\d{1,4})$/, "$1-$2");
   }
   return d.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d{1,4})$/, "$1-$2");
+}
+
+async function acertarCadastro(lista: Lojista[]) {
+  return Promise.all(lista.map(async (item) => {
+    let next = item;
+    if (item.stores.length === 0 && !item.somenteCompras) {
+      try {
+        await api.put(`/backoffice/lojistas/${item.id}/somente-compras`, { somenteCompras: true });
+        next = { ...next, somenteCompras: true };
+      } catch {
+        next = { ...next, somenteCompras: true };
+      }
+    }
+    if (next.creditLimit == null) {
+      try {
+        await api.put(`/backoffice/lojistas/${item.id}/limite`, { creditLimit: 0 });
+        next = { ...next, creditLimit: 0 };
+      } catch {
+        next = { ...next, creditLimit: 0 };
+      }
+    }
+    return next;
+  }));
 }
 
 /**
@@ -106,7 +179,7 @@ export default function GestorCadastroLojistas() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [tables, setTables] = useState<PriceTable[]>([]);
-  const [form, setForm] = useState({ name: "", document: "", email: "", phone: "", priceTableId: "", creditLimit: "", storeName: "", somenteCompras: false });
+  const [form, setForm] = useState({ name: "", document: "", email: "", phone: "", priceTableId: "", creditLimit: "R$ 0,00", somenteCompras: true });
   const [limits, setLimits] = useState<Record<string, string>>({});
   const [tableDrafts, setTableDrafts] = useState<Record<string, string>>({});
   const [savedNotes, setSavedNotes] = useState<Record<string, string>>({});
@@ -124,24 +197,28 @@ export default function GestorCadastroLojistas() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [tableChange, setTableChange] = useState<{ lojista: Lojista; priceTableId: string } | null>(null);
   const [savingTable, setSavingTable] = useState(false);
+  const [bankLinks, setBankLinks] = useState<VilaVaultLinkItem[]>([]);
+  const [bankTarget, setBankTarget] = useState<BankAlvo | null>(null);
 
   async function load() {
     setIsLoading(true);
     try {
-      const [{ data }, tablesRes] = await Promise.all([
+      const [{ data }, tablesRes, linksRes] = await Promise.all([
         api.get("/backoffice/lojistas"),
         api.get("/backoffice/price-tables"),
+        listarVinculosBanco().catch(() => [] as VilaVaultLinkItem[]),
       ]);
       const loaded = (tablesRes.data.tables || []) as PriceTable[];
       setTables(loaded);
+      setBankLinks(linksRes);
       setForm((current) => ({
         ...current,
         priceTableId: current.priceTableId || loaded.find((item) => item.isDefault)?.id || loaded[0]?.id || "",
       }));
-      const lista = (data.lojistas || []) as Lojista[];
+      const lista = await acertarCadastro((data.lojistas || []) as Lojista[]);
       const padrao = loaded.find((item) => item.isDefault)?.id || "";
       setLojistas(lista);
-      setLimits(Object.fromEntries(lista.map((item) => [item.id, moneyDraft(item.creditLimit)])));
+      setLimits(Object.fromEntries(lista.map((item) => [item.id, moneyDraft(item.creditLimit ?? 0)])));
       setTableDrafts(Object.fromEntries(lista.map((item) => [item.id, item.priceTableId || padrao])));
       setAvailableStores(data.availableStores || []);
       setError("");
@@ -168,11 +245,7 @@ export default function GestorCadastroLojistas() {
     setError("");
     const creditLimit = parseLimit(form.creditLimit);
     if (creditLimit === undefined) {
-      setError("Informe o limite em reais, ou deixe em branco para não travar a compra.");
-      return;
-    }
-    if (form.storeName.trim().length < 2) {
-      setError("Informe o nome da loja. O lojista precisa de uma loja.");
+      setError("Informe o limite em reais. R$ 0,00 trava a compra.");
       return;
     }
     setIsSubmitting(true);
@@ -183,17 +256,16 @@ export default function GestorCadastroLojistas() {
         email: form.email.trim(),
         phone: form.phone.trim() || undefined,
         storeIds: selectedStoreIds.length > 0 ? selectedStoreIds : undefined,
-        storeName: form.storeName.trim(),
         priceTableId: form.priceTableId || undefined,
         creditLimit,
-        somenteCompras: form.somenteCompras,
+        somenteCompras: selectedStoreIds.length === 0 ? true : form.somenteCompras,
       });
       setCreated({
         lojista: data.lojista,
         generatedPassword: data.generatedPassword,
         emailSent: Boolean(data.emailSent),
       });
-      setForm({ name: "", document: "", email: "", phone: "", priceTableId: tables.find((item) => item.isDefault)?.id || "", creditLimit: "", storeName: "", somenteCompras: false });
+      setForm({ name: "", document: "", email: "", phone: "", priceTableId: tables.find((item) => item.isDefault)?.id || "", creditLimit: "R$ 0,00", somenteCompras: true });
       await load();
     } catch (err) {
       const parsed = parseError(err);
@@ -234,12 +306,14 @@ export default function GestorCadastroLojistas() {
     const raw = limits[lojista.id] ?? "";
     const creditLimit = parseLimit(raw);
     if (creditLimit === undefined) {
-      setError("Informe o limite em reais, ou deixe em branco para não travar a compra.");
-      setLimits((current) => ({ ...current, [lojista.id]: moneyDraft(lojista.creditLimit) }));
+      setError("Informe o limite em reais. R$ 0,00 trava a compra.");
+      setLimits((current) => ({ ...current, [lojista.id]: moneyDraft(lojista.creditLimit ?? 0) }));
       limparSalvo(lojista.id, "limite");
       return;
     }
-    const aviso = creditLimit == null ? "Limite salvo. Compra sem teto." : `Limite salvo: ${moneyDraft(creditLimit)}.`;
+    const aviso = creditLimit === 0
+      ? "Limite salvo: R$ 0,00. Compra nova não entra."
+      : `Limite salvo: ${moneyDraft(creditLimit)}.`;
     if (creditLimit === lojista.creditLimit) {
       setLimits((current) => ({ ...current, [lojista.id]: moneyDraft(creditLimit) }));
       setError("");
@@ -351,6 +425,7 @@ export default function GestorCadastroLojistas() {
       await api.put(`/backoffice/lojistas/${linking.lojista.id}/stores`, {
         storeIds: linking.storeIds,
       });
+      await api.put(`/backoffice/lojistas/${linking.lojista.id}/somente-compras`, { somenteCompras: false }).catch(() => undefined);
       setLinking(null);
       await load();
     } catch (err) {
@@ -438,30 +513,24 @@ export default function GestorCadastroLojistas() {
                   inputMode="numeric"
                   placeholder="R$ 0,00"
                 />
-                <span className="pdv-loj-hint">Quanto ele pode ficar devendo. Em branco, a compra segue sem teto.</span>
+                <span className="pdv-loj-hint">Quanto ele pode ficar devendo. Começa em R$ 0,00 e a compra não entra até ter limite.</span>
               </label>
               <label className="pdv-loj-field sm:col-span-2 flex items-start gap-2">
                 <input
                   type="checkbox"
                   className="mt-1"
-                  checked={form.somenteCompras}
+                  checked={selectedStoreIds.length === 0 ? true : form.somenteCompras}
+                  disabled={selectedStoreIds.length === 0}
                   onChange={(event) => setForm({ ...form, somenteCompras: event.target.checked })}
                 />
                 <span>
                   Só compras
-                  <span className="pdv-loj-hint block">Marcado, esse lojista entra só na gestão de pedidos para comprar mercadoria. O restante do sistema fica fechado.</span>
+                  <span className="pdv-loj-hint block">
+                    {selectedStoreIds.length === 0
+                      ? "Sem loja, o acesso fica só em compras. O restante abre quando a loja existir."
+                      : "Entra só na gestão de pedidos. O restante do sistema fica fechado."}
+                  </span>
                 </span>
-              </label>
-              <label className="pdv-loj-field sm:col-span-2">
-                Nome da loja *
-                <input
-                  className="mt-1 w-full px-3"
-                  value={form.storeName}
-                  onChange={(event) => setForm({ ...form, storeName: event.target.value.toLocaleUpperCase("pt-BR") })}
-                  required
-                  minLength={2}
-                />
-                <span className="pdv-loj-hint">O lojista já nasce com essa loja. Não existe lojista sem loja.</span>
               </label>
               <label className="pdv-loj-field sm:col-span-2">
                 E-mail *
@@ -476,9 +545,9 @@ export default function GestorCadastroLojistas() {
             </div>
 
             <div className="mt-4">
-              <p className="text-sm font-semibold">Vincular outras lojas que já existem (opcional)</p>
+              <p className="text-sm font-semibold">Lojas para vincular agora (opcional)</p>
               <p className="pdv-loj-hint">
-                A loja nova do campo acima já entra com ele. Aqui só entram lojas que ainda estão sem lojista.
+                Dá para cadastrar sem loja e marcar só compras. A loja entra depois, quando existir.
               </p>
               {availableStores.length === 0 ? (
                 <p className="pdv-loj-hint">Nenhuma loja disponível para vínculo.</p>
@@ -523,7 +592,13 @@ export default function GestorCadastroLojistas() {
               <p>Nenhum lojista cadastrado ainda.</p>
             ) : (
               <ul className="flex flex-col gap-3">
-                {lojistas.map((lojista) => (
+                {lojistas.map((lojista) => {
+                  const linkSemLoja = lojista.stores.length
+                    ? null
+                    : bankLinks.find((item) => item.partnerId && item.partnerId === lojista.caixaId) ||
+                      bankLinks.find((item) => item.clientId === lojista.id) ||
+                      null;
+                  return (
                   <li key={lojista.id} className="pdv-loj-row">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
@@ -540,12 +615,17 @@ export default function GestorCadastroLojistas() {
                           <input
                             type="checkbox"
                             className="mt-1"
-                            checked={Boolean(lojista.somenteCompras)}
+                            checked={lojista.stores.length === 0 ? true : Boolean(lojista.somenteCompras)}
+                            disabled={lojista.stores.length === 0}
                             onChange={(event) => saveSomenteCompras(lojista, event.target.checked)}
                           />
                           <span>
                             Só compras
-                            <span className="pdv-loj-hint block">Entra só na gestão de pedidos. Compra mercadoria e não abre o restante do sistema.</span>
+                            <span className="pdv-loj-hint block">
+                              {lojista.stores.length === 0
+                                ? "Sem loja, fica só em compras. O restante abre quando a loja existir."
+                                : "Entra só na gestão de pedidos."}
+                            </span>
                             {savedNotes[`${lojista.id}:acesso`] ? (
                               <span className="pdv-loj-saved block">{savedNotes[`${lojista.id}:acesso`]}</span>
                             ) : null}
@@ -588,6 +668,11 @@ export default function GestorCadastroLojistas() {
                               <span className="pdv-loj-saved">{savedNotes[`${lojista.id}:limite`]}</span>
                             ) : null}
                           </div>
+                          <span className="pdv-loj-hint block">
+                            {(lojista.creditLimit ?? 0) === 0
+                              ? "Salvo em R$ 0,00. Compra nova não entra."
+                              : `Salvo: ${moneyDraft(lojista.creditLimit)}. A compra trava quando a dívida passa desse valor.`}
+                          </span>
                         </label>
                         <label className="pdv-loj-field mt-2">
                           Tabela de preço
@@ -657,20 +742,37 @@ export default function GestorCadastroLojistas() {
                         </button>
                       </div>
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-1">
+                    <div className="pdv-loj-lojas">
                       {lojista.stores.length === 0 ? (
-                        <span className="pdv-loj-hint">Sem lojas vinculadas.</span>
+                        <>
+                          <span className="pdv-loj-chip">{lojista.name}</span>
+                          <LinhaBanco
+                            link={linkSemLoja}
+                            onClick={() => setBankTarget({ lojista, store: null })}
+                            title={linkSemLoja ? "Conta do banco do caixa dele" : "Vincular o caixa dele"}
+                          />
+                          <span className="pdv-loj-hint pdv-loj-lojas-nota">Sem loja. A conta entra no caixa dele e continua na loja quando ela for criada.</span>
+                        </>
                       ) : (
-                        lojista.stores.map((store) => (
-                          <span key={store.id} className="pdv-loj-chip">
-                            {store.storeCode ? `${store.storeCode} — ` : ""}
-                            {store.name}
-                          </span>
-                        ))
+                        lojista.stores.map((store) => {
+                          const link = bankLinks.find((item) => item.partnerId && item.partnerId === store.caixaId) || null;
+                          const nomeLoja = `${store.storeCode ? `${store.storeCode} — ` : ""}${store.name}`;
+                          return (
+                            <Fragment key={store.id}>
+                              <span className="pdv-loj-chip">{nomeLoja}</span>
+                              <LinhaBanco
+                                link={link}
+                                onClick={() => setBankTarget({ lojista, store })}
+                                title={link ? `Conta do banco de ${nomeLoja}` : `Vincular o caixa de ${nomeLoja}`}
+                              />
+                            </Fragment>
+                          );
+                        })
                       )}
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -824,6 +926,53 @@ export default function GestorCadastroLojistas() {
             </div>
           </div>
         ) : null}
+
+        <ModalVinculoBanco
+          open={Boolean(bankTarget)}
+          title={
+            bankTarget
+              ? bankTarget.store
+                ? `${bankTarget.lojista.name} · ${bankTarget.store.storeCode ? `${bankTarget.store.storeCode} — ` : ""}${bankTarget.store.name}`
+                : `${bankTarget.lojista.name} · caixa dele`
+              : ""
+          }
+          partnerId={bankTarget?.store?.caixaId || bankTarget?.lojista.caixaId || null}
+          clientId={bankTarget?.lojista.id || null}
+          storeId={bankTarget?.store?.id || null}
+          defaultDocument={bankTarget?.lojista.document || null}
+          defaultName={bankTarget?.store?.name || bankTarget?.lojista.name || null}
+          currentLink={
+            bankTarget
+              ? bankLinks.find((item) => item.partnerId && item.partnerId === (bankTarget.store?.caixaId || bankTarget.lojista.caixaId)) ||
+                (!bankTarget.store ? bankLinks.find((item) => item.clientId === bankTarget.lojista.id) || null : null)
+              : null
+          }
+          onClose={() => setBankTarget(null)}
+          onSaved={(saved) => {
+            if (!bankTarget) return;
+            const partnerId = saved?.partnerId || bankTarget.store?.caixaId || bankTarget.lojista.caixaId || "";
+            setBankLinks((prev) => {
+              const filtered = prev.filter((item) => item.partnerId !== partnerId && item.id !== saved?.id);
+              return saved ? [saved, ...filtered] : filtered;
+            });
+            if (saved?.partnerId) {
+              setLojistas((current) =>
+                current.map((item) =>
+                  item.id !== bankTarget.lojista.id
+                    ? item
+                    : bankTarget.store
+                      ? {
+                          ...item,
+                          stores: item.stores.map((store) =>
+                            store.id === bankTarget.store?.id ? { ...store, caixaId: saved.partnerId } : store,
+                          ),
+                        }
+                      : { ...item, caixaId: saved.partnerId },
+                ),
+              );
+            }
+          }}
+        />
       </div>
     </GestaoShell>
   );

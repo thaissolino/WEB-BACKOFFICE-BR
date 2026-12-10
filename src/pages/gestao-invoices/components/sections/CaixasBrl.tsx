@@ -3,7 +3,7 @@ import ModalCaixa from "../modals/ModalCaixa";
 import { api } from "../../../../services/api";
 import Swal from "sweetalert2";
 import { GenericSearchSelect } from "./SearchSelect";
-import { Loader2 } from "lucide-react";
+import { ArrowDownCircle, Building2, Landmark, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Truck, HandCoins, Handshake, CircleDollarSign, X } from "lucide-react";
 import { useBalanceStore } from "../../../../store/useBalanceStore";
@@ -11,6 +11,13 @@ import { BalanceSharp } from "@mui/icons-material";
 import { useNotification } from "../../../../hooks/notification";
 import { formatDateIn } from "../../../tokens-management/components/format";
 import { usePermissionStore } from "../../../../store/permissionsStore";
+import ModalVinculoBanco from "../modals/ModalVinculoBanco";
+import ModalAbatimentoBanco from "../modals/ModalAbatimentoBanco";
+import {
+  formatarDocumentoBanco,
+  obterVinculoPorCaixa,
+  type VilaVaultLinkItem,
+} from "../../../../services/vilaVault";
 
 function formatBrl(value: number, decimals = 2) {
   return new Intl.NumberFormat("pt-BR", {
@@ -121,6 +128,13 @@ function idsDeCaixa(item: any) {
   return item?.id ? [item.id] : [];
 }
 
+function caixaIdDoBanco(item: any, lojaId?: string) {
+  if (lojaId && !String(lojaId).startsWith("cliente:")) return lojaId;
+  if (Array.isArray(item?.lojas) && item.lojas[0]?.id) return item.lojas[0].id;
+  if (item?.id && !String(item.id).startsWith("cliente:")) return item.id;
+  return "";
+}
+
 export const CaixasTabBrl = () => {
   const [combinedItems, setCombinedItems] = useState<any[]>([]);
   const [caixaUser, setCaixaUser] = useState<Caixa>();
@@ -139,8 +153,10 @@ export const CaixasTabBrl = () => {
     total: number;
     date: string;
     estornada: boolean;
-    lines: Array<{ name: string; code: string; qty: number; price: number }>;
+    lines: Array<{ name: string; code: string; qty: number; price: number; imeis?: string[] }>;
+    imeis?: string[];
   } | null>(null);
+  const [pedidoSumiu, setPedidoSumiu] = useState<string | null>(null);
 
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [selectedLojaId, setSelectedLojaId] = useState("");
@@ -168,6 +184,33 @@ export const CaixasTabBrl = () => {
   const [activeFilterStartDate, setActiveFilterStartDate] = useState<string>("");
   const [activeFilterEndDate, setActiveFilterEndDate] = useState<string>("");
   const {getPermissions, permissions,user} = usePermissionStore()
+  const [bankLink, setBankLink] = useState<VilaVaultLinkItem | null>(null);
+  const [loadingBankLink, setLoadingBankLink] = useState(false);
+  const [bankModalOpen, setBankModalOpen] = useState(false);
+  const [abateModalMode, setAbateModalMode] = useState<"REPASSE" | "PAGAR_FORNECEDOR" | null>(null);
+  const caixaBancoId = caixaIdDoBanco(selectedEntity, selectedLojaId);
+
+  useEffect(() => {
+    if (!caixaBancoId || selectedEntity?.typeInvoice !== "parceiro") {
+      setBankLink(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingBankLink(true);
+    obterVinculoPorCaixa(caixaBancoId)
+      .then((res) => {
+        if (!cancelled) setBankLink(res.link);
+      })
+      .catch(() => {
+        if (!cancelled) setBankLink(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingBankLink(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [caixaBancoId, selectedEntity?.typeInvoice]);
 
   const aguardandoLoja = Boolean(selectedEntity?.lojas?.length > 1 && !selectedLojaId);
   const lancamentosDaLoja = aguardandoLoja
@@ -215,13 +258,16 @@ export const CaixasTabBrl = () => {
   }, [combinedItems, permissions, user, selectedEntity, selectedFilter, selectedLojaId]);
 
   useEffect(() => {
-    if (!pedidoAberto) return;
+    if (!pedidoAberto && !pedidoSumiu) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPedidoAberto(null);
+      if (event.key === "Escape") {
+        setPedidoAberto(null);
+        setPedidoSumiu(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pedidoAberto]);
+  }, [pedidoAberto, pedidoSumiu]);
 
   console.log(selectedUserId);
 
@@ -305,7 +351,21 @@ export const CaixasTabBrl = () => {
         }),
       );
       const transactions = respostas.flat();
-      if (entity) setSelectedEntity(entity);
+      const saldoDos = (lista: typeof transactions) =>
+        lista.reduce((acc, transaction) => acc + (transaction.direction === "IN" ? Number(transaction.value) || 0 : -(Number(transaction.value) || 0)), 0);
+      const lojasComSaldo = lojas.map((loja) => ({
+        ...loja,
+        balance: saldoDos(transactions.filter((transaction) => transaction.lojaId === loja.id)),
+      }));
+      if (entity) {
+        const atualizado = {
+          ...entity,
+          lojas: entity.lojas?.length ? lojasComSaldo : entity.lojas,
+          balance: saldoDos(transactions),
+        };
+        setSelectedEntity(atualizado);
+        setCombinedItems((items) => items.map((item) => (item.id === atualizado.id ? atualizado : item)));
+      }
 
       // Busca invoices baseado no tipo da entidade
       let invoices = [];
@@ -933,6 +993,90 @@ export const CaixasTabBrl = () => {
             </div>
           </div>
 
+          {selectedEntity.typeInvoice === "parceiro" && (
+            <div className="mb-5 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Landmark className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-gray-900">Conta do Banco (Vila Vault)</span>
+                    {loadingBankLink ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                    ) : bankLink?.accountId ? (
+                      <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                        Vinculado
+                      </span>
+                    ) : bankLink ? (
+                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                        Sem vínculo
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                        Sem conta vinculada
+                      </span>
+                    )}
+                    {bankLink?.accountId && bankLink.autoDebit && (
+                      <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-800">
+                        Repasse debita
+                      </span>
+                    )}
+                    {bankLink?.accountId && bankLink.abaterFornecedor && (
+                      <span className="inline-flex items-center rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-medium text-teal-800">
+                        Pagar fornecedor abate
+                      </span>
+                    )}
+                  </div>
+                  {bankLink?.accountId ? (
+                    <p className="text-xs text-gray-600 mt-0.5 break-words">
+                      {[
+                        bankLink.accountName,
+                        bankLink.accountDocument ? `Doc. ${formatarDocumentoBanco(bankLink.accountDocument)}` : null,
+                        bankLink.accountNumber ? `Conta #${bankLink.accountNumber}` : null,
+                        `ID ${bankLink.accountId.slice(0, 8)}…`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  ) : bankLink ? (
+                    <p className="text-xs text-gray-600 mt-0.5">
+                      Esse documento não está no banco. Sem vínculo.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-gray-600 mt-0.5">
+                      Vincule a conta do banco deste cliente para que repasses e pagamentos de fornecedor abatam automaticamente aqui.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBankModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
+                >
+                  <Landmark className="w-3.5 h-3.5" aria-hidden="true" />
+                  {bankLink?.accountId ? "Configurar conta" : "Vincular conta do banco"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAbateModalMode("REPASSE")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100 transition-colors"
+                >
+                  <ArrowDownCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  Debitar repasse
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAbateModalMode("PAGAR_FORNECEDOR")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition-colors"
+                >
+                  <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Abater pag. fornecedor
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-gray-50 p-4 rounded border">
               <h3 className="font-medium mb-3 text-blue-700 border-b pb-2">
@@ -1158,16 +1302,30 @@ export const CaixasTabBrl = () => {
                                   const code = t.description.replace(/^.*Pedido\s+/i, "").slice(0, 8)
                                   try {
                                     const { data } = await api.get(`/backoffice/vendas-concluidas/codigo/${code}`)
+                                    setPedidoSumiu(null)
                                     setPedidoAberto(data.order)
                                   } catch {
                                     setPedidoAberto(null)
+                                    setPedidoSumiu("Esse pedido não tem mais os aparelhos salvos.")
                                   }
                                 }}
                               >
                                 {t.description}
                               </button>
                             ) : (
-                              t.description
+                              <span className="inline-flex flex-wrap items-center gap-1.5">
+                                {/Repasse\s+Vila\s+Vault/i.test(t.description) && (
+                                  <span className="inline-flex items-center rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-800">
+                                    Repasse
+                                  </span>
+                                )}
+                                {/Pagamento\s+fornecedor/i.test(t.description) && (
+                                  <span className="inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-800">
+                                    Fornecedor
+                                  </span>
+                                )}
+                                <span>{t.description}</span>
+                              </span>
                             )}
                           </td>
                           <td
@@ -1179,15 +1337,19 @@ export const CaixasTabBrl = () => {
                             {formatBrl(Math.abs(Number(t.value) || 0))}{" "}
                           </td>
                           <td className="py-2 px-4 border text-center">
-                            <motion.button
-                              whileHover={{ scale: 1.05 }}
-                              whileTap={{ scale: 0.95 }}
-                              onClick={() => limparHistorico(t.id)}
-                              disabled={loadingClearId === t.id}
-                              className="bg-red-500 hover:bg-red-700 text-white px-3 py-1 rounded"
-                            >
-                              {loadingClearId === t.id ? <Loader2 className="w-4 h-4 animate-spin" /> : "Excluir"}
-                            </motion.button>
+                            {/pedido/i.test(t.description) ? (
+                              <span className="text-xs text-gray-400">—</span>
+                            ) : (
+                              <motion.button
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                                onClick={() => limparHistorico(t.id)}
+                                disabled={loadingClearId === t.id}
+                                className="bg-red-500 hover:bg-red-700 text-white px-3 py-1 rounded"
+                              >
+                                {loadingClearId === t.id ? <Loader2 className="w-4 h-4 animate-spin" /> : "Excluir"}
+                              </motion.button>
+                            )}
                           </td>
                         </motion.tr>
                       ))
@@ -1245,19 +1407,19 @@ export const CaixasTabBrl = () => {
           onClick={() => setPedidoAberto(null)}
         >
           <div
-            className="w-full max-w-5xl rounded-2xl border border-white/10 bg-[#241c16] p-5 text-[#f5f1ea] shadow-2xl"
+            className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-4 text-gray-900 shadow-2xl sm:p-5"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-4 flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs uppercase tracking-[0.14em] text-[#b8aa9b]">Pedido</p>
+                <p className="text-xs uppercase tracking-[0.14em] text-gray-500">Pedido</p>
                 <h3 className="mt-1 text-2xl font-semibold tracking-tight">
                   {pedidoAberto.code}
                   {pedidoAberto.estornada ? (
-                    <span className="ml-3 align-middle text-sm font-medium text-[#e8a0a0]">estornado</span>
+                    <span className="ml-3 align-middle text-sm font-medium text-red-700">estornado</span>
                   ) : null}
                 </h3>
-                <p className="mt-1 text-sm text-[#b8aa9b]">
+                <p className="mt-1 text-sm text-gray-600">
                   {new Date(pedidoAberto.date).toLocaleString("pt-BR", {
                     day: "2-digit",
                     month: "2-digit",
@@ -1273,26 +1435,117 @@ export const CaixasTabBrl = () => {
                 type="button"
                 aria-label="Fechar"
                 onClick={() => setPedidoAberto(null)}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 text-[#f5f1ea]"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gray-300 text-gray-700"
               >
                 <X size={18} />
               </button>
             </div>
-            <div className="flex gap-3 overflow-x-auto pb-1">
-              {pedidoAberto.lines.map((line, index) => (
-                <article
-                  key={`${line.code}-${index}`}
-                  className="min-w-[220px] flex-1 rounded-xl border border-white/10 bg-[#2e261f] p-4"
-                >
-                  <p className="font-medium leading-snug">{line.name}</p>
-                  <p className="mt-3 text-sm text-[#b8aa9b]">cód. {line.code}</p>
-                  <p className="text-sm text-[#b8aa9b]">qtd {line.qty}</p>
-                  <p className="mt-3 text-lg font-semibold">{formatBrl(Number(line.price || 0))}</p>
-                </article>
-              ))}
-            </div>
+            <ul className="space-y-3">
+              {pedidoAberto.lines.map((line, index) => {
+                const unit = Number(line.price || 0)
+                const qty = Number(line.qty || 0)
+                const imeis = line.imeis || []
+                return (
+                  <li
+                    key={`${line.code}-${index}`}
+                    className="rounded-xl border border-gray-200 bg-gray-50 p-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium leading-snug">{line.name}</p>
+                        <p className="mt-1 text-sm text-gray-600">cód. {line.code} · qtd {qty}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-lg font-semibold">{formatBrl(unit * qty)}</p>
+                        <p className="text-xs text-gray-500">{formatBrl(unit)} un.</p>
+                      </div>
+                    </div>
+                    {imeis.length ? (
+                      <ul className="mt-3 space-y-1 border-t border-gray-200 pt-3 font-mono text-sm break-all text-gray-800">
+                        {imeis.map((imei) => (
+                          <li key={imei}>{imei}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-3 border-t border-gray-200 pt-3 text-sm text-gray-500">Sem IMEI neste item.</p>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            {(pedidoAberto.imeis || []).length ? (
+              <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <p className="text-xs uppercase tracking-[0.14em] text-gray-500">IMEI sem produto</p>
+                <ul className="mt-2 space-y-1 font-mono text-sm break-all text-gray-800">
+                  {pedidoAberto.imeis.map((imei) => (
+                    <li key={imei}>{imei}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         </div>
+      ) : null}
+      {pedidoSumiu ? (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPedidoSumiu(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 text-gray-900"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="text-base">{pedidoSumiu}</p>
+            <button
+              type="button"
+              className="mt-4 rounded-full border border-gray-300 px-4 py-2 text-sm text-gray-800"
+              onClick={() => setPedidoSumiu(null)}
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {selectedEntity && selectedEntity.typeInvoice === "parceiro" && caixaBancoId ? (
+        <>
+          <ModalVinculoBanco
+            open={bankModalOpen}
+            title={`Caixa BR: ${selectedEntity.name}`}
+            partnerId={caixaBancoId}
+            clientId={selectedEntity.clientId || null}
+            defaultName={selectedEntity.name}
+            currentLink={bankLink}
+            onClose={() => setBankModalOpen(false)}
+            onSaved={(saved) => {
+              setBankLink(saved);
+              setOpenNotification({
+                type: "success",
+                title: saved ? "Conta vinculada!" : "Vínculo removido!",
+                notification: saved
+                  ? `Conta do banco vinculada ao caixa ${selectedEntity.name}.`
+                  : `Conta do banco desvinculada do caixa ${selectedEntity.name}.`,
+              });
+            }}
+          />
+          <ModalAbatimentoBanco
+            open={abateModalMode !== null}
+            mode={abateModalMode || "REPASSE"}
+            partnerId={caixaBancoId}
+            partnerName={selectedEntity.name}
+            onClose={() => setAbateModalMode(null)}
+            onSuccess={(msg) => {
+              setOpenNotification({
+                type: "success",
+                title: "Abatimento registrado!",
+                notification: msg,
+              });
+              fetchEntityData(selectedEntity.id);
+              getBalances();
+            }}
+          />
+        </>
       ) : null}
       {/* Modal de adicionar caixa */}
       {/* <ModalCaixa

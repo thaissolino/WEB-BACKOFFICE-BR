@@ -27,7 +27,7 @@ import SearchableSelect from "./cadastros/produtos/SearchableSelect"
 import { listLojaCaixas } from "./cadastros/financeiro/caixaApi"
 import { listCatalog } from "./cadastros/catalog/catalogApi"
 import { categoryFromCatalog, type ProductCategory } from "./cadastros/produtos/categoryModel"
-import { CAIXA_SNAP_KEY, CAIXA_STORAGE_KEY } from "./dashboard/mockData"
+import { chaveDoCaixa, chaveDoCaixaSnap } from "./dashboard/mockData"
 import { carregarTextosRecibo, destinatarioPorNome, ReciboNota, type ReciboDestinatario, type TextoImpressao } from "./pdv/ReciboNota"
 import { emitenteDaLoja } from "./pdv/emitenteLoja"
 import "./cadastros/cadastros.css"
@@ -547,12 +547,12 @@ function semNumeroRepetido(list: PessoaNota[]) {
   })
 }
 
-function caixaAberto() {
+function caixaAberto(storeId: string) {
   if (typeof sessionStorage === "undefined") return null
-  const name = sessionStorage.getItem(CAIXA_STORAGE_KEY) || ""
+  const name = sessionStorage.getItem(chaveDoCaixa(storeId)) || ""
   if (!name) return null
   try {
-    const snap = JSON.parse(sessionStorage.getItem(CAIXA_SNAP_KEY) || "") as { code?: number; name?: string; payload?: Record<string, unknown> }
+    const snap = JSON.parse(sessionStorage.getItem(chaveDoCaixaSnap(storeId)) || "") as { code?: number; name?: string; payload?: Record<string, unknown> }
     if (snap?.name === name) return { code: Number(snap.code) || 0, name, payload: snap.payload || {} }
   } catch {
     /* segue com o nome salvo */
@@ -582,9 +582,9 @@ function nomesPagamento(payload: Record<string, unknown>) {
 }
 
 function PdvBoard() {
-  const aberto = useState(caixaAberto)[0]
   const { client } = useClientAuth()
   const { storeId, storeName } = usePdvSession()
+  const aberto = useState(() => caixaAberto(storeId))[0]
   const nomeEstoque = useNomeEstoque("loja")
   const [emitente, setEmitente] = useState<Emitente>({ name: "", document: "", phone: "", address: "", city: "" })
   const navigate = useNavigate()
@@ -711,13 +711,14 @@ function PdvBoard() {
   }, [storeId, storeName])
 
   useEffect(() => {
+    if (!storeId) return
     let vivo = true
-    const stored = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(CAIXA_STORAGE_KEY) || ""
+    const stored = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || ""
     if (!stored) {
       navigate("/client/caixa", { replace: true })
       return
     }
-    Promise.all([listLojaCaixas(true), listCatalog("payment", true)])
+    Promise.all([listLojaCaixas(true, storeId), listCatalog("payment", true)])
       .then(([rows, pagamentos]) => {
         if (!vivo) return
         const caixa = rows.find((item) => item.name === stored)
@@ -776,7 +777,7 @@ function PdvBoard() {
       vivo = false
       window.clearTimeout(reservedTimer)
     }
-  }, [])
+  }, [navigate, storeId])
 
   useEffect(() => {
     if (!client) return
@@ -875,7 +876,7 @@ function PdvBoard() {
     const timer = window.setTimeout(() => {
       api
         .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1", storeId } })
-        .then(({ data }) => setHits(((data.products as PdvProduct[]) ?? []).slice(0, 8)))
+        .then(({ data }) => setHits((Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id).slice(0, 8)))
         .catch(() => flashToast("Não foi possível pesquisar produtos."))
     }, 250)
     return () => window.clearTimeout(timer)
@@ -896,7 +897,7 @@ function PdvBoard() {
         .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1", storeId } })
         .then(({ data }) => {
           if (!ativo) return
-          setTrocaHits(((data.products as PdvProduct[]) ?? []).slice(0, 8))
+          setTrocaHits((Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id).slice(0, 8))
         })
         .catch(() => {
           if (ativo) flashToast("Não foi possível pesquisar produtos.")
@@ -921,7 +922,7 @@ function PdvBoard() {
     const timer = window.setTimeout(() => {
       api
         .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1", storeId } })
-        .then(({ data }) => setPickerHits(((data.products as PdvProduct[]) ?? []).slice(0, 8)))
+        .then(({ data }) => setPickerHits((Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id).slice(0, 8)))
         .catch(() => flashToast("Não foi possível pesquisar produtos."))
     }, 250)
     return () => window.clearTimeout(timer)
@@ -1052,7 +1053,7 @@ function PdvBoard() {
       document.getElementById("cx-produto")?.focus()
       return
     }
-    const exact = hits.find((item) => item.code.toLowerCase() === q || item.barcode.toLowerCase() === q || item.name.toLowerCase() === q || (item.lojaName || "").toLowerCase() === q)
+    const exact = hits.find((item) => String(item?.code || "").toLowerCase() === q || String(item?.barcode || "").toLowerCase() === q || String(item?.name || "").toLowerCase() === q || String(item?.lojaName || "").toLowerCase() === q)
     if (exact) {
       addProduct(exact)
       return
@@ -1065,9 +1066,9 @@ function PdvBoard() {
     api
       .get("/clients/products", { params: { search: query.trim(), ativo: "1", rapido: "1", storeId } })
       .then(({ data }) => {
-        const products = ((data.products as PdvProduct[]) ?? []).slice(0, 8)
+        const products = (Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id).slice(0, 8)
         setHits(products)
-        const hit = products.find((item) => item.code.toLowerCase() === q || item.barcode.toLowerCase() === q)
+        const hit = products.find((item) => String(item.code || "").toLowerCase() === q || String(item.barcode || "").toLowerCase() === q)
         if (hit) addProduct(hit)
         else if (products.length === 1) addProduct(products[0])
         else {
@@ -1691,7 +1692,7 @@ function PdvBoard() {
             {hits.map((product) => (
               <li key={product.id}>
                 <button type="button" onClick={() => addProduct(product)}>
-                  <strong>{product.code || product.barcode}</strong>
+                  <strong>{String(product.code || product.barcode || "")}</strong>
                   <span>{lojaProductName(product)}</span>
                   <em>{formatMoneyRs(productSalePrice(product))}</em>
                 </button>
@@ -2128,7 +2129,7 @@ function PdvBoard() {
                 ) : trocaHits.map((product) => (
                   <li key={product.id}>
                     <button type="button" onClick={() => { setTrocaPick(product); setTrocaQuery(produtoRotulo(product.code || product.barcode, lojaProductName(product))) }}>
-                      <b>{product.code || product.barcode}</b>
+                      <b>{String(product.code || product.barcode || "")}</b>
                       <span>{lojaProductName(product)}</span>
                     </button>
                   </li>
@@ -2196,7 +2197,7 @@ function PdvBoard() {
               ) : pickerHits.map((product) => (
                 <li key={product.id} className="cx-product-row">
                   <button type="button" className="cx-product-hit" onClick={() => addProduct(product)}>
-                    <b className="cx-hit-code">{product.code || product.barcode}</b>
+                    <b className="cx-hit-code">{String(product.code || product.barcode || "")}</b>
                     <strong>{lojaProductName(product)}</strong>
                     <span>{product.reference && product.reference !== "—" ? product.reference : ""}</span>
                     <em>{formatMoneyRs(productSalePrice(product))}</em>

@@ -6,7 +6,7 @@ import { FormEvent, MouseEvent, useRef, useState } from "react"
 import { api } from "../../../services/api"
 import { useNomeEstoque } from "../../../services/nomeEstoque"
 import { FormRow, DatePreset } from "../cadastros/catalog/FormBits"
-import { clientIdDoLojista, createCatalog, deleteCatalog, lancamentoDaLoja, lancamentoDoPainel, listCatalog, type CatalogItem } from "../cadastros/catalog/catalogApi"
+import { clientIdDoLojista, createCatalog, deleteCatalog, lancamentoDaLoja, lancamentoDoPainel, listCatalog, updateCatalog, type CatalogItem } from "../cadastros/catalog/catalogApi"
 import { loadProductCategories, type ProductCategory } from "../cadastros/produtos/categoryModel"
 import { listLojaCaixas } from "../cadastros/financeiro/caixaApi"
 import { parseError } from "../../../services/api"
@@ -16,9 +16,11 @@ import { useEffect, useMemo } from "react"
 import "../vendas/pedidos.css"
 import { todayIso } from "../../../utils/todayIso"
 import { usePdvSession } from "../dashboard/PdvShell"
+import PdvOverlayModal from "../dashboard/PdvOverlayModal"
 import { STORE_STORAGE_KEY } from "../dashboard/mockData"
 import { filterLojaSales, EMPTY_SALE_FILTERS, type SaleFilters } from "./lojaSalesFilters"
 import { SaleDetailPanel, VendasMovimento, listLojaSales, listVendasGestao, type LojaPdvSale } from "./LojaVendasPainel"
+import NfeListPainel from "../cadastros/fiscal/NfeListPainel"
 import { formatMoneyRs } from "../cadastros/produtos/types"
 const VENDA_COLS = [
   "Visualizar",
@@ -264,6 +266,7 @@ function AnexosCaixa({
 
 export function RelatorioCaixa() {
   const lugar = useLocation()
+  const { storeId } = usePdvSession()
   const [sales, setSales] = useState<LojaPdvSale[]>([])
   const [caixasCad, setCaixasCad] = useState<string[]>([])
   const [hint, setHint] = useState("Carregando...")
@@ -288,10 +291,14 @@ export function RelatorioCaixa() {
   }, [lugar.pathname])
 
   useEffect(() => {
-    listLojaCaixas(true)
+    if (lugar.pathname.startsWith("/gestao/") || !storeId) {
+      setCaixasCad([])
+      return
+    }
+    listLojaCaixas(true, storeId)
       .then((items) => setCaixasCad(items.map((item) => item.name.trim()).filter(Boolean)))
       .catch(() => setCaixasCad([]))
-  }, [])
+  }, [lugar.pathname, storeId])
 
   useEffect(() => {
     api
@@ -703,11 +710,91 @@ function nomeEhEstoqueGeral(nome: string, atual = "ESTOQUE GERAL") {
 }
 
 function lojaDoLancamento(item: CatalogItem, nomeEstoque: string) {
-  const storeId = String(item.payload.storeId || "")
-  const origem = String(item.payload.origem || "")
-  const loja = String(item.payload.loja || "").trim()
-  const central = storeId === ESTOQUE_GERAL_ID || nomeEhEstoqueGeral(loja, nomeEstoque) || (origem === "backoffice" && !item.payload.clientId && !loja)
+  const payload = item.payload || {}
+  const storeId = String(payload.storeId || "")
+  const origem = String(payload.origem || "")
+  const loja = String(payload.loja || "").trim()
+  const central = storeId === ESTOQUE_GERAL_ID || nomeEhEstoqueGeral(loja, nomeEstoque) || (origem === "backoffice" && !payload.clientId && !loja)
   return central ? nomeEstoque : (loja || "—")
+}
+
+type PlanoOpcao = { label: string; plano: string; grupo: string; centro: string; codigo: string }
+
+function maiusculo(value: string) {
+  return value.trim().toLocaleUpperCase("pt-BR")
+}
+
+function contasDoPayload(payload: Record<string, unknown>) {
+  const raw = payload.contas
+  if (!Array.isArray(raw)) return [] as Array<{ codigo: string; nome: string }>
+  return raw.flatMap((item) => {
+    if (!item || typeof item !== "object") return []
+    const codigo = String((item as { codigo?: unknown }).codigo ?? "").trim()
+    const nome = String((item as { nome?: unknown }).nome ?? "").trim()
+    if (!nome) return []
+    return [{ codigo, nome }]
+  })
+}
+
+function proximoCodigoPlano(rows: CatalogItem[]) {
+  let max = 0
+  for (const row of rows) {
+    for (const conta of contasDoPayload(row.payload || {})) {
+      const numero = Number(conta.codigo)
+      if (Number.isInteger(numero) && numero > max) max = numero
+    }
+  }
+  return max + 1
+}
+
+function opcoesDePlano(rows: CatalogItem[]): PlanoOpcao[] {
+  const out: PlanoOpcao[] = []
+  for (const row of rows) {
+    const centro = maiusculo(row.name)
+    const grupo = maiusculo(String(row.payload.grupo || centro))
+    const contas = Array.isArray(row.payload.contas) ? row.payload.contas : []
+    const validas = contas.flatMap((conta) => {
+      if (!conta || typeof conta !== "object") return []
+      const nome = maiusculo(String((conta as { nome?: unknown }).nome || ""))
+      const codigo = String((conta as { codigo?: unknown }).codigo || "").trim()
+      if (!nome) return []
+      return [{ nome, codigo }]
+    })
+    if (!validas.length) {
+      if (centro) out.push({ label: centro, plano: centro, grupo, centro, codigo: "" })
+      continue
+    }
+    for (const conta of validas) {
+      out.push({
+        label: conta.codigo ? `${conta.codigo} · ${conta.nome} · ${centro}` : `${conta.nome} · ${centro}`,
+        plano: conta.nome,
+        grupo,
+        centro,
+        codigo: conta.codigo,
+      })
+    }
+  }
+  return out.sort((a, b) => {
+    const esquerda = Number(a.codigo)
+    const direita = Number(b.codigo)
+    const na = Number.isFinite(esquerda) && a.codigo.trim() !== "" ? esquerda : Number.POSITIVE_INFINITY
+    const nb = Number.isFinite(direita) && b.codigo.trim() !== "" ? direita : Number.POSITIVE_INFINITY
+    return na - nb || a.label.localeCompare(b.label, "pt-BR")
+  })
+}
+
+function nomesDePlano(rows: CatalogItem[]) {
+  const nomes = new Set<string>()
+  for (const row of rows) {
+    if (row.name.trim()) nomes.add(maiusculo(row.name))
+    if (!Array.isArray(row.payload.contas)) continue
+    for (const conta of row.payload.contas) {
+      if (!conta || typeof conta !== "object") continue
+      const nome = maiusculo(String((conta as { nome?: unknown }).nome || ""))
+      if (nome) nomes.add(nome)
+    }
+  }
+  return [...nomes].sort((a, b) => a.localeCompare(b, "pt-BR"))
 }
 
 function lojaAtualId(sessionId: string) {
@@ -729,7 +816,14 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
     ? "/gestao/movimentacoes/financeiro/despesas"
     : "/client/movimentacoes/financeiro/despesas"
   const [caixas, setCaixas] = useState<string[]>([])
-  const [planos, setPlanos] = useState<string[]>([])
+  const [caixasProntas, setCaixasProntas] = useState(false)
+  const [planos, setPlanos] = useState<PlanoOpcao[]>([])
+  const [planosFonte, setPlanosFonte] = useState<CatalogItem[]>([])
+  const [planoAberto, setPlanoAberto] = useState(false)
+  const [planoCentro, setPlanoCentro] = useState("")
+  const [planoNome, setPlanoNome] = useState("")
+  const [planoSalvando, setPlanoSalvando] = useState(false)
+  const [planoErro, setPlanoErro] = useState("")
   const [lojas, setLojas] = useState<LojaOpcao[]>([])
   const [status, setStatus] = useState("")
   const [arquivo, setArquivo] = useState<File | null>(null)
@@ -738,11 +832,51 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
   const [form, setForm] = useState({ descricao: "", total: "R$ 0,00", data: todayIso(), caixa: "", plano: "", lojaId: "" })
 
   useEffect(() => {
-    listLojaCaixas(true).then((rows) => setCaixas(rows.map((item) => item.name))).catch(() => setCaixas([]))
     listCatalog("account_plan", true)
-      .then((rows) => setPlanos(rows.map((item) => item.name.trim()).filter(Boolean)))
-      .catch(() => setPlanos([]))
+      .then((rows) => {
+        setPlanosFonte(rows)
+        setPlanos(opcoesDePlano(rows))
+      })
+      .catch(() => {
+        setPlanosFonte([])
+        setPlanos([])
+      })
   }, [])
+
+  useEffect(() => {
+    let ativo = true
+    const loja = lojas.find((item) => item.id === form.lojaId)
+    const noEstoque = backofficeTela && (!loja || loja.id === ESTOQUE_GERAL_ID || nomeEhEstoqueGeral(loja.nome, nomeEstoque))
+    if (noEstoque) {
+      setCaixas([])
+      setCaixasProntas(true)
+      return
+    }
+    setCaixas([])
+    setCaixasProntas(false)
+    const pedido = backofficeTela
+      ? api.get("/backoffice/caixas-da-loja", { params: { storeId: form.lojaId } }).then(({ data }) => {
+          const lista = Array.isArray(data?.caixas) ? data.caixas : []
+          return lista.map((item: unknown) => String(item || "").trim()).filter(Boolean)
+        })
+      : session.storeId
+        ? listLojaCaixas(true, form.lojaId || session.storeId).then((rows) => rows.map((item) => item.name))
+        : Promise.resolve([] as string[])
+    pedido
+      .then((nomes) => {
+        if (!ativo) return
+        setCaixas(nomes)
+        setCaixasProntas(true)
+      })
+      .catch(() => {
+        if (!ativo) return
+        setCaixas([])
+        setCaixasProntas(true)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [backofficeTela, form.lojaId, lojas, nomeEstoque, session.storeId])
 
   useEffect(() => {
     let ativo = true
@@ -786,7 +920,14 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
         }))
       })
       .catch(() => {
-        if (ativo) setLojas([])
+        if (!ativo) return
+        if (!backoffice) {
+          setLojas([])
+          return
+        }
+        const geral: LojaOpcao = { id: ESTOQUE_GERAL_ID, nome: nomeEstoque, clientId: "", label: nomeEstoque }
+        setLojas([geral])
+        setForm((atual) => ({ ...atual, lojaId: atual.lojaId || geral.id }))
       })
     return () => {
       ativo = false
@@ -810,10 +951,16 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
       const clientId = backoffice ? "" : loja?.clientId || clientIdDoLojista()
       let code = codigoSalvo
       if (!code) {
-        const item = await createCatalog("expense", {
+        const escolhido = planos.find((item) => item.label === form.plano)
+      const item = await createCatalog("expense", {
         name: form.descricao.trim(),
         payload: {
           ...form,
+            caixa: (geral || caixas.length === 0) ? "" : form.caixa,
+            plano: escolhido?.plano || form.plano,
+            grupo: escolhido?.grupo || form.plano,
+            centro: escolhido?.centro || "",
+            planoCodigo: escolhido?.codigo || "",
             storeId: loja?.id || "",
             loja: geral ? nomeEstoque : loja?.nome || "",
           tipo: receita ? "receita" : "despesa",
@@ -837,6 +984,64 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
     }
   }
 
+    function abrirPlano() {
+      const escolhido = planos.find((item) => item.label === form.plano)
+      setPlanoCentro(escolhido?.centro || "")
+      setPlanoNome("")
+      setPlanoErro("")
+      setPlanoAberto(true)
+    }
+
+    async function salvarPlano(event: FormEvent) {
+      event.preventDefault()
+      if (planoSalvando) return
+      const centro = maiusculo(planoCentro)
+      const nome = maiusculo(planoNome)
+      if (!centro || !nome) {
+        setPlanoErro("Informe o centro de custo e o nome da conta.")
+        return
+      }
+      const codigo = String(proximoCodigoPlano(planosFonte))
+      const existente = planosFonte.find((row) => maiusculo(row.name) === centro)
+      setPlanoSalvando(true)
+      setPlanoErro("")
+      try {
+        if (existente) {
+          const contas = contasDoPayload(existente.payload || {})
+          await updateCatalog("account_plan", existente.code, {
+            name: centro,
+            payload: {
+              ...existente.payload,
+              grupo: maiusculo(String(existente.payload.grupo || centro)),
+              contas: [...contas, { codigo, nome }],
+            },
+          })
+        } else {
+          await createCatalog("account_plan", {
+            name: centro,
+            payload: { grupo: centro, contas: [{ codigo, nome }] },
+          })
+        }
+        const rows = await listCatalog("account_plan", true)
+        const opcoes = opcoesDePlano(rows)
+        setPlanosFonte(rows)
+        setPlanos(opcoes)
+        const nova = opcoes.find((item) => item.codigo === codigo && item.centro === centro) || opcoes.find((item) => item.label === `${codigo} · ${nome} · ${centro}`)
+        setForm((atual) => ({ ...atual, plano: nova?.label || `${codigo} · ${nome} · ${centro}` }))
+        setPlanoAberto(false)
+        avisarSalvo("Plano de contas incluído.")
+      } catch (err) {
+        setPlanoErro(parseError(err).friend || "Não foi possível cadastrar o plano de contas.")
+      } finally {
+        setPlanoSalvando(false)
+      }
+    }
+
+    const centrosPlano = [...new Set(planosFonte.map((row) => maiusculo(row.name)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"))
+    const lojaDoForm = lojas.find((item) => item.id === form.lojaId)
+    const noEstoque = backofficeTela && (!lojaDoForm || lojaDoForm.id === ESTOQUE_GERAL_ID || nomeEhEstoqueGeral(lojaDoForm.nome, nomeEstoque))
+    const caixaLivre = noEstoque || (backofficeTela && caixasProntas && caixas.length === 0)
+
     return (
       <CadastroFrame>
       <section className="pdv-cad-page pdv-cli-page" aria-labelledby="pdv-desp-form">
@@ -856,7 +1061,7 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
                 hideEmpty={lojas.length > 0}
                 onChange={(next) => {
                   const escolhida = lojas.find((item) => item.label === next)
-                  setForm({ ...form, lojaId: escolhida?.id || "" })
+                  setForm({ ...form, lojaId: escolhida?.id || "", caixa: "" })
                 }}
               />
             </FormRow>
@@ -864,17 +1069,35 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
               <input value={form.descricao} onChange={(event) => setForm({ ...form, descricao: event.target.value })} autoComplete="off" />
             </FormRow>
             <FormRow label="Plano de Conta">
-              <SearchableSelect
-                value={form.plano}
-                emptyLabel="Selecione"
-                options={planos}
-                onChange={(next) => setForm({ ...form, plano: next === "Selecione" ? "" : next })}
-              />
+              <div className="pdv-desp-plano">
+                <SearchableSelect
+                  value={form.plano}
+                  emptyLabel="Selecione"
+                  options={planos.map((item) => item.label)}
+                  onChange={(next) => setForm({ ...form, plano: next === "Selecione" ? "" : next })}
+                />
+                <button className="pdv-cad-btn" type="button" onClick={abrirPlano}>
+                  <Plus size={16} strokeWidth={2.6} aria-hidden="true" />
+                  Cadastrar plano
+                </button>
+              </div>
             </FormRow>
             <FormRow label="Valor">
               <input
                 value={form.total}
-                onFocus={(event) => event.currentTarget.select()}
+                onFocus={(event) => {
+                  if (form.total.replace(/\s/g, "") === "R$0,00") event.currentTarget.select()
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "," && event.key !== ".") return
+                  event.preventDefault()
+                  const atual = form.total.replace(/\s/g, "")
+                  if (atual !== "R$0,00" && atual.includes(",")) return
+                  const ints = atual === "R$0,00"
+                    ? "0"
+                    : (atual.replace(/R\$/gi, "").replace(/\D/g, "").replace(/^0+(?=\d)/, "") || "0")
+                  setForm({ ...form, total: `R$ ${ints},` })
+                }}
                 onChange={(event) => setForm({ ...form, total: maskValorReais(form.total, event.target.value) })}
                 inputMode="decimal"
                 autoComplete="off"
@@ -887,12 +1110,16 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
               </span>
             </FormRow>
             <FormRow label="Caixa">
-              <SearchableSelect
-                value={form.caixa}
-                emptyLabel="Sem caixa"
-                options={caixas}
-                onChange={(next) => setForm({ ...form, caixa: next === "Sem caixa" ? "" : next })}
-              />
+              {caixaLivre ? (
+                <input className="pdv-desp-caixa-travado" value="Sem caixa" disabled readOnly />
+              ) : (
+                <SearchableSelect
+                  value={form.caixa}
+                  emptyLabel="Sem caixa"
+                  options={caixas}
+                  onChange={(next) => setForm({ ...form, caixa: next === "Sem caixa" ? "" : next })}
+                />
+              )}
             </FormRow>
             <FormRow label="Comprovante">
               <div className="pdv-desp-comprovante">
@@ -943,6 +1170,53 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
           </form>
         </div>
       </section>
+      <PdvOverlayModal
+        open={planoAberto}
+        title="Cadastrar plano de contas"
+        size="form"
+        icon={<Plus size={18} aria-hidden="true" />}
+        onClose={() => {
+          if (!planoSalvando) setPlanoAberto(false)
+        }}
+      >
+        <form className="pdv-desp-plano-modal" onSubmit={salvarPlano}>
+          <label>
+            Centro de custo
+            <input
+              list="pdv-desp-centros"
+              value={planoCentro}
+              onChange={(event) => setPlanoCentro(event.target.value.toLocaleUpperCase("pt-BR"))}
+              autoComplete="off"
+              placeholder="Ex.: DESPESAS OPERACIONAIS"
+            />
+            <datalist id="pdv-desp-centros">
+              {centrosPlano.map((centro) => (
+                <option key={centro} value={centro} />
+              ))}
+            </datalist>
+          </label>
+          <label>
+            Nome da conta
+            <input
+              value={planoNome}
+              onChange={(event) => setPlanoNome(event.target.value.toLocaleUpperCase("pt-BR"))}
+              autoComplete="off"
+              placeholder="Ex.: ALUGUEL"
+              data-pdv-modal-initial=""
+            />
+          </label>
+          <p>Código {proximoCodigoPlano(planosFonte)}. A conta entra no plano e já fica selecionada nesta {receita ? "receita" : "despesa"}.</p>
+          {planoErro ? <p className="pdv-prod-status" role="status">{planoErro}</p> : null}
+          <div className="pdv-desp-plano-acoes">
+            <button className="pdv-cad-btn" type="button" disabled={planoSalvando} onClick={() => setPlanoAberto(false)}>
+              Cancelar
+            </button>
+            <button className="pdv-cad-btn pdv-cad-btn-green" type="submit" disabled={planoSalvando}>
+              {planoSalvando ? "Salvando..." : "Salvar plano"}
+            </button>
+          </div>
+        </form>
+      </PdvOverlayModal>
     </CadastroFrame>
   )
 }
@@ -965,7 +1239,7 @@ export function ListarDespesas() {
   const [detalhe, setDetalhe] = useState<CatalogItem | null>(null)
   useEffect(() => {
     listCatalog("account_plan", true)
-      .then((rows) => setPlanos(rows.map((item) => item.name.trim()).filter(Boolean)))
+      .then((rows) => setPlanos(nomesDePlano(rows)))
       .catch(() => setPlanos([]))
     listCatalog("expense")
       .then((items) => {
@@ -982,17 +1256,17 @@ export function ListarDespesas() {
     const plano = busca.plano.trim()
     return itens.filter((item) => {
       if (nome && !item.name.toLowerCase().includes(nome)) return false
-      if (plano && plano !== "Todos" && String(item.payload.plano || "") !== plano) return false
+      if (plano && plano !== "Todos" && maiusculo(String(item.payload?.plano || "")) !== maiusculo(plano)) return false
       return true
     })
   }, [busca.nome, busca.plano, itens])
   const rows = filtrados.map((item) => [
           String(item.code),
           item.name,
-    String(item.payload.plano || "—"),
-          String(item.payload.tipo || "despesa"),
-          String(item.payload.data || "—"),
-          String(item.payload.caixa || "—"),
+    maiusculo(String(item.payload?.plano || "—")) || "—",
+          String(item.payload?.tipo || "despesa"),
+          String(item.payload?.data || "—"),
+          String(item.payload?.caixa || "—"),
     lojaDoLancamento(item, nomeEstoque),
     formatValorLista(item.payload.total),
   ])
@@ -1081,7 +1355,7 @@ export function ListarDespesas() {
       closedCenter
       rowLead={(index) => {
         const item = filtrados[index]
-        const nome = String(item?.payload.comprovante || "").trim()
+        const nome = String(item?.payload?.comprovante || "").trim()
         if (!item || !nome) return "—"
         return (
           <button
@@ -1175,7 +1449,7 @@ export function ListarDespesas() {
     </PdvOverlayModal>
     <PdvOverlayModal
       open={Boolean(detalhe)}
-      title={String(detalhe?.payload.tipo || "despesa") === "receita" ? "Receita" : "Despesa"}
+      title={String(detalhe?.payload?.tipo || "despesa") === "receita" ? "Receita" : "Despesa"}
       size="form"
       icon={<Search size={18} strokeWidth={2.2} />}
       onClose={() => setDetalhe(null)}
@@ -2005,38 +2279,30 @@ function parseMoney(value: string) {
   return Math.round(number * 100) / 100
 }
 
-function inteirosReais(value: string) {
-  const body = value.replace(/R\$/gi, "")
-  const comma = body.indexOf(",")
-  const digits = (comma === -1 ? body : body.slice(0, comma)).replace(/\D/g, "")
-  return digits.replace(/^0+(?=\d)/, "")
-}
-
-function formatReais(intDigits: string, cents: string) {
-  const intClean = intDigits.replace(/\D/g, "").replace(/^0+(?=\d)/, "") || "0"
-  const grouped = intClean.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
-  const dec = `${cents.replace(/\D/g, "")}00`.slice(0, 2)
-  return `R$ ${grouped},${dec}`
-}
-
 function maskValorReais(previous: string, raw: string) {
-  const prev = previous.trim() || "R$ 0,00"
-  if (!raw.trim()) return "R$ 0,00"
-  const prevCompact = prev.replace(/\s/g, "")
-  const rawCompact = raw.replace(/\s/g, "")
-  if (prevCompact.endsWith(",00") && rawCompact.startsWith(prevCompact)) {
-    const extra = rawCompact.slice(prevCompact.length).replace(/\D/g, "")
-    if (extra) return formatReais(inteirosReais(prev) + extra, "00")
+  const prev = (previous || "R$ 0,00").replace(/\s/g, "")
+  let body = raw.replace(/R\$/gi, "").replace(/\s/g, "")
+  if (prev === "R$0,00") {
+    const marcado = body.replace(/\./g, ",")
+    if (marcado === "," || marcado === "0," || marcado === "0,00," || marcado === "0,00.") return "R$ 0,"
+    if (/^0,00\d+$/.test(marcado)) {
+      const extra = marcado.slice(4).replace(/\D/g, "").replace(/^0+(?=\d)/, "")
+      return extra ? `R$ ${extra}` : "R$ 0,00"
+    }
+    if (/^\d+0,00$/.test(marcado)) {
+      const extra = marcado.slice(0, -4).replace(/\D/g, "").replace(/^0+(?=\d)/, "")
+      return extra ? `R$ ${extra}` : "R$ 0,00"
+    }
   }
-  if (prevCompact.endsWith(",00") && rawCompact === prevCompact.slice(0, -1)) {
-    const ints = inteirosReais(prev)
-    return formatReais(ints.length <= 1 ? "" : ints.slice(0, -1), "00")
+  body = body.replace(/\./g, ",")
+  const sep = body.indexOf(",")
+  if (sep === -1) {
+    const ints = body.replace(/\D/g, "").replace(/^0+(?=\d)/, "")
+    return ints ? `R$ ${ints}` : "R$ 0,00"
   }
-  const cleaned = raw.replace(/R\$/gi, "").replace(/[^\d,]/g, "")
-  if (!cleaned) return "R$ 0,00"
-  const comma = cleaned.indexOf(",")
-  if (comma === -1) return formatReais(cleaned, "00")
-  return formatReais(cleaned.slice(0, comma), cleaned.slice(comma + 1))
+  const ints = body.slice(0, sep).replace(/\D/g, "").replace(/^0+(?=\d)/, "") || "0"
+  const cents = body.slice(sep + 1).replace(/\D/g, "").slice(0, 2)
+  return `R$ ${ints},${cents}`
 }
 
 function dataLancamento(value: unknown) {
@@ -2464,18 +2730,7 @@ export function ContagemEstoque() {
   )
 }
 export function NfeList() {
-  return (
-    <FilterPage
-      title="NF-E / NFC-E"
-      fields={[
-        { key: "numero", label: "Número" },
-        { key: "inicio", label: "Data inicio", kind: "date" },
-        { key: "fim", label: "Data fim", kind: "date" },
-      ]}
-      columns={["Número", "Série", "Cliente", "Data", "Valor", "Status"]}
-      hint="Emissão SEFAZ não está conectada. A lista permanece vazia."
-    />
-  )
+  return <NfeListPainel />
 }
 export function NfseList() {
   return (

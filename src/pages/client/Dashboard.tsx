@@ -356,19 +356,24 @@ function DashboardBoard({ client }: { client: ClientUser }) {
             <p className="pdvc-card-sub">Atalhos para os cadastros mais usados da loja</p>
           </div>
           <div className="pdvc-shortcut-grid">
-            {shortcuts.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="pdvc-shortcut"
-                onClick={() => navigate(item.href)}
-              >
-                <span className="pdvc-shortcut-icon" aria-hidden="true">
-                  {SHORTCUT_ICONS[item.id]}
-                </span>
-                <span className="pdvc-shortcut-label">{item.label}</span>
-              </button>
-            ))}
+            {shortcuts.map((item) => {
+              const photo = SHORTCUT_PHOTO[item.id];
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={photo ? "pdvc-shortcut pdvc-shortcut-photo" : "pdvc-shortcut"}
+                  onClick={() => navigate(item.href)}
+                >
+                  {photo ? <img src={photo} alt="" /> : (
+                    <span className="pdvc-shortcut-icon" aria-hidden="true">
+                      {SHORTCUT_ICONS[item.id]}
+                    </span>
+                  )}
+                  <span className="pdvc-shortcut-label">{item.label}</span>
+                </button>
+              );
+            })}
           </div>
           {shortcuts.length === 0 ? <p className="pdvc-empty">Nada encontrado.</p> : null}
         </nav>

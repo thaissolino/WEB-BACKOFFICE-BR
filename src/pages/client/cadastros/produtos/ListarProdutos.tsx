@@ -1,4 +1,4 @@
-import { CSSProperties, FormEvent, useEffect, useRef, useState } from "react";
+import { Component, CSSProperties, FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Ban, ChevronDown, Plus, RefreshCw, X } from "lucide-react";
@@ -33,17 +33,65 @@ function tabFromSearch(_raw: string | null): ProdutoTab {
   return "produto";
 }
 
+class BlocoSeguro extends Component<{ children: ReactNode; chave: string }, { erro: boolean }> {
+  state = { erro: false };
+
+  static getDerivedStateFromError() {
+    return { erro: true };
+  }
+
+  componentDidUpdate(prev: { chave: string }) {
+    if (prev.chave !== this.props.chave && this.state.erro) this.setState({ erro: false });
+  }
+
+  render() {
+    if (!this.state.erro) return this.props.children;
+    return <p className="pdv-cad-error" role="alert">Não foi possível mostrar esta lista. Ajuste o filtro e busque de novo.</p>;
+  }
+}
+
+function TabelaBusca({ montar }: { montar: () => ReactNode }) {
+  return montar();
+}
+
+class FotoSegura extends Component<{ children: ReactNode }, { erro: boolean }> {
+  state = { erro: false };
+
+  static getDerivedStateFromError() {
+    return { erro: true };
+  }
+
+  render() {
+    if (this.state.erro) return <span className="text-[11px] text-gray-400">Sem foto</span>;
+    return this.props.children;
+  }
+}
+
+function texto(value: unknown) {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "";
+}
+
 function categoryLabel(id: string, options: FlatOption[]) {
-  return options.find((item) => item.id === id)?.label ?? id;
+  const achou = options.find((item) => item && item.id === id)?.label;
+  return texto(achou) || texto(id) || "—";
 }
 
 function uniqField(rows: PdvProduct[], key: keyof PdvProduct) {
   const set = new Set<string>();
-  for (const row of rows) {
-    const value = String(row[key] ?? "").trim();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row) continue;
+    const value = texto(row[key]).trim();
     if (value) set.add(value);
   }
-  return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" }));
+  return Array.from(set).sort((a, b) => {
+    try {
+      return a.localeCompare(b, "pt-BR", { sensitivity: "base" });
+    } catch {
+      return a < b ? -1 : a > b ? 1 : 0;
+    }
+  });
 }
 
 export default function ListarProdutos() {
@@ -58,14 +106,35 @@ export default function ListarProdutos() {
 type PriceTable = { id: string; name: string; slug?: string; isDefault: boolean };
 
 function tabelaLojas(table: PriceTable) {
-  const slug = String(table.slug || "").trim().toLowerCase();
-  const name = table.name.trim().toLowerCase();
+  const slug = String(table?.slug || "").trim().toLowerCase();
+  const name = String(table?.name || "").trim().toLowerCase();
   return slug === "lojas" || name === "lojas" || name === "preço lojas" || name === "preco lojas";
 }
 type CellField = "sale" | "cost" | "stock" | "fixed" | "weight" | `table:${string}`;
 
-function money(value: number) {
-  return (Number(value) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+type SomaLoja = { estoque: number; fixo: number; venda: number; compra: number; peso: number };
+
+function somaLojaVazia(): SomaLoja {
+  return { estoque: 0, fixo: 0, venda: 0, compra: 0, peso: 0 };
+}
+
+function somarItemLoja(acc: SomaLoja, item: { lojaStock?: number; fixedStock?: number; lojaSalePrice?: number; lojaCostAverage?: number; weightAverage?: number }) {
+  const qtde = Math.floor(Number(item.lojaStock) || 0);
+  acc.estoque += qtde;
+  acc.fixo += Math.floor(Number(item.fixedStock) || 0);
+  acc.venda += (Number(item.lojaSalePrice) || 0) * qtde;
+  acc.compra += (Number(item.lojaCostAverage) || 0) * qtde;
+  acc.peso += (Number(item.weightAverage) || 0) * qtde;
+}
+
+function money(value: unknown) {
+  const n = typeof value === "number" ? value : Number(texto(value).replace(/\./g, "").replace(",", "."));
+  const safe = Number.isFinite(n) ? n : 0;
+  try {
+    return safe.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  } catch {
+    return safe.toFixed(2).replace(".", ",");
+  }
 }
 
 function rememberProductList(filters: ProductFilters, nextPage: number) {
@@ -131,6 +200,7 @@ function ProdutosBoard() {
   const [rows, setRows] = useState<PdvProduct[]>(() => (returned.product ? [returned.product] : []));
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(() => (returned.product ? 1 : 0));
+  const [somaLista, setSomaLista] = useState<{ geral: SomaLoja; pagina: SomaLoja; completo: boolean } | null>(null);
   const [facets, setFacets] = useState<ProductFacets>({ brands: [], collections: [], genders: [], suppliers: [] });
   const [loading, setLoading] = useState(Boolean(returned.id) && !returned.product);
   const [searched, setSearched] = useState(Boolean(returned.id));
@@ -208,7 +278,7 @@ function ProdutosBoard() {
     }
     try {
       const { data } = await api.get("/clients/price-tables/grid", { params: { ids: ids.join(",") } });
-      const tables = ((data.tables || []) as PriceTable[]).filter((table) => !table.isDefault);
+      const tables = ((data.tables || []) as PriceTable[]).filter((table) => table && table.id && !table.isDefault);
       const prices: Record<string, Record<string, number>> = {};
       for (const row of (data.prices || []) as Array<{ productId: string; priceTableId: string; price: number }>) {
         if (!prices[row.productId]) prices[row.productId] = {};
@@ -233,18 +303,51 @@ function ProdutosBoard() {
       .get("/clients/products", { params: { ...productFilterParams(filters, nextPage, "loja", { order: sortRef.current }), storeId: lojaId } })
       .then(({ data }) => {
         if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
-        setRows((data.products as PdvProduct[]) ?? []);
-        setTotal(Number(data.total) || 0);
-        if (data.facets) setFacets(data.facets as ProductFacets);
+        const products = (Array.isArray(data?.products) ? data.products : []).filter((item: PdvProduct) => item && item.id);
+        setRows(products);
+        const totalNum = Number(data.total) || products.length;
+        setTotal(totalNum);
+        const pagina = somaLojaVazia();
+        for (const item of products) somarItemLoja(pagina, item);
+        if (totalNum <= products.length) {
+          setSomaLista({ geral: { ...pagina }, pagina, completo: true });
+        } else {
+          setSomaLista(null);
+          void (async () => {
+            const geral = { ...pagina };
+            const vistos = new Set(products.map((item) => item.id));
+            const paginas = Math.min(40, Math.ceil(totalNum / PRODUCT_PAGE_SIZE));
+            try {
+              for (let paginaNum = 2; paginaNum <= paginas; paginaNum += 1) {
+                const resposta = await api.get("/clients/products", {
+                  params: { ...productFilterParams(filters, paginaNum, "loja", { order: sortRef.current }), storeId: lojaId },
+                });
+                if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
+                for (const item of (Array.isArray(resposta.data?.products) ? resposta.data.products : []) as PdvProduct[]) {
+                  if (!item?.id || vistos.has(item.id)) continue;
+                  vistos.add(item.id);
+                  somarItemLoja(geral, item);
+                }
+              }
+              if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
+              setSomaLista({ geral, pagina, completo: true });
+            } catch {
+              if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
+              setSomaLista({ geral: { ...pagina }, pagina, completo: false });
+            }
+          })();
+        }
+        if (data.facets && Array.isArray(data.facets.brands)) setFacets(data.facets as ProductFacets);
         setError("");
-        void loadGrid(((data.products as PdvProduct[]) ?? []).map((item) => item.id));
+        void loadGrid(products.map((item: PdvProduct) => String(item.id)));
       })
       .catch((err) => {
         if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
         const parsed = parseError(err);
-        setError(parsed.friend || parsed.message || "Não foi possível carregar os produtos.");
+        setError(typeof parsed.friend === "string" && parsed.friend.trim() ? parsed.friend : typeof parsed.message === "string" && parsed.message.trim() ? parsed.message : "Não foi possível carregar os produtos.");
         setRows([]);
         setTotal(0);
+        setSomaLista(null);
         setGridTables([]);
         setGridPrices({});
       })
@@ -296,30 +399,36 @@ function ProdutosBoard() {
     selectedRef.current.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [selectedId, tab, loading]);
 
-  const brands = facets.brands.length ? facets.brands : uniqField(rows, "brand");
-  const collections = facets.collections.length ? facets.collections : uniqField(rows, "collection");
-  const genders = facets.genders.length ? facets.genders : uniqField(rows, "gender");
-  const suppliers = facets.suppliers.length ? facets.suppliers : uniqField(rows, "supplierName");
-  const visible = rows;
+  const brands = Array.isArray(facets?.brands) && facets.brands.length ? facets.brands.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "brand");
+  const collections = Array.isArray(facets?.collections) && facets.collections.length ? facets.collections.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "collection");
+  const genders = Array.isArray(facets?.genders) && facets.genders.length ? facets.genders.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "gender");
+  const suppliers = Array.isArray(facets?.suppliers) && facets.suppliers.length ? facets.suppliers.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "supplierName");
+  const visible = (Array.isArray(rows) ? rows : []).filter((item) => item && item.id);
   const tabelas = gridTables.filter((table) => !tabelaLojas(table));
   const pageCount = Math.max(1, Math.ceil(total / PRODUCT_PAGE_SIZE));
   const totais = visible.reduce(
     (acc, item) => {
-      const qtde = Number(item.lojaStock) || 0;
+      const qtde = Math.floor(Number(item.lojaStock) || 0);
       acc.estoque += qtde;
-      acc.fixo += Number(item.fixedStock) || 0;
+      acc.fixo += Math.floor(Number(item.fixedStock) || 0);
       acc.venda += (Number(item.lojaSalePrice) || 0) * qtde;
       acc.compra += (Number(item.lojaCostAverage) || 0) * qtde;
       acc.peso += (Number(item.weightAverage) || 0) * qtde;
       for (const table of tabelas) {
-        const preco = gridPrices[item.id]?.[table.id];
-        if (preco == null) continue;
+        const preco = Number(gridPrices[item.id]?.[table.id]);
+        if (!Number.isFinite(preco)) continue;
         acc.tabelas[table.id] = (acc.tabelas[table.id] || 0) + preco * qtde;
       }
       return acc;
     },
     { estoque: 0, fixo: 0, venda: 0, compra: 0, peso: 0, tabelas: {} as Record<string, number> },
   );
+  const somaPronta = Boolean(somaLista?.completo);
+  const aguardandoTotal = visible.length < total && !somaPronta;
+  function rodape(campo: keyof SomaLoja) {
+    if (!somaLista?.completo) return totais[campo];
+    return somaLista.geral[campo] - somaLista.pagina[campo] + totais[campo];
+  }
 
   function onSearch(event: FormEvent) {
     event.preventDefault();
@@ -592,6 +701,8 @@ function ProdutosBoard() {
                 <p className="pdv-cad-kicker">Nenhum produto para esse filtro.</p>
               ) : null}
               {searched && visible.length > 0 ? (
+                <BlocoSeguro chave={`${page}:${visible.length}:${texto(visible[0]?.id)}`}>
+                <TabelaBusca montar={() => (
                 <div className={`pdv-cad-table-wrap${loading ? " pdv-prod-refreshing" : ""}`}>
                   <table
                     className="pdv-cad-table"
@@ -624,7 +735,7 @@ function ProdutosBoard() {
                             className="num gestao-prod-sale gestao-prod-table-price"
                             style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}
                           >
-                            <span className="gestao-prod-money-title">{table.name}</span>
+                            <span className="gestao-prod-money-title">{texto(table?.name) || "Tabela"}</span>
                           </th>
                         ))}
                         <th className="num">Peso</th>
@@ -633,24 +744,27 @@ function ProdutosBoard() {
                     </thead>
                     <tbody>
                       {visible.map((item) => {
-                        const title = lojaProductTitle(item);
+                        const title = lojaProductTitle({ name: texto(item.name), lojaName: texto(item.lojaName) });
+                        const foto = texto(item.photoFileId);
                         return (
                           <tr
-                            key={item.id}
+                            key={texto(item.id) || "produto"}
                             ref={selectedId === item.id ? selectedRef : undefined}
                             data-pick="true"
                             data-selected={selectedId === item.id ? "true" : undefined}
                             onClick={() => selectProduct(item)}
                           >
-                            <td className="pdv-prod-code text-sm">{item.code}</td>
-                            <td className="pdv-prod-cat text-sm">{item.category || categoryLabel(item.categoryId, categoryOptions) || "—"}</td>
+                            <td className="pdv-prod-code text-sm">{texto(item.code) || "—"}</td>
+                            <td className="pdv-prod-cat text-sm">{texto(item.category).trim() || categoryLabel(texto(item.categoryId), categoryOptions)}</td>
                             <td className="gestao-prod-photo">
-                              <ListPhoto
-                                productId={item.id}
-                                photoFileId={item.photoFileId}
-                                name={title.main}
-                                onOpen={() => setPhotoProduct(item)}
-                              />
+                              <FotoSegura>
+                                <ListPhoto
+                                  productId={texto(item.id)}
+                                  photoFileId={foto || null}
+                                  name={title.main}
+                                  onOpen={() => setPhotoProduct(item)}
+                                />
+                              </FotoSegura>
                             </td>
                             <td className="gestao-prod-name text-sm">
                               <button
@@ -715,7 +829,7 @@ function ProdutosBoard() {
                                   key={table.id}
                                   className="num text-sm gestao-prod-sale"
                                   style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}
-                                  title={value == null ? `Usa o preço de venda. Duplo clique para definir ${table.name}.` : `Clique duas vezes para editar ${table.name}`}
+                                  title={value == null ? `Usa o preço de venda. Duplo clique para definir ${texto(table?.name) || "a tabela"}.` : `Clique duas vezes para editar ${texto(table?.name) || "a tabela"}`}
                                   onClick={(event) => event.stopPropagation()}
                                   onDoubleClick={() => startCellEdit(item, `table:${table.id}`)}
                                 >
@@ -803,14 +917,14 @@ function ProdutosBoard() {
                         <td className="pdv-prod-code" />
                         <td />
                         <td className="gestao-prod-photo" />
-                        <td className="gestao-prod-name">{rows.length < total ? "Total desta página" : "Total"}</td>
-                        <td className="num">{String(totais.estoque)}</td>
-                        <td className="num">{String(totais.fixo)}</td>
+                        <td className="gestao-prod-name">Total</td>
+                        <td className="num">{aguardandoTotal ? "…" : String(rodape("estoque"))}</td>
+                        <td className="num">{aguardandoTotal ? "…" : String(rodape("fixo"))}</td>
                         {verCusto ? (
                           <td className="num gestao-prod-cost">
                             <span className="gestao-prod-money">
                               <span className="gestao-prod-rs">R$</span>
-                              <span>{money(totais.compra)}</span>
+                              <span>{aguardandoTotal ? "…" : money(rodape("compra"))}</span>
                             </span>
                           </td>
                         ) : null}
@@ -818,7 +932,7 @@ function ProdutosBoard() {
                           <td className="num gestao-prod-sale">
                             <span className="gestao-prod-money">
                               <span className="gestao-prod-rs">R$</span>
-                              <span>{money(totais.venda)}</span>
+                              <span>{aguardandoTotal ? "…" : money(rodape("venda"))}</span>
                             </span>
                           </td>
                         ) : null}
@@ -834,12 +948,14 @@ function ProdutosBoard() {
                             )}
                           </td>
                         ))}
-                        <td className="num">{`${money(totais.peso)} kg`}</td>
+                        <td className="num">{aguardandoTotal ? "…" : `${money(rodape("peso"))} kg`}</td>
                         <td className="act" />
                       </tr>
                     </tfoot>
                   </table>
                 </div>
+                )} />
+                </BlocoSeguro>
               ) : null}
             </>
           ) : null}

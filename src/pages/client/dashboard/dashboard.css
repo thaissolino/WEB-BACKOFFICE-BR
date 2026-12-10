@@ -1528,6 +1528,11 @@
   z-index: 2;
 }
 
+.pdv-main:has(.pdv-home-shortcuts) {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 .pdv-main.pdv-main-form {
   overflow: auto;
 }
@@ -1572,14 +1577,32 @@
 }
 
 @media (min-width: 900px) {
+  .pdv-home-shortcuts {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
   .pdv-home-shortcuts-grid {
     grid-template-columns: 1.35fr 1fr 1fr;
-    grid-template-rows: minmax(188px, 1fr) minmax(188px, 1fr);
+    grid-template-rows: minmax(220px, 1fr) minmax(220px, 1fr);
     flex: 1 1 auto;
     width: 100%;
-    height: calc(100dvh - 400px);
-    min-height: 0;
-    max-height: calc(100dvh - 400px);
+    height: auto;
+    min-height: 460px;
+    max-height: none;
+  }
+
+  .pdv-home-shortcut {
+    height: 100%;
+    min-height: 220px;
+  }
+
+  .pdv-home-shortcut-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .pdv-home-shortcut-feature {
@@ -2762,7 +2785,51 @@
 }
 
 .pdv-confirm-actions button:hover {
-  background: #e0e0e0;
+  background: #e4e4e4 !important;
+}
+
+.pdv-liberacao-card {
+  background: #fffdf8;
+  border: 1px solid #e4c98a;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(70, 48, 16, 0.18);
+}
+
+.pdv-liberacao-kicker {
+  margin: 0 0 8px;
+  color: #8a5a12;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pdv-liberacao-card #liberacao-loja-titulo {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+}
+
+.pdv-liberacao-go {
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  border-color: #1a1511 !important;
+}
+
+.pdv-liberacao-card .pdv-confirm-actions button {
+  border-radius: 999px !important;
+}
+
+@media (max-width: 719px) {
+  .pdv-liberacao-card .pdv-confirm-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pdv-liberacao-card .pdv-confirm-actions button {
+    width: 100%;
+  }
 }
 
 .pdv-loja-tabs {
@@ -3517,5 +3584,34 @@
 
   .pdv-root .pdv-home-shortcut-feature .pdv-home-shortcut-copy {
     max-width: none;
+  }
+
+  .pdv-root .pdv-menu-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: min(70dvh, 520px);
+    overflow: auto !important;
+  }
+
+  .pdv-root .pdv-menu-flyout {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-top: 4px;
+    box-shadow: none;
+  }
+
+  .pdv-root .pdv-menu-list {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .pdv-root .pdv-menu-item {
+    min-height: 44px;
+    white-space: normal;
   }
 }

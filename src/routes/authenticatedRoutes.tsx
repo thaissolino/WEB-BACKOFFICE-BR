@@ -37,6 +37,7 @@ import ClientDashboard from "../pages/client/Dashboard";
 import TrocarCaixa from "../pages/client/TrocarCaixa";
 import ClientPdv from "../pages/client/Pdv";
 import LojistaPedidos from "../pages/client/vendas/LojistaPedidos";
+import CadastrarMinhaLoja from "../pages/client/loja/CadastrarMinhaLoja";
 import ClientLoja from "../pages/client/Loja";
 import ClientesList from "../pages/client/cadastros/clientes/ClientesList";
 import ClienteForm from "../pages/client/cadastros/clientes/ClienteForm";
@@ -84,10 +85,12 @@ import GestorEstoqueAtacado from "../pages/gestor/GestorEstoqueAtacado";
 import GestorVendasConcluidas from "../pages/gestor/GestorVendasConcluidas";
 import GestorEtiquetasEntrada from "../pages/gestor/GestorEtiquetasEntrada";
 import DreGerencial from "../pages/gestor/DreGerencial";
+import RelatorioDespesaMensal from "../pages/client/relatorios/RelatorioDespesaMensal";
 import GestaoEstoqueTransferencias from "../pages/gestor/GestaoEstoqueTransferencias";
 import ItensVendas from "../pages/gestor/ItensVendas";
 import BuscarImeiGestao from "../pages/gestor/BuscarImei";
 import { AuditoriaEstoque, RelatorioEstoque } from "../pages/client/relatorios/RelatorioScreen";
+import { RelatorioEtiquetas } from "../pages/client/relatorios/RelatorioEtiquetas";
 import FormaPagamentoForm from "../pages/client/cadastros/financeiro/FormaPagamentoForm";
 import CaixaPage, { PlanoContaForm } from "../pages/client/cadastros/financeiro/CaixaPage";
 import { PayList, PlanList } from "../pages/client/cadastros/catalogLists";
@@ -143,7 +146,8 @@ function ClientArea() {
   }
   if (location.pathname === "/client/trocar-senha") return <Outlet />;
   const emPedidos = location.pathname === "/client/pedidos" || location.pathname.startsWith("/client/pedidos/");
-  if (clienteSoCompras(client) && !emPedidos) {
+  const emCadastroLoja = location.pathname === "/client/minha-loja";
+  if (clienteSoCompras(client) && !emPedidos && !emCadastroLoja) {
     return <Navigate to="/client/pedidos" replace state={{ liberacao: true }} />;
   }
   const menuAt = (location.state as { menuAt?: number } | null)?.menuAt ?? 0;
@@ -202,6 +206,7 @@ export function Router() {
         <Route path="client/dashboard" element={<ClientDashboard />} />
         <Route path="client/pedidos" element={<LojistaPedidos />} />
         <Route path="client/pedidos/*" element={<LojistaPedidos />} />
+        <Route path="client/minha-loja" element={<CadastrarMinhaLoja />} />
         <Route path="vitrine/lojista" element={<LojistaAlias />} />
         <Route path="vitrine/lojista/*" element={<LojistaAlias />} />
         <Route path="lojista" element={<LojistaAlias />} />
@@ -379,9 +384,11 @@ export function Router() {
           <Route path="gestao/relatorios" element={<BuscarImeiGestao />} />
           <Route path="gestao/relatorios/imei" element={<BuscarImeiGestao />} />
           <Route path="gestao/relatorios/dre" element={<DreGerencial />} />
+          <Route path="gestao/relatorios/despesa" element={<RelatorioDespesaMensal scope="backoffice" />} />
           <Route path="gestao/relatorios/itens-vendas" element={<ItensVendas />} />
           <Route path="gestao/relatorios/auditoria/estoque" element={<AuditoriaEstoque />} />
           <Route path="gestao/relatorios/estoque" element={<RelatorioEstoque />} />
+          <Route path="gestao/relatorios/etiquetas" element={<RelatorioEtiquetas />} />
           <Route path="invoices-management" element={<InvocesManagement area="compras" />} />
           <Route path="vendas-concluidas" element={<GestorVendasConcluidas />} />
           <Route path="etiquetas-entrada" element={<GestorEtiquetasEntrada />} />

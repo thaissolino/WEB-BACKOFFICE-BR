@@ -1,4 +1,4 @@
-import { createContext, FormEvent, ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, createContext, FormEvent, ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ChevronDown,
@@ -16,7 +16,7 @@ import { clienteSoCompras, useClientAuth } from "../../../hooks/clientAuth";
 import { PageJumps } from "./PageJumps";
 import { api } from "../../../services/api";
 import { usePdvLayoutMode } from "../../../store/pdvLayoutMode";
-import { CAIXA_STORAGE_KEY, NENHUM_CAIXA, STORE_STORAGE_KEY, toStoreOption, type StoreOption } from "./mockData";
+import { NENHUM_CAIXA, STORE_STORAGE_KEY, chaveDoCaixa, toStoreOption, type StoreOption } from "./mockData";
 import MenuBar from "./MenuBar";
 import ClassicDrawer from "./ClassicDrawer";
 import PdvTip from "./PdvTip";
@@ -238,6 +238,28 @@ function shrinkLogo(blob: Blob) {
 
 const ShellFrame = createContext<null | { setClassName: (value?: string) => void }>(null);
 
+class TelaSegura extends Component<{ children: ReactNode; resetKey: string }, { erro: string }> {
+  state = { erro: "" };
+
+  static getDerivedStateFromError(error: unknown) {
+    const texto = error instanceof Error ? error.message : "";
+    return { erro: texto || "falha ao mostrar" };
+  }
+
+  componentDidUpdate(prev: { children: ReactNode; resetKey: string }) {
+    if (prev.resetKey !== this.props.resetKey && this.state.erro) this.setState({ erro: "" });
+  }
+
+  render() {
+    if (!this.state.erro) return this.props.children;
+    return (
+      <p className="pdv-evento-aviso" role="alert">
+        Essa tela parou ao mostrar o resultado. Atualize a página.
+      </p>
+    );
+  }
+}
+
 export default function PdvShell(props: {
   children: ReactNode;
   onClosePanels?: () => void;
@@ -380,9 +402,13 @@ function PdvShellView({
         }));
         if (!active) return;
         setStores(named);
+        setLojasProntas(true);
       })
       .catch(() => {
-        if (active) setStores([]);
+        if (active) {
+          setStores([]);
+          setLojasProntas(true);
+        }
       });
     return () => {
       active = false;
@@ -511,13 +537,51 @@ function PdvShellView({
   }
 
   const [liberacaoAberta, setLiberacaoAberta] = useState(false);
+  const [lojaEnviada, setLojaEnviada] = useState(false);
+  const [lojasProntas, setLojasProntas] = useState(false);
 
   useEffect(() => observarLiberacaoLoja(() => setLiberacaoAberta(true)), []);
+
+  useEffect(() => {
+    if (soCompras) setLiberacaoAberta(true);
+  }, [soCompras]);
+
+  useEffect(() => {
+    if (!soCompras) return;
+    function bloquear(event: MouseEvent) {
+      const alvo = event.target as HTMLElement | null;
+      if (!alvo) return;
+      if (alvo.closest(".pdv-liberacao-card, .loja-back, [aria-label='Sair']")) return;
+      const interativo = alvo.closest("a, button, input, select, textarea, label, [role='button']");
+      if (!interativo || interativo.closest(".pdv-liberacao-card")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLiberacaoAberta(true);
+    }
+    document.addEventListener("click", bloquear, true);
+    return () => document.removeEventListener("click", bloquear, true);
+  }, [soCompras]);
 
   useEffect(() => {
     const estado = location.state as { liberacao?: boolean } | null;
     if (estado?.liberacao) setLiberacaoAberta(true);
   }, [location.key, location.state]);
+
+  useEffect(() => {
+    if (!liberacaoAberta) return;
+    api.get("/clients/minha-loja")
+      .then(({ data }) => setLojaEnviada(Boolean(data?.aguardando)))
+      .catch(() => setLojaEnviada(false));
+  }, [liberacaoAberta]);
+
+  const avisouSemLoja = useRef(false);
+  useEffect(() => {
+    if (soCompras || avisouSemLoja.current || !lojasProntas) return;
+    if (location.pathname !== "/client/dashboard") return;
+    if (stores.length) return;
+    avisouSemLoja.current = true;
+    setLiberacaoAberta(true);
+  }, [lojasProntas, location.pathname, soCompras, stores.length]);
 
   function travarAcesso() {
     if (!soCompras) return false;
@@ -591,7 +655,7 @@ function PdvShellView({
 
   function goCaixa() {
     if (travarAcesso()) return;
-    const caixa = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(CAIXA_STORAGE_KEY) || "";
+    const caixa = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || "";
     if (caixa && caixa !== NENHUM_CAIXA) navigate("/client/pdv");
     else navigate("/client/caixa");
   }
@@ -831,7 +895,7 @@ function PdvShellView({
             if (aguardandoEvento(aqui)) return null;
             const trava = eventoTick >= 0 ? bloqueioDaRota(aqui) : "";
             if (trava) return <p className="pdv-evento-aviso">{trava}</p>;
-            return children;
+            return <TelaSegura resetKey={aqui}>{children}</TelaSegura>;
           })()}
         </main>
         <PageJumps />
@@ -868,16 +932,26 @@ function PdvShellView({
         {liberacaoAberta ? (
           <div className="pdv-confirm-scrim" onClick={() => setLiberacaoAberta(false)}>
             <div
-              className="pdv-confirm-card"
+              className="pdv-confirm-card pdv-liberacao-card"
               role="dialog"
               aria-modal="true"
               aria-labelledby="liberacao-loja-titulo"
               onClick={(event) => event.stopPropagation()}
             >
-              <p id="liberacao-loja-titulo"><strong>Solicite a liberação da sua loja</strong></p>
-              <p>Esta função entra no sistema completo de gestão. Fale com o suporte para liberar a sua loja.</p>
-              <p>Com a loja liberada, você vende no PDV, controla estoque e caixa, cadastra clientes e fornecedores e acompanha os relatórios. A gestão de pedidos continua aberta para comprar mercadoria.</p>
+              <p className="pdv-liberacao-kicker">Liberação da loja</p>
+              <p id="liberacao-loja-titulo"><strong>{soCompras ? "Seu acesso ainda não foi liberado" : lojaEnviada ? "Sua loja aguarda a central" : "Solicite a liberação da sua loja"}</strong></p>
+              <p>{soCompras
+                ? "A central precisa liberar o cadastro. Até lá, comprar e o restante do sistema ficam fechados."
+                : lojaEnviada
+                ? "O cadastro já foi enviado. Quando a central liberar, a loja entra no PDV, no estoque e no caixa."
+                : "Esta função entra no sistema completo de gestão. Cadastre a loja neste acesso. A central libera e ela entra no ar."}</p>
+              {soCompras ? null : <p>Com a loja liberada, você vende no PDV, controla estoque e caixa, cadastra clientes e fornecedores e acompanha os relatórios. A gestão de pedidos continua aberta para comprar mercadoria.</p>}
               <div className="pdv-confirm-actions">
+                {soCompras || lojaEnviada ? null : (
+                  <button className="pdv-liberacao-go" type="button" onClick={() => { setLiberacaoAberta(false); navigate("/client/minha-loja"); }}>
+                    Cadastrar loja
+                  </button>
+                )}
                 <button type="button" onClick={() => setLiberacaoAberta(false)}>Entendi</button>
               </div>
             </div>

@@ -1,7 +1,7 @@
 import { CSSProperties, FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, Ban, Boxes, CircleCheck, ClipboardList, LoaderCircle, MousePointerClick, PackageX, PartyPopper, Search, ShoppingBag, ShoppingCart, Trash2, Wallet, X } from "lucide-react";
+import { ArrowLeft, Ban, Boxes, CircleCheck, ClipboardList, List, LoaderCircle, MousePointerClick, PackageX, PartyPopper, Search, ShoppingBag, ShoppingCart, Trash2, Wallet, X } from "lucide-react";
 import { api, parseError } from "../../../services/api";
 import { isOpenStoreCategory, openCategoryRank } from "../cadastros/produtos/categoryModel";
 function supplierOrderPrice(product: { tableSalePrice?: number | null; salePrice?: number | null }) {
@@ -19,6 +19,16 @@ import { clienteSoCompras, useClientAuth } from "../../../hooks/clientAuth";
 import { carregarCatalogoPedido, carregarHistoricoPedido, lerCategoriasPedido, lerHistoricoPedido, lerProdutosPedido } from "./pedidoCatalogo";
 import "../dashboard/dashboard.css";
 import "./pedidos.css";
+
+function capaDaCategoria(id: string, name: string) {
+  const texto = `${id} ${name}`.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (texto.includes("seminovo")) return "/capa-seminovos.png?v=4";
+  if (texto.includes("mac")) return "/capa-macbook.png?v=4";
+  if (texto.includes("ipad")) return "/capa-ipad.png?v=4";
+  if (texto.includes("watch")) return "/capa-watch.png?v=4";
+  if (texto.includes("novo")) return "/capa-novos.png?v=4";
+  return "";
+}
 
 function LojaScrim({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
   return createPortal(
@@ -112,7 +122,8 @@ function StatusLabel({ value, estornada }: { value?: string; estornada?: boolean
 }
 
 function money(value: number) {
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const numero = Number(value);
+  return (Number.isFinite(numero) ? numero : 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 function signedMoney(value: number) {
@@ -238,7 +249,7 @@ function QtyField({
   const knownStock = Math.floor(Number(stock));
   const max = Math.max(qty, Number.isFinite(knownStock) && knownStock > 0 ? knownStock : qty);
   const shown = Math.min(qty, max);
-  const presets = [1, 2, 3, 4, 5, 6].filter((item) => item <= max);
+  const presets = [1, 2, 3, 4, 5].filter((item) => item <= max);
   return (
     <div className="loja-qty-field">
       <label>
@@ -250,7 +261,7 @@ function QtyField({
           onChange={(event) => {
             if (event.target.value === "more") {
               setMore(true);
-              setDraft(String(Math.min(max, Math.max(shown, 7))));
+              setDraft(String(Math.min(max, Math.max(shown, 6))));
               return;
             }
             setMore(false);
@@ -262,8 +273,8 @@ function QtyField({
               {item} {item === 1 ? "unidade" : "unidades"}
             </option>
           ))}
-          {shown > 6 ? <option value={shown}>{shown} unidades</option> : null}
-          {max > 6 ? <option value="more">Mais de 6 unidades</option> : null}
+          {shown > 5 ? <option value={shown}>{shown} unidades</option> : null}
+          {max > 5 ? <option value="more">Mais de 5 unidades</option> : null}
         </select>
       </label>
       {more ? (
@@ -297,6 +308,35 @@ function QtyField({
 function LojaFrame({ children }: { children: ReactNode }) {
   const { client } = useClientAuth();
   const { stores, storeId, chooseStore } = usePdvSession();
+  const atual = stores.find((item) => item.id === storeId) ?? stores[0];
+  const rotuloAtual = atual?.label || atual?.name || "";
+  const [rotuloFixo, setRotuloFixo] = useState(() => {
+    try {
+      return sessionStorage.getItem("pdv-loja-rotulo") || "";
+    } catch {
+      return "";
+    }
+  });
+  useEffect(() => {
+    if (!rotuloAtual) return;
+    setRotuloFixo(rotuloAtual);
+    try {
+      sessionStorage.setItem("pdv-loja-rotulo", rotuloAtual);
+    } catch {
+      /* o rótulo fica na tela mesmo assim */
+    }
+  }, [rotuloAtual]);
+  useEffect(() => {
+    const header = document.querySelector(".loja-vitrine .pdv-header");
+    if (!header) return;
+    const aplicar = () => {
+      document.documentElement.style.setProperty("--loja-head-top", `${header.getBoundingClientRect().height}px`);
+    };
+    aplicar();
+    const obs = new ResizeObserver(aplicar);
+    obs.observe(header);
+    return () => obs.disconnect();
+  }, []);
   useEffect(() => {
     void loadOpen().catch(() => undefined);
   }, []);
@@ -333,41 +373,43 @@ function LojaFrame({ children }: { children: ReactNode }) {
             </button>
             <p className="loja-kicker">Gestão de pedidos</p>
           </div>
+          <nav className="loja-nav" aria-label="Pedidos do lojista">
+            {NAV.map((item) => {
+              const current = item.end ? pathname === item.to : pathname.startsWith(item.to);
+              return (
+                <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined}>
+                  {item.label}
+                </Link>
+              );
+            })}
+            {pathname.includes("/imprimir") ? (
+              <button type="button" className="loja-print-btn" onClick={() => window.print()}>
+                Imprimir
+              </button>
+            ) : null}
+          </nav>
           <div className="loja-top-actions">
+            <div className="loja-loja-pick">
+              <span>Loja</span>
+              {stores.length > 1 ? (
+                <select value={storeId} onChange={(event) => chooseStore(event.target.value)}>
+                  {stores.map((item) => (
+                    <option key={item.id} value={item.id}>{item.label || item.name}</option>
+                  ))}
+                </select>
+              ) : (
+                <strong>{rotuloFixo || "—"}</strong>
+              )}
+            </div>
             {onSale ? (
               <button type="button" className="loja-cart-top" onClick={cart.open} aria-label="Abrir carrinho">
-                <ShoppingCart size={18} strokeWidth={1.9} aria-hidden="true" />
+                <ShoppingCart size={16} strokeWidth={1.9} aria-hidden="true" />
                 <span>Carrinho</span>
                 {cart.count > 0 ? <b>{cart.count}</b> : null}
               </button>
             ) : null}
           </div>
         </div>
-        {stores.length > 1 ? (
-          <label className="loja-loja-pick">
-            Loja
-            <select value={storeId} onChange={(event) => chooseStore(event.target.value)}>
-              {stores.map((item) => (
-                <option key={item.id} value={item.id}>{item.label || item.name}</option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        <nav className="loja-nav" aria-label="Pedidos do lojista">
-          {NAV.map((item) => {
-            const current = item.end ? pathname === item.to : pathname.startsWith(item.to);
-            return (
-              <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined}>
-                {item.label}
-              </Link>
-            );
-          })}
-          {pathname.includes("/imprimir") ? (
-            <button type="button" className="loja-print-btn" onClick={() => window.print()}>
-              Imprimir
-            </button>
-          ) : null}
-        </nav>
         </div>
         {children}
       </div>
@@ -550,6 +592,7 @@ function Venda() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Todas");
   const [onlyInStock, setOnlyInStock] = useState(true);
+  const [listView, setListView] = useState(false);
   const [storeCategories, setStoreCategories] = useState<StoreCategory[]>(() => mapStoreCategories((lerCategoriasPedido() || []) as Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string } }>));
   const pedidoInicial = (() => {
     const estado = location.state as { linhas?: CartLine[] } | null;
@@ -691,18 +734,21 @@ function Venda() {
 
   const showCategories = category === "Todas" && !query.trim();
 
-  const visible = products.filter((item) => {
-    const text = item.search || `${item.name} ${item.code} ${item.category}`.toLowerCase();
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const matchesQuery = !terms.length || terms.every((term) => text.includes(term));
-    const matchesCategory =
-      category === "Todas"
-        ? Boolean(query.trim()) || isOpenStoreCategory(item.categoryId, item.category)
-        : item.categoryId === category || item.category === category;
-    const hasBackofficeStock = item.stockQuantity > 0;
-    const matchesStock = onlyInStock ? hasBackofficeStock : !hasBackofficeStock;
-    return matchesQuery && matchesCategory && matchesStock;
-  });
+  const visible = products
+    .filter((item) => {
+      if (!item) return false;
+      const text = String(item.search || `${item.name || ""} ${item.code || ""} ${item.category || ""}`).toLowerCase();
+      const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const matchesQuery = !terms.length || terms.every((term) => text.includes(term));
+      const matchesCategory =
+        category === "Todas"
+          ? Boolean(query.trim()) || isOpenStoreCategory(item.categoryId, item.category)
+          : item.categoryId === category || item.category === category;
+      const hasBackofficeStock = item.stockQuantity > 0;
+      const matchesStock = onlyInStock ? hasBackofficeStock : !hasBackofficeStock;
+      return matchesQuery && matchesCategory && matchesStock;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true }));
 
   function add(product: CatalogProduct, amount = 1) {
     if (!(Number(product.price) > 0)) return false;
@@ -858,15 +904,15 @@ function Venda() {
     <div className={showCategories && !cartOpen ? "loja-split loja-split-cats" : "loja-split loja-split-full"} ref={splitRef}>
       <section className={cartOpen ? "loja-cart-section" : undefined}>
         <h1 className="loja-title">{cartOpen ? "Carrinho" : showCategories ? "Categoria" : "Pedido"}</h1>
+        {showCategories && !cartOpen ? null : (
         <p className="loja-lede">
           {cartOpen
             ? cartUnits
               ? `${cartUnits} ${cartUnits === 1 ? "unidade" : "unidades"} no carrinho.`
               : "O carrinho está vazio."
-            : showCategories
-              ? "Escolha a categoria."
-              : "Escolha o produto e a quantidade."}
+            : "Escolha o produto e a quantidade."}
         </p>
+        )}
         {error ? <p className="loja-note">{error}</p> : null}
         {cartOpen && (location.state as { aviso?: string } | null)?.aviso ? (
           <p className="loja-note" role="status">{(location.state as { aviso?: string }).aviso}</p>
@@ -882,18 +928,34 @@ function Venda() {
               aria-label={category === "Todas" ? "Buscar em todas as categorias" : "Buscar nesta categoria"}
             />
           </label>
-          <button
-            type="button"
-            className="loja-stock-switch"
-            aria-pressed={onlyInStock}
-            onClick={() => setOnlyInStock((current) => !current)}
-          >
-            {onlyInStock ? <Boxes size={16} aria-hidden="true" /> : <PackageX size={16} aria-hidden="true" />}
-            <span>EXIBIR DISPONÍVEIS</span>
-            <span className="loja-switch" aria-hidden="true">
-              <span className="loja-switch-knob" />
-            </span>
-          </button>
+          {showCategories ? null : (
+            <>
+              <button
+                type="button"
+                className="loja-stock-switch"
+                aria-pressed={onlyInStock}
+                onClick={() => setOnlyInStock((current) => !current)}
+              >
+                {onlyInStock ? <Boxes size={16} aria-hidden="true" /> : <PackageX size={16} aria-hidden="true" />}
+                <span>EXIBIR DISPONÍVEIS</span>
+                <span className="loja-switch" aria-hidden="true">
+                  <span className="loja-switch-knob" />
+                </span>
+              </button>
+              <button
+                type="button"
+                className="loja-stock-switch"
+                aria-pressed={listView}
+                onClick={() => setListView((current) => !current)}
+              >
+                <List size={16} aria-hidden="true" />
+                <span>EXIBIR EM LISTA</span>
+                <span className="loja-switch" aria-hidden="true">
+                  <span className="loja-switch-knob" />
+                </span>
+              </button>
+            </>
+          )}
         </div>
         )}
         {cartOpen ? (
@@ -989,8 +1051,8 @@ function Venda() {
             }
           >
             {categoryCards.map((item) => {
-              const fallbackCover = !item.coverFileId && !item.photoFileId && /ipad/i.test(`${item.id} ${item.name}`) ? "/capa-ipad.jpg" : "";
-              const hasCover = Boolean(item.coverFileId || item.photoFileId || fallbackCover);
+              const capa = capaDaCategoria(item.id, item.name);
+              const hasCover = Boolean(capa || item.coverFileId || item.photoFileId);
               return (
               <button
                 key={item.id}
@@ -998,13 +1060,13 @@ function Venda() {
                 className={hasCover ? "loja-cat-card has-cover" : "loja-cat-card"}
                 onClick={() => setCategory(item.id)}
               >
-                {item.coverFileId && item.code ? (
+                {capa ? (
+                  <span className="loja-photo">
+                    <img src={capa} alt="" />
+                  </span>
+                ) : item.coverFileId && item.code ? (
                   <span className="loja-photo">
                     <CategoryCoverImage code={item.code} coverFileId={item.coverFileId} name={item.name} />
-                  </span>
-                ) : fallbackCover ? (
-                  <span className="loja-photo">
-                    <img src={fallbackCover} alt="" />
                   </span>
                 ) : (
                   <ProductPhoto productId={item.productId} photoFileId={item.photoFileId} name={item.name} />
@@ -1016,24 +1078,28 @@ function Venda() {
           </div>
         ) : (
           <>
-            <div className="loja-products">
-          {visible.slice(0, 80).map((product) => {
-            const inCart = lines.find((item) => item.id === product.id)?.qty ?? 0;
-            const stock = Math.max(0, Math.floor(product.stockQuantity));
-            const semPreco = !(product.price > 0);
+            <div className={listView ? "loja-products loja-products-list" : "loja-products"}>
+          {visible.map((product) => {
+            const nome = String(product.name || "");
+            const inCart = (Array.isArray(lines) ? lines : []).find((item) => item.id === product.id)?.qty ?? 0;
+            const stock = Math.max(0, Math.floor(Number(product.stockQuantity) || 0));
+            const semPreco = !(Number(product.price) > 0);
             const pick = Math.min(Math.max(1, picks[product.id] || 1), Math.max(stock, 1));
+            const nivel = product.stockQuantity <= 0 ? "indisponivel" : stockLevel(product.stockQuantity);
+            const nivelTexto = product.stockQuantity <= 0 ? "Indisponível" : stockLabel(product.stockQuantity);
             return (
-              <article key={product.id} className="loja-product">
-                <ProductPhoto productId={product.id} photoFileId={product.photoFileId} name={product.name} />
+              <article key={product.id || nome} className="loja-product">
+                {listView ? <span className="loja-list-code">Cód. {product.code}</span> : null}
+                <ProductPhoto productId={product.id} photoFileId={product.photoFileId} name={nome} />
                 <div className="loja-product-body">
                   <div className="loja-product-title">
-                    <strong
-                      title={product.name}
-                      style={{ "--chars": String(Math.max(product.name.length, 1)) } as CSSProperties}
-                    >
-                      {product.name}
+                    <strong title={nome}>
+                      {nome}
                     </strong>
                   </div>
+                  {listView ? (
+                    <b className={`loja-stock loja-list-level loja-stock-${nivel}`}>{nivelTexto}</b>
+                  ) : (
                   <p className="loja-meta">
                     <span className="loja-stock">
                       Estoque:{" "}
@@ -1045,6 +1111,7 @@ function Venda() {
                     </span>
                     <small>Cód. {product.code}</small>
                   </p>
+                  )}
                   <div className="loja-buy loja-buy-actions">
                     <span className="loja-money">{money(product.price)}</span>
                     <QtyField
@@ -1463,7 +1530,7 @@ function PedidoDetalhe() {
         </thead>
         <tbody>
           {lines.map((line) => {
-            const imeis = orderDone(order.dispatchStatus) ? line.imeis || [] : [];
+            const imeis = line.imeis || [];
             const open = !!openLines[line.id];
             return (
               <tr key={line.id}>

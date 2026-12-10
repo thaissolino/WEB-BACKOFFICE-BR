@@ -608,6 +608,55 @@
   }
 }
 
+.pdv-liberacao-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.pdv-liberacao-lista li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #e6dfd4;
+  border-radius: 16px;
+  background: #fffdf8;
+}
+
+.pdv-liberacao-lista strong,
+.pdv-liberacao-lista span {
+  display: block;
+}
+
+.pdv-liberacao-lista span {
+  color: #6f675e;
+  font-size: 0.82rem;
+}
+
+.pdv-liberacao-lista button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #1a1511;
+  color: #fffdf8;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 719px) {
+  .pdv-liberacao-lista li,
+  .pdv-liberacao-lista button {
+    width: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pdv-board-download,
   .pdv-ledger > div {

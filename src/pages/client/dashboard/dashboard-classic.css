@@ -157,6 +157,37 @@
   }
 }
 
+.pdvc-shortcut-photo {
+  position: relative;
+  justify-content: flex-end;
+  min-height: 180px;
+  overflow: hidden;
+}
+
+.pdvc-shortcut-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.pdvc-shortcut-photo .pdvc-shortcut-label {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 719px) {
+  .pdvc-shortcut-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pdvc-shortcut-photo {
+    min-height: 220px;
+  }
+}
+
 .pdvc-shortcut {
   display: flex;
   flex-direction: column;

@@ -265,8 +265,14 @@ export function PlanList({ inactive = false }: { inactive?: boolean }) {
           { key: "code", label: "Cod. Centro de Custo", from: "code" },
           { key: "nome", label: "Centro de Custo", from: "name" },
           { key: "ordem", label: "Ordem", payloadKey: "ordem" },
+          { key: "contas", label: "Contas" },
           { key: "atualizar", label: "Atualizar", from: "action" },
         ],
+        renderCell(item, column) {
+          if (column.key !== "contas") return undefined
+          const lista = item.payload.contas
+          return String(Array.isArray(lista) ? lista.length : 0)
+        },
         extraActions: (
           <button
             className="pdv-cad-btn pdv-cad-btn-blue"

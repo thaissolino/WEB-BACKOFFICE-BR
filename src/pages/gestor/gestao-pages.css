@@ -66,6 +66,66 @@
   overflow: auto;
 }
 
+.gestao-page .melhores-grade table.gestao-prod-table,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table {
+  table-layout: fixed;
+  width: max-content;
+  min-width: 100%;
+}
+
+.gestao-page .melhores-grade th.gestao-prod-name,
+.gestao-page .melhores-grade td.gestao-prod-name,
+.pdv-chrome .gestao-page .melhores-grade th.gestao-prod-name,
+.pdv-chrome .gestao-page .melhores-grade td.gestao-prod-name {
+  min-width: 180px;
+  max-width: 280px;
+  text-align: left;
+}
+
+.gestao-page .melhores-grade table.gestao-prod-table .gestao-prod-money,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table .gestao-prod-money {
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  width: auto;
+  margin-left: auto;
+  margin-right: 0;
+  text-align: left;
+}
+
+.gestao-page .melhores-grade table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title {
+  width: max-content;
+  min-width: calc(1.85em + 0.35rem + var(--money-ch, 9ch));
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+  transform: none;
+}
+
+@media (max-width: 720px) {
+  .gestao-page .melhores-grade {
+    max-height: calc(100dvh - 190px - env(safe-area-inset-top, 0px));
+  }
+
+  .gestao-page .melhores-grade table.gestao-prod-table th,
+  .gestao-page .melhores-grade table.gestao-prod-table td,
+  .pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table th,
+  .pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table td {
+    padding: 10px 8px;
+  }
+}
+
+.gestao-page .melhores-grade td.melhor,
+.gestao-page .melhores-grade td.melhor .gestao-prod-money,
+.gestao-page .melhores-grade td.melhor .gestao-prod-rs,
+.pdv-chrome .gestao-page .melhores-grade td.melhor,
+.pdv-chrome .gestao-page .melhores-grade td.melhor .gestao-prod-money,
+.pdv-chrome .gestao-page .melhores-grade td.melhor .gestao-prod-rs {
+  color: #166534 !important;
+  font-weight: 800;
+}
+
 .gestao-page .melhores-grade thead {
   position: sticky;
   top: 0;
@@ -75,6 +135,14 @@
 .gestao-page .melhores-grade thead th {
   background-color: #f9fafb;
   box-shadow: inset 0 -1px 0 #e5e7eb;
+}
+
+.gestao-page .melhores-grade table.gestao-prod-table thead th,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table thead th {
+  top: 0;
+  z-index: 5;
+  background: #f7f1e8 !important;
+  background-clip: padding-box;
 }
 
 .pdv-chrome .gestao-page .melhores-grade thead,
@@ -752,7 +820,7 @@
 .gestao-page table.gestao-prod-table thead th,
 .pdv-chrome .gestao-page table.gestao-prod-table thead th {
   position: sticky;
-  top: 0;
+  top: var(--pdv-stick, 72px);
   z-index: 8;
   white-space: nowrap;
   letter-spacing: 0;
@@ -760,6 +828,19 @@
   background: #f7f1e8 !important;
   background-clip: padding-box;
   box-shadow: inset 0 -1px 0 #d9d0c3, 0 0 0 1px #f7f1e8;
+}
+
+.gestao-page .melhores-grade table.gestao-prod-table thead,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table thead {
+  position: static;
+  top: auto;
+}
+
+.gestao-page .melhores-grade table.gestao-prod-table thead th,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table thead th {
+  position: sticky;
+  top: 0 !important;
+  z-index: 8;
 }
 
 .gestao-page table.gestao-prod-table thead th::before,
@@ -929,9 +1010,10 @@
 
 /* Tema claro usa a mesma caixa do escuro. Só a cor muda. */
 .pdv-chrome[data-theme="light"] .pdv-chrome-header {
-  background: transparent !important;
+  background: #f4f1ea !important;
   border-bottom-color: transparent !important;
   box-shadow: none;
+  z-index: 40;
 }
 
 .pdv-chrome[data-theme="light"] .gestao-page .gestao-page__badge {
@@ -1512,6 +1594,57 @@
   text-align: right !important;
 }
 
+.iv-sheet:not(.est-sheet):not(.imei-sheet) table {
+  font-size: 0.9rem;
+}
+
+.iv-sheet:not(.est-sheet):not(.imei-sheet) thead th {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
+.iv-sheet:not(.est-sheet):not(.imei-sheet) th:first-child,
+.iv-sheet:not(.est-sheet):not(.imei-sheet) td:first-child,
+.iv-sheet:not(.est-sheet):not(.imei-sheet) thead th:first-child {
+  min-width: 0;
+  width: auto;
+  padding-left: 22px;
+  text-align: left;
+}
+
+.iv-sheet:not(.est-sheet):not(.imei-sheet) td:not(.iv-num):not(.iv-vazio),
+.iv-sheet:not(.est-sheet):not(.imei-sheet) thead th:not(.iv-num) {
+  text-align: left;
+  padding-right: 16px;
+}
+
+.iv-sheet:not(.est-sheet):not(.imei-sheet) thead th.iv-num,
+.iv-sheet:not(.est-sheet):not(.imei-sheet) td.iv-num {
+  width: 1%;
+  padding: 8px 14px;
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.iv-sheet:not(.est-sheet):not(.imei-sheet) th:last-child,
+.iv-sheet:not(.est-sheet):not(.imei-sheet) td:last-child {
+  padding-right: 22px;
+}
+
+@media (max-width: 719px) {
+  .iv-sheet:not(.est-sheet):not(.imei-sheet) th:first-child,
+  .iv-sheet:not(.est-sheet):not(.imei-sheet) td:first-child,
+  .iv-sheet:not(.est-sheet):not(.imei-sheet) thead th:first-child {
+    padding-left: 16px;
+  }
+
+  .iv-sheet:not(.est-sheet):not(.imei-sheet) th:last-child,
+  .iv-sheet:not(.est-sheet):not(.imei-sheet) td:last-child {
+    padding-right: 16px;
+  }
+}
+
 .est-sheet.pdv-prod-refreshing {
   opacity: 0.45;
 }
@@ -1827,6 +1960,106 @@ button.iv-imprimir:disabled {
   }
 }
 
+@media (max-width: 719px) {
+  .iv-filtros {
+    grid-template-columns: 1fr;
+  }
+
+  .gestao-page__header h1 {
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+
+  .gestao-page__inner {
+    padding: 12px 12px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .iv-sheet,
+  .dre-sheet,
+  .est-sheet {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+.gestao-page .iv-sheet.dre-sheet:not(.est-sheet):not(.imei-sheet) {
+  overflow: visible;
+}
+
+.gestao-page .iv-sheet.dre-sheet:not(.est-sheet):not(.imei-sheet) table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.gestao-page .iv-sheet.dre-sheet:not(.est-sheet):not(.imei-sheet) th,
+.gestao-page .iv-sheet.dre-sheet:not(.est-sheet):not(.imei-sheet) td {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  padding: 10px 8px;
+}
+
+.gestao-page .iv-sheet.dre-sheet:not(.est-sheet):not(.imei-sheet) thead th {
+  position: sticky;
+  top: var(--pdv-stick, 72px);
+  z-index: 8;
+  vertical-align: bottom;
+  background: #f7f1e8 !important;
+  background-clip: padding-box;
+  box-shadow: inset 0 -1px 0 #d9d0c3, 0 0 0 1px #f7f1e8;
+}
+
+.gestao-page .iv-sheet.dre-sheet:not(.est-sheet):not(.imei-sheet) thead th::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #f7f1e8;
+}
+
+.gestao-page .iv-sheet.dre-sheet:not(.est-sheet):not(.imei-sheet) thead th:nth-child(8) {
+  width: 16%;
+}
+
+.gestao-page .iv-sheet.dre-sheet:not(.est-sheet):not(.imei-sheet) thead th.iv-num,
+.gestao-page .iv-sheet.dre-sheet:not(.est-sheet):not(.imei-sheet) td.iv-num {
+  width: 7.2%;
+  padding: 8px 4px;
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.gestao-page .iv-sheet.dre-sheet:not(.est-sheet):not(.imei-sheet) td.iv-num {
+  white-space: nowrap;
+  font-size: 0.78rem;
+}
+
+.desp-filtros {
+  margin: 0 0 12px;
+  color: #6f675e;
+  font-size: 0.84rem;
+}
+
+.desp-pct th,
+.desp-pct td {
+  padding-top: 2px;
+  padding-bottom: 16px;
+  color: #6f675e;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+@media (max-width: 719px) {
+  .desp-mensal .iv-filtros {
+    grid-template-columns: 1fr;
+  }
+
+  .desp-mensal .dre-sheet th:first-child,
+  .desp-mensal .dre-sheet td:first-child {
+    min-width: 168px;
+  }
+}
+
 .gestao-page:has(.pdv-lojistas-page),
 .pdv-chrome .gestao-page:has(.pdv-lojistas-page) {
   background: #f4f1ea !important;
@@ -1999,6 +2232,55 @@ button.iv-imprimir:disabled {
   color: #1a1511 !important;
 }
 
+.pdv-loj-lojas {
+  display: grid;
+  grid-template-columns: 40% minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.pdv-loj-lojas > .pdv-loj-chip {
+  justify-self: start;
+}
+
+.pdv-loj-banco {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.pdv-loj-banco-btn,
+.pdv-loj-banco-dados,
+.pdv-loj-banco-nome {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.pdv-loj-lojas-nota {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.pdv-loj-banco-dados {
+  color: #4a433c;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.pdv-loj-banco-nome {
+  color: #1a1511;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
 .pdv-loj-hint {
   margin-bottom: 8px;
   color: #4a433c;
@@ -2054,8 +2336,61 @@ button.iv-imprimir:disabled {
   padding: 0;
 }
 
-.pdv-lojistas-page button.pdv-loj-btn:disabled {
+.pdv-lojistas-page button.pdv-loj-btn:disabled,
+.pdv-loj-modal button.pdv-loj-btn:disabled {
   opacity: 0.6;
+}
+
+.pdv-loj-modal button.pdv-loj-btn,
+.pdv-chrome .gestao-page .pdv-loj-modal button.pdv-loj-btn,
+.pdv-chrome[data-theme="light"] .gestao-page .pdv-loj-modal button.pdv-loj-btn,
+.pdv-chrome:not([data-theme="light"]) .gestao-page .pdv-loj-modal button.pdv-loj-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #b7aa98 !important;
+  border-radius: 999px !important;
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-loj-modal button.pdv-loj-btn-ink,
+.pdv-chrome .gestao-page .pdv-loj-modal button.pdv-loj-btn-ink,
+.pdv-chrome:not([data-theme="light"]) .gestao-page .pdv-loj-modal button.pdv-loj-btn-ink {
+  border-color: #1a1511 !important;
+  background: #1a1511 !important;
+  color: #fffdf8 !important;
+}
+
+.pdv-loj-modal button.pdv-loj-btn-danger,
+.pdv-chrome .gestao-page .pdv-loj-modal button.pdv-loj-btn-danger {
+  border-color: #e7c1b4 !important;
+  background: #fffdf8 !important;
+  color: #8b3d12 !important;
+}
+
+.pdv-loj-modal button.pdv-loj-btn-icon,
+.pdv-chrome .gestao-page .pdv-loj-modal button.pdv-loj-btn-icon {
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+  padding: 0;
+}
+
+.pdv-loj-modal input:not([type="checkbox"]),
+.pdv-chrome .gestao-page .pdv-loj-modal input:not([type="checkbox"]),
+.pdv-chrome:not([data-theme="light"]) .gestao-page .pdv-loj-modal input:not([type="checkbox"]) {
+  min-height: 40px;
+  border: 1px solid #b7aa98 !important;
+  border-radius: 16px !important;
+  background: #fff !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  box-shadow: none;
 }
 
 .pdv-loj-modal,

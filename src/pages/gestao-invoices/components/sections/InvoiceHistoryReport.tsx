@@ -13,7 +13,7 @@ import {
   productCurrencySymbol,
   SupplierCurrency,
 } from "../utils/invoiceCurrency";
-import { barcodeFromProductCode } from "../utils/productBarcode";
+import { imprimirEtiquetasPadrao } from "../utils/etiquetaPadrao";
 import { formatMoneyBr, parseMoneyBr } from "../../../client/cadastros/produtos/types";
 
 export type exchange = {
@@ -217,107 +217,6 @@ type LabelRow = {
   historyIds: string[];
   printedAt: string;
 };
-
-const CODE128_PATTERNS = [
-  "212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312", "132212", "221213",
-  "221312", "231212", "112232", "122132", "122231", "113222", "123122", "123221", "223211", "221132",
-  "221231", "213212", "223112", "312131", "311222", "321122", "321221", "312212", "322112", "322211",
-  "212123", "212321", "232121", "111323", "131123", "131321", "112313", "132113", "132311", "211313",
-  "231113", "231311", "112133", "112331", "132131", "113123", "113321", "133121", "313121", "211331",
-  "231131", "213113", "213311", "213131", "311123", "311321", "331121", "312113", "312311", "332111",
-  "314111", "221411", "431111", "111224", "111422", "121124", "121421", "141122", "141221", "112214",
-  "112412", "122114", "122411", "142112", "142211", "241211", "221114", "413111", "241112", "134111",
-  "111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112", "421211", "212141",
-  "214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311", "113141",
-  "114131", "311141", "411131", "211412", "211214", "211232", "2331112",
-];
-
-type LabelPdf = {
-  setFillColor: (r: number, g: number, b: number) => void;
-  setDrawColor: (r: number, g: number, b: number) => void;
-  setTextColor: (r: number, g: number, b: number) => void;
-  setLineWidth: (w: number) => void;
-  setFont: (name: string, style: string) => void;
-  setFontSize: (size: number) => void;
-  getTextWidth: (text: string) => number;
-  text: (text: string, x: number, y: number, options?: { angle?: number; align?: "left" | "center" | "right" }) => void;
-  rect: (x: number, y: number, w: number, h: number, style?: string) => void;
-  roundedRect: (x: number, y: number, w: number, h: number, rx: number, ry: number, style?: string) => void;
-};
-
-const PAGE_W = 100;
-const PAGE_H = 30;
-const LABEL_W = 42;
-const COLS = [
-  { x: 4, w: LABEL_W },
-  { x: 54, w: LABEL_W },
-];
-const ROW_Y = [2];
-
-function code128Symbols(value: string) {
-  const digits = value.replace(/\D/g, "");
-  const payload = digits.length % 2 === 0 ? digits : `0${digits}`;
-  const codes = [105];
-  for (let index = 0; index < payload.length; index += 2) {
-    codes.push(Number(payload.slice(index, index + 2)));
-  }
-  let checksum = codes[0];
-  for (let index = 1; index < codes.length; index += 1) checksum += codes[index] * index;
-  codes.push(checksum % 103, 106);
-  return codes;
-}
-
-function drawCode128(doc: LabelPdf, value: string, x: number, y: number, barHeight: number, moduleWidth: number) {
-  let cursor = x;
-  doc.setFillColor(0, 0, 0);
-  code128Symbols(value).forEach((code) => {
-    const pattern = CODE128_PATTERNS[code];
-    let bar = true;
-    for (const width of pattern) {
-      const span = Number(width) * moduleWidth;
-      if (bar) doc.rect(cursor, y, span, barHeight, "F");
-      cursor += span;
-      bar = !bar;
-    }
-  });
-  return cursor;
-}
-
-function barcodeModules(value: string) {
-  return code128Symbols(value).reduce((total, code) => {
-    return total + CODE128_PATTERNS[code].split("").reduce((sum, part) => sum + Number(part), 0);
-  }, 0);
-}
-
-function drawEntryLabel(doc: LabelPdf, data: { code: string; name: string }, x: number, y: number, width: number) {
-  const barcode = barcodeFromProductCode(data.code);
-  const product = (data.name || "Produto").toUpperCase();
-  const maxBar = width - 6;
-  const moduleWidth = Math.min(0.33, maxBar / Math.max(1, barcodeModules(barcode)));
-  const symbolWidth = barcodeModules(barcode) * moduleWidth;
-  const barHeight = 11;
-
-  doc.setDrawColor(0, 0, 0);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(x + 0.6, y + 0.6, width - 1.2, 25, 1.2, 1.2, "S");
-
-  doc.setTextColor(0, 0, 0);
-  doc.setFont("helvetica", "bold");
-  let nameSize = 9.5;
-  doc.setFontSize(nameSize);
-  while (nameSize > 6 && doc.getTextWidth(product) > width - 4) {
-    nameSize -= 0.5;
-    doc.setFontSize(nameSize);
-  }
-  doc.text(product, x + width / 2, y + 6, { align: "center" });
-
-  const barY = y + 8;
-  drawCode128(doc, barcode, x + (width - symbolWidth) / 2, barY, barHeight, moduleWidth);
-
-  doc.setFont("courier", "bold");
-  doc.setFontSize(9);
-  doc.text(barcode, x + width / 2, y + 23.6, { align: "center" });
-}
 
 type InvoiceHistoryReportProps = {
   invoiceHistory: InvoiceData[];
@@ -886,9 +785,7 @@ export function InvoiceHistoryReport({
 
   async function printLabels(rows: LabelRow[]) {
     if (!rows.length) return;
-    const { jsPDF } = await import("jspdf");
-    const doc = new jsPDF({ unit: "mm", format: [PAGE_W, PAGE_H], orientation: "landscape" });
-    let slotIndex = 0;
+    const etiquetas: { code: string; name: string; quantity: number }[] = [];
     for (const row of rows) {
       const grouped = new Map<string, { code: string; name: string; quantity: number }>();
       row.items.forEach((item) => {
@@ -901,38 +798,9 @@ export function InvoiceHistoryReport({
         else grouped.set(key, { code, name, quantity });
       });
       const labels = grouped.size ? Array.from(grouped.values()) : [{ code: "—", name: "Produto", quantity: 1 }];
-      for (const item of labels) {
-        const copies = Math.max(1, Math.round(Number(item.quantity) || 0));
-        for (let copy = 0; copy < copies; copy += 1) {
-          if (slotIndex > 0 && slotIndex % 2 === 0) doc.addPage([PAGE_W, PAGE_H], "landscape");
-          const column = COLS[slotIndex % 2];
-          const y = ROW_Y[0];
-          drawEntryLabel(doc as unknown as LabelPdf, item, column.x, y, column.w);
-          slotIndex += 1;
-        }
-      }
+      etiquetas.push(...labels);
     }
-    const url = URL.createObjectURL(doc.output("blob"));
-    const frame = document.createElement("iframe");
-    frame.setAttribute("aria-hidden", "true");
-    frame.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;";
-    frame.onload = () => {
-      window.setTimeout(() => {
-        try {
-          frame.contentWindow?.focus();
-          frame.contentWindow?.print();
-        } catch (error) {
-          console.error("Erro ao imprimir etiquetas:", error);
-          window.open(url, "_blank");
-        }
-      }, 300);
-    };
-    frame.src = url;
-    document.body.appendChild(frame);
-    window.setTimeout(() => {
-      frame.remove();
-      URL.revokeObjectURL(url);
-    }, 10 * 60 * 1000);
+    await imprimirEtiquetasPadrao(etiquetas);
     const failed: string[] = [];
     for (const row of rows) {
       const day = row.key.slice(row.key.indexOf("|") + 1);

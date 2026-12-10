@@ -32,7 +32,7 @@ const defaultPermissions = {
   GERENCIAR_INVOICES: {
     enabled: false, INVOICES: false, PRODUTOS: false, FORNECEDORES: false, FRETEIROS: false, OUTROS: false, LOJISTAS: false, TABELA_PRECO: false,
     MEDIA_DOLAR: false, RELATORIOS: false, MELHORES_PRECOS: false, LISTAS_COMPRAS: false, PERDIDOS: false, BUSCAR_IMEI: false, ETIQUETAS: false,
-    PLANO_CONTAS: false, DESPESAS: false, TRANSFERENCIAS: false, ALTERAR_ENTRE_LOJAS: false, VER_PRECO_CUSTO: false, RELATORIO_DRE: false, RELATORIO_ITENS: false, RELATORIO_AUDITORIA: false, RELATORIO_ESTOQUE: false, RELATORIO_IMEI: false,
+    PLANO_CONTAS: false, DESPESAS: false, TRANSFERENCIAS: false, ALTERAR_ENTRE_LOJAS: false, VER_PRECO_CUSTO: false, RELATORIO_DRE: false, RELATORIO_DESPESA: false, RELATORIO_ITENS: false, RELATORIO_AUDITORIA: false, RELATORIO_ESTOQUE: false, RELATORIO_ETIQUETAS: false, RELATORIO_IMEI: false,
     CAIXAS: [], CAIXAS_BR: [], CAIXAS_PERMITIDOS: [], CAIXAS_BR_PERMITIDOS: [],
   },
   GERENCIAR_TOKENS: { enabled: false, FORNECEDORES: [], RECOLHEDORES: [], OPERAÇÕES: false, LUCROS: false, LUCROS_RECOLHEDORES: false },
@@ -64,7 +64,7 @@ function initials(name: string) {
   return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "OP";
 }
 
-const ABERTOS_ANTIGOS = ["MELHORES_PRECOS", "LISTAS_COMPRAS", "PERDIDOS", "BUSCAR_IMEI", "TABELA_PRECO", "PLANO_CONTAS", "DESPESAS", "RELATORIO_DRE", "RELATORIO_ITENS", "RELATORIO_AUDITORIA", "RELATORIO_ESTOQUE", "RELATORIO_IMEI", "ETIQUETAS"];
+const ABERTOS_ANTIGOS = ["MELHORES_PRECOS", "LISTAS_COMPRAS", "PERDIDOS", "BUSCAR_IMEI", "TABELA_PRECO", "PLANO_CONTAS", "DESPESAS", "RELATORIO_DRE", "RELATORIO_DESPESA", "RELATORIO_ITENS", "RELATORIO_AUDITORIA", "RELATORIO_ESTOQUE", "RELATORIO_IMEI", "ETIQUETAS"];
 
 function normalizarPermissoes(saved?: Record<string, any>) {
   const base = structuredClone(defaultPermissions);
@@ -151,9 +151,11 @@ export default function PremiumOperators() {
     { id: "CAIXAS_BR_PERMITIDOS", name: "Caixas BR", description: "Quais caixas BR esta pessoa abre", category: "Caixas", bucket: "invoices", kind: "list", subPermissions: [{ id: "CAIXAS_BR_PERMITIDOS", label: "Caixas BR", options: caixaBR }] },
     { id: "VER_PRECO_CUSTO", name: "Visualizar preço de custo", description: "Mostra custo e lucro nos relatórios. Desmarcado, some.", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_DRE", name: "DRE gerencial", description: "Relatório DRE", category: "Relatórios", bucket: "invoices" },
+    { id: "RELATORIO_DESPESA", name: "Despesa mensal", description: "Relatório de despesa por mês e centro de custo", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_ITENS", name: "Itens das vendas", description: "Relatório de itens das vendas", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_AUDITORIA", name: "Auditoria estoque", description: "Auditoria de estoque", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_ESTOQUE", name: "Estoque", description: "Relatório de estoque", category: "Relatórios", bucket: "invoices" },
+    { id: "RELATORIO_ETIQUETAS", name: "Etiquetas", description: "Gerar etiquetas de produto", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_IMEI", name: "Buscar IMEI", description: "Movimentação do IMEI no estoque", category: "Relatórios", bucket: "invoices" },
     { id: "CRIAR_USUARIO", name: "Criar usuário", description: "Cadastro antigo de usuário", category: "Equipe" },
     { id: "GERENCIAR_GRUPOS", name: "Gerenciar grupos", description: "Grupos da mensageria", category: "Equipe" },

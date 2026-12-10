@@ -10,6 +10,7 @@ import SearchableSelect from "../client/cadastros/produtos/SearchableSelect";
 import GestaoShell from "./GestaoShell";
 import { usePdvSession } from "../client/dashboard/PdvShell";
 import { useVerCusto, useVerCustoGestao } from "../client/cadastros/usuarios/useVerCusto";
+import { completarCustos } from "./custoProduto";
 import "./gestao-pages.css";
 
 type DreScope = "backoffice" | "loja";
@@ -249,21 +250,21 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
   async function vendasDaLoja(loja: string, lista: Lojista[]) {
     if (scope === "loja") {
       const resposta = await api.get("/clients/pdv-vendas", { params: { status: "finalizada" } });
-      return ((resposta.data?.sales || []) as LojaSale[])
+      return completarCustos(((resposta.data?.sales || []) as LojaSale[])
         .filter((sale) => !sale.status || sale.status === "finalizada")
-        .map((sale) => ({ at: sale.finalizedAt || sale.createdAt, lines: sale.lines || [], estornada: false }));
+        .map((sale) => ({ at: sale.finalizedAt || sale.createdAt, lines: sale.lines || [], estornada: false })), "loja");
     }
     if (loja !== "todas" && loja !== "estoque") {
       const resposta = await api.get(`/backoffice/lojistas/${loja}/vendas`);
-      return ((resposta.data?.sales || []) as LojaSale[])
+      return completarCustos(((resposta.data?.sales || []) as LojaSale[])
         .filter((sale) => !sale.status || sale.status === "finalizada")
-        .map((sale) => ({ at: sale.finalizedAt || sale.createdAt, lines: sale.lines || [], estornada: false }));
+        .map((sale) => ({ at: sale.finalizedAt || sale.createdAt, lines: sale.lines || [], estornada: false })), "loja");
     }
     const { data } = await api.get("/backoffice/vendas-concluidas");
     const atacado = ((data?.orders || []) as Order[])
       .filter((order) => !order.estornada)
       .map((order) => ({ at: order.closedAt || order.createdAt, lines: order.lines || [], estornada: false }));
-    if (loja === "estoque") return atacado;
+    if (loja === "estoque") return completarCustos(atacado, "estoque");
     const dasLojas = await Promise.all(
       lista.map(async (lojista) => {
         try {
@@ -276,7 +277,11 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
         }
       }),
     );
-    return [...atacado, ...dasLojas.flat()];
+    const [pedidos, vendasLoja] = await Promise.all([
+      completarCustos(atacado, "estoque"),
+      completarCustos(dasLojas.flat(), "loja"),
+    ]);
+    return [...pedidos, ...vendasLoja];
   }
 
   async function buscar(event?: FormEvent, origem?: Filtros) {
@@ -328,25 +333,18 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
     }
   }
 
-  useEffect(() => {
-    void buscar(undefined, base);
-    // a primeira leitura é o mês corrente, sem esperar o clique
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   function limpar() {
-    const proximo = filtrosDoMes();
-    setDraft(proximo);
-    void buscar(undefined, proximo);
+    setDraft(filtrosDoMes());
+    setPronto(false);
+    setErro("");
   }
 
   function ultimo() {
     const salvo = sessionStorage.getItem(filtroKey);
     if (!salvo) return;
     try {
-      const proximo = { ...filtrosDoMes(), ...JSON.parse(salvo) } as Filtros;
-      setDraft(proximo);
-      void buscar(undefined, proximo);
+      setDraft({ ...filtrosDoMes(), ...JSON.parse(salvo) } as Filtros);
+      setErro("");
     } catch {
       setErro("Não foi possível recuperar o último filtro.");
     }

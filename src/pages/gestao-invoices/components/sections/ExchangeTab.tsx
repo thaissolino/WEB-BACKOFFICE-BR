@@ -63,15 +63,58 @@ export interface FinancialTransaction {
   updatedAt: string;
 }
 
+const CACHE_MEDIA = "gv-media-dolar";
+
+type CacheMedia = {
+  balance?: { balance: number; averageRate: number; totalBRL?: number };
+  history?: FinancialTransaction[];
+  invoices?: InvoiceData[];
+  carriers?: any[];
+};
+
+function lerCacheMedia(): CacheMedia | null {
+  try {
+    const cru = localStorage.getItem(CACHE_MEDIA);
+    if (!cru) return null;
+    const json = JSON.parse(cru) as CacheMedia;
+    if (!json || typeof json !== "object") return null;
+    return json;
+  } catch {
+    return null;
+  }
+}
+
+function gravarCacheMedia(parcial: Partial<CacheMedia>) {
+  const atual = lerCacheMedia() || {};
+  const proximo = { ...atual, ...parcial };
+  try {
+    localStorage.setItem(CACHE_MEDIA, JSON.stringify(proximo));
+  } catch {
+    try {
+      localStorage.setItem(
+        CACHE_MEDIA,
+        JSON.stringify({
+          balance: proximo.balance,
+          history: proximo.history?.slice(0, 40),
+          carriers: proximo.carriers,
+        }),
+      );
+    } catch {
+      /* a tela segue com o saldo que já está aberto */
+    }
+  }
+}
+
 export function ExchangeTab() {
-  const [invoices, setInvoices] = useState<InvoiceData[]>([]);
-  const [carriers, setCarriers] = useState<any[]>([]);
+  const [cacheInicial] = useState(lerCacheMedia);
+  const [invoices, setInvoices] = useState<InvoiceData[]>(cacheInicial?.invoices || []);
+  const [carriers, setCarriers] = useState<any[]>(cacheInicial?.carriers || []);
   const [isSaving, setIsSaving] = useState(false);
   const [isSaving2, setIsSaving2] = useState(false);
   const [isSaving3, setIsSaving3] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cacheInicial?.balance);
 
-  const [historyPaymentBuy, setHistoryPaymentBuy] = useState<FinancialTransaction[] | undefined>(undefined);
+  const [historyPaymentBuy, setHistoryPaymentBuy] = useState<FinancialTransaction[] | undefined>(cacheInicial?.history);
   const [currentPage, setCurrentPage] = useState(0);
   const itemsPerPage = 10;
   const [selectedTransactions, setSelectedTransactions] = useState<string[]>([]);
@@ -120,18 +163,15 @@ export function ExchangeTab() {
   });
 
   console.log(addBalance);
-  const [balance, setBalance] = useState<{ balance: number; averageRate: number; totalBRL?: number }>();
+  const [balance, setBalance] = useState<{ balance: number; averageRate: number; totalBRL?: number } | undefined>(cacheInicial?.balance);
 
   const getBalance = async () => {
     try {
-      setLoading(true);
-      const [getBalance] = await Promise.all([api.get("/invoice/exchange-balance")]);
-
-      setBalance(getBalance.data);
+      const resposta = await api.get("/invoice/exchange-balance");
+      setBalance(resposta.data);
+      gravarCacheMedia({ balance: resposta.data });
     } catch (error) {
       console.error("Erro ao atualizar balance:", error);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -142,10 +182,16 @@ export function ExchangeTab() {
 
   const fetchData = async () => {
     try {
-      setLoading(true);
+      if (!lerCacheMedia()?.balance) setLoading(true);
+      const saldoReq = api.get("/invoice/exchange-balance").then((resposta) => {
+        setBalance(resposta.data);
+        setLoading(false);
+        gravarCacheMedia({ balance: resposta.data });
+        return resposta;
+      });
       const [invoiceResponse, getBalance, history, carriersResponse] = await Promise.all([
         api.get("/invoice/get"),
-        api.get("/invoice/exchange-balance"),
+        saldoReq,
         api.get("/invoice/exchange-records"),
         api.get("/invoice/carriers"),
       ]);
@@ -153,6 +199,11 @@ export function ExchangeTab() {
       setBalance(getBalance.data);
       setHistoryPaymentBuy(history.data);
       setInvoices(invoiceResponse.data);
+      gravarCacheMedia({
+        balance: getBalance.data,
+        history: history.data,
+        invoices: invoiceResponse.data,
+      });
       setLoading(false);
 
       // Debug: verificar invoices pendentes
@@ -242,6 +293,7 @@ export function ExchangeTab() {
         })
       );
       setCarriers(carriersWithBalance);
+      gravarCacheMedia({ carriers: carriersWithBalance });
 
       // Debug: mostrar todos os freteiros e seus saldos
       console.log("=== TODOS OS FRETEIROS E SEUS SALDOS ===");
@@ -646,6 +698,7 @@ export function ExchangeTab() {
         .then(([balanceRes, historyRes]) => {
           setBalance(balanceRes.data);
           setHistoryPaymentBuy(historyRes.data);
+          gravarCacheMedia({ balance: balanceRes.data, history: historyRes.data });
         })
         .catch((refreshError) => {
           console.error("Erro ao atualizar saldo depois do pagamento:", refreshError);
@@ -1119,13 +1172,13 @@ export function ExchangeTab() {
             <div className="flex justify-between">
               <span className="text-gray-700">Saldo em Dólar:</span>
               <span className="font-bold">
-                {loading ? "Carregando..." : formatCurrency(balance?.balance ?? 0, 2, "USD")}
+                {balance || !loading ? formatCurrency(balance?.balance ?? 0, 2, "USD") : "Carregando..."}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-700">Custo Médio:</span>
               <span className="font-bold">
-                {loading
+                {!balance && loading
                   ? "Carregando..."
                   : balance?.balance === 0
                   ? formatCurrency(0, 4)
@@ -1135,7 +1188,7 @@ export function ExchangeTab() {
             <div className="flex justify-between">
               <span className="text-gray-700">Total BRL:</span>
               <span className="font-bold">
-                {loading
+                {!balance && loading
                   ? "Carregando..."
                   : formatCurrency(
                       balance?.totalBRL ??
@@ -1190,7 +1243,7 @@ export function ExchangeTab() {
               className="w-full h-11 border border-gray-300 rounded-md p-2 focus:ring-blue-500 focus:border-blue-500 carrier-payment-select"
             >
               <option value="">Selecione um freteiro</option>
-              {loading ? (
+              {carriers.length === 0 && loading ? (
                 <option>Carregando...</option>
               ) : (
                 <>
@@ -1509,7 +1562,7 @@ export function ExchangeTab() {
               className="w-full h-11 border border-gray-300 rounded-md p-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="">Selecione uma invoice</option>
-              {loading ? (
+              {invoices.length === 0 && loading ? (
                 <option>Carregando...</option>
               ) : (
                 <>

@@ -1,10 +1,12 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Search, Truck, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Truck, X } from "lucide-react";
 import Swal from "sweetalert2";
 import { api, parseError } from "../../services/api";
 import { printNotinha } from "../../lib/notinhaZebra";
 import GestaoShell from "./GestaoShell";
 import { carregarVendas, lerVendas } from "./vendasCache";
+import { SaleFilterBar } from "../client/movimentacoes/LojaVendasPainel";
+import { ALL_SALE_FILTERS, type SaleFilters } from "../client/movimentacoes/lojaSalesFilters";
 import "../client/cadastros/cadastros.css";
 
 type Line = {
@@ -81,6 +83,29 @@ function when(value?: string | null) {
 
 function orderCode(id: string) {
   return id.slice(0, 8).toUpperCase();
+}
+
+function diaDoPedido(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+  const mes = String(date.getMonth() + 1).padStart(2, "0");
+  const dia = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${mes}-${dia}`;
+}
+
+function pedidoNoFiltro(order: ClosedSale, filters: SaleFilters) {
+  const cod = filters.cod.trim().toLowerCase();
+  const nome = filters.nome.trim().toLowerCase();
+  const code = orderCode(order.id).toLowerCase();
+  if (cod && !code.includes(cod) && !order.id.toLowerCase().includes(cod)) return false;
+  const cliente = [order.client?.name, order.client?.storeName, order.address?.nome].join(" ").toLowerCase();
+  if (nome && !cliente.includes(nome)) return false;
+  const dia = diaDoPedido(order.closedAt || order.createdAt);
+  if ((filters.inicio || filters.fim) && !dia) return false;
+  if (filters.inicio && dia < filters.inicio) return false;
+  if (filters.fim && dia > filters.fim) return false;
+  return true;
 }
 
 function notinhaOf(order: ClosedSale) {
@@ -169,7 +194,7 @@ function serialsByLine(order: ClosedSale) {
 }
 
 function serialList(serials: string[]) {
-  return serials.join(" | ");
+  return serials;
 }
 
 function shown(value?: string | null) {
@@ -228,7 +253,8 @@ export default function GestorVendasConcluidas() {
   const salvas = (lerVendas("") || []) as ClosedSale[];
   const [orders, setOrders] = useState<ClosedSale[]>(salvas);
   const [lane, setLane] = useState<"separacao" | "concluidas" | "estornadas">("separacao");
-  const [search, setSearch] = useState("");
+  const [draft, setDraft] = useState<SaleFilters>(ALL_SALE_FILTERS);
+  const [filters, setFilters] = useState<SaleFilters>(ALL_SALE_FILTERS);
   const [selectedId, setSelectedId] = useState("");
   const [conferenceId, setConferenceId] = useState("");
   const [imeiCode, setImeiCode] = useState("");
@@ -248,9 +274,6 @@ export default function GestorVendasConcluidas() {
   const [zebraNotice, setZebraNotice] = useState("");
   const imeiRef = useRef<HTMLInputElement>(null);
   const resumeImei = useRef(false);
-  const searchRef = useRef(search);
-  searchRef.current = search;
-
   useEffect(() => {
     if (!selectedId) return;
     function onPointerDown(event: MouseEvent) {
@@ -265,7 +288,7 @@ export default function GestorVendasConcluidas() {
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [selectedId]);
 
-  async function load(term = search, fresco = false) {
+  async function load(term = "", fresco = false) {
     const cached = lerVendas(term.trim()) as ClosedSale[] | null;
     if (cached) {
       setOrders(cached);
@@ -317,7 +340,7 @@ export default function GestorVendasConcluidas() {
           .filter((order) => !order.estornada && !seen.has(order.id))
           .sort((a, b) => new Date(a.closedAt || a.createdAt).getTime() - new Date(b.closedAt || b.createdAt).getTime());
         fresh.forEach((order) => seen.add(order.id));
-        if (!searchRef.current.trim() && fresh.length) setOrders(next);
+        if (fresh.length) setOrders(next);
         fresh.forEach((order) => {
           chain = chain.then(() =>
             printNotinha(notinhaOf(order), "auto").catch((err: Error) => {
@@ -342,9 +365,9 @@ export default function GestorVendasConcluidas() {
     };
   }, []);
 
-  function handleSearch(event: FormEvent) {
-    event.preventDefault();
-    load(search, true);
+  function aplicarFiltro(next: SaleFilters) {
+    setFilters(next);
+    void load("", true);
   }
 
   const conference = useMemo(
@@ -576,7 +599,8 @@ export default function GestorVendasConcluidas() {
     concluidas: orders.filter((order) => !order.estornada && isSent(order.dispatchStatus)),
     estornadas: orders.filter((order) => order.estornada),
   };
-  const visible = lanes[lane];
+  const filtroAtivo = Boolean(filters.inicio || filters.fim || filters.cod.trim() || filters.nome.trim());
+  const visible = lanes[lane].filter((order) => pedidoNoFiltro(order, filters));
   const total = visible.reduce((sum, order) => sum + Number(order.total || 0), 0);
 
   return (
@@ -619,34 +643,18 @@ export default function GestorVendasConcluidas() {
         </div>
       </div>
 
-      <form onSubmit={handleSearch} className="mb-4 flex flex-wrap gap-2">
-        <label className="relative min-w-[220px] flex-1">
-          <span className="sr-only">Buscar venda</span>
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            className="w-full rounded border border-gray-300 py-2 pl-9 pr-3"
-            placeholder="Lojista, documento, e-mail, pedido ou produto"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </label>
-        <button
-          type="submit"
-          className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-        >
-          Buscar
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setSearch("");
-            load("", true);
+      <div className="pdv-cli-page">
+        <SaleFilterBar
+          draft={draft}
+          onDraft={setDraft}
+          onApply={aplicarFiltro}
+          onClear={() => {
+            setDraft(ALL_SALE_FILTERS);
+            setFilters(ALL_SALE_FILTERS);
+            void load("", true);
           }}
-          className="rounded border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-        >
-          Limpar
-        </button>
-      </form>
+        />
+      </div>
 
       <div ref={ordersTableRef} className="overflow-visible rounded-lg border border-gray-200 bg-white shadow-sm">
         {isLoading && orders.length === 0 ? (
@@ -656,7 +664,7 @@ export default function GestorVendasConcluidas() {
         ) : visible.length === 0 ? (
           <div className="p-8 text-center text-gray-500">
             <Truck size={32} className="mx-auto mb-2 opacity-50" />
-            <p className="font-medium">Nenhum pedido neste status.</p>
+            <p className="font-medium">{filtroAtivo ? "Nenhuma venda para o filtro atual." : "Nenhum pedido neste status."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -802,7 +810,7 @@ export default function GestorVendasConcluidas() {
                             {serials.length ? (
                               <div className="mt-1 max-h-32 overflow-y-auto font-mono text-xs font-normal leading-4 text-gray-700">
                                 {serials.map((serial) => (
-                                  <div key={serial} className="truncate">
+                                  <div key={serial} className="break-all">
                                     {serial}
                                   </div>
                                 ))}
@@ -1045,7 +1053,11 @@ export default function GestorVendasConcluidas() {
                     <td className="px-3 py-2 font-medium text-gray-900">
                       <div>{shown(line.name)}</div>
                       {open && serials.length ? (
-                        <p className="mt-1 font-mono text-xs font-normal text-gray-600">{serialList(serials)}</p>
+                        <ul className="mt-1 space-y-0.5 font-mono text-xs font-normal text-gray-600">
+                          {serialList(serials).map((serial) => (
+                            <li key={serial} className="break-all">{serial}</li>
+                          ))}
+                        </ul>
                       ) : null}
                     </td>
                     <td className="px-3 py-2 text-right">{line.qty}</td>

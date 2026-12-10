@@ -30,6 +30,12 @@ const LOJISTAS_CHILD: BackofficeNavChild = {
   to: "/cadastro-lojistas",
 };
 
+const AVISOS_CHILD: BackofficeNavChild = {
+  id: "cadastro-avisos",
+  label: "Avisos",
+  to: "/backoffice/avisos",
+};
+
 const LOJA_CHILD: BackofficeNavChild = {
   id: "cadastro-lojas",
   label: "Loja",
@@ -81,7 +87,7 @@ const TABELA_PRECO_CHILD: BackofficeNavChild = {
 
 function cadastroChildren(includeLojistas: boolean, operadores: BackofficeNavChild | null): BackofficeNavChild[] {
   return [
-    ...(includeLojistas ? [LOJISTAS_CHILD, LOJA_CHILD] : []),
+    ...(includeLojistas ? [LOJISTAS_CHILD, AVISOS_CHILD, LOJA_CHILD] : []),
     ...(operadores ? [operadores] : []),
     PRODUTOS_CHILD,
     FORNECEDORES_CHILD,
@@ -123,8 +129,6 @@ const MOVIMENTACOES_ITEM: BackofficeNavItem = {
           label: "Despesas / Receitas",
           children: [
             { id: "mov-fin-despesas-listar", label: "Listar despesas / receitas", to: "/gestao/movimentacoes/financeiro/despesas" },
-            { id: "mov-fin-despesas-cadastrar-despesa", label: "Cadastrar despesas", to: "/gestao/movimentacoes/financeiro/despesas/cadastrar" },
-            { id: "mov-fin-despesas-cadastrar-receita", label: "Cadastrar receitas", to: "/gestao/movimentacoes/financeiro/receitas/cadastrar" },
           ],
         },
       ],
@@ -167,9 +171,11 @@ const RELATORIOS_ITEM: BackofficeNavItem = {
   group: "Gestão",
   children: [
     { id: "relatorio-dre", label: "DRE GERENCIAL", to: "/gestao/relatorios/dre" },
+    { id: "relatorio-despesa", label: "DESPESA MENSAL", to: "/gestao/relatorios/despesa" },
     { id: "relatorio-itens-vendas", label: "ITENS DAS VENDAS", to: "/gestao/relatorios/itens-vendas" },
     { id: "relatorio-auditoria-estoque", label: "AUDITORIA ESTOQUE", to: "/gestao/relatorios/auditoria/estoque" },
     { id: "relatorio-estoque", label: "ESTOQUE", to: "/gestao/relatorios/estoque" },
+    { id: "relatorio-etiquetas", label: "ETIQUETAS", to: "/gestao/relatorios/etiquetas" },
     { id: "relatorio-imei", label: "BUSCAR IMEI", to: "/gestao/relatorios/imei" },
   ],
 };

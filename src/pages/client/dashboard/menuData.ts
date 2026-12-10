@@ -431,8 +431,6 @@ export const PDV_MENUS: PdvMenuRoot[] = [
             label: "Despesas / Receitas",
             hasSubmenu: true,
             children: [
-              { id: "mov-fin-despesas-cadastrar-despesa", label: "Cadastrar Despesa", href: "/client/movimentacoes/financeiro/despesas/cadastrar" },
-              { id: "mov-fin-despesas-cadastrar-receita", label: "Cadastrar Receita", href: "/client/movimentacoes/financeiro/receitas/cadastrar" },
               { id: "mov-fin-despesas-listar", label: "Listar Receitas / Despesas", href: "/client/movimentacoes/financeiro/despesas" },
             ],
           },
@@ -525,7 +523,7 @@ export const PDV_MENUS: PdvMenuRoot[] = [
           { id: "rel-compras-sugestao", label: "Sugestão de Compra", href: "/client/relatorios/compras/sugestao" },
         ],
       },
-      { id: "rel-despesa", label: "Despesa", href: "/client/relatorios/despesa" },
+      { id: "rel-despesa", label: "Despesa mensal", href: "/client/relatorios/despesa" },
       {
         id: "rel-docs",
         label: "Documentos Fiscais",

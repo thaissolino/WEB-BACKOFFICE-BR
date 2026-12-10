@@ -46,10 +46,16 @@ export type PdvProductCategory = {
 }
 
 export function formatMoneyBr(value: number) {
-  return value.toLocaleString("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
+  const n = Number(value)
+  const safe = Number.isFinite(n) ? n : 0
+  try {
+    return safe.toLocaleString("pt-BR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  } catch {
+    return safe.toFixed(2).replace(".", ",")
+  }
 }
 
 /** Largura (em `ch`) do maior valor formatado da coluna, para o título centralizar em cima dos números. */

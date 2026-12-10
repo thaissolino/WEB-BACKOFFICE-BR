@@ -299,9 +299,7 @@ export default function InvocesManagement({ area = "compras" }: { area?: GestaoA
               {activeTab === "caixas-brl" && canShowTab("CAIXAS_BR_PERMITIDOS") && <CaixasTabBrl />}
               {activeTab === "caixas-lojas" && (gestor || canShowTab("CAIXAS_PERMITIDOS") || canShowTab("CAIXAS_BR_PERMITIDOS")) && <CaixasLojas />}
               {activeTab === "melhores-precos" && (user?.role === "MASTER" || podeGestao(permissions?.GERENCIAR_INVOICES, "MELHORES_PRECOS")) && (
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                  <MelhoresPrecos />
-                </div>
+                <MelhoresPrecos />
               )}
               {activeTab === "shopping-lists" && (user?.role === "MASTER" || podeGestao(permissions?.GERENCIAR_INVOICES, "LISTAS_COMPRAS")) && <ShoppingListsTab />}
               {activeTab === "lost-products" && (user?.role === "MASTER" || podeGestao(permissions?.GERENCIAR_INVOICES, "PERDIDOS")) && <LostProductsTab />}

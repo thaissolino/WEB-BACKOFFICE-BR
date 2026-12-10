@@ -9,8 +9,9 @@ import SearchableSelect from "../cadastros/produtos/SearchableSelect"
 import { lojaProductName, productSalePrice, type PdvProduct } from "../cadastros/produtos/types"
 import { listCatalog } from "../cadastros/catalog/catalogApi"
 import { categoryFromCatalog, type ProductCategory } from "../cadastros/produtos/categoryModel"
-import { CAIXA_STORAGE_KEY } from "../dashboard/mockData"
+import { chaveDoCaixa } from "../dashboard/mockData"
 import PdvOverlayModal from "../dashboard/PdvOverlayModal"
+import { usePdvSession } from "../dashboard/PdvShell"
 import { useVerCusto } from "../cadastros/usuarios/useVerCusto"
 
 type Linha = {
@@ -219,6 +220,7 @@ export function NovaCompra() {
   const [params] = useSearchParams()
   const id = params.get("id") || ""
   const { client } = useClientAuth()
+  const { storeId } = usePdvSession()
   const [compra, setCompra] = useState<Compra | null>(null)
   const [linhas, setLinhas] = useState<Linha[]>([])
   const [meta, setMeta] = useState<Meta>(META_VAZIA)
@@ -274,7 +276,7 @@ export function NovaCompra() {
       .then(({ data }) => {
         if (!vivo) return
         const atual = data?.compra as Compra
-        const caixaSalva = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(CAIXA_STORAGE_KEY) || ""
+        const caixaSalva = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || ""
         setAviso("")
         setCompra(atual)
         setLinhas((atual.lines || []).map((linha) => ({

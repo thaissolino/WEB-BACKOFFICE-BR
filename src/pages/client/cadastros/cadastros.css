@@ -8859,6 +8859,25 @@
   }
 }
 
+@media (max-width: 719px) {
+  .pdv-cli-page .pdv-cad-filters,
+  .pdv-cli-page .pdv-cad-filters-vendas,
+  .pdv-cli-page .pdv-cad-filters-linha {
+    grid-template-columns: 1fr;
+  }
+
+  .pdv-cli-page .pdv-cad-filters-vendas .pdv-cad-filters-go,
+  .pdv-cli-page .pdv-cad-filters-linha .pdv-cad-filters-go {
+    grid-column: 1;
+    justify-content: stretch;
+  }
+
+  .pdv-cli-page .pdv-cad-filters .pdv-cad-btn,
+  .pdv-cli-page .pdv-cad-form .pdv-cad-btn {
+    min-height: 44px;
+  }
+}
+
 .pdv-cli-page .pdv-cad-filters .pdv-prod-select {
   width: 100%;
   border: 0 !important;
@@ -11964,6 +11983,16 @@ div.pdv-compra-card {
   border-color: #ddd4c6 !important;
 }
 
+.pdv-cli-page .pdv-cad-form input.pdv-desp-caixa-travado:disabled,
+.pdv-chrome .gestao-page .pdv-cli-page .pdv-cad-form input.pdv-desp-caixa-travado:disabled,
+.pdv-chrome:not([data-theme="light"]) .gestao-page .pdv-cli-page .pdv-cad-form input.pdv-desp-caixa-travado:disabled {
+  background: #f4f1ea !important;
+  background-color: #f4f1ea !important;
+  color: #8a8378 !important;
+  -webkit-text-fill-color: #8a8378 !important;
+  cursor: not-allowed;
+}
+
 .pdv-chrome .gestao-page .pdv-cli-page .pdv-cad-form input,
 .pdv-chrome .gestao-page .pdv-cli-page .pdv-cad-form textarea,
 .pdv-chrome .gestao-page .pdv-cli-page .pdv-cad-filters input,
@@ -11988,6 +12017,16 @@ div.pdv-compra-card {
 .pdv-cli-page .pdv-cad-filters-go {
   position: relative;
   z-index: 80;
+}
+
+.pdv-cli-page .pdv-cad-filters-itens .pdv-prod-select[data-open="true"] {
+  z-index: 120;
+}
+
+.pdv-cli-page .pdv-cad-filters-itens .pdv-prod-overlay {
+  top: auto;
+  bottom: calc(100% + 4px);
+  z-index: 120;
 }
 
 .pdv-cli-page .pdv-prod-select[data-open="true"] {
@@ -12135,6 +12174,84 @@ div.pdv-compra-card {
 .pdv-chrome:not([data-theme="light"]) .gestao-page .pdv-cli-page .pdv-cad-table th.pdv-col-centro,
 .pdv-chrome:not([data-theme="light"]) .gestao-page .pdv-cli-page .pdv-cad-table td.pdv-col-centro {
   text-align: center !important;
+}
+
+.pdv-desp-plano {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pdv-desp-plano .pdv-prod-select {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.pdv-desp-plano > .pdv-cad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  white-space: nowrap;
+}
+
+.pdv-desp-plano-modal {
+  display: grid;
+  gap: 14px;
+}
+
+.pdv-desp-plano-modal label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.pdv-desp-plano-modal input {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #d7d0c4;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  color: #1a1511;
+  font: inherit;
+  text-transform: uppercase;
+}
+
+.pdv-desp-plano-modal p {
+  margin: 0;
+  color: #5c5348;
+  font-size: 0.92rem;
+}
+
+.pdv-desp-plano-acoes {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pdv-modal-card .pdv-desp-plano-modal button.pdv-cad-btn-green {
+  background: #43a047 !important;
+  background-color: #43a047 !important;
+  border-color: #2e7d32 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+@media (max-width: 719px) {
+  .pdv-desp-plano {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pdv-desp-plano > .pdv-cad-btn,
+  .pdv-desp-plano-acoes .pdv-cad-btn {
+    width: 100%;
+  }
 }
 
 .pdv-desp-comprovante {
@@ -12863,6 +12980,190 @@ div.pdv-compra-card {
   .pdv-transf-acoes {
     align-items: stretch;
     flex-direction: column;
+  }
+}
+
+.pdv-plano-contas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 16px;
+}
+
+.minha-loja .pdv-cad-sheet > p {
+  margin: 0 0 14px;
+}
+
+.minha-loja-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.minha-loja .pdv-cad-form {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 720px) {
+  .minha-loja .pdv-cad-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+  }
+
+  .minha-loja-field:first-child,
+  .minha-loja .pdv-cad-form .pdv-cad-btn {
+    grid-column: 1 / -1;
+  }
+}
+
+.pdv-plano-contas h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.pdv-plano-contas p {
+  margin: 0;
+}
+
+.pdv-plano-busca,
+.pdv-plano-add label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.pdv-plano-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.pdv-plano-seq {
+  margin: 0 0 8px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+
+.pdv-plano-add label:first-child {
+  flex: 0 1 8rem;
+}
+
+.pdv-plano-add label:nth-child(2) {
+  flex: 1 1 12rem;
+}
+
+.pdv-plano-contas .pdv-cad-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pdv-plano-contas .pdv-cad-table th,
+.pdv-plano-contas .pdv-cad-table td {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e6dfd4;
+}
+
+.pdv-plano-contas .pdv-cad-table th {
+  background: #f4f1ea;
+}
+
+@media (max-width: 719px) {
+  .pdv-plano-add,
+  .pdv-plano-seq,
+  .pdv-plano-add label:first-child,
+  .pdv-plano-add label:nth-child(2) {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .pdv-plano-add .pdv-cad-btn {
+    width: 100%;
+  }
+}
+
+.est-print-titulo {
+  display: none;
+  margin: 0 0 8px;
+  font-size: 16pt;
+  font-weight: 700;
+  color: #111;
+}
+
+@media (max-width: 719px) {
+  .est-acoes {
+    align-items: stretch;
+  }
+
+  .est-acoes .pdv-cad-btn {
+    flex: 1 1 100%;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+
+  html,
+  body,
+  .pdv-root,
+  .pdv-main,
+  .gestao-page,
+  .gestao-page__inner,
+  .pdv-venda-round {
+    overflow: visible !important;
+    height: auto !important;
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .est-print,
+  .est-print * {
+    visibility: visible !important;
+  }
+
+  .est-print {
+    position: absolute !important;
+    left: 0;
+    top: 0;
+    width: 100% !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .est-print-titulo {
+    display: block;
+  }
+
+  .est-print .dre-sheet {
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .est-print table {
+    font-size: 9pt;
+  }
+
+  .est-print th,
+  .est-print td {
+    white-space: normal !important;
   }
 }
 

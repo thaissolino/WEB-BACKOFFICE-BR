@@ -6,6 +6,7 @@ import GestaoShell from "./GestaoShell";
 import { DatePreset } from "../client/cadastros/catalog/FormBits";
 import SearchableSelect from "../client/cadastros/produtos/SearchableSelect";
 import "./gestao-pages.css";
+import { completarCustos } from "./custoProduto";
 import { PainelTotalizadores, type ResumoVenda } from "./TotalizadoresVenda";
 import { useVerCustoGestao } from "../client/cadastros/usuarios/useVerCusto";
 import { SaleDetailPanel, type LojaPdvSale } from "../client/movimentacoes/LojaVendasPainel";
@@ -145,6 +146,11 @@ function money(value: number) {
   const numero = Number(value);
   if (!Number.isFinite(numero)) return "R$ 0,00";
   return numero.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function percentualLucro(lucro: number, custo: number) {
+  const pct = custo ? (lucro / custo) * 100 : 0;
+  return `${pct.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 }
 
 function texto(value: unknown) {
@@ -410,7 +416,7 @@ class RelatorioErro extends Component<{ children: ReactNode }, { erro: string }>
 function ItensVendasTela() {
   const nomeEstoque = useNomeEstoque("backoffice");
   const verCusto = useVerCustoGestao();
-  const colunas = verCusto ? 13 : 11;
+  const colunas = verCusto ? 14 : 11;
   const [itens, setItens] = useState<ItemVenda[]>([]);
   const [hint, setHint] = useState("Clique em Buscar para carregar.");
   const [carregando, setCarregando] = useState(false);
@@ -487,7 +493,8 @@ function ItensVendasTela() {
 
   async function linhasDoEstoque() {
     const { data } = await api.get("/backoffice/vendas-concluidas");
-    return flatten((data?.orders || []) as Order[], nomeEstoque);
+    const orders = await completarCustos((data?.orders || []) as Order[]);
+    return flatten(orders, nomeEstoque);
   }
 
   async function buscar(event: FormEvent) {
@@ -500,7 +507,7 @@ function ItensVendasTela() {
       const rows = draft.loja === "estoque"
         ? await linhasDoEstoque()
         : flattenLoja(
-          ((await api.get(`/backoffice/lojistas/${draft.loja}/vendas`)).data?.sales || []) as LojaSale[],
+          await completarCustos(((await api.get(`/backoffice/lojistas/${draft.loja}/vendas`)).data?.sales || []) as LojaSale[], "loja"),
           rotuloDaLoja(lojistas.find((item) => item.id === draft.loja) || { id: "", name: "" }) || "Loja",
         );
       setItens(rows);
@@ -624,6 +631,7 @@ function ItensVendasTela() {
               <th className="iv-num">Desconto/Acréscimo</th>
               {verCusto ? <th className="iv-num">Custo (Valor)</th> : null}
               {verCusto ? <th className="iv-num">Lucro</th> : null}
+              {verCusto ? <th className="iv-num">% de Lucro</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -652,6 +660,7 @@ function ItensVendasTela() {
                     {resumido ? null : linhas.map((item, index) => {
                       const ajuste = money(ajusteDe(item));
                       const lucro = money(item.lucro);
+                      const pct = percentualLucro(item.lucro, item.compra * item.qtd);
                       const anterior = index > 0 ? linhas[index - 1] : null;
                       const quebra = !!anterior && (anterior.venda !== item.venda || anterior.cliente !== item.cliente);
                       return (
@@ -677,6 +686,7 @@ function ItensVendasTela() {
                         <td className={classeCelula(ajuste, true, ajusteDe(item) < 0 ? "dre-neg" : ajusteDe(item) > 0 ? "dre-pos" : "")}>{ajuste}</td>
                         {verCusto ? <td className={classeCelula(money(item.compra), true)}>{money(item.compra)}</td> : null}
                         {verCusto ? <td className={classeCelula(lucro, true, item.lucro < 0 ? "dre-neg" : "dre-pos")}>{lucro}</td> : null}
+                        {verCusto ? <td className={classeCelula(pct, true, item.lucro < 0 ? "dre-neg" : "dre-pos")}>{pct}</td> : null}
                       </tr>
                       </Fragment>
                       );
@@ -688,6 +698,7 @@ function ItensVendasTela() {
                       <td className={`iv-num ${ajuste < 0 ? "dre-neg" : ajuste > 0 ? "dre-pos" : ""}`}>{money(ajuste)}</td>
                       {verCusto ? <td className="iv-num">{money(compra)}</td> : null}
                       {verCusto ? <td className={`iv-num ${lucro < 0 ? "dre-neg" : "dre-pos"}`}>{money(lucro)}</td> : null}
+                      {verCusto ? <td className={`iv-num ${lucro < 0 ? "dre-neg" : "dre-pos"}`}>{percentualLucro(lucro, compra)}</td> : null}
                     </tr>
                   </Fragment>
                 );

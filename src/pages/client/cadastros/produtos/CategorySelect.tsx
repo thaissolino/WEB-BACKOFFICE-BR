@@ -4,8 +4,10 @@ import { OverlaySearch, useDismissable } from "./SelectOverlay";
 import type { FlatOption } from "./categoryModel";
 
 function matches(item: FlatOption, query: string) {
+  if (!item) return false;
   if (!query) return true;
-  return item.label.toLowerCase().includes(query);
+  const label = typeof item.label === "string" ? item.label : "";
+  return label.toLowerCase().includes(query);
 }
 
 export default function CategorySelect({
@@ -35,13 +37,16 @@ export default function CategorySelect({
 
   useDismissable(open, () => setOpen(false), wrapRef);
 
-  const optionIds = options.map((item) => item.id).filter(Boolean)
+  const optionIds = options.filter((item) => item && item.id).map((item) => item.id)
   const allSelected = optionIds.length > 0 && optionIds.every((id) => selected.includes(id))
   const closedLabel = selected.length === 0
     ? placeholder
     : allSelected
       ? "Todos"
-      : selected.map((id) => options.find((item) => item.id === id)?.label ?? id).join(", ")
+      : selected.map((id) => {
+          const label = options.find((item) => item && item.id === id)?.label
+          return typeof label === "string" && label.trim() ? label : id
+        }).join(", ")
 
   function reverseSelection() {
     onChange(optionIds.filter((id) => !selected.includes(id)))
@@ -120,7 +125,8 @@ export default function CategorySelect({
             </li>
             {items.map((item) => {
               const checked = selected.includes(item.id);
-              const mark = item.depth > 0 ? `» ${item.label}` : item.label;
+              const nome = typeof item.label === "string" ? item.label : "";
+              const mark = item.depth > 0 ? `» ${nome}` : nome;
               if (multiple) {
                 return (
                   <li key={item.id}>
