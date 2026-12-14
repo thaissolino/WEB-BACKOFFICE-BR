@@ -88,6 +88,24 @@ function rotuloLoja(loja: LojaCaixa) {
   return loja.storeLabel || loja.name;
 }
 
+function porNome(a: { name?: string }, b: { name?: string }) {
+  return String(a?.name || "").localeCompare(String(b?.name || ""), "pt-BR", { sensitivity: "base" });
+}
+
+function rotuloLojaCaixa(loja: LojaCaixa) {
+  const pronto = String(loja.storeLabel || "").trim();
+  if (pronto) return pronto.replace(/\s+-\s+/, " — ");
+  return String(loja.name || "").trim();
+}
+
+function nomeVisivel(grupo: { name?: string; clientName?: string }) {
+  return String(grupo.clientName || grupo.name || "").trim();
+}
+
+function lojasDaPessoa(item?: { lojas?: LojaCaixa[] }) {
+  return (item?.lojas || []).filter((loja) => loja.storeId || String(loja.storeLabel || "").trim());
+}
+
 function agruparParceiros(items: any[]) {
   const grupos = new Map<string, any>();
   const avulsos: any[] = [];
@@ -99,6 +117,7 @@ function agruparParceiros(items: any[]) {
     const atual = grupos.get(item.clientId) || {
       id: `cliente:${item.clientId}`,
       name: item.clientName || item.name,
+      clientName: item.clientName || item.name,
       typeInvoice: "parceiro",
       clientId: item.clientId,
       lojas: [] as LojaCaixa[],
@@ -110,10 +129,14 @@ function agruparParceiros(items: any[]) {
       storeLabel: item.storeLabel,
       balance: Number(item.balance) || 0,
     });
-    if (item.clientName) atual.name = item.clientName;
+    if (item.clientName) atual.clientName = item.clientName;
     grupos.set(item.clientId, atual);
   }
-  return [...grupos.values(), ...avulsos];
+  for (const grupo of grupos.values()) {
+    grupo.lojas.sort((a: LojaCaixa, b: LojaCaixa) => porNome({ name: rotuloLojaCaixa(a) }, { name: rotuloLojaCaixa(b) }));
+    grupo.name = nomeVisivel(grupo);
+  }
+  return [...grupos.values(), ...avulsos].sort(porNome);
 }
 
 function saldoLocal(item: any) {
@@ -444,11 +467,12 @@ export const CaixasTabBrl = () => {
   };
 
   const getFilteredItems = () => {
-    if (user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG") return combinedItems;
-    if (!permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS || permissions.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS.length === 0) {
-      return [];
-    }
-    return combinedItems.filter((item) => caixaLiberada(item));
+    const lista = user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG"
+      ? combinedItems
+      : !permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS || permissions.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS.length === 0
+        ? []
+        : combinedItems.filter((item) => caixaLiberada(item));
+    return [...lista].sort(porNome);
   };
 
   const saldoDoCard = (item: any) => {
@@ -876,7 +900,7 @@ export const CaixasTabBrl = () => {
                 ...getFilteredItems()
               ]}
               value={selectedFilter ? `filter_${selectedFilter}` : selectedEntity?.id || ""}
-              getSearchString={(p: any) => p.name}
+              getSearchString={(p: any) => [p.name, p.clientName, ...(p.lojas || []).flatMap((loja: LojaCaixa) => [loja.storeLabel, loja.name])].filter(Boolean).join(" ")}
               getLabel={(p: any) => {
                 if (!p) return <span>Item inválido</span>;
                 
@@ -895,7 +919,8 @@ export const CaixasTabBrl = () => {
                     {p.typeInvoice === "freteiro" && <i className="fas fa-truck mr-2 text-blue-600"></i>}
                     {p.typeInvoice === "fornecedor" && <i className="fas fa-hand-holding-usd mr-2 text-green-600"></i>}
                     {p.typeInvoice === "parceiro" && <i className="fas fa-handshake mr-2 text-red-600"></i>}
-                    {String(p.name || "").toLocaleUpperCase("pt-BR")} (
+                    {String(p.clientName || p.name || "").toLocaleUpperCase("pt-BR")}
+                    {" "}(
                     {
                       (
                         {
@@ -1084,7 +1109,10 @@ export const CaixasTabBrl = () => {
                 <i className="fas fa-hand-holding-usd mr-2"></i> REGISTRAR TRANSAÇÃO
               </h3>
               <div className="space-y-3">
-                {selectedEntity.lojas?.length > 1 ? (
+                {lojasDaPessoa(selectedEntity).length === 1 ? (
+                  <p className="text-sm text-gray-700">Loja: <strong>{rotuloLojaCaixa(lojasDaPessoa(selectedEntity)[0])}</strong></p>
+                ) : null}
+                {lojasDaPessoa(selectedEntity).length > 1 ? (
                   <div>
                     <label className="block text-sm font-medium text-gray-700">LOJA</label>
                     <select
@@ -1096,8 +1124,8 @@ export const CaixasTabBrl = () => {
                       }}
                     >
                       <option value="">Selecione a loja</option>
-                      {selectedEntity.lojas.map((loja: LojaCaixa) => (
-                        <option key={loja.id} value={loja.id}>{rotuloLoja(loja)}</option>
+                      {lojasDaPessoa(selectedEntity).map((loja: LojaCaixa) => (
+                        <option key={loja.id} value={loja.id}>{rotuloLojaCaixa(loja)}</option>
                       ))}
                     </select>
                     <p className="mt-1 text-xs text-gray-500">Sem loja, o saldo soma todas. Na loja escolhida, o saldo e o histórico são só dela.</p>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { FileUp, Info, Plus, Search, Trash2 } from "lucide-react"
+import { Ban, FileUp, Info, Plus, Search } from "lucide-react"
 import { api, parseError } from "../../../services/api"
 import { useClientAuth } from "../../../hooks/clientAuth"
 import { CadastroFrame } from "../cadastros/CadastroShell"
@@ -607,7 +607,7 @@ export function NovaCompra() {
 
   return (
     <CadastroFrame>
-      <section className="pdv-cad-page pdv-cli-page pdv-compra-pdv" aria-labelledby="pdv-nova-compra-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-compra-pdv pdv-padrao-lista" aria-labelledby="pdv-nova-compra-title">
         <div className="pdv-cad-sheet pdv-compra-sheet">
           <header className="pdv-compra-head">
             <button type="button" className="pdv-cad-btn pdv-cad-btn-back pdv-voltar" disabled={busy} onClick={() => void sair()}>
@@ -638,30 +638,31 @@ export function NovaCompra() {
 
           <div className="pdv-compra-quadro">
             <div className="pdv-compra-search">
-            <div className="pdv-compra-search-bar">
-              <Search size={16} aria-hidden="true" />
-              <input
-                ref={buscaRef}
-                value={nome}
-                onChange={(event) => {
-                  setFalta("")
-                  setNome(event.target.value)
-                }}
-                placeholder="Digite o código ou o nome do produto"
-                autoComplete="off"
-                aria-label="Código ou nome do produto"
-                disabled={travada}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter") return
-                  event.preventDefault()
-                  if (travada) return
-                  if (buscando) {
-                    enterPendente.current = true
-                    return
-                  }
-                  if (nome.trim() || categoria) separarTodos(achados)
-                }}
-              />
+              <div className="pdv-compra-search-bar">
+                <Search size={15} aria-hidden="true" />
+                <input
+                  ref={buscaRef}
+                  value={nome}
+                  onChange={(event) => {
+                    setFalta("")
+                    setNome(event.target.value)
+                  }}
+                  placeholder="Digite o código ou o nome do produto"
+                  autoComplete="off"
+                  aria-label="Código ou nome do produto"
+                  disabled={travada}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") return
+                    event.preventDefault()
+                    if (travada) return
+                    if (buscando) {
+                      enterPendente.current = true
+                      return
+                    }
+                    if (nome.trim() || categoria) separarTodos(achados)
+                  }}
+                />
+              </div>
               <CategorySelect
                 selected={categoria ? [categoria] : []}
                 onChange={(next) => setCategoria(next[0] || "")}
@@ -669,7 +670,6 @@ export function NovaCompra() {
                 placeholder="Todas"
                 disabled={travada}
               />
-            </div>
             </div>
             {falta ? <p className="pdv-compra-falta" role="status">{falta}</p> : null}
 
@@ -686,12 +686,12 @@ export function NovaCompra() {
                   </colgroup>
                   <thead>
                     <tr>
-                      <th>Código</th>
-                      <th>Nome</th>
-                      {verCusto ? <th className="pdv-compra-mid">Preço de custo</th> : null}
-                      <th className="pdv-compra-mid">Quantidade</th>
-                      <th className="pdv-compra-mid">Valor de compra</th>
-                      <th className="pdv-compra-mid">Incluir</th>
+                      <th className="pdv-col-num">Código</th>
+                      <th className="pdv-col-texto">Nome</th>
+                      {verCusto ? <th className="pdv-col-num pdv-compra-mid">Preço de custo</th> : null}
+                      <th className="pdv-col-num pdv-compra-mid">Quantidade</th>
+                      <th className="pdv-col-num pdv-compra-mid">Valor de compra</th>
+                      <th className="pdv-col-num pdv-compra-mid">Incluir</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -699,17 +699,17 @@ export function NovaCompra() {
                       const nome = lojaProductName(item.product)
                       return (
                         <tr key={item.product.id}>
-                          <td>{item.product.code || ""}</td>
-                          <td className="pdv-compra-nome-cell">{nome}</td>
+                          <td className="pdv-col-num">{item.product.code || ""}</td>
+                          <td className="pdv-col-texto pdv-compra-nome-cell">{nome}</td>
                           {verCusto ? (
-                            <td className="pdv-compra-money">
+                            <td className="pdv-col-num pdv-compra-money">
                               <span className="pdv-compra-valor">
                                 <span>R$</span>
                                 <b>{formatarMoeda(custoLoja(item.product))}</b>
                               </span>
                             </td>
                           ) : null}
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <input
                               className="pdv-compra-num"
                               onFocus={selecionarCaixa}
@@ -722,7 +722,7 @@ export function NovaCompra() {
                               onChange={(event) => mudarTopo(item.product, { qty: Math.max(1, Number(event.target.value) || 1) })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <CaixaMoeda
                               value={item.price}
                               disabled={travada}
@@ -730,15 +730,15 @@ export function NovaCompra() {
                               onChange={(price) => mudarTopo(item.product, { price })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <button
                               type="button"
-                              className="pdv-compra-plus"
+                              className="pdv-prod-mais"
                               disabled={travada}
                               aria-label={`Incluir ${nome} na nota`}
                               onClick={() => incluir(item)}
                             >
-                              <Plus size={16} aria-hidden="true" />
+                              <Plus size={15} aria-hidden="true" />
                             </button>
                           </td>
                         </tr>
@@ -771,22 +771,22 @@ export function NovaCompra() {
                     <col className="pdv-col-qtd" />
                     <col className="pdv-col-money" />
                     <col className="pdv-col-money" />
-                    <col className="pdv-col-ml" />
+                    <col className="pdv-col-ml pdv-col-sugerido" />
                     <col className="pdv-col-money" />
                     <col className="pdv-col-acao" />
                   </colgroup>
                   <thead>
                     <tr>
-                      <th>Código</th>
-                      <th>Nome</th>
-                      <th className="pdv-compra-mid">Estoque atual</th>
-                      <th className="pdv-compra-mid">Valor de compra</th>
-                      <th className="pdv-compra-mid">Quantidade</th>
-                      <th className="pdv-compra-mid">Desconto</th>
-                      <th className="pdv-compra-mid">Acréscimo</th>
-                      <th className="pdv-compra-mid">Valor de venda sugerido</th>
-                      <th className="pdv-compra-mid">Subtotal</th>
-                      <th className="pdv-compra-mid">Excluir</th>
+                      <th className="pdv-col-num">Código</th>
+                      <th className="pdv-col-texto">Nome</th>
+                      <th className="pdv-col-num pdv-compra-mid">Estoque atual</th>
+                      <th className="pdv-col-num pdv-compra-mid">Valor de compra</th>
+                      <th className="pdv-col-num pdv-compra-mid">Quantidade</th>
+                      <th className="pdv-col-num pdv-compra-mid">Desconto</th>
+                      <th className="pdv-col-num pdv-compra-mid">Acréscimo</th>
+                      <th className="pdv-col-num pdv-compra-mid pdv-col-sugerido">Valor de venda sugerido</th>
+                      <th className="pdv-col-num pdv-compra-mid">Subtotal</th>
+                      <th className="pdv-col-num pdv-compra-mid">Excluir</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -795,8 +795,8 @@ export function NovaCompra() {
                       const prejuizo = margem != null && linha.price > linha.saleSuggest
                       return (
                         <tr key={linha.productId}>
-                          <td>{linha.code}</td>
-                          <td className="pdv-compra-nome-cell">
+                          <td className="pdv-col-num">{linha.code}</td>
+                          <td className="pdv-col-texto pdv-compra-nome-cell">
                             <span>{linha.name}</span>
                             {serialObrigatorio(flagsSerial, linha.categoryId, linha.category) ? (
                               <div className="pdv-compra-imeis">
@@ -817,8 +817,8 @@ export function NovaCompra() {
                               </div>
                             ) : null}
                           </td>
-                          <td className="pdv-compra-mid">{linha.stock}</td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">{linha.stock}</td>
+                          <td className="pdv-col-num pdv-compra-mid">
                             <CaixaMoeda
                               value={linha.price}
                               disabled={travada}
@@ -826,7 +826,7 @@ export function NovaCompra() {
                               onChange={(price) => mudarLinha(linha.productId, { price })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <input
                               className="pdv-compra-num"
                               onFocus={selecionarCaixa}
@@ -838,7 +838,7 @@ export function NovaCompra() {
                               onChange={(event) => mudarLinha(linha.productId, { qty: Math.max(1, Number(event.target.value) || 1) })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <CaixaMoeda
                               value={linha.discount}
                               disabled={travada}
@@ -846,7 +846,7 @@ export function NovaCompra() {
                               onChange={(discount) => mudarLinha(linha.productId, { discount })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <CaixaMoeda
                               value={linha.surcharge}
                               disabled={travada}
@@ -854,7 +854,7 @@ export function NovaCompra() {
                               onChange={(surcharge) => mudarLinha(linha.productId, { surcharge })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid pdv-col-sugerido">
                             <div className="pdv-compra-ml">
                               <CaixaMoeda
                                 value={linha.saleSuggest}
@@ -869,21 +869,21 @@ export function NovaCompra() {
                               )}
                             </div>
                           </td>
-                          <td className="pdv-compra-money">
+                          <td className="pdv-col-num pdv-compra-money">
                             <span className="pdv-compra-valor">
                               <span>R$</span>
                               <b>{formatarMoeda(subtotal(linha))}</b>
                             </span>
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <button
                               type="button"
-                              className="pdv-cad-icon-btn pdv-compra-excluir"
+                              className="pdv-prod-off"
                               disabled={travada}
                               aria-label={`Excluir ${linha.name}`}
                               onClick={() => setLinhas((atual) => atual.filter((item) => item.productId !== linha.productId))}
                             >
-                              <Trash2 size={16} aria-hidden="true" />
+                              <Ban size={15} aria-hidden="true" />
                             </button>
                           </td>
                         </tr>

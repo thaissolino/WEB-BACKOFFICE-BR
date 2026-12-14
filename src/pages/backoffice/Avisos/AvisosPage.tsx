@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react"
-import { Ban, Loader2, Megaphone, Plus, RefreshCw } from "lucide-react"
+import { Ban, Loader2, Megaphone, Plus, RefreshCw, Send } from "lucide-react"
 import { api, parseError } from "../../../services/api"
 import GestaoShell from "../../gestor/GestaoShell"
 import "./avisos.css"
@@ -37,6 +37,12 @@ const PUBLICO: Record<Publico, string> = {
   demais: "Demais clientes",
 }
 
+const AVISO_ENTRADAS = "ENTRADAS FINALIZADAS"
+
+function tituloDeEntradas(title: string) {
+  return title.trim().toUpperCase().replace(/!+$/g, "") === AVISO_ENTRADAS
+}
+
 const VAZIO = {
   template: "informativo" as Template,
   title: "",
@@ -67,6 +73,7 @@ export default function AvisosPage() {
   const [erro, setErro] = useState("")
   const [pronto, setPronto] = useState("")
   const [salvando, setSalvando] = useState(false)
+  const [enviandoEntradas, setEnviandoEntradas] = useState(false)
   const [carregando, setCarregando] = useState(true)
 
   async function carregar() {
@@ -134,6 +141,40 @@ export default function AvisosPage() {
     }
   }
 
+  async function enviarEntradas() {
+    setEnviandoEntradas(true)
+    setErro("")
+    setPronto("")
+    try {
+      for (const aviso of avisos.filter((item) => tituloDeEntradas(item.title))) {
+        await api.delete(`/backoffice/avisos/${aviso.id}`)
+      }
+      const resposta = await api.post("/backoffice/avisos", {
+        template: "informativo",
+        title: AVISO_ENTRADAS,
+        body: AVISO_ENTRADAS,
+        priority: "normal",
+        audience: "todos",
+        minSeconds: 0,
+        maxViews: 1,
+        active: true,
+        startsAt: null,
+        endsAt: null,
+      })
+      const celulares = Number(resposta.data?.celulares) || 0
+      setPronto(
+        celulares > 0
+          ? `ENTRADAS FINALIZADAS enviado para ${celulares} ${celulares === 1 ? "celular" : "celulares"}.`
+          : "ENTRADAS FINALIZADAS enviado. No celular, a notificação chega para quem usa o aplicativo com o mesmo usuário da loja.",
+      )
+      await carregar()
+    } catch (err) {
+      setErro(parseError(err).friend || "Não foi possível enviar o aviso.")
+    } finally {
+      setEnviandoEntradas(false)
+    }
+  }
+
   async function apagar(aviso: Aviso) {
     if (!window.confirm(`Apagar o aviso “${aviso.title}”?`)) return
     await api.delete(`/backoffice/avisos/${aviso.id}`)
@@ -158,6 +199,13 @@ export default function AvisosPage() {
               <Megaphone size={18} aria-hidden />
               {editando ? "Editar aviso" : "Novo aviso"}
             </h2>
+            <div className="aviso-atalho">
+              <button className="pdv-loj-btn pdv-loj-btn-ink" type="button" disabled={enviandoEntradas} onClick={() => void enviarEntradas()}>
+                {enviandoEntradas ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={16} aria-hidden />}
+                Entradas finalizadas
+              </button>
+              <span className="pdv-loj-hint">Manda “ENTRADAS FINALIZADAS” para os clientes, sem preencher o formulário.</span>
+            </div>
             <div className="aviso-tipos">
               {TEMPLATES.map((item) => (
                 <button

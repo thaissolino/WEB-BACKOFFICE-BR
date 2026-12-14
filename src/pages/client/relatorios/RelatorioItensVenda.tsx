@@ -1,4 +1,4 @@
-import { FormEvent, Fragment, useEffect, useMemo, useState } from "react"
+import { FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { DatePreset } from "../cadastros/catalog/FormBits"
 import SearchableSelect from "../cadastros/produtos/SearchableSelect"
@@ -211,24 +211,41 @@ export function RelatorioItensVenda() {
   const lojaAberta = storeName || stores.find((item) => item.id === storeId)?.name || stores[0]?.name || ""
   const inicial = filtrosDoMes()
   const [sales, setSales] = useState<LojaPdvSale[]>([])
+  const [lojaDaLista, setLojaDaLista] = useState(storeId)
   const [hint, setHint] = useState("Carregando...")
   const [draft, setDraft] = useState<Filtros>(inicial)
   const [filtros, setFiltros] = useState<Filtros>(inicial)
   const [detail, setDetail] = useState<LojaPdvSale | null>(null)
-
-  function carregar() {
+  if (lojaDaLista !== storeId) {
+    setLojaDaLista(storeId)
+    setSales([])
     setHint("Carregando...")
-    listLojaSales("finalizada")
+    setDetail(null)
+  }
+
+  const carga = useRef(0)
+  function carregar() {
+    const ticket = ++carga.current
+    setHint("Carregando...")
+    if (!storeId) {
+      setSales([])
+      setHint("Nenhuma venda da loja neste relatório.")
+      return
+    }
+    listLojaSales("finalizada", storeId)
       .then((list) => {
+        if (carga.current !== ticket) return
         setSales(list)
         setHint(list.length ? "" : "Nenhuma venda da loja neste relatório.")
       })
-      .catch((err) => setHint(parseError(err).friend || "Não foi possível carregar o relatório."))
+      .catch((err) => {
+        if (carga.current === ticket) setHint(parseError(err).friend || "Não foi possível carregar o relatório.")
+      })
   }
 
   useEffect(() => {
     carregar()
-  }, [])
+  }, [storeId])
 
   useEffect(() => {
     if (!lojaAberta) return

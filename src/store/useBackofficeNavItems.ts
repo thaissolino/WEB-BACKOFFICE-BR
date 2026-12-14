@@ -124,13 +124,7 @@ const MOVIMENTACOES_ITEM: BackofficeNavItem = {
       label: "Financeiro",
       children: [
         { id: "mov-fin-plano", label: "Plano de contas", to: "/gestao/cadastro/financeiro/plano-conta" },
-        {
-          id: "mov-fin-despesas",
-          label: "Despesas / Receitas",
-          children: [
-            { id: "mov-fin-despesas-listar", label: "Listar despesas / receitas", to: "/gestao/movimentacoes/financeiro/despesas" },
-          ],
-        },
+        { id: "mov-fin-despesas", label: "Despesas / Receitas", to: "/gestao/movimentacoes/financeiro/despesas" },
       ],
     },
     {

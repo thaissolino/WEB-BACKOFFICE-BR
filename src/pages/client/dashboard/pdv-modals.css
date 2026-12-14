@@ -873,10 +873,34 @@ a.pdv-sup-tube:focus-visible {
   font-weight: 700;
 }
 
-.pdv-forn-modal .pdv-forn-form {
-  gap: 8px;
+.pdv-forn-voltar {
+  justify-self: start;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px !important;
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem;
+  font-weight: 700;
 }
 
-.pdv-forn-modal .pdv-cad-form-row {
-  grid-template-columns: 10rem minmax(0, 1fr);
+.pdv-modal-card button.pdv-forn-voltar:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-forn-modal .cli-edit {
+  overflow: visible;
+}
+
+.pdv-modal-card .cli-edit-save button.pdv-cad-btn-green {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px !important;
+  font-size: 0.82rem;
+  font-weight: 700;
 }

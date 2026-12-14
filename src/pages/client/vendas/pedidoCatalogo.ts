@@ -4,9 +4,9 @@ type Bruto = Record<string, unknown>;
 
 const produtos = { lista: null as Bruto[] | null };
 const categorias = { lista: null as Bruto[] | null };
-const historico = { lista: null as Bruto[] | null };
+const historico = new Map<string, Bruto[]>();
 let voo: Promise<void> | null = null;
-let vooHist: Promise<Bruto[]> | null = null;
+const voosHist = new Map<string, Promise<Bruto[]>>();
 const HISTORICO = "gv:pedido-historico";
 const PRODUTOS = "gv:pedido-produtos";
 const CATEGORIAS = "gv:pedido-categorias";
@@ -65,32 +65,41 @@ export function carregarCatalogoPedido(fresco = false) {
   return pedido;
 }
 
-export function lerHistoricoPedido() {
-  if (historico.lista) return historico.lista;
-  const salva = lerSessao(HISTORICO);
-  if (salva) historico.lista = salva;
+function lojaDoHistorico(storeId?: string) {
+  return (storeId || "").trim();
+}
+
+export function lerHistoricoPedido(storeId?: string) {
+  const loja = lojaDoHistorico(storeId);
+  if (!loja) return null;
+  const naMemoria = historico.get(loja);
+  if (naMemoria) return naMemoria;
+  const salva = lerSessao(`${HISTORICO}:${loja}`);
+  if (salva) historico.set(loja, salva);
   return salva;
 }
 
-export function carregarHistoricoPedido(fresco = false) {
-  if (!fresco && vooHist) return vooHist;
+export function carregarHistoricoPedido(storeId?: string, fresco = false) {
+  const loja = lojaDoHistorico(storeId);
+  if (!loja) return Promise.resolve([] as Bruto[]);
+  const emVoo = voosHist.get(loja);
+  if (!fresco && emVoo) return emVoo;
   const pedido = api
-    .get("/clients/pre-vendas/fechadas")
+    .get("/clients/pre-vendas/fechadas", { params: { storeId: loja } })
     .then(({ data }) => {
       const lista = Array.isArray(data?.orders) ? (data.orders as Bruto[]) : [];
-      historico.lista = lista;
-      guardar(HISTORICO, lista);
+      historico.set(loja, lista);
+      guardar(`${HISTORICO}:${loja}`, lista);
       return lista;
     })
     .finally(() => {
-      if (vooHist === pedido) vooHist = null;
+      if (voosHist.get(loja) === pedido) voosHist.delete(loja);
     });
-  vooHist = pedido;
+  voosHist.set(loja, pedido);
   return pedido;
 }
 
-/** Começa o catálogo e o histórico no menu do lojista, antes de abrir a página. */
+/** Começa o catálogo no menu do lojista, antes de abrir a página. */
 export function aquecerCatalogoPedido() {
   void carregarCatalogoPedido().catch(() => undefined);
-  void carregarHistoricoPedido().catch(() => undefined);
 }

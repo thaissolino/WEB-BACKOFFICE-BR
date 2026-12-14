@@ -83,7 +83,7 @@ export default function AvisosCliente() {
       <div className="aviso-trava-card">
         <span className="aviso-icone" data-tipo={atual.template}>{ICONE[atual.template] || "i"}</span>
         <h2 id="aviso-trava-titulo">{atual.title}</h2>
-        <p>{atual.body}</p>
+        {atual.body.trim().toUpperCase() === atual.title.trim().toUpperCase() ? null : <p>{atual.body}</p>}
         {erro ? <p className="aviso-erro">{erro}</p> : null}
         <button type="button" disabled={resta > 0 || enviando} onClick={() => void liberar()}>
           {resta > 0 ? `Liberar em ${resta}s` : enviando ? "Liberando..." : "Continuar"}

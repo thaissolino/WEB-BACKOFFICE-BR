@@ -133,26 +133,30 @@ export type EmitirNotaPayload = {
   }
 }
 
-export async function getFiscalConfig(): Promise<FiscalConfig> {
-  const { data } = await api.get("/clients/fiscal/config")
+export async function getFiscalConfig(storeId?: string): Promise<FiscalConfig> {
+  const loja = (storeId || "").trim()
+  const { data } = await api.get("/clients/fiscal/config", { params: loja ? { storeId: loja } : {} })
   return data.config as FiscalConfig
 }
 
-export async function saveFiscalConfig(payload: SaveFiscalConfigPayload): Promise<FiscalConfig> {
-  const { data } = await api.put("/clients/fiscal/config", payload)
+export async function saveFiscalConfig(payload: SaveFiscalConfigPayload, storeId?: string): Promise<FiscalConfig> {
+  const loja = (storeId || "").trim()
+  const { data } = await api.put("/clients/fiscal/config", loja ? { ...payload, storeId: loja } : payload)
   return data.config as FiscalConfig
 }
 
-export async function uploadFiscalCertificate(file: File, password: string): Promise<FiscalConfig> {
+export async function uploadFiscalCertificate(file: File, password: string, storeId?: string): Promise<FiscalConfig> {
   const base64 = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result || ""))
     reader.onerror = () => reject(new Error("Não foi possível ler o arquivo do certificado."))
     reader.readAsDataURL(file)
   })
+  const loja = (storeId || "").trim()
   const { data } = await api.post("/clients/fiscal/certificado", {
     pfxBase64: base64,
     password,
+    ...(loja ? { storeId: loja } : {}),
   })
   return data.config as FiscalConfig
 }
@@ -162,8 +166,9 @@ export async function removeFiscalCertificate(): Promise<FiscalConfig> {
   return data.config as FiscalConfig
 }
 
-export async function testarSefaz(modelo: FiscalModelo): Promise<SefazStatusResult> {
-  const { data } = await api.post("/clients/fiscal/testar-sefaz", { modelo })
+export async function testarSefaz(modelo: FiscalModelo, storeId?: string): Promise<SefazStatusResult> {
+  const loja = (storeId || "").trim()
+  const { data } = await api.post("/clients/fiscal/testar-sefaz", { modelo, ...(loja ? { storeId: loja } : {}) })
   return data.result as SefazStatusResult
 }
 
@@ -205,15 +210,32 @@ export async function baixarNotaXml(nota: NotaFiscalItem): Promise<void> {
   URL.revokeObjectURL(url)
 }
 
+function abrirPaginaDaNota(html: string, imprimir: boolean) {
+  const corpo = html.trim()
+  if (!corpo.includes("<")) {
+    throw new Error("A nota não devolveu o DANFE.")
+  }
+  const imprimirAoAbrir = imprimir
+    ? `<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},600)})</script>`
+    : ""
+  const pagina = corpo.includes("</body>") ? corpo.replace("</body>", `${imprimirAoAbrir}</body>`) : `${corpo}${imprimirAoAbrir}`
+  const url = URL.createObjectURL(new Blob([pagina], { type: "text/html;charset=utf-8" }))
+  const win = window.open(url, "_blank")
+  if (!win) {
+    URL.revokeObjectURL(url)
+    throw new Error("O navegador bloqueou a janela da nota. Permita pop-ups para ver o DANFE.")
+  }
+  window.setTimeout(() => URL.revokeObjectURL(url), 120000)
+}
+
 export async function abrirDanfe(notaId: string): Promise<void> {
   const res = await api.get(`/clients/fiscal/notas/${notaId}/danfe`, { responseType: "text" })
-  const win = window.open("", "_blank", "noopener,noreferrer")
-  if (!win) {
-    throw new Error("O navegador bloqueou a janela do DANFE. Permita pop-ups para imprimir.")
-  }
-  win.document.open()
-  win.document.write(String(res.data || ""))
-  win.document.close()
+  abrirPaginaDaNota(String(res.data || ""), false)
+}
+
+export async function baixarDanfePdf(nota: Pick<NotaFiscalItem, "id" | "modelo" | "numero" | "chaveAcesso">): Promise<void> {
+  const res = await api.get(`/clients/fiscal/notas/${nota.id}/danfe`, { responseType: "text" })
+  abrirPaginaDaNota(String(res.data || ""), true)
 }
 
 export function formatFiscalError(err: unknown): string {

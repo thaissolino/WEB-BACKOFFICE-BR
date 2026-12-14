@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Truck, X } from "lucide-react";
+import { Loader2, Search, Truck, X } from "lucide-react";
 import Swal from "sweetalert2";
 import { api, parseError } from "../../services/api";
 import { printNotinha } from "../../lib/notinhaZebra";
@@ -257,6 +257,7 @@ export default function GestorVendasConcluidas() {
   const [filters, setFilters] = useState<SaleFilters>(ALL_SALE_FILTERS);
   const [selectedId, setSelectedId] = useState("");
   const [conferenceId, setConferenceId] = useState("");
+  const [vistaId, setVistaId] = useState("");
   const [imeiCode, setImeiCode] = useState("");
   const [obsDraft, setObsDraft] = useState("");
   const [imeiSuggestions, setImeiSuggestions] = useState<ImeiSuggestion[]>([]);
@@ -712,6 +713,18 @@ export default function GestorVendasConcluidas() {
                       </td>
                       <td className="px-3 py-3 text-center align-middle">
                         <div className="flex flex-nowrap items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            className="venda-lupa"
+                            aria-label={`Ver pedido ${orderCode(order.id)}`}
+                            title="Ver pedido"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setVistaId(order.id);
+                            }}
+                          >
+                            <Search size={15} />
+                          </button>
                           {isSent(order.dispatchStatus) || order.estornada ? null : (
                             <button
                               type="button"
@@ -750,6 +763,65 @@ export default function GestorVendasConcluidas() {
           </div>
         )}
       </div>
+
+      {orders.filter((order) => order.id === vistaId).map((order) => (
+        <div
+          key={order.id}
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Pedido ${orderCode(order.id)}`}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setVistaId("");
+          }}
+        >
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-xl">
+            <section className="max-h-[90vh] overflow-y-auto overscroll-contain p-6">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">Pedido {orderCode(order.id)}</h2>
+                  <p className="text-sm text-gray-600">
+                    {(order.client?.name || "").trim().toLocaleUpperCase("pt-BR") || "—"}
+                    {order.client?.storeName ? ` / ${(order.client.storeName || "").trim().toLocaleUpperCase("pt-BR")}` : ""}
+                  </p>
+                  <p className="text-sm text-gray-600">Fechado {when(order.closedAt || order.createdAt)}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <StatusBadge status={order.dispatchStatus || "A ENVIAR"} estornada={order.estornada} />
+                  <button type="button" className="text-gray-500 hover:text-gray-800" aria-label="Fechar" onClick={() => setVistaId("")}>
+                    <X size={22} />
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-sm">
+                  <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-600">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Código</th>
+                      <th className="px-3 py-2 font-semibold">Produto</th>
+                      <th className="px-3 py-2 text-right font-semibold">Qtd</th>
+                      <th className="px-3 py-2 text-right font-semibold">Valor unit.</th>
+                      <th className="px-3 py-2 text-right font-semibold">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {order.lines.map((line) => (
+                      <tr key={line.id || `${line.code}-${line.name}`}>
+                        <td className="px-3 py-2 font-mono text-gray-700">{shown(line.code)}</td>
+                        <td className="px-3 py-2 font-medium text-gray-900">{shown(line.name)}</td>
+                        <td className="px-3 py-2 text-right">{line.qty}</td>
+                        <td className="px-3 py-2 text-right">{money(Number(line.price || 0))}</td>
+                        <td className="px-3 py-2 text-right font-semibold">{money(Number(line.price || 0) * Number(line.qty || 0))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-4 text-right text-lg font-bold text-gray-900">{money(order.total)}</p>
+            </section>
+          </div>
+        </div>
+      ))}
 
       {conference ? (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">

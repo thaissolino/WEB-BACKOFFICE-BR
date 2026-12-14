@@ -30,6 +30,7 @@ import {
   type PdvUiConfig,
 } from "./pdvUiConfig";
 import { observarLiberacaoLoja, openMenuHref, pedirLiberacaoLoja, searchMenus } from "./menuData";
+import { arquivoDaMarca, chaveDaMarca, logoDaMarca } from "./logos";
 import { aquecerCatalogoPedido } from "../vendas/pedidoCatalogo";
 import { aquecerTransferencias } from "../movimentacoes/transferenciasCache";
 import { aguardandoEvento, bloqueioDaRota, carregarEventos, observarEventos, publicarSessao } from "../cadastros/usuarios/acessoEvento";
@@ -174,6 +175,29 @@ type StoredLogo = { url: string; fileId: string };
 
 const logoCache = new Map<string, StoredLogo>();
 const LOGO_STORAGE = "pdv-store-logo:";
+const NOME_STORAGE = "pdv-store-nome:";
+const MARCA_STORAGE = "pdv-store-marca:";
+
+function marcaGuardada(storeId: string) {
+  if (!storeId || typeof localStorage === "undefined") return "";
+  return arquivoDaMarca(localStorage.getItem(MARCA_STORAGE + storeId) || "");
+}
+
+function guardarMarca(storeId: string, nome: string, codigo = "") {
+  const chave = chaveDaMarca(nome, codigo);
+  if (!storeId || !chave || typeof localStorage === "undefined") return;
+  localStorage.setItem(MARCA_STORAGE + storeId, chave);
+}
+
+function nomeGuardado(storeId: string) {
+  if (!storeId || typeof sessionStorage === "undefined") return "";
+  return sessionStorage.getItem(NOME_STORAGE + storeId) || "";
+}
+
+function guardarNome(storeId: string, nome: string) {
+  if (!storeId || !nome || typeof sessionStorage === "undefined") return;
+  sessionStorage.setItem(NOME_STORAGE + storeId, nome);
+}
 
 function rememberLogo(storeId: string): StoredLogo | null {
   if (!storeId) return null;
@@ -331,6 +355,7 @@ function PdvShellView({
   const bank = useBankSwitch();
   const [uiConfig, setUiConfig] = useState<PdvUiConfig>(EMPTY_PDV_UI_CONFIG);
   const [logoSrc, setLogoSrc] = useState<string | null>(() => rememberLogoUrl(readStoredStoreId()));
+  const [logoConsulta, setLogoConsulta] = useState<"buscando" | "fim">("buscando");
   const [logoTick, setLogoTick] = useState(0);
   const layoutMode = usePdvLayoutMode((state) => state.mode);
   const isClassic = layoutMode === "classic";
@@ -369,7 +394,8 @@ function PdvShellView({
   }, [client]);
 
   const currentStore = stores.find((item) => item.id === storeId) ?? stores[0];
-  const storeName = currentStore?.name ?? "";
+  const storeName = currentStore?.name || nomeGuardado(storeId);
+  const storeCode = currentStore?.code || "";
   const storeOwner = currentStore?.owner ?? "";
   const pendingStore = stores.find((item) => item.id === pendingStoreId);
 
@@ -386,6 +412,7 @@ function PdvShellView({
           .filter((item) => item?.id)
           .map(toStoreOption);
         setStores(list);
+        list.forEach((item) => guardarMarca(item.id, item.name, item.code));
         setStoreId((current) => {
           if (current && list.some((item) => item.id === current)) return current;
           return list[0]?.id ?? "";
@@ -395,6 +422,7 @@ function PdvShellView({
             const loja = await api.get(`/clients/stores/${item.id}/loja`);
             const fantasia = String(loja.data?.store?.dados?.geral?.fantasia || "").trim();
             if (!fantasia) return item;
+            guardarMarca(item.id, fantasia, item.code);
             return toStoreOption({ id: item.id, name: item.name, storeCode: item.code, fantasia, owner: item.owner });
           } catch {
             return item;
@@ -417,7 +445,11 @@ function PdvShellView({
 
   useEffect(() => {
     if (storeId) sessionStorage.setItem(STORE_STORAGE_KEY, storeId);
-  }, [storeId]);
+    if (storeId && currentStore?.name) {
+      guardarNome(storeId, currentStore.name);
+      guardarMarca(storeId, currentStore.name, currentStore.code);
+    }
+  }, [storeId, currentStore?.name, currentStore?.code]);
 
   useEffect(() => {
     function onStoreName(event: Event) {
@@ -436,8 +468,10 @@ function PdvShellView({
   useEffect(() => {
     if (!storeId) {
       setLogoSrc(null);
+      setLogoConsulta("fim");
       return;
     }
+    setLogoConsulta("buscando");
     const remembered = rememberLogo(storeId);
     setLogoSrc(remembered?.url || null);
     let active = true;
@@ -474,6 +508,9 @@ function PdvShellView({
       })
       .catch(() => {
         if (active && !rememberLogo(storeId)) setLogoSrc(null);
+      })
+      .finally(() => {
+        if (active) setLogoConsulta("fim");
       });
 
     return () => {
@@ -543,17 +580,13 @@ function PdvShellView({
   useEffect(() => observarLiberacaoLoja(() => setLiberacaoAberta(true)), []);
 
   useEffect(() => {
-    if (soCompras) setLiberacaoAberta(true);
-  }, [soCompras]);
-
-  useEffect(() => {
     if (!soCompras) return;
     function bloquear(event: MouseEvent) {
       const alvo = event.target as HTMLElement | null;
       if (!alvo) return;
-      if (alvo.closest(".pdv-liberacao-card, .loja-back, [aria-label='Sair']")) return;
+      if (alvo.closest(".pdv-liberacao-card, .aviso-trava, .aviso-celular, #pdv-main, .loja-pedidos, .loja-back, [aria-label='Sair']")) return;
       const interativo = alvo.closest("a, button, input, select, textarea, label, [role='button']");
-      if (!interativo || interativo.closest(".pdv-liberacao-card")) return;
+      if (!interativo || interativo.closest(".pdv-liberacao-card, .aviso-trava, .aviso-celular, #pdv-main, .loja-pedidos")) return;
       event.preventDefault();
       event.stopPropagation();
       setLiberacaoAberta(true);
@@ -574,14 +607,11 @@ function PdvShellView({
       .catch(() => setLojaEnviada(false));
   }, [liberacaoAberta]);
 
-  const avisouSemLoja = useRef(false);
   useEffect(() => {
-    if (soCompras || avisouSemLoja.current || !lojasProntas) return;
+    if (!lojasProntas || stores.length) return;
     if (location.pathname !== "/client/dashboard") return;
-    if (stores.length) return;
-    avisouSemLoja.current = true;
-    setLiberacaoAberta(true);
-  }, [lojasProntas, location.pathname, soCompras, stores.length]);
+    navigate("/client/pedidos", { replace: true });
+  }, [lojasProntas, location.pathname, navigate, stores.length]);
 
   function travarAcesso() {
     if (!soCompras) return false;
@@ -660,6 +690,9 @@ function PdvShellView({
     else navigate("/client/caixa");
   }
 
+  const marca = logoDaMarca(storeName, storeCode) || marcaGuardada(storeId);
+  const logoVisivel = marca || logoSrc;
+  const mostrarVazio = !logoVisivel && lojasProntas && logoConsulta === "fim";
   const onDashboard = location.pathname === "/client/dashboard";
   const onSale = location.pathname === "/client/pdv" || location.pathname.startsWith("/client/movimentacoes/compras/nova");
   const showMenu = showStrip && !isClassic && !onSale;
@@ -714,10 +747,12 @@ function PdvShellView({
                 className="pdv-store-logo"
                 type="button"
                 aria-label={soCompras ? (emCasa ? "Gestão de pedidos" : "Voltar à gestão de pedidos") : onDashboard ? "Recarregar painel" : "Voltar ao painel"}
-                data-has-logo={logoSrc ? "true" : undefined}
+                data-has-logo={logoVisivel ? "true" : undefined}
+                data-marca={marca ? "true" : undefined}
+                data-aguardando={!logoVisivel && !mostrarVazio ? "true" : undefined}
                 onClick={onLogoClick}
               >
-                {logoSrc ? <img className="pdv-store-logo-img" src={logoSrc} alt="" /> : <span className="pdv-store-logo-empty">Coloque sua<br />logo aqui</span>}
+                {logoVisivel ? <img className="pdv-store-logo-img" src={logoVisivel} alt="" /> : mostrarVazio ? <span className="pdv-store-logo-empty">Coloque sua<br />logo aqui</span> : null}
               </button>
               <button
                 className="pdv-logo-edit"
@@ -930,7 +965,7 @@ function PdvShellView({
         ) : null}
 
         {liberacaoAberta ? (
-          <div className="pdv-confirm-scrim" onClick={() => setLiberacaoAberta(false)}>
+          <div className="pdv-confirm-scrim pdv-liberacao-scrim" onClick={() => setLiberacaoAberta(false)}>
             <div
               className="pdv-confirm-card pdv-liberacao-card"
               role="dialog"
@@ -938,10 +973,10 @@ function PdvShellView({
               aria-labelledby="liberacao-loja-titulo"
               onClick={(event) => event.stopPropagation()}
             >
-              <p className="pdv-liberacao-kicker">Liberação da loja</p>
-              <p id="liberacao-loja-titulo"><strong>{soCompras ? "Seu acesso ainda não foi liberado" : lojaEnviada ? "Sua loja aguarda a central" : "Solicite a liberação da sua loja"}</strong></p>
+              <p className="pdv-liberacao-kicker">Liberação do cadastro</p>
+              <p id="liberacao-loja-titulo"><strong>{soCompras ? "Solicite a liberação do suporte" : lojaEnviada ? "Sua loja aguarda a central" : "Solicite a liberação da sua loja"}</strong></p>
               <p>{soCompras
-                ? "A central precisa liberar o cadastro. Até lá, comprar e o restante do sistema ficam fechados."
+                ? "Seu cadastro ainda não foi liberado. Peça ao suporte para liberar o acesso. A gestão de pedidos continua aberta. O restante do sistema fica fechado até a liberação."
                 : lojaEnviada
                 ? "O cadastro já foi enviado. Quando a central liberar, a loja entra no PDV, no estoque e no caixa."
                 : "Esta função entra no sistema completo de gestão. Cadastre a loja neste acesso. A central libera e ela entra no ar."}</p>
@@ -952,30 +987,31 @@ function PdvShellView({
                     Cadastrar loja
                   </button>
                 )}
-                <button type="button" onClick={() => setLiberacaoAberta(false)}>Entendi</button>
+                <button type="button" onClick={() => setLiberacaoAberta(false)}>{soCompras ? "Ver pedidos" : "Entendi"}</button>
               </div>
             </div>
           </div>
         ) : null}
 
         {pendingStore ? (
-          <div className="pdv-confirm-scrim">
+          <div className="pdv-confirm-scrim" onClick={() => setPendingStoreId(null)}>
             <div
-              className="pdv-confirm-card"
+              className="pdv-confirm-card pdv-troca-card"
               role="alertdialog"
               aria-modal="true"
               aria-labelledby="pdv-store-confirm-title"
+              onClick={(event) => event.stopPropagation()}
             >
+              <p className="pdv-troca-kicker">Trocar de loja</p>
               <p id="pdv-store-confirm-title">
-                Deseja realmente sair da loja {currentStore?.name} para acessar a loja{" "}
-                {pendingStore.name}?
+                Sair de <strong>{currentStore?.name}</strong> e entrar em <strong>{pendingStore.name}</strong>?
               </p>
               <div className="pdv-confirm-actions">
-                <button type="button" onClick={confirmStoreChange}>
-                  OK
-                </button>
                 <button type="button" onClick={() => setPendingStoreId(null)}>
                   Cancelar
+                </button>
+                <button className="pdv-troca-entrar" type="button" onClick={confirmStoreChange}>
+                  Entrar
                 </button>
               </div>
             </div>

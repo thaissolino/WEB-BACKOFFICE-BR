@@ -120,6 +120,16 @@ export default function FilterPage({
   const { pathname } = useLocation()
   const dateKeys = fields.filter((field) => field.kind === "date").map((field) => field.key)
   const colunas = columns.length + (rowMark ? 1 : 0) + (rowLead ? 1 : 0) + (closedAction ? 1 : 0)
+  const padrao = pageClass.split(/\s+/).includes("pdv-padrao-lista")
+  const classe = (titulo: string) => {
+    if (!padrao) return classeDaColuna(titulo)
+    const texto = titulo.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+    if (texto.includes("data")) return "pdv-col-texto"
+    if (texto === "frete" || colunaNumero(titulo)) return "pdv-col-num"
+    return "pdv-col-texto"
+  }
+  const classeLead = padrao ? "pdv-col-num" : rowLeadCenter ? "pdv-col-centro" : undefined
+  const classeAcao = padrao ? "pdv-col-num" : closedCenter ? "pdv-col-centro" : closedMark ? "pdv-col-mark" : undefined
   const [values, setValues] = useState<Record<string, string>>(() => valoresDoFiltro(fields, initialValues))
 
   function setValue(key: string, value: string) {
@@ -218,11 +228,11 @@ export default function FilterPage({
               <thead>
                 <tr>
                   {rowMark ? <th className="pdv-col-mark">{markAll}</th> : null}
-                  {rowLead ? <th className={rowLeadCenter ? "pdv-col-centro" : undefined}>{rowLeadLabel}</th> : null}
+                  {rowLead ? <th className={classeLead}>{rowLeadLabel}</th> : null}
                   {columns.map((column) => (
-                    <th key={column} className={classeDaColuna(column)}>{column}</th>
+                    <th key={column} className={classe(column)}>{column}</th>
                   ))}
-                  {closedAction ? <th className={closedCenter ? "pdv-col-centro" : closedMark ? "pdv-col-mark" : undefined}>{closedLabel}</th> : null}
+                  {closedAction ? <th className={classeAcao}>{closedLabel}</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -240,12 +250,12 @@ export default function FilterPage({
                         <td className="pdv-col-mark">{rowMark(index)}</td>
                       ) : null}
                       {rowLead ? (
-                        <td className={rowLeadCenter ? "pdv-col-centro" : "pdv-cad-row-action"}>{rowLead(index)}</td>
+                        <td className={classeLead || "pdv-cad-row-action"}>{rowLead(index)}</td>
                       ) : null}
                       {row.map((cell, cellIndex) => {
                         const custom = renderCell?.(index, cellIndex, cell)
                         return (
-                        <td key={cellIndex} className={classeDaColuna(columns[cellIndex] || "")}>
+                        <td key={cellIndex} className={classe(columns[cellIndex] || "")}>
                           {custom != null ? custom : saleLink && colunaVenda(columns[cellIndex] || "") ? (
                             <button className="iv-venda-abre" type="button" onClick={(event) => { event.stopPropagation(); saleLink(index) }}>{cell}</button>
                           ) : cellIndex === 0 && onRowClick ? (
@@ -258,7 +268,7 @@ export default function FilterPage({
                         )
                       })}
                       {closedAction ? (
-                        <td className={closedCenter ? "pdv-col-centro" : closedMark ? "pdv-col-mark" : "pdv-cad-row-action"}>{closedAction(index)}</td>
+                        <td className={classeAcao || "pdv-cad-row-action"}>{closedAction(index)}</td>
                       ) : null}
                     </tr>
                     {expandedIndex === index && expanded ? (

@@ -60,11 +60,25 @@ type ClientAuthContextData = {
 const CLIENT_TOKEN_KEY = "@client:token";
 const CLIENT_USER_KEY = "@client:user";
 
+function clienteGuardado(): ClientUser | null {
+  try {
+    const token = localStorage.getItem(CLIENT_TOKEN_KEY);
+    const raw = localStorage.getItem(CLIENT_USER_KEY);
+    if (!token || !raw) return null;
+    const parsed = JSON.parse(raw) as ClientUser;
+    if (!parsed || typeof parsed !== "object") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 const ClientAuthContext = createContext({} as ClientAuthContextData);
 
 export function ClientAuthProvider({ children }: { children: React.ReactNode }) {
-  const [client, setClient] = useState<ClientUser | null>(null);
-  const [loadingClient, setLoadingClient] = useState(true);
+  const guardado = clienteGuardado();
+  const [client, setClient] = useState<ClientUser | null>(guardado);
+  const [loadingClient, setLoadingClient] = useState(false);
 
   const clientLogout = useCallback(() => {
     localStorage.removeItem(CLIENT_TOKEN_KEY);
@@ -122,6 +136,13 @@ export function ClientAuthProvider({ children }: { children: React.ReactNode }) 
       setLoadingClient(false);
       return;
     }
+
+    try {
+      setClient(JSON.parse(cachedClient));
+    } catch {
+      setClient(null);
+    }
+    setLoadingClient(false);
 
     try {
       const { data } = await api.get("/clients/me", {

@@ -156,26 +156,26 @@ export default function TabDados({
             <span id="loja-cnpj-title">Trocas de CNPJ</span>
           </div>
           <div className="loja-panel-body">
-            <div className="loja-table-wrap">
-              <table className="loja-table">
+            <div className="pdv-cad-table-wrap">
+              <table className="pdv-cad-table">
                 <thead>
                   <tr>
-                    <th>Data alteração</th>
-                    <th>CNPJ antigo</th>
-                    <th>Descrição</th>
+                    <th className="pdv-col-texto">Data alteração</th>
+                    <th className="pdv-col-num">CNPJ antigo</th>
+                    <th className="pdv-col-texto">Descrição</th>
                   </tr>
                 </thead>
                 <tbody>
                   {value.trocasCnpj.length === 0 ? (
                     <tr>
-                      <td colSpan={3}>Nenhuma troca de CNPJ.</td>
+                      <td className="pdv-cad-vazio" colSpan={3}>Nenhuma troca de CNPJ.</td>
                     </tr>
                   ) : (
                     value.trocasCnpj.map((row: CnpjSwap, index) => (
                       <tr key={`${row.dataAlteracao}-${index}`}>
-                        <td>{row.dataAlteracao}</td>
-                        <td>{row.cnpjAntigo}</td>
-                        <td>{row.descricao}</td>
+                        <td className="pdv-col-texto">{row.dataAlteracao}</td>
+                        <td className="pdv-col-num">{row.cnpjAntigo}</td>
+                        <td className="pdv-col-texto">{row.descricao}</td>
                       </tr>
                     ))
                   )}

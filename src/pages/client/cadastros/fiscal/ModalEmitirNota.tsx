@@ -1,7 +1,9 @@
 import { FormEvent, useState } from "react"
-import { CheckCircle2, Download, FileText, Printer, X, XCircle } from "lucide-react"
+import { createPortal } from "react-dom"
+import { CheckCircle2, Download, FileText, X, XCircle } from "lucide-react"
+import type { ReciboDestinatario } from "../../pdv/ReciboNota"
 import {
-  abrirDanfe,
+  baixarDanfePdf,
   baixarNotaXml,
   emitirNotaFiscal,
   formatFiscalError,
@@ -13,33 +15,58 @@ type Props = {
   saleId: string
   saleCode: string
   customerName?: string
+  documentoInicial?: string
   total: number
+  notasIniciais?: NotaFiscalItem[]
+  destinatarioInicial?: ReciboDestinatario
   onClose: () => void
   onIssued?: (nota: NotaFiscalItem) => void
+}
+
+function mapaEmitidas(notas?: NotaFiscalItem[]) {
+  const mapa: Partial<Record<FiscalModelo, NotaFiscalItem>> = {}
+  for (const item of notas || []) {
+    if (item.status !== "AUTORIZADA") continue
+    if (!mapa[item.modelo]) mapa[item.modelo] = item
+  }
+  return mapa
+}
+
+function modeloLivre(notas?: NotaFiscalItem[]): FiscalModelo {
+  const mapa = mapaEmitidas(notas)
+  if (mapa["55"] && !mapa["65"]) return "65"
+  if (mapa["65"] && !mapa["55"]) return "55"
+  return "65"
 }
 
 export default function ModalEmitirNota({
   saleId,
   saleCode,
   customerName,
+  documentoInicial = "",
   total,
+  notasIniciais,
+  destinatarioInicial,
   onClose,
   onIssued,
 }: Props) {
-  const [modelo, setModelo] = useState<FiscalModelo>("65")
-  const [documento, setDocumento] = useState("")
-  const [nome, setNome] = useState(customerName && customerName !== "CONSUMIDOR FINAL" ? customerName : "")
-  const [email, setEmail] = useState("")
-  const [xLgr, setXLgr] = useState("")
-  const [nro, setNro] = useState("")
-  const [xBairro, setXBairro] = useState("")
-  const [xMun, setXMun] = useState("")
-  const [uf, setUf] = useState("")
-  const [cep, setCep] = useState("")
-  const [observacao, setObservacao] = useState("")
+  const pessoa = destinatarioInicial
+  const nomeInicial = (pessoa?.nome || customerName || "").trim()
+  const [modelo, setModelo] = useState<FiscalModelo>(() => modeloLivre(notasIniciais))
+  const [documento, setDocumento] = useState(pessoa?.documento || documentoInicial)
+  const [nome, setNome] = useState(nomeInicial && nomeInicial.toLocaleUpperCase("pt-BR") !== "CONSUMIDOR FINAL" ? nomeInicial : "")
+  const [email, setEmail] = useState(pessoa?.email || "")
+  const [xLgr, setXLgr] = useState(pessoa?.logradouro || "")
+  const [nro, setNro] = useState(pessoa?.numero || "")
+  const [xBairro, setXBairro] = useState(pessoa?.bairro || "")
+  const [xMun, setXMun] = useState(pessoa?.cidade || "")
+  const [uf, setUf] = useState((pessoa?.uf || "").slice(0, 2).toUpperCase())
+  const [cep, setCep] = useState(pessoa?.cep || "")
+  const [observacao, setObservacao] = useState(`Ref. Venda #${saleCode}`)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [nota, setNota] = useState<NotaFiscalItem | null>(null)
+  const [emitidas, setEmitidas] = useState<Partial<Record<FiscalModelo, NotaFiscalItem>>>(() => mapaEmitidas(notasIniciais))
 
   async function handleEmitir(event: FormEvent) {
     event.preventDefault()
@@ -63,6 +90,9 @@ export default function ModalEmitirNota({
         },
       })
       setNota(result)
+      if (result.status === "AUTORIZADA") {
+        setEmitidas((atual) => ({ ...atual, [result.modelo]: result }))
+      }
       onIssued?.(result)
     } catch (err) {
       setError(formatFiscalError(err))
@@ -72,35 +102,53 @@ export default function ModalEmitirNota({
   }
 
   const autorizada = nota?.status === "AUTORIZADA"
+  const jaSelecionada = emitidas[modelo]
 
-  return (
+  async function reimprimir(item: NotaFiscalItem) {
+    setError("")
+    setLoading(true)
+    try {
+      await baixarDanfePdf(item)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível reimprimir a nota.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function cartaoModelo(qual: FiscalModelo, titulo: string, texto: string) {
+    const ja = emitidas[qual]
+    const ativo = modelo === qual
+    return (
+      <button
+        type="button"
+        onClick={() => setModelo(qual)}
+        style={{
+          minWidth: 0,
+          padding: "10px 12px",
+          borderRadius: 8,
+          border: `2px solid ${ja ? "#1b8a3a" : ativo ? "#2563eb" : "#cbd5e1"}`,
+          background: ja ? "#e5f6ea" : ativo ? "#eff6ff" : "#fff",
+          cursor: "pointer",
+          textAlign: "left",
+        }}
+      >
+        <div style={{ fontWeight: 700, fontSize: 13, color: ja ? "#1b8a3a" : "#0f172a" }}>{titulo}</div>
+        <div style={{ fontSize: 11, color: ja ? "#1b8a3a" : "#475569" }}>
+          {ja ? `Já impressa · nº ${ja.numero}. Toque em reimprimir.` : texto}
+        </div>
+      </button>
+    )
+  }
+
+  return createPortal(
     <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 9999,
-        background: "rgba(15, 23, 42, 0.55)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 16,
-      }}
+      className="nf-emitir-veil"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-nfe-title"
     >
-      <div
-        style={{
-          background: "#fff",
-          borderRadius: 12,
-          width: "100%",
-          maxWidth: 560,
-          maxHeight: "90vh",
-          overflowY: "auto",
-          boxShadow: "0 20px 50px rgba(0,0,0,0.28)",
-          color: "#0f172a",
-        }}
-      >
+      <div className="nf-emitir">
         <div
           style={{
             display: "flex",
@@ -167,11 +215,11 @@ export default function ModalEmitirNota({
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
                 <button
                   type="button"
-                  className="pdv-cad-btn pdv-cad-btn-blue"
-                  onClick={() => void abrirDanfe(nota.id).catch((e) => setError(formatFiscalError(e)))}
+                  className="pdv-cad-btn pdv-cad-btn-blue nf-emitir-pdf"
+                  onClick={() => void baixarDanfePdf(nota).catch((e) => setError(formatFiscalError(e)))}
                 >
-                  <Printer size={14} style={{ marginRight: 6 }} />
-                  Imprimir DANFE
+                  <Download size={14} aria-hidden="true" />
+                  Baixar PDF
                 </button>
                 <button
                   type="button"
@@ -181,7 +229,7 @@ export default function ModalEmitirNota({
                   <Download size={14} style={{ marginRight: 6 }} />
                   Baixar XML
                 </button>
-                <button type="button" className="pdv-cad-btn pdv-cad-btn-green" onClick={onClose}>
+                <button type="button" className="pdv-cad-btn pdv-cad-btn-green nf-emitir-ok" onClick={onClose}>
                   Concluir
                 </button>
               </div>
@@ -207,41 +255,13 @@ export default function ModalEmitirNota({
                 <label style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
                   Modelo do Documento Fiscal
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  <button
-                    type="button"
-                    onClick={() => setModelo("65")}
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: 8,
-                      border: `2px solid ${modelo === "65" ? "#2563eb" : "#cbd5e1"}`,
-                      background: modelo === "65" ? "#eff6ff" : "#fff",
-                      cursor: "pointer",
-                      textAlign: "left",
-                    }}
-                  >
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>NFC-e (Modelo 65)</div>
-                    <div style={{ fontSize: 11, color: "#475569" }}>Cupom fiscal eletrônico de balcão (80mm + QR Code)</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModelo("55")}
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: 8,
-                      border: `2px solid ${modelo === "55" ? "#2563eb" : "#cbd5e1"}`,
-                      background: modelo === "55" ? "#eff6ff" : "#fff",
-                      cursor: "pointer",
-                      textAlign: "left",
-                    }}
-                  >
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>NF-e (Modelo 55)</div>
-                    <div style={{ fontSize: 11, color: "#475569" }}>Nota fiscal completa A4 (exige CPF/CNPJ do cliente)</div>
-                  </button>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 }}>
+                  {cartaoModelo("65", "NFC-e (Modelo 65)", "Cupom fiscal eletrônico de balcão (80mm + QR Code)")}
+                  {cartaoModelo("55", "NF-e (Modelo 55)", "Nota fiscal completa A4 (exige CPF/CNPJ do cliente)")}
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div className="nf-emitir-par" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 10 }}>
                 <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
                   <span>CPF / CNPJ do Cliente {modelo === "55" ? "*" : "(opcional)"}</span>
                   <input
@@ -266,7 +286,7 @@ export default function ModalEmitirNota({
               {modelo === "55" ? (
                 <div style={{ display: "grid", gap: 8, padding: 10, background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0" }}>
                   <div style={{ fontSize: 12, fontWeight: 600 }}>Endereço do Destinatário (NF-e 55)</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 8 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)", gap: 8 }}>
                     <input
                       value={xLgr}
                       onChange={(e) => setXLgr(e.target.value)}
@@ -280,7 +300,7 @@ export default function ModalEmitirNota({
                       style={{ padding: "7px 9px", border: "1px solid #cbd5e1", borderRadius: 6, fontSize: 12 }}
                     />
                   </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1.3fr 0.6fr 1fr", gap: 8 }}>
+                  <div className="nf-emitir-endereco" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 0.6fr) minmax(0, 1fr)", gap: 8 }}>
                     <input
                       value={xBairro}
                       onChange={(e) => setXBairro(e.target.value)}
@@ -310,7 +330,7 @@ export default function ModalEmitirNota({
                 </div>
               ) : null}
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div className="nf-emitir-par" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 10 }}>
                 <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
                   <span>E-mail (opcional)</span>
                   <input
@@ -347,18 +367,25 @@ export default function ModalEmitirNota({
                 </div>
               ) : null}
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
                 <button type="button" className="pdv-cad-btn" onClick={onClose} disabled={loading}>
                   Cancelar
                 </button>
-                <button type="submit" className="pdv-cad-btn pdv-cad-btn-green" disabled={loading}>
-                  {loading ? "Transmitindo para SEFAZ..." : `Emitir ${modelo === "65" ? "NFC-e" : "NF-e"} agora`}
-                </button>
+                {jaSelecionada ? (
+                  <button type="button" className="pdv-cad-btn pdv-cad-btn-green nf-emitir-ok" disabled={loading} onClick={() => void reimprimir(jaSelecionada)}>
+                    {loading ? "Abrindo nota..." : `Reimprimir ${modelo === "65" ? "NFC-e" : "NF-e"}`}
+                  </button>
+                ) : (
+                  <button type="submit" className="pdv-cad-btn pdv-cad-btn-green nf-emitir-ok" disabled={loading}>
+                    {loading ? "Transmitindo para SEFAZ..." : `Emitir ${modelo === "65" ? "NFC-e" : "NF-e"} agora`}
+                  </button>
+                )}
               </div>
             </form>
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -27,7 +27,7 @@ import OperatorManager from "../pages/form-operators/OperatorsManagement";
 import OperatorsManagementPerfilEdit from "../pages/form-operators-perfil-edit/OperatorsManagementPerfilEdit";
 import AdmManagementPerfilEdit from "../pages/form-adm-perfil-edit/AdmManagementPerfilEdit";
 import { clienteSoCompras, useClientAuth } from "../hooks/clientAuth";
-import PdvShell from "../pages/client/dashboard/PdvShell";
+import PdvShell, { PdvLoading } from "../pages/client/dashboard/PdvShell";
 // import { GestorVixHome } from "../pages/home/GestorVixHome"; // /home desativado
 import ClientLogin from "../pages/client/Login";
 import ClientSso from "../pages/client/ClientSso";
@@ -139,7 +139,7 @@ function ClientArea() {
   useEffect(() => {
     if (isClientAuthenticated) aquecerCompras()
   }, [isClientAuthenticated])
-  if (loadingClient) return null;
+  if (loadingClient) return <PdvLoading />;
   if (!isClientAuthenticated) return <Navigate to="/signin/lojista" replace />;
   if (client?.mustChangePassword && location.pathname !== "/client/trocar-senha") {
     return <Navigate to="/client/trocar-senha" replace />;
@@ -148,7 +148,7 @@ function ClientArea() {
   const emPedidos = location.pathname === "/client/pedidos" || location.pathname.startsWith("/client/pedidos/");
   const emCadastroLoja = location.pathname === "/client/minha-loja";
   if (clienteSoCompras(client) && !emPedidos && !emCadastroLoja) {
-    return <Navigate to="/client/pedidos" replace state={{ liberacao: true }} />;
+    return <Navigate to="/client/pedidos" replace />;
   }
   const menuAt = (location.state as { menuAt?: number } | null)?.menuAt ?? 0;
   const variant = location.pathname === "/client/dashboard" ? "board" : "form";

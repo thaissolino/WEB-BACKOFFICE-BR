@@ -130,7 +130,7 @@ export default function TabIntegracoes({
           />
           <div className="loja-field">
             <span />
-            <button className="loja-btn loja-btn-orange" type="button" onClick={onTestSmartbis}>
+            <button className="pdv-cad-btn pdv-cad-btn-ink" type="button" onClick={onTestSmartbis}>
               Testar Conexão
             </button>
           </div>
@@ -189,26 +189,26 @@ export default function TabIntegracoes({
             Requisição é considerada qualquer consulta, cadastro ou atualização, por isso mantenha seu
             token protegido!
           </p>
-          <div className="loja-table-wrap">
-            <table className="loja-table">
+          <div className="pdv-cad-table-wrap">
+            <table className="pdv-cad-table">
               <thead>
                 <tr>
-                  <th>Mês</th>
-                  <th>Qtd Requisições</th>
-                  <th>Valor</th>
+                  <th className="pdv-col-texto">Mês</th>
+                  <th className="pdv-col-num">Qtd Requisições</th>
+                  <th className="pdv-col-num">Valor</th>
                 </tr>
               </thead>
               <tbody>
                 {api.usage.length === 0 ? (
                   <tr>
-                    <td colSpan={3}>Nenhuma requisição registrada.</td>
+                    <td className="pdv-cad-vazio" colSpan={3}>Nenhuma requisição registrada.</td>
                   </tr>
                 ) : (
                   api.usage.map((row) => (
                     <tr key={row.mes}>
-                      <td>{row.mes}</td>
-                      <td>{row.qtd}</td>
-                      <td>{row.valor}</td>
+                      <td className="pdv-col-texto">{row.mes}</td>
+                      <td className="pdv-col-num">{row.qtd}</td>
+                      <td className="pdv-col-num">{row.valor}</td>
                     </tr>
                   ))
                 )}
@@ -261,7 +261,7 @@ export default function TabIntegracoes({
           </label>
           <div className="loja-field">
             <span />
-            <a className="loja-btn loja-btn-blue" href="https://app.wm10.com.br/webhook" target="_blank" rel="noreferrer">
+            <a className="pdv-cad-btn pdv-cad-btn-ink" href="https://app.wm10.com.br/webhook" target="_blank" rel="noreferrer">
               Ver Documentação
             </a>
           </div>

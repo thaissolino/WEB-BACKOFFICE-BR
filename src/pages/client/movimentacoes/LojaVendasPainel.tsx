@@ -3,19 +3,78 @@ import { useLocation, useNavigate } from "react-router-dom"
 import { Copy, FileText, Mail, Printer, RotateCcw, Search, Settings, Share2, Trash2, X } from "lucide-react"
 import ModalEmitirNota from "../cadastros/fiscal/ModalEmitirNota"
 import { useClientAuth } from "../../../hooks/clientAuth"
+import { usePdvSession } from "../dashboard/PdvShell"
 import { STORE_STORAGE_KEY } from "../dashboard/mockData"
 import FilterPage, { type FilterPageProps } from "../pdv/FilterPage"
 import { api, parseError } from "../../../services/api"
+import { listarNotasFiscais, type NotaFiscalItem } from "../../../services/fiscalApi"
 import { formatMoneyRs, produtoRotulo } from "../cadastros/produtos/types"
-import { carregarTextosRecibo, destinatarioPorNome, ReciboNota, type ReciboDestinatario, type TextoImpressao } from "../pdv/ReciboNota"
+import { carregarTextosRecibo, destinatarioPorNome, destinatarioPronto, ReciboNota, type ReciboDestinatario, type TextoImpressao } from "../pdv/ReciboNota"
 import { emitenteDaLoja } from "../pdv/emitenteLoja"
-import { ALL_SALE_FILTERS, EMPTY_SALE_FILTERS, filterLojaSales, filtroVendaAtivo, mesAtualSaleFilters, type SaleFilters } from "./lojaSalesFilters"
+import { filterLojaSales, filtroVendaAtivo, mesAtualSaleFilters, type SaleFilters } from "./lojaSalesFilters"
 import { listCatalog } from "../cadastros/catalog/catalogApi"
 import { categoryFromCatalog } from "../cadastros/produtos/categoryModel"
 import { DatePreset } from "../cadastros/catalog/FormBits"
 import PdvOverlayModal from "../dashboard/PdvOverlayModal"
 import { AVISO_ESTORNAR_VENDA } from "../cadastros/usuarios/groupEvents"
 import { usePodeEstornarVenda } from "../cadastros/usuarios/useVerCusto"
+
+const notasPorVenda = new Map<string, NotaFiscalItem[]>()
+const notasPorCodigo = new Map<string, NotaFiscalItem[]>()
+const ouvintesNota = new Set<() => void>()
+let notasCarregadas = false
+let notasEmCurso: Promise<void> | null = null
+
+function notasAutorizadasDaVenda(sale: { id: string; code: string }) {
+  const juntas = [...(notasPorVenda.get(sale.id) || []), ...(notasPorCodigo.get(sale.code) || [])]
+  const mapa = new Map<string, NotaFiscalItem>()
+  for (const nota of juntas) {
+    if (nota.status !== "AUTORIZADA") continue
+    if (nota.saleId && nota.saleId !== sale.id && nota.saleCode !== sale.code) continue
+    if (!mapa.has(nota.modelo)) mapa.set(nota.modelo, nota)
+  }
+  return [...mapa.values()]
+}
+
+function notaDaVenda(sale: { id: string; code: string }) {
+  return notasAutorizadasDaVenda(sale)[0] || null
+}
+
+function guardarNota(nota: NotaFiscalItem) {
+  if (nota.status !== "AUTORIZADA") return
+  const colocar = (lista: NotaFiscalItem[] | undefined) => {
+    const resto = (lista || []).filter((item) => item.id !== nota.id && item.modelo !== nota.modelo)
+    return [...resto, nota]
+  }
+  if (nota.saleId) notasPorVenda.set(nota.saleId, colocar(notasPorVenda.get(nota.saleId)))
+  if (nota.saleCode) notasPorCodigo.set(nota.saleCode, colocar(notasPorCodigo.get(nota.saleCode)))
+}
+
+function prepararClientesDasVendas(rows: Array<{ customerName?: string }>) {
+  for (const sale of rows) {
+    const nome = (sale.customerName || "").trim()
+    if (nome) void destinatarioPorNome(nome)
+  }
+}
+
+function avisarNotas() {
+  ouvintesNota.forEach((ouvir) => ouvir())
+}
+
+function carregarNotasDasVendas() {
+  if (notasCarregadas) return Promise.resolve()
+  if (notasEmCurso) return notasEmCurso
+  notasEmCurso = listarNotasFiscais()
+    .then((notas) => {
+      for (const nota of notas) guardarNota(nota)
+      notasCarregadas = true
+      avisarNotas()
+    })
+    .catch(() => {
+      notasEmCurso = null
+    })
+  return notasEmCurso
+}
 
 export type LojaPdvLine = {
   productId: string
@@ -44,6 +103,7 @@ export type LojaPdvSale = {
   customerName: string
   sellerName: string
   notes?: string
+  storeId?: string
   lojaNome?: string
   lines: LojaPdvLine[]
   payments: LojaPdvPayment[]
@@ -55,11 +115,14 @@ export type LojaPdvSale = {
   finalizedAt: string | null
 }
 
-export async function listLojaSales(status?: "espera" | "finalizada" | "estornada") {
+export async function listLojaSales(status?: "espera" | "finalizada" | "estornada", storeId?: string) {
+  const loja = (storeId || "").trim()
   const { data } = await api.get("/clients/pdv-vendas", {
-    params: { ...(status ? { status } : {}), _t: Date.now() },
+    params: { ...(status ? { status } : {}), ...(loja ? { storeId: loja } : {}), _t: Date.now() },
   })
-  return (data.sales || []) as LojaPdvSale[]
+  const rows = (data.sales || []) as LojaPdvSale[]
+  if (!loja) return rows
+  return rows.filter((sale) => sale.storeId === loja)
 }
 
 type PedidoEstoque = {
@@ -410,6 +473,9 @@ export function SaleActionsMenu({
   const podeEstornar = usePodeEstornarVenda()
   const [busy, setBusy] = useState(false)
   const [modalNota, setModalNota] = useState(false)
+  const [clienteNota, setClienteNota] = useState<ReciboDestinatario | null>(() => destinatarioPronto(sale.customerName) || null)
+  const [abrindoNota, setAbrindoNota] = useState(false)
+  const [notaPronta, setNotaPronta] = useState<NotaFiscalItem | null>(() => notaDaVenda(sale))
   const [slip, setSlip] = useState<null | "a4" | "cupom">(null)
   const [destinatario, setDestinatario] = useState<ReciboDestinatario>({ nome: sale.customerName })
   const [textosNota, setTextosNota] = useState<TextoImpressao[]>([])
@@ -438,6 +504,20 @@ export function SaleActionsMenu({
     setTextosNota(await carregarTextosRecibo().catch(() => []))
     setSlip(kind)
   }
+
+  useEffect(() => {
+    if (gestao || sale.status !== "finalizada") {
+      setNotaPronta(null)
+      return
+    }
+    const aplicar = () => setNotaPronta(notaDaVenda(sale))
+    aplicar()
+    ouvintesNota.add(aplicar)
+    void carregarNotasDasVendas()
+    return () => {
+      ouvintesNota.delete(aplicar)
+    }
+  }, [gestao, sale.id, sale.code, sale.status])
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -552,6 +632,23 @@ export function SaleActionsMenu({
     }
   }
 
+  function abrirNota() {
+    const pessoaPronta = destinatarioPronto(sale.customerName)
+    if (notasCarregadas && pessoaPronta) {
+      setClienteNota(pessoaPronta)
+      setModalNota(true)
+      return
+    }
+    if (abrindoNota) return
+    setAbrindoNota(true)
+    void Promise.all([carregarNotasDasVendas(), destinatarioPorNome(sale.customerName)])
+      .then(([, pessoa]) => {
+        setClienteNota(pessoa)
+        setModalNota(true)
+      })
+      .finally(() => setAbrindoNota(false))
+  }
+
   function email() {
     const subject = encodeURIComponent(`Venda ${sale.code}`)
     const body = encodeURIComponent(textoDaVenda(sale))
@@ -576,8 +673,8 @@ export function SaleActionsMenu({
           <Printer size={15} /> Imprimir(A4)
         </button>
         {!gestao && sale.status === "finalizada" ? (
-          <button className="venda-gear-item" type="button" role="menuitem" onClick={() => setModalNota(true)}>
-            <FileText size={15} /> Emitir NFC-e / NF-e (SEFAZ)
+          <button className={`venda-gear-item${notaPronta ? " venda-gear-nota" : ""}`} type="button" role="menuitem" disabled={abrindoNota} onClick={abrirNota}>
+            <FileText size={15} /> {notaPronta ? "NFC-e / NF-e" : "Emitir NFC-e / NF-e (SEFAZ)"}
           </button>
         ) : null}
         <button className="venda-gear-item" type="button" role="menuitem" disabled={busy} onClick={() => void duplicar()}>
@@ -603,17 +700,22 @@ export function SaleActionsMenu({
           <FolhaVenda sale={sale} emitente={emitenteNota.name ? emitenteNota : emitente} cupom={slip === "cupom"} lines={linhasNota} destinatario={destinatario} textos={textosNota} />
         </div>
       ) : null}
-      {modalNota ? (
+      {modalNota && clienteNota ? (
         <ModalEmitirNota
           saleId={sale.id}
           saleCode={sale.code}
           customerName={sale.customerName}
           total={sale.total}
+          notasIniciais={notasAutorizadasDaVenda(sale)}
+          destinatarioInicial={clienteNota || undefined}
           onClose={() => {
             setModalNota(false)
             onClose()
           }}
           onIssued={(nota) => {
+            guardarNota(nota)
+            setNotaPronta(notaDaVenda(sale))
+            avisarNotas()
             onNotice(
               `${nota.modelo === "65" ? "NFC-e" : "NF-e"} #${nota.numero} (${nota.status})${nota.xMotivo ? ` — ${nota.xMotivo}` : ""}`,
             )
@@ -793,15 +895,23 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
   const gestao = pathname.startsWith("/gestao")
   const podeEstornar = usePodeEstornarVenda()
   const { client } = useClientAuth()
+  const { storeId } = usePdvSession()
   const { lojaNome, emitente, emitentePronto } = useEmitenteLoja(client?.name || "")
-  const cacheChave = gestao ? "gestao" : (sessionStorage.getItem(STORE_STORAGE_KEY) || "loja")
+  const cacheChave = gestao ? "gestao" : (storeId || "loja")
   const cache = vendaPainelCache(cacheChave)
   const [sales, setSales] = useState<LojaPdvSale[]>(() => cache.listas[status] || [])
+  const [lojaDaLista, setLojaDaLista] = useState(storeId)
   const [detail, setDetail] = useState<LojaPdvSale | null>(null)
   const [actions, setActions] = useState<{ sale: LojaPdvSale; anchor: GearAnchor } | null>(null)
+  if (!gestao && lojaDaLista !== storeId) {
+    setLojaDaLista(storeId)
+    setSales([])
+    setDetail(null)
+    setActions(null)
+  }
   const [aviso, setAviso] = useState("")
   const [hint, setHint] = useState("")
-  const filtrosIniciais = gestao ? ALL_SALE_FILTERS : status === "finalizada" ? mesAtualSaleFilters() : ALL_SALE_FILTERS
+  const filtrosIniciais = mesAtualSaleFilters()
   const [draft, setDraft] = useState<SaleFilters>(filtrosIniciais)
   const [filters, setFilters] = useState<SaleFilters>(filtrosIniciais)
   const [marcadas, setMarcadas] = useState<string[]>([])
@@ -821,26 +931,40 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
   const faixaCard = status === "espera" ? "abertas" : status === "finalizada" ? "concluidas" : status === "estornada" ? "estornadas" : ""
   const raizVendas = gestao ? "/gestao/movimentacoes/vendas" : "/client/movimentacoes/vendas"
 
+  const carga = useRef(0)
   function recarregar() {
-    const pedido = gestao ? listVendasGestao(todas ? undefined : status) : listLojaSales(todas ? undefined : status)
-    const contagem = todas ? null : (gestao ? listVendasGestao() : listLojaSales())
+    const ticket = ++carga.current
+    if (!gestao && !storeId) {
+      setSales([])
+      setHint(vazio)
+      return
+    }
+    const pedido = gestao ? listVendasGestao(todas ? undefined : status) : listLojaSales(todas ? undefined : status, storeId)
+    const contagem = todas ? null : (gestao ? listVendasGestao() : listLojaSales(undefined, storeId))
     pedido
       .then((rows) => {
+        if (carga.current !== ticket) return
         if (todas) guardarVendas(cache, rows)
         else cache.listas[status] = rows
         setSales(rows)
         setHint(rows.length ? "" : vazio)
+        if (!gestao) prepararClientesDasVendas(rows)
       })
-      .catch((err) => setHint(parseError(err).friend || "Não foi possível carregar as vendas."))
+      .catch((err) => {
+        if (carga.current === ticket) setHint(parseError(err).friend || "Não foi possível carregar as vendas.")
+      })
     contagem?.then((rows) => {
-      guardarVendas(cache, rows)
-      setTotais(cache.totais)
+      if (carga.current !== ticket) return
+      const completo = vendaPainelCache(cacheChave)
+      guardarVendas(completo, rows)
+      setTotais(completo.totais)
     }).catch(() => undefined)
   }
 
   useEffect(() => {
     recarregar()
-  }, [status, gestao])
+    if (!gestao) void carregarNotasDasVendas()
+  }, [status, gestao, storeId])
 
   const visible = useMemo(() => filterLojaSales(sales, filters), [sales, filters])
   const podeMarcar = !gestao && status === "finalizada" && podeEstornar === true
@@ -906,7 +1030,7 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
     <div className="pdv-venda-round">
       <FilterPage
         title={titulo}
-        pageClass="pdv-cli-page"
+        pageClass="pdv-cli-page pdv-padrao-lista"
         fields={[]}
         actions={podeMarcar && marcadas.length ? [{
           label: `Excluir marcados (${marcadas.length})`,
@@ -943,7 +1067,7 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
             onDraft={setDraft}
             onApply={(next) => { setFilters(next); recarregar() }}
             onClear={() => {
-              const limpo = gestao ? ALL_SALE_FILTERS : status === "finalizada" ? mesAtualSaleFilters() : ALL_SALE_FILTERS
+              const limpo = mesAtualSaleFilters()
               setDraft(limpo)
               setFilters(limpo)
               recarregar()
@@ -956,7 +1080,7 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
           : ["Código", "Caixa", "Cliente", "Vendedor", "Abertura", "Conclusão", "Total", "Pagamento", "Status"]}
         rows={visible.map((sale) => concluida ? [
           sale.code,
-          sale.lojaNome || lojaNome || "—",
+          sale.lojaNome || (gestao ? lojaNome : "—"),
           sale.caixaName || "—",
           sale.sellerName || sale.caixaName || "—",
           sale.customerName,
@@ -1201,28 +1325,42 @@ function reportView(path: string, sales: LojaPdvSale[], taxas: Map<string, numbe
 
 export function VendasRelatorio({ def }: { def: FilterPageProps & { path: string } }) {
   const gestao = useLocation().pathname.startsWith("/gestao")
+  const { storeId } = usePdvSession()
   const comissao = def.path.endsWith("comissao")
   const { emitente, emitentePronto } = useEmitenteLoja("")
   const [sales, setSales] = useState<LojaPdvSale[]>([])
+  const [lojaDaLista, setLojaDaLista] = useState(storeId)
   const [pronto, setPronto] = useState(false)
   const [detail, setDetail] = useState<LojaPdvSale | null>(null)
   const [actions, setActions] = useState<{ sale: LojaPdvSale; anchor: GearAnchor } | null>(null)
+  if (!gestao && lojaDaLista !== storeId) {
+    setLojaDaLista(storeId)
+    setSales([])
+    setPronto(false)
+    setDetail(null)
+    setActions(null)
+  }
   const [aviso, setAviso] = useState("")
   const [erro, setErro] = useState("")
   const [taxas, setTaxas] = useState<Map<string, number>>(() => new Map())
-  const filtrosIniciais = () => (comissao ? mesAtualSaleFilters() : EMPTY_SALE_FILTERS)
+  const filtrosIniciais = () => mesAtualSaleFilters()
   const [draft, setDraft] = useState<SaleFilters>(filtrosIniciais)
   const [filters, setFilters] = useState<SaleFilters>(filtrosIniciais)
 
+  const cargaRelatorio = useRef(0)
   function carregar() {
-    const pedido = gestao ? listVendasGestao() : listLojaSales("finalizada")
+    const ticket = ++cargaRelatorio.current
+    const pedido = gestao ? listVendasGestao() : storeId ? listLojaSales("finalizada", storeId) : Promise.resolve([] as LojaPdvSale[])
     pedido
       .then((list) => {
+        if (cargaRelatorio.current !== ticket) return
         setSales(gestao ? list.filter((sale) => sale.status !== "estornada") : list)
+        if (!gestao) prepararClientesDasVendas(list)
         setErro("")
         setPronto(true)
       })
       .catch((err) => {
+        if (cargaRelatorio.current !== ticket) return
         setErro(parseError(err).friend || "Não foi possível carregar o relatório.")
         setPronto(true)
       })
@@ -1230,7 +1368,8 @@ export function VendasRelatorio({ def }: { def: FilterPageProps & { path: string
 
   useEffect(() => {
     carregar()
-  }, [def.path, gestao])
+    if (!gestao) void carregarNotasDasVendas()
+  }, [def.path, gestao, storeId])
 
   useEffect(() => {
     if (!comissao) return
@@ -1284,7 +1423,7 @@ export function VendasRelatorio({ def }: { def: FilterPageProps & { path: string
             comVendedor={comissao}
             onApply={(next) => { setFilters(next); carregar() }}
             onClear={() => {
-              const limpo = comissao ? mesAtualSaleFilters() : EMPTY_SALE_FILTERS
+              const limpo = mesAtualSaleFilters()
               setDraft(limpo)
               setFilters(limpo)
               carregar()

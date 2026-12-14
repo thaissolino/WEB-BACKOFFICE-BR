@@ -16,6 +16,9 @@ export type ReciboDestinatario = {
   documento?: string
   email?: string
   endereco?: string
+  logradouro?: string
+  numero?: string
+  bairro?: string
   cep?: string
   cidade?: string
   uf?: string
@@ -51,7 +54,33 @@ function texto(value?: string) {
   return limpo && limpo !== "—" ? limpo : ""
 }
 
+const destinatariosProntos = new Map<string, ReciboDestinatario>()
+const destinatariosEmCurso = new Map<string, Promise<ReciboDestinatario>>()
+
+function chaveDestinatario(nome: string) {
+  return nome.trim().toLocaleUpperCase("pt-BR")
+}
+
+export function destinatarioPronto(nome: string) {
+  return destinatariosProntos.get(chaveDestinatario(nome))
+}
+
 export async function destinatarioPorNome(nome: string): Promise<ReciboDestinatario> {
+  const chave = chaveDestinatario(nome)
+  const pronto = destinatariosProntos.get(chave)
+  if (pronto) return pronto
+  const emCurso = destinatariosEmCurso.get(chave)
+  if (emCurso) return emCurso
+  const pedido = buscarDestinatario(nome).then((pessoa) => {
+    destinatariosProntos.set(chave, pessoa)
+    destinatariosEmCurso.delete(chave)
+    return pessoa
+  })
+  destinatariosEmCurso.set(chave, pedido)
+  return pedido
+}
+
+async function buscarDestinatario(nome: string): Promise<ReciboDestinatario> {
   const base: ReciboDestinatario = { nome: nome || "Consumidor final" }
   const termo = nome.trim()
   if (!termo || termo.toLocaleUpperCase("pt-BR") === "CONSUMIDOR FINAL") return base
@@ -60,6 +89,8 @@ export async function destinatarioPorNome(nome: string): Promise<ReciboDestinata
     const lista = (data.customers || []) as Array<Record<string, string>>
     const alvo = termo.toLocaleUpperCase("pt-BR")
     const achou = lista.find((item) => (item.name || "").trim().toLocaleUpperCase("pt-BR") === alvo)
+      || lista.find((item) => (item.name || "").trim().toLocaleUpperCase("pt-BR").includes(alvo))
+      || (lista.length === 1 ? lista[0] : undefined)
     if (!achou) return base
     const rua = [achou.address, achou.number].map((parte) => texto(parte)).filter(Boolean).join(", ")
     const extra = [achou.neighborhood, achou.complement].map((parte) => texto(parte)).filter(Boolean).join(" · ")
@@ -69,6 +100,9 @@ export async function destinatarioPorNome(nome: string): Promise<ReciboDestinata
       telefone: texto(achou.phone),
       email: texto(achou.email),
       endereco: [rua, extra].filter(Boolean).join(" — "),
+      logradouro: texto(achou.address),
+      numero: texto(achou.number),
+      bairro: texto(achou.neighborhood),
       cep: texto(achou.cep),
       cidade: texto(achou.city),
       uf: texto(achou.state),

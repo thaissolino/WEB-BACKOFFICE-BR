@@ -6,7 +6,7 @@ import { formatMoneyRs } from "../../../client/cadastros/produtos/types";
 export type ItemLista = { cor: string; preco: number | null };
 export type BlocoLista = { secao: "lacrados" | "cpo" | "seminovos" | "outros"; modelo: string; itens: ItemLista[] };
 export type ListaFornecedorDados = { lugar: string; quando: string; blocos: BlocoLista[]; moeda?: "usd" | "brl" };
-export type ProdutoVinculo = { id: string; name: string; code: string; category?: string };
+export type ProdutoVinculo = { id: string; name: string; code: string; category?: string; lojaName?: string };
 
 function semAcento(texto: string) {
   return texto
@@ -85,7 +85,7 @@ type IndiceBusca = {
 
 function montarIndiceBusca(produtos: ProdutoVinculo[]): IndiceBusca[] {
   return produtos.map((item) => {
-    const texto = `${item.name} ${item.category || ""}`;
+    const texto = `${item.name} ${item.lojaName || ""} ${item.category || ""}`;
     return {
       id: item.id,
       code: item.code,
@@ -102,6 +102,7 @@ function buscarVinculo(indice: IndiceBusca[], termo: string, seminovos: boolean,
   const pedidos = tokensDeBusca(termo);
   if (!pedidos.length) return [];
   const pedidosSet = new Set(pedidos);
+  if (pedidosSet.has("watch")) return ranquearRelogio(indice, pedidos, seminovos, lacrado);
   const achados: { item: IndiceBusca; nota: number; folga: number }[] = [];
   for (const item of indice) {
     const confere = pedidos.every((pedido) => pedido === item.codigo || item.tokens.some((token) => tokenConfere(pedido, token)));
@@ -195,8 +196,52 @@ function BuscaVinculo({
   );
 }
 
-function tokensDeBusca(texto: string) {
+function ranquearRelogio(indice: IndiceBusca[], pedidos: string[], seminovos: boolean, lacrado: boolean) {
+  const ruido = new Set(["apple", "watch", "series", "serie", "gps", "cellular", "cell", "mm", "lacrado", "lacrados"]);
+  const numeros = pedidos.filter((pedido) => /^\d+$/.test(pedido));
+  const serie = numeros.find((numero) => Number(numero) >= 1 && Number(numero) <= 20) || "";
+  const tamanho = numeros.find((numero) => Number(numero) >= 38 && Number(numero) <= 49) || "";
+  const ultra = pedidos.includes("ultra");
+  const se = pedidos.includes("se");
+  const cores = pedidos.filter((pedido) => !ruido.has(pedido) && pedido !== serie && pedido !== tamanho && pedido !== "ultra" && pedido !== "se");
+  const pontos = indice.filter((item) => item.tokens.includes("watch")).map((item) => {
+    let nota = 0;
+    if (serie && item.tokens.includes(serie)) nota += 5;
+    if (tamanho && item.tokens.includes(tamanho)) nota += 4;
+    if (ultra && item.tokens.includes("ultra")) nota += 5;
+    if (ultra && !item.tokens.includes("ultra")) nota -= 3;
+    if (!ultra && item.tokens.includes("ultra")) nota -= 2;
+    if (se && item.tokens.includes("se")) nota += 4;
+    for (const cor of cores) {
+      if (item.tokens.some((token) => tokenConfere(cor, token))) nota += 2;
+    }
+    if (lacrado && item.seminovo) nota -= 1;
+    if (seminovos && !item.seminovo) nota -= 1;
+    return { item, nota };
+  });
+  pontos.sort((a, b) => b.nota - a.nota || a.item.name.localeCompare(b.item.name, "pt-BR"));
+  const comNota = pontos.filter((ponto) => ponto.nota > 0);
+  return (comNota.length ? comNota : pontos).slice(0, 8).map((ponto) => ponto.item);
+}
+
+function textoDeBusca(texto: string) {
   return semAcento(texto)
+    .replace(/(\d+)\s*mm\b/g, "$1")
+    .replace(/series(\d{1,2})\b/g, "series $1")
+    .replace(/\bs(\d{1,2})\b/g, "series $1")
+    .replace(/\brelogios?\b/g, "watch")
+    .replace(/\bsmartwatch\b/g, "watch")
+    .replace(/\bserie\b/g, "series")
+    .replace(/\bblack\b/g, "preto")
+    .replace(/\bmidnight\b/g, "meia noite")
+    .replace(/\bwhite\b/g, "branco")
+    .replace(/\bsilver\b/g, "prata")
+    .replace(/\bgold\b/g, "dourado")
+    .replace(/\bstarlight\b/g, "estelar");
+}
+
+function tokensDeBusca(texto: string) {
+  return textoDeBusca(texto)
     .replace(/(\d+)\s*(gb|tb|g)\b/g, (_, numero: string, unidade: string) => `${numero}${unidade === "g" ? "gb" : unidade}`)
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
@@ -209,12 +254,35 @@ function tokenConfere(pedido: string, token: string) {
   return token.startsWith(pedido);
 }
 
+const PALAVRA_SEM_COR = /^(sem|com|entrada|troca|ativado|ativados|nao|poucas?|pecas?|unidades?|saldo|lacrado|lacrados|cpo|grade|as|is)$/;
+
+export function linhaSemCor(cor: string) {
+  const texto = semAcento(cor);
+  if (!texto || texto === "sem cor" || texto === "unico") return true;
+  const palavras = texto.split(" ").filter(Boolean);
+  return palavras.length > 0 && palavras.every((palavra) => PALAVRA_SEM_COR.test(palavra));
+}
+
+function corDeBusca(cor: string) {
+  if (linhaSemCor(cor)) return "";
+  return cor.trim();
+}
+
 function dicaBusca(modelo: string, cor: string) {
-  const base = semAcento(modelo).replace(/[()*]/g, " ").replace(/-/g, " ");
-  const geracao = base.match(/\b1[1-8]e?\b/)?.[0] || "";
-  const capacidade = (base.match(/\d+\s*(?:gb|tb)/) || [""])[0].replace(/\s+/g, "");
-  const linha = /\bpro max\b/.test(base) ? "pro max" : /\bpro\b/.test(base) ? "pro" : /\bair\b/.test(base) ? "air" : "";
-  return `${geracao} ${linha} ${capacidade} ${cor}`.replace(/\s+/g, " ").trim();
+  const base = semAcento(modelo).replace(/[()*]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim();
+  const corUtil = corDeBusca(cor);
+  if (/\b(macbook|ipad|imac|airpods|watch|mac\s*mini)\b/.test(base)) {
+    const semTela = base.replace(/\b1[1-6]\b(?!\s*(gb|tb))/g, " ").replace(/\bs(\d{1,2})\b/g, "series $1");
+    return `${semTela} ${corUtil}`.replace(/\s+/g, " ").trim();
+  }
+  const semMarca = base.replace(/\b(iphones?|lacrados?)\b/g, " ").replace(/\s+/g, " ").trim();
+  const geracao = semMarca.match(/\b1[1-8]e?\b/)?.[0] || "";
+  const capacidade = (semMarca.match(/\d+\s*(?:gb|tb)/) || [""])[0].replace(/\s+/g, "");
+  const linha = /\bpro max\b/.test(semMarca) ? "pro max" : /\bpro\b/.test(semMarca) ? "pro" : /\bair\b/.test(semMarca) ? "air" : /\bplus\b/.test(semMarca) ? "plus" : /\bmini\b/.test(semMarca) ? "mini" : "";
+  const usados = new Set(`${geracao} ${linha} ${capacidade}`.split(/\s+/).filter(Boolean));
+  const extras = semMarca.split(" ").filter((token) => token && !usados.has(token) && !/^\d+(gb|tb)$/.test(token));
+  const marca = /\biphones?\b/.test(base) ? "iphone" : "";
+  return `${marca} ${geracao} ${linha} ${extras.join(" ")} ${capacidade} ${corUtil}`.replace(/\s+/g, " ").trim();
 }
 
 const FORNECEDORES = [
@@ -250,14 +318,69 @@ export function modeloAtivado(modelo: string) {
   return /\bativados?\b/.test(base);
 }
 
+export function corMarcadorAtivado(cor: string) {
+  const base = semAcento(cor).replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+  if (/\bnao\s+ativados?\b/.test(base)) return false;
+  return base === "ativado" || base === "ativados";
+}
+
+export function blocoAtivado(bloco: { modelo: string; itens: { cor: string; preco?: number | null }[] }) {
+  if (modeloAtivado(bloco.modelo)) return true;
+  return bloco.itens.some((item) => corMarcadorAtivado(item.cor) && item.preco == null);
+}
+
+function nomeVisivel(modelo: string) {
+  const semMarca = modelo.replace(/^\s*iphones?\s+/i, "").trim();
+  const base = semAcento(semMarca);
+  if (/\b(macbooks?|ipads?|imacs?|airpods?|watch|mac\s*mini)\b/.test(base)) return semMarca;
+  return modelo;
+}
+
 function soIphones(blocos: BlocoLista[]) {
-  return blocos.filter((bloco) => ehIphone(bloco.modelo));
+  return blocos.filter((bloco) => {
+    const base = semAcento(bloco.modelo);
+    if (/\b(realme|poco|xiaomi|redmi|notes?)\b/.test(base)) return false;
+    return /\b(iphones?|ipads?|macbooks?|imacs?|airpods?|watch|mac\s*mini)\b/.test(base);
+  });
+}
+
+const ORDEM_CATEGORIA = ["iPhone", "iPad", "MacBook", "iMac", "Mac mini", "Apple Watch", "AirPods", "Outros"];
+
+function categoriaDoModelo(modelo: string) {
+  const base = semAcento(modelo);
+  if (/\bwatch\b/.test(base)) return "Apple Watch";
+  if (/\bmacbooks?\b/.test(base)) return "MacBook";
+  if (/\bmac\s*mini\b/.test(base)) return "Mac mini";
+  if (/\bimacs?\b/.test(base)) return "iMac";
+  if (/\bipads?\b/.test(base)) return "iPad";
+  if (/\bairpods?\b/.test(base)) return "AirPods";
+  if (/\biphones?\b/.test(base)) return "iPhone";
+  return "Outros";
 }
 
 function corDeTipo(cor: string) {
   const base = semAcento(cor).replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
   if (!base) return false;
   return base.split(" ").every((palavra) => /^(gradea?|asis|as|is|a+)$/.test(palavra));
+}
+
+function juntarCores(itens: ItemLista[]) {
+  const saida: ItemLista[] = [];
+  for (const item of itens) {
+    if (corDeTipo(item.cor)) continue;
+    if (linhaSemCor(item.cor) && item.preco != null) {
+      const anterior = saida[saida.length - 1];
+      if (anterior && anterior.preco == null && !linhaSemCor(anterior.cor)) {
+        anterior.preco = item.preco;
+        continue;
+      }
+    }
+    const cor = semAcento(item.cor);
+    const ja = saida.find((atual) => semAcento(atual.cor) === cor);
+    if (!ja) saida.push({ ...item });
+    else if (item.preco != null) ja.preco = item.preco;
+  }
+  return saida;
 }
 
 function juntarBlocos(blocos: BlocoLista[]) {
@@ -268,7 +391,7 @@ function juntarBlocos(blocos: BlocoLista[]) {
     const pos = indice.get(id);
     if (pos == null) {
       indice.set(id, ordem.length);
-      ordem.push({ ...bloco, itens: bloco.itens.filter((item) => !corDeTipo(item.cor)).map((item) => ({ ...item })) });
+      ordem.push({ ...bloco, itens: juntarCores(bloco.itens) });
       continue;
     }
     const destino = ordem[pos];
@@ -295,7 +418,7 @@ function chavesDoBloco(lugar: string, modelo: string, secao: string) {
 }
 
 function coresDoBloco(bloco: BlocoLista) {
-  return bloco.itens.filter((item) => item.cor && item.cor !== "único" && !corDeTipo(item.cor));
+  return bloco.itens.filter((item) => item.cor && item.cor !== "único" && !corDeTipo(item.cor) && !(corMarcadorAtivado(item.cor) && item.preco == null));
 }
 
 function corMarcada(fora: Set<string>, lugar: string, bloco: BlocoLista, cor: string, temVinculo: boolean) {
@@ -392,7 +515,7 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
     const manual = produtoPorId.get(vinculos[chave]);
     const excluida = corMarcada(fora, lugar, bloco, cor, Boolean(manual));
     const automatico =
-      preco == null || manual || excluida || bloco.secao === "cpo" || modeloAtivado(bloco.modelo)
+      preco == null || manual || excluida || bloco.secao === "cpo" || blocoAtivado(bloco)
         ? undefined
         : casar(bloco.modelo, cor, bloco.secao);
     const ligada = Boolean(manual || automatico);
@@ -491,9 +614,9 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
         {(
             [
             ["vincular", "Falta vincular"],
+            ["excluidos", "Não trabalhamos"],
             ["completa", "Lista completa"],
             ["concluidos", "Concluídos"],
-            ["excluidos", "Não trabalhamos"],
           ] as const
         ).map(([id, rotulo]) => (
           <button
@@ -549,15 +672,22 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
             {lista.lugar}
             {lista.quando ? <span className="ml-2 text-sm font-normal text-gray-500">{lista.quando}</span> : null}
           </h3>
-          <div className="space-y-3">
-            {soIphones(lista.blocos).map((bloco) => {
-              if (termoBusca && !`${bloco.modelo} ${bloco.itens.map((item) => item.cor).join(" ")}`.toLocaleLowerCase("pt-BR").includes(termoBusca)) {
-                return null;
-              }
-              const linhas = coresDoBloco(bloco)
-                .map((item) => ({ item, ...classificar(lista.lugar, bloco, item.cor, item.preco) }))
-                .filter((linha) => linhaNoFiltro(filtro, linha));
-              if (!linhas.length) return null;
+          <div className="space-y-5">
+            {(() => {
+              const preparados = soIphones(lista.blocos).flatMap((bloco) => {
+                if (termoBusca && !`${bloco.modelo} ${bloco.itens.map((item) => item.cor).join(" ")}`.toLocaleLowerCase("pt-BR").includes(termoBusca)) return [];
+                const linhas = coresDoBloco(bloco)
+                  .map((item) => ({ item, ...classificar(lista.lugar, bloco, item.cor, item.preco) }))
+                  .filter((linha) => linhaNoFiltro(filtro, linha));
+                return linhas.length ? [{ bloco, linhas }] : [];
+              });
+              const grupos = filtro === "excluidos"
+                ? ORDEM_CATEGORIA.map((nome) => ({ nome, itens: preparados.filter((item) => categoriaDoModelo(item.bloco.modelo) === nome) })).filter((grupo) => grupo.itens.length)
+                : [{ nome: "", itens: preparados }];
+              return grupos.map((grupo) => (
+                <div key={grupo.nome || "ordem"} className="space-y-3">
+                  {grupo.nome ? <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{grupo.nome}</h4> : null}
+                  {grupo.itens.map(({ bloco, linhas }) => {
               const chavesCard = linhas.map((linha) => linha.chave);
               const cardMarcado = chavesCard.every((chave) => selecionados.includes(chave));
               return (
@@ -574,17 +704,18 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
                         }}
                       />
                       <span>
-                        <span className="mr-2 text-xs font-semibold uppercase text-gray-400">{ROTULO_SECAO[bloco.secao]}</span>
-                        <span className="font-medium text-gray-800">{bloco.modelo}</span>
+                        <span className="mr-2 text-xs font-semibold uppercase text-gray-400">{blocoAtivado(bloco) ? "Ativado" : ROTULO_SECAO[bloco.secao]}</span>
+                        <span className="font-medium text-gray-800">{nomeVisivel(bloco.modelo)}</span>
                       </span>
                     </label>
                   </header>
                   <table className="min-w-full text-sm">
                     <tbody>
-                      {linhas.map((linha) => {
+                      {linhas.map((linha, indiceLinha) => {
                         const chaveLinha = linha.chave;
+                        const chaveAberta = `${chaveLinha}|${indiceLinha}`;
                         const ligado = linha.manual || linha.automatico;
-                        const abrir = () => setAberto(chaveLinha);
+                        const abrir = () => setAberto(chaveAberta);
                         const marcar = (quererFora: boolean) => {
                           const ajuste = ajusteDaCor(fora, lista.lugar, bloco, linha.item.cor, quererFora);
                           startTransition(() => {
@@ -593,18 +724,18 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
                           });
                         };
                         return (
-                          <tr key={chaveLinha} className="border-t border-gray-50">
-                            <td className="px-3 py-2 capitalize text-gray-800">{linha.item.cor}</td>
+                          <tr key={chaveAberta} className="border-t border-gray-50">
+                            <td className="px-3 py-2 capitalize text-gray-800">{linhaSemCor(linha.item.cor) ? "Sem cor" : linha.item.cor}</td>
                             <td className="px-3 py-2 text-center tabular-nums text-gray-700">
                               {textoPreco(linha.item.preco, lista.moeda)}
                             </td>
                             <td className="px-3 py-2 text-left">
-                              {aberto === chaveLinha ? (
+                              {aberto === chaveAberta ? (
                                 <BuscaVinculo
                                   inicial={dicaBusca(bloco.modelo, linha.item.cor)}
                                   indice={indiceBusca}
                                   seminovos={bloco.secao === "seminovos"}
-                                  lacrado={bloco.secao === "lacrados"}
+                                  lacrado={bloco.secao === "lacrados" && !blocoAtivado(bloco)}
                                   onEscolher={(produto) => {
                                     setAberto("");
                                     const ajuste = ajusteDaCor(fora, lista.lugar, bloco, linha.item.cor, false);
@@ -615,6 +746,13 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
                                   }}
                                   onFechar={() => setAberto("")}
                                 />
+                              ) : ligado && linhaSemCor(linha.item.cor) ? (
+                                <span className="text-gray-700">
+                                  Nas cores do modelo
+                                  <button type="button" className="ml-2 text-xs text-blue-700" onClick={abrir}>
+                                    trocar
+                                  </button>
+                                </span>
                               ) : ligado ? (
                                 <span className="text-gray-700">
                                   {linha.manual ? "Vinculado: " : "No estoque: "}
@@ -649,8 +787,11 @@ export function ListaFornecedor({ listas, produtos, excluidos, vinculos, casar, 
                     </tbody>
                   </table>
                 </article>
-              );
-            })}
+                  );
+                  })}
+                </div>
+              ));
+            })()}
           </div>
         </section>
       ))}

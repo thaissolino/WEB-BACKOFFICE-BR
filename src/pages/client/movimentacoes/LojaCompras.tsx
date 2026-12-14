@@ -366,8 +366,10 @@ function FornecedorModal({
       <div className="pdv-forn-modal">
         {cadastro ? (
           <>
-            <button className="pdv-cad-btn" type="button" disabled={busy} onClick={() => setCadastro(false)}>Voltar à busca</button>
-            <FornecedorFields form={novo} onChange={setNovo} saving={busy} submitLabel="Cadastrar e abrir" onSubmit={cadastrar} />
+            <button className="pdv-cad-btn pdv-forn-voltar" type="button" disabled={busy} onClick={() => setCadastro(false)}>Voltar à busca</button>
+            <div className="cli-edit">
+              <FornecedorFields layout="page" form={novo} onChange={setNovo} saving={busy} submitLabel="Cadastrar e abrir" onSubmit={cadastrar} />
+            </div>
           </>
         ) : (
           <>

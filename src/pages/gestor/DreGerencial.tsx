@@ -12,6 +12,7 @@ import { usePdvSession } from "../client/dashboard/PdvShell";
 import { useVerCusto, useVerCustoGestao } from "../client/cadastros/usuarios/useVerCusto";
 import { completarCustos } from "./custoProduto";
 import "./gestao-pages.css";
+import { classificarDespesa } from "./classificarDespesa";
 
 type DreScope = "backoffice" | "loja";
 
@@ -148,8 +149,7 @@ function custoDe(lines: Line[]) {
 }
 
 function grupoDaDespesa(item: CatalogItem) {
-  const bruto = String(item.payload.grupo || item.payload.plano || item.payload.planoConta || "").trim().toUpperCase();
-  return GRUPOS_BASE.find((nome) => nome === bruto) || "DESPESAS OPERACIONAIS";
+  return classificarDespesa(item).grupo;
 }
 
 function casaPlano(item: CatalogItem, plano: string) {
@@ -232,6 +232,7 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
   const [draft, setDraft] = useState<Filtros>(base);
   const [filtros, setFiltros] = useState<Filtros>(base);
   const [receita, setReceita] = useState(0);
+  const [outrasReceitas, setOutrasReceitas] = useState(0);
   const [cmv, setCmv] = useState(0);
   const [grupos, setGrupos] = useState<Grupo[]>(GRUPOS_BASE.map((nome) => ({ nome, contas: [] })));
   const [abertos, setAbertos] = useState<Record<string, boolean>>({});
@@ -259,8 +260,9 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
     () => grupos.reduce((total, grupo) => total + grupo.contas.reduce((soma, conta) => soma + conta.realizado, 0), 0),
     [grupos],
   );
-  const lucroLiquido = lucroBruto + despesas;
-  const pctLiquido = receita ? (lucroLiquido / receita) * 100 : 0;
+  const lucroLiquido = lucroBruto + outrasReceitas + despesas;
+  const baseReceita = receita + outrasReceitas;
+  const pctLiquido = baseReceita ? (lucroLiquido / baseReceita) * 100 : 0;
 
   function setCampo<K extends keyof Filtros>(key: K, value: Filtros[K]) {
     setDraft((atual) => ({ ...atual, [key]: value }));
@@ -332,19 +334,24 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
       const cmvNovo = noPeriodo.reduce((total, item) => total + custoDe(item.lines), 0);
       const contas = new Map<string, Conta[]>();
       for (const nome of GRUPOS_BASE) contas.set(nome, []);
+      let receitasLancadas = 0;
       for (const item of lancamentos) {
-        if (String(item.payload.tipo || "despesa") === "receita") continue;
         if (!despesaEntra(item, scope, pedido.loja, lojaId, storeId, opcoesAtuais)) continue;
         if (!casaPlano(item, pedido.plano)) continue;
         const data = String(item.payload.data || item.createdAt || "");
         if (!inPeriod(data.length === 10 ? `${data}T12:00:00` : data, pedido)) continue;
         const valor = parseValor(item.payload.total);
         if (!valor) continue;
+        if (String(item.payload.tipo || "despesa") === "receita") {
+          receitasLancadas += Math.abs(valor);
+          continue;
+        }
         const grupo = grupoDaDespesa(item);
-        contas.get(grupo)?.push({ nome: item.name, planejado: 0, realizado: -Math.abs(valor) });
+        contas.get(grupo)?.push({ nome: item.name.toLocaleUpperCase("pt-BR"), planejado: 0, realizado: -Math.abs(valor) });
       }
       const montados = GRUPOS_BASE.map((nome) => ({ nome, contas: contas.get(nome) || [] }));
       setReceita(receitaNova);
+      setOutrasReceitas(receitasLancadas);
       setCmv(cmvNovo);
       setGrupos(montados);
       setVendas(noPeriodo.length);
@@ -492,6 +499,10 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
                 </p>
               </>
             ) : null}
+            <p>
+              <span>OUTRAS RECEITAS</span>
+              <strong className={tone(outrasReceitas)}>{money(outrasReceitas)}</strong>
+            </p>
             <p>
               <span>DESPESAS</span>
               <strong className={tone(despesas)}>{money(despesas)}</strong>

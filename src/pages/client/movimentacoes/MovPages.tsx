@@ -87,16 +87,35 @@ function brl(value: number) {
 }
 
 function useFinalizedSales() {
+  const { storeId } = usePdvSession()
   const [sales, setSales] = useState<LojaPdvSale[]>([])
+  const [lojaDaLista, setLojaDaLista] = useState(storeId)
   const [hint, setHint] = useState("Carregando...")
+  if (lojaDaLista !== storeId) {
+    setLojaDaLista(storeId)
+    setSales([])
+    setHint("Carregando...")
+  }
   useEffect(() => {
-    listLojaSales("finalizada")
+    let vivo = true
+    if (!storeId) {
+      setSales([])
+      setHint("Nenhuma venda registrada no caixa.")
+      return
+    }
+    listLojaSales("finalizada", storeId)
       .then((rows) => {
+        if (!vivo) return
         setSales(rows)
         setHint(rows.length ? "" : "Nenhuma venda registrada no caixa.")
       })
-      .catch((err) => setHint(parseError(err).friend || "Não foi possível carregar o caixa."))
-  }, [])
+      .catch((err) => {
+        if (vivo) setHint(parseError(err).friend || "Não foi possível carregar o caixa.")
+      })
+    return () => {
+      vivo = false
+    }
+  }, [storeId])
   return { sales, hint }
 }
 
@@ -268,8 +287,14 @@ export function RelatorioCaixa() {
   const lugar = useLocation()
   const { storeId } = usePdvSession()
   const [sales, setSales] = useState<LojaPdvSale[]>([])
+  const [lojaDaLista, setLojaDaLista] = useState(storeId)
   const [caixasCad, setCaixasCad] = useState<string[]>([])
   const [hint, setHint] = useState("Carregando...")
+  if (lojaDaLista !== storeId) {
+    setLojaDaLista(storeId)
+    setSales([])
+    setHint("Carregando...")
+  }
   const [draft, setDraft] = useState<SaleFilters>(EMPTY_SALE_FILTERS)
   const [filters, setFilters] = useState<SaleFilters>(EMPTY_SALE_FILTERS)
   const [modo, setModo] = useState<"expandido" | "retraido">("expandido")
@@ -279,16 +304,27 @@ export function RelatorioCaixa() {
   const [anexoAlvo, setAnexoAlvo] = useState<{ caixa: string; method: string } | null>(null)
 
   useEffect(() => {
+    let vivo = true
     const gestao = lugar.pathname.startsWith("/gestao/")
-    const buscar = gestao ? listVendasGestao : listLojaSales
-    Promise.all([buscar("finalizada"), buscar("estornada")])
+    const pedido = gestao
+      ? Promise.all([listVendasGestao("finalizada"), listVendasGestao("estornada")])
+      : storeId
+        ? Promise.all([listLojaSales("finalizada", storeId), listLojaSales("estornada", storeId)])
+        : Promise.resolve([[] as LojaPdvSale[], [] as LojaPdvSale[]] as const)
+    pedido
       .then(([fechadas, estornadas]) => {
+        if (!vivo) return
         const rows = [...fechadas, ...estornadas]
         setSales(rows)
         setHint(rows.length ? "" : "Nenhuma venda registrada no caixa.")
       })
-      .catch((err) => setHint(parseError(err).friend || "Não foi possível carregar o caixa."))
-  }, [lugar.pathname])
+      .catch((err) => {
+        if (vivo) setHint(parseError(err).friend || "Não foi possível carregar o caixa.")
+      })
+    return () => {
+      vivo = false
+    }
+  }, [lugar.pathname, storeId])
 
   useEffect(() => {
     if (lugar.pathname.startsWith("/gestao/") || !storeId) {
@@ -953,7 +989,7 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
       if (!code) {
         const escolhido = planos.find((item) => item.label === form.plano)
       const item = await createCatalog("expense", {
-        name: form.descricao.trim(),
+        name: maiusculo(form.descricao),
         payload: {
           ...form,
             caixa: (geral || caixas.length === 0) ? "" : form.caixa,
@@ -1066,7 +1102,7 @@ export function CadastrarDespesa({ receita = false }: { receita?: boolean }) {
               />
             </FormRow>
             <FormRow label="Descrição">
-              <input value={form.descricao} onChange={(event) => setForm({ ...form, descricao: event.target.value })} autoComplete="off" />
+              <input value={form.descricao} onChange={(event) => setForm({ ...form, descricao: event.target.value.toLocaleUpperCase("pt-BR") })} autoComplete="off" />
             </FormRow>
             <FormRow label="Plano de Conta">
               <div className="pdv-desp-plano">
@@ -1258,11 +1294,16 @@ export function ListarDespesas() {
       if (nome && !item.name.toLowerCase().includes(nome)) return false
       if (plano && plano !== "Todos" && maiusculo(String(item.payload?.plano || "")) !== maiusculo(plano)) return false
       return true
+    }).sort((a, b) => {
+      const dataA = String(a.payload?.data || "")
+      const dataB = String(b.payload?.data || "")
+      if (dataA !== dataB) return dataB.localeCompare(dataA)
+      return b.code - a.code
     })
   }, [busca.nome, busca.plano, itens])
   const rows = filtrados.map((item) => [
           String(item.code),
-          item.name,
+          maiusculo(item.name),
     maiusculo(String(item.payload?.plano || "—")) || "—",
           String(item.payload?.tipo || "despesa"),
           String(item.payload?.data || "—"),
@@ -2319,7 +2360,7 @@ function FichaLancamento({ item, nomeEstoque, onAbrir }: { item: CatalogItem; no
   const linhas: Array<[string, string]> = [
     ["Código", String(item.code)],
     ["Tipo", tipo === "receita" ? "Receita" : "Despesa"],
-    ["Descrição", item.name || "—"],
+    ["Descrição", maiusculo(item.name) || "—"],
     ["Plano de conta", String(item.payload.plano || "—")],
     ["Valor", formatValorLista(item.payload.total)],
     ["Data", dataLancamento(item.payload.data)],

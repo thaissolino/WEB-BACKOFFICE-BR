@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { casaDoCliente, useClientAuth } from "../../hooks/clientAuth";
 import { VitrineAuthLayout } from "./vitrine/VitrineAuthLayout";
@@ -6,11 +6,38 @@ import { VitrineField } from "./vitrine/VitrineField";
 import { digitsOnly, FALLBACK_SIGNUP_CONFIG } from "./vitrine/signupConfig";
 import { usePdvSignupConfig } from "./vitrine/usePdvSignupConfig";
 
+const ULTIMO_LOJISTA = "@gestorvix:ultimo-lojista";
+
+function ultimoLojista() {
+  try {
+    const salvo = localStorage.getItem(ULTIMO_LOJISTA);
+    if (salvo) return salvo;
+    const user = JSON.parse(localStorage.getItem("@client:user") || "");
+    return String(user?.email || user?.username || "");
+  } catch {
+    return "";
+  }
+}
+
 export default function ClientLogin() {
   const navigate = useNavigate();
   const { clientSignIn } = useClientAuth();
   const config = usePdvSignupConfig() ?? FALLBACK_SIGNUP_CONFIG;
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(ultimoLojista);
+  const mexeu = useRef(false);
+  useEffect(() => {
+    const salvo = ultimoLojista();
+    if (!salvo) return;
+    const aplicar = () => {
+      if (!mexeu.current) setIdentifier(salvo);
+    };
+    const cedo = window.setTimeout(aplicar, 0);
+    const tarde = window.setTimeout(aplicar, 500);
+    return () => {
+      window.clearTimeout(cedo);
+      window.clearTimeout(tarde);
+    };
+  }, []);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -48,6 +75,7 @@ export default function ClientLogin() {
     try {
       const value = byDocument ? digitsOnly(identifier) : identifier.trim();
       const client = await clientSignIn({ identifier: value, password });
+      localStorage.setItem(ULTIMO_LOJISTA, identifier.trim());
       // Primeiro acesso com senha provisória gerada pela Central: força a troca.
       navigate(casaDoCliente(client));
     } catch (_error) {
@@ -70,7 +98,7 @@ export default function ClientLogin() {
           : "Acesso do lojista ao PDV. Entre com e-mail e senha."
       }
     >
-      <form className="vitrine-form" onSubmit={handleSubmit} noValidate>
+      <form className="vitrine-form" onSubmit={handleSubmit} autoComplete="section-lojista" noValidate>
           {errorMessage ? (
             <p className="vitrine-alert" role="alert">
               {errorMessage}
@@ -81,9 +109,13 @@ export default function ClientLogin() {
             id="client-identifier"
             label={identifierLabel}
             value={identifier}
-            onChange={(event) => setIdentifier(event.target.value)}
+            onChange={(event) => {
+              mexeu.current = true;
+              setIdentifier(event.target.value);
+            }}
             onBlur={validate}
-            autoComplete={byDocument ? "off" : "username"}
+            name="lojista-email"
+            autoComplete={byDocument ? "section-lojista off" : "section-lojista username"}
             inputMode={byDocument ? "numeric" : "email"}
             type={byDocument ? "text" : "email"}
             required
@@ -104,7 +136,8 @@ export default function ClientLogin() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 onBlur={validate}
-                autoComplete="current-password"
+                name="lojista-password"
+                autoComplete="section-lojista current-password"
                 required
                 aria-required="true"
                 aria-invalid={Boolean(fieldErrors.password)}

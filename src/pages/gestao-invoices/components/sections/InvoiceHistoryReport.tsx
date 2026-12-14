@@ -575,9 +575,69 @@ export function InvoiceHistoryReport({
         code: row.item.code,
         name: row.item.name,
         cor: row.parte?.cor || row.item.name,
+        salePrice: Number(row.item.salePrice) || 0,
       }))
       .sort((a, b) => a.cor.localeCompare(b.cor, "pt-BR"));
   }, [coresAlvo, products]);
+
+  useEffect(() => {
+    if (!coresAlvo || !coresIrmas.length) return;
+    const ids = coresIrmas.map((item) => item.id);
+    let cancel = false;
+    Promise.all([
+      priceTableIds.padrao || priceTableIds.lojas
+        ? Promise.resolve(null)
+        : api.get("/clients/price-tables"),
+      api.get("/clients/price-tables/grid", { params: { ids: ids.join(",") } }),
+    ])
+      .then(([tablesRes, gridRes]) => {
+        if (cancel) return;
+        const tabelas = tablesRes?.data?.tables
+          ? idsDasTabelas(tablesRes.data.tables)
+          : priceTableIds;
+        if (tablesRes?.data?.tables) setPriceTableIds(tabelas);
+        const prices = (gridRes.data?.prices || []) as Array<{
+          productId: string;
+          priceTableId: string;
+          price: number;
+        }>;
+        const sales = new Map(
+          ((gridRes.data?.sales || []) as Array<{ productId: string; salePrice: number }>).map((row) => [
+            String(row.productId),
+            Number(row.salePrice) || 0,
+          ])
+        );
+        const precoTabela = (productId: string, tableId: string) => {
+          if (!tableId) return null;
+          const row = prices.find((item) => item.productId === productId && item.priceTableId === tableId);
+          return row ? Number(row.price) : null;
+        };
+        const vazio = (valor?: string) => !valor || parseMoneyBr(valor) <= 0;
+        setSaleDrafts((current) => {
+          const next = { ...current };
+          for (const id of ids) {
+            const vendaTabela = precoTabela(id, tabelas.padrao);
+            const lojasTabela = precoTabela(id, tabelas.lojas);
+            const venda = vendaTabela != null && vendaTabela > 0 ? vendaTabela : sales.get(id) || 0;
+            const lojas = lojasTabela != null && lojasTabela > 0 ? lojasTabela : 0;
+            const atual = current[id];
+            next[id] = {
+              sale: atual && !vazio(atual.sale) ? atual.sale : venda > 0 ? formatMoneyBr(venda) : "",
+              lojas: atual && !vazio(atual.lojas) ? atual.lojas : lojas > 0 ? formatMoneyBr(lojas) : "",
+            };
+          }
+          return next;
+        });
+      })
+      .catch((error) => {
+        console.error("Erro ao carregar preço das outras cores:", error);
+      });
+    return () => {
+      cancel = true;
+    };
+    // busca o preço salvo das outras cores quando o modal abre
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coresAlvo, coresIrmas]);
 
   async function aplicarPrecoNasCores() {
     if (!coresAlvo || aplicandoCores) return;
@@ -2633,6 +2693,16 @@ export function InvoiceHistoryReport({
                           <span className="block text-sm font-semibold text-gray-900">{item.cor}</span>
                           <span className="block truncate text-xs text-gray-500">
                             {item.code} · {item.name}
+                          </span>
+                          <span className="block text-xs font-medium text-gray-800">
+                            {(() => {
+                              const draft = saleDrafts[item.id];
+                              const venda =
+                                draft?.sale || (item.salePrice > 0 ? formatMoneyBr(item.salePrice) : "");
+                              const lojas = draft?.lojas || "";
+                              const texto = (valor: string) => (valor ? `R$ ${valor}` : "—");
+                              return `Venda ${texto(venda)} · Lojas ${texto(lojas)}`;
+                            })()}
                           </span>
                         </span>
                       </label>

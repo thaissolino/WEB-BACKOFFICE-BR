@@ -142,13 +142,13 @@ export default function ModalVinculoBanco({
       return
     }
     let idConfirmado = accountId.trim()
-    if (!idConfirmado && docDigits) {
+    if (docDigits) {
       try {
         const lista = await buscarContasBanco(docDigits)
         const achou = lista.find((item) => item.document.replace(/\D/g, "") === docDigits && item.accountId)
         if (achou?.accountId) idConfirmado = achou.accountId
       } catch {
-        idConfirmado = ""
+        if (!idConfirmado) idConfirmado = ""
       }
     }
     if (!idConfirmado) {

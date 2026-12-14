@@ -178,6 +178,20 @@
   z-index: 1;
 }
 
+.pdvc-shortcut-arte img {
+  object-fit: cover;
+  object-position: center top;
+}
+
+.pdvc-shortcut-arte .pdvc-shortcut-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
 @media (max-width: 719px) {
   .pdvc-shortcut-grid {
     grid-template-columns: 1fr;

@@ -77,7 +77,7 @@ export function formatMoneyRs(value: number) {
 
 export function productSalePrice(product: { tableSalePrice?: number | null; lojaSalePrice?: number | null; salePrice?: number | null }) {
   const table = Number(product.tableSalePrice)
-  if (product.tableSalePrice != null && Number.isFinite(table)) return table
+  if (product.tableSalePrice != null && Number.isFinite(table) && table > 0) return table
   return Number(product.lojaSalePrice ?? product.salePrice) || 0
 }
 

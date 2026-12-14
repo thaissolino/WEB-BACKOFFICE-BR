@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Store as StoreIcon } from "lucide-react";
+import { Plus, Store as StoreIcon, X } from "lucide-react";
 import GestaoShell from "../gestor/GestaoShell";
 import { api, parseError } from "../../services/api";
-import type { StoreStatus } from "./types";
+import type { Store, StoreStatus } from "./types";
 
 type LojistaOption = {
   id: string;
@@ -26,6 +26,33 @@ function formatCpfCnpj(value: string) {
     .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
 }
 
+function nomeUsuario(store: Store) {
+  return (store.clientName || store.commercialClientName || "Sem lojista").trim() || "Sem lojista";
+}
+
+function compararTexto(a?: string | null, b?: string | null) {
+  return String(a || "").localeCompare(String(b || ""), "pt-BR", { sensitivity: "base" });
+}
+
+function ordenarLojas(lista: Store[]) {
+  return [...lista].sort((a, b) => {
+    const usuario = compararTexto(nomeUsuario(a), nomeUsuario(b));
+    if (usuario !== 0) return usuario;
+    return compararTexto(a.name, b.name);
+  });
+}
+
+function gruposDeLojas(lista: Store[]) {
+  const grupos: Array<[string, Store[]]> = [];
+  for (const store of ordenarLojas(lista)) {
+    const usuario = nomeUsuario(store);
+    const atual = grupos[grupos.length - 1];
+    if (atual && atual[0] === usuario) atual[1].push(store);
+    else grupos.push([usuario, [store]]);
+  }
+  return grupos;
+}
+
 function formatPhone(value: string) {
   const d = (value || "").replace(/\D/g, "").slice(0, 11);
   if (d.length <= 10) {
@@ -40,6 +67,9 @@ export default function PremiumCreateStore() {
   const lojistaInicial = searchParams.get("lojista") || "";
   const [saving, setSaving] = useState(false);
   const [lojistas, setLojistas] = useState<LojistaOption[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
+  const [loadingStores, setLoadingStores] = useState(true);
+  const [novoAberto, setNovoAberto] = useState(Boolean(lojistaInicial));
   const [toast, setToast] = useState({ open: false, message: "" });
   const [form, setForm] = useState({
     name: "",
@@ -63,6 +93,13 @@ export default function PremiumCreateStore() {
       .get("/backoffice/lojistas")
       .then(({ data }) => setLojistas(data.lojistas || []))
       .catch(() => setLojistas([]));
+    api
+      .get("/backoffice/stores")
+      .then(({ data }) => {
+        setStores(ordenarLojas((data.stores || []) as Store[]));
+      })
+      .catch(() => setStores([]))
+      .finally(() => setLoadingStores(false));
   }, []);
 
   async function handleSubmit(event: FormEvent) {
@@ -104,9 +141,17 @@ export default function PremiumCreateStore() {
       subtitle="Nome, CNPJ/CPF, telefone, e-mail e o lojista dono da loja."
     >
       <div className="pdv-lojistas-page">
-        <div className="mb-4 flex justify-end">
-          <button className="pdv-loj-btn" type="button" onClick={() => navigate("/lojas")}>
-            Ver lojas
+        <div className="pdv-loj-barra">
+          <p>
+            <strong>
+              {loadingStores
+                ? "Lojas"
+                : `${stores.length} loja${stores.length === 1 ? "" : "s"} cadastrada${stores.length === 1 ? "" : "s"}`}
+            </strong>
+          </p>
+          <button className="pdv-loj-btn pdv-loj-btn-ink shrink-0" type="button" onClick={() => setNovoAberto((aberto) => !aberto)}>
+            {novoAberto ? <X size={16} aria-hidden /> : <Plus size={16} aria-hidden />}
+            {novoAberto ? "Fechar" : "Nova loja"}
           </button>
         </div>
         {toast.open ? (
@@ -114,7 +159,8 @@ export default function PremiumCreateStore() {
             {toast.message}
           </div>
         ) : null}
-        <form className="pdv-loj-card" onSubmit={handleSubmit}>
+        {novoAberto ? (
+        <form className="pdv-loj-card pdv-loj-form" onSubmit={handleSubmit}>
           <h2 className="mb-4 flex items-center gap-2 text-lg font-bold">
             <StoreIcon size={18} aria-hidden />
             Dados da loja
@@ -221,6 +267,36 @@ export default function PremiumCreateStore() {
             </button>
           </div>
         </form>
+        ) : null}
+        {loadingStores ? (
+          <p>Carregando lojas...</p>
+        ) : stores.length === 0 ? (
+          <p className="pdv-loj-card">Nenhuma loja cadastrada ainda.</p>
+        ) : (
+          <div className="pdv-loj-grupos">
+            {gruposDeLojas(stores).map(([usuario, lojas]) => (
+              <section key={usuario}>
+                <h3 className="pdv-loj-grupo">{usuario}</h3>
+                <ul className="pdv-loj-lista">
+                  {lojas.map((store) => (
+                    <li key={store.id} className="pdv-loj-row pdv-loj-row-loja">
+                      <button className="pdv-loj-loja-link" type="button" onClick={() => navigate(`/lojas/${store.id}`)}>
+                        <span className="pdv-loj-nome">
+                          {store.storeCode ? `${store.storeCode} — ` : ""}
+                          {store.name}
+                        </span>
+                        {[store.city, store.phone].filter(Boolean).length ? (
+                          <span className="pdv-loj-meta">{[store.city, store.phone].filter(Boolean).join(" · ")}</span>
+                        ) : null}
+                      </button>
+                      <span className="pdv-loj-chip">{store.status === "ACTIVE" ? "Ativa" : "Inativa"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
       </div>
     </GestaoShell>
   );

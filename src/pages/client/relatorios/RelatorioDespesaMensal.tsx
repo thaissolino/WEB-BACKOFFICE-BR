@@ -6,6 +6,7 @@ import { usePdvSession } from "../dashboard/PdvShell"
 import { api } from "../../../services/api"
 import { useNomeEstoque } from "../../../services/nomeEstoque"
 import GestaoShell from "../../gestor/GestaoShell"
+import { classificarDespesa } from "../../gestor/classificarDespesa"
 import "../../gestor/gestao-pages.css"
 
 type Escopo = "backoffice" | "loja"
@@ -123,6 +124,8 @@ function grupoDoLancamento(item: CatalogItem, mapa: ReturnType<typeof contasDoPl
   const centro = String(item.payload?.centro || "").trim()
   const plano = String(item.payload?.plano || item.name || "").trim()
   const codigo = String(item.payload?.planoCodigo || "").trim()
+  const classe = classificarDespesa(item)
+  if (classe.pelaConta) return { grupo: classe.grupo, nome: (plano || item.name).toLocaleUpperCase("pt-BR") }
   const peloGrupo = ORDEM.find((nome) => chave(nome) === chave(grupo))
   if (peloGrupo) return { grupo: peloGrupo, nome: (plano || item.name).toLocaleUpperCase("pt-BR") }
   const peloCentro = mapa.porCentro.get(chave(centro)) || mapa.porCentro.get(chave(grupo)) || mapa.porCentro.get(chave(plano))

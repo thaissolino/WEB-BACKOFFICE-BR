@@ -20,6 +20,16 @@ import {
 import { sameProductCode } from "../utils/productBarcode";
 import { collectIdentifiers, previewIdentifiersInput } from "../utils/imeiInput";
 
+function selecionarCampo(campo: HTMLInputElement | HTMLTextAreaElement) {
+  window.setTimeout(() => {
+    try {
+      campo.select();
+    } catch {
+      campo.setSelectionRange(0, campo.value.length);
+    }
+  }, 0);
+}
+
 export type InvoiceProduct = {
   id: string;
   invoiceId: string;
@@ -1061,6 +1071,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                     setProductForm({ ...productForm, productId: "" });
                   }
                 }}
+                onFocus={(e) => selecionarCampo(e.currentTarget)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -1081,8 +1092,8 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
               <input
                 type="number"
                 value={productForm.quantity}
+                onFocus={(e) => selecionarCampo(e.currentTarget)}
                 onChange={(e) => {
-                  console.log(e.target.value);
                   setProductForm({ ...productForm, quantity: e.target.value });
                 }}
                 className="w-full min-h-[40px] rounded-full border border-[#ddd4c6] bg-white px-4 text-sm focus:border-blue-500 focus:ring-blue-500 appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -1112,11 +1123,15 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                   setValorRaw(formatProductMoney(numericValue, supplierCurrency));
                   setProductForm({ ...productForm, value: numericValue.toString() });
                 }}
-                onFocus={() => {
-                  if (!valorRaw) return;
-                  const numericValue = parseProductMoney(valorRaw);
-                  if (!Number.isFinite(numericValue)) return;
-                  setValorRaw(textoMoedaEditavel(numericValue, supplierCurrency));
+                onFocus={(e) => {
+                  const campo = e.currentTarget;
+                  if (valorRaw) {
+                    const numericValue = parseProductMoney(valorRaw);
+                    if (Number.isFinite(numericValue)) {
+                      setValorRaw(textoMoedaEditavel(numericValue, supplierCurrency));
+                    }
+                  }
+                  selecionarCampo(campo);
                 }}
                 className="w-full min-h-[40px] rounded-full border border-[#ddd4c6] bg-white px-4 text-sm focus:border-blue-500 focus:ring-blue-500 appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
@@ -1127,6 +1142,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                 type="number"
                 step="0.01"
                 value={weightData}
+                onFocus={(e) => selecionarCampo(e.currentTarget)}
                 onChange={(e) => {
                   setProductForm({ ...productForm, weight: e.target.value });
                 }}
@@ -1139,6 +1155,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
             <textarea
               rows={3}
               value={imeiDraft}
+              onFocus={(e) => selecionarCampo(e.currentTarget)}
               onChange={(e) => setImeiDraft(e.target.value)}
               placeholder="Cole os IMEIs, um por linha, ou separados por vírgula. Pode deixar em branco e colocar depois na linha do produto."
               className="w-full rounded-2xl border border-[#ddd4c6] bg-white px-4 py-2 text-sm focus:border-blue-500 focus:ring-blue-500"

@@ -53,10 +53,10 @@ const SHORTCUT_COPY: Record<string, string> = {
 };
 
 const SHORTCUT_PHOTO: Record<string, string> = {
-  "cadastro-clientes": "/atalho-clientes-claro.jpg",
-  "cadastro-fornecedores": "/atalho-fornecedores-claro.jpg",
-  "cadastro-usuarios": "/atalho-usuarios-claro.jpg",
-  "produtos-listar": "/atalho-produtos-claro.jpg",
+  "cadastro-clientes": "/atalho-clientes-claro.jpg?v=6",
+  "cadastro-fornecedores": "/atalho-fornecedores-claro.jpg?v=6",
+  "cadastro-usuarios": "/atalho-usuarios-claro.jpg?v=6",
+  "produtos-listar": "/atalho-produtos-claro.jpg?v=6",
   "meus-pedidos": "/atalho-pedidos-claro.jpg",
 };
 
@@ -362,7 +362,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
                 <button
                   key={item.id}
                   type="button"
-                  className={photo ? "pdvc-shortcut pdvc-shortcut-photo" : "pdvc-shortcut"}
+                  className={photo ? `pdvc-shortcut pdvc-shortcut-photo${item.id === "meus-pedidos" ? "" : " pdvc-shortcut-arte"}` : "pdvc-shortcut"}
                   onClick={() => navigate(item.href)}
                 >
                   {photo ? <img src={photo} alt="" /> : (
@@ -415,7 +415,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
                 <button
                   key={item.id}
                   type="button"
-                  className={feature ? "pdv-home-shortcut pdv-home-shortcut-feature" : "pdv-home-shortcut"}
+                  className={feature ? "pdv-home-shortcut pdv-home-shortcut-feature" : `pdv-home-shortcut${photo ? " pdv-home-shortcut-arte" : ""}`}
                   title={aviso || undefined}
                   data-locked={aviso ? "true" : undefined}
                   aria-disabled={aviso ? true : undefined}

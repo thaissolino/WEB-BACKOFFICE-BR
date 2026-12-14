@@ -627,9 +627,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
                 <Item title="Vendas concluídas" to="/gestao/movimentacoes/vendas/concluidas" icon={<ListIcon />} selected={selected} setSelected={setSelected} />
                 <LegacySubMenu title="Financeiro" icon={<AccountBalanceWalletOutlinedIcon />}>
                   <Item title="Plano de Conta" to="/gestao/cadastro/financeiro/plano-conta" icon={<ListIcon />} selected={selected} setSelected={setSelected} />
-                  <LegacySubMenu title="Despesas / Receitas" icon={<AccountBalanceWalletOutlinedIcon />}>
-                    <Item title="Listar Receitas / Despesas" to="/gestao/movimentacoes/financeiro/despesas" icon={<ListIcon />} selected={selected} setSelected={setSelected} />
-                  </LegacySubMenu>
+                  <Item title="Despesas / Receitas" to="/gestao/movimentacoes/financeiro/despesas" icon={<AccountBalanceWalletOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 </LegacySubMenu>
               </LegacySubMenu>
             )}

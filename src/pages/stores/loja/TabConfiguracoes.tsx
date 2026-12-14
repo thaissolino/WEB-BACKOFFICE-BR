@@ -18,11 +18,11 @@ export default function TabConfiguracoes({
 
   return (
     <div>
-      <div className="loja-toolbar">
-        <button className="loja-btn" type="button" onClick={() => setAll(true)}>
+      <div className="pdv-cad-actions">
+        <button className="pdv-cad-btn pdv-cad-btn-ink" type="button" onClick={() => setAll(true)}>
           + Expandir Todos
         </button>
-        <button className="loja-btn" type="button" onClick={() => setAll(false)}>
+        <button className="pdv-cad-btn pdv-cad-btn-ink" type="button" onClick={() => setAll(false)}>
           - Recolher Todos
         </button>
       </div>

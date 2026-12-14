@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { api, parseError } from "../../../services/api"
 import { avisarSalvo } from "../../client/avisoSalvo"
+import "../../client/cadastros/cadastros.css"
 import TabConfiguracoes from "./TabConfiguracoes"
 import TabDados from "./TabDados"
 import TabFiscal from "./TabFiscal"
@@ -35,6 +36,7 @@ export default function StoreLojaForm({
   onStoreChange,
   extraActions,
   backTo,
+  certificadoSefaz = false,
 }: {
   storeId: string
   apiBase: string
@@ -42,6 +44,7 @@ export default function StoreLojaForm({
   onStoreChange?: (id: string) => void
   extraActions?: ReactNode
   backTo?: string
+  certificadoSefaz?: boolean
 }) {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -148,10 +151,19 @@ export default function StoreLojaForm({
             : ""
 
   return (
-    <div className="loja-page" lang="pt-BR">
+    <div className="loja-page pdv-cli-page pdv-padrao-lista" lang="pt-BR">
       <div className="loja-sheet">
       <div className="loja-top">
-        <h1>LOJA</h1>
+        <div className="cli-edit-head">
+          <button
+            className="pdv-cad-btn pdv-cad-btn-back pdv-voltar"
+            type="button"
+            onClick={() => navigate(backTo || "/lojas")}
+          >
+            Voltar
+          </button>
+          <h1>LOJA</h1>
+        </div>
         <div className="loja-top-actions">
           {onStoreChange && selectorStores.length > 0 ? (
             <label>
@@ -198,7 +210,9 @@ export default function StoreLojaForm({
       {!loading && tab === "configuracoes" ? (
         <TabConfiguracoes value={configuracoes} onChange={setConfiguracoes} />
       ) : null}
-      {!loading && tab === "fiscal" ? <TabFiscal value={fiscal} onChange={setFiscal} /> : null}
+      {!loading && tab === "fiscal" ? (
+        <TabFiscal value={fiscal} onChange={setFiscal} certificadoSefaz={certificadoSefaz} storeId={storeId} />
+      ) : null}
       {!loading && tab === "integracoes" ? (
         <TabIntegracoes
           value={integracoes}
@@ -217,17 +231,16 @@ export default function StoreLojaForm({
 
       {saveLabel && !loading ? (
         <div className="loja-save">
-          <button
-            className="loja-btn loja-btn-green"
-            type="button"
-            disabled={saving}
-            onClick={() => save(tab as SaveSection)}
-          >
-            {saving ? "Salvando..." : saveLabel}
-          </button>
-          <button className="loja-btn" type="button" onClick={() => navigate(backTo || "/lojas")}>
-            Voltar
-          </button>
+          <div className="cli-edit-save">
+            <button
+              className="pdv-cad-btn pdv-cad-btn-green"
+              type="button"
+              disabled={saving}
+              onClick={() => save(tab as SaveSection)}
+            >
+              {saving ? "Salvando..." : saveLabel}
+            </button>
+          </div>
           {error ? (
             <p className="loja-status" data-tone="err" role="alert">
               {error}

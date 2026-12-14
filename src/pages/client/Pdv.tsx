@@ -29,6 +29,8 @@ import { listCatalog } from "./cadastros/catalog/catalogApi"
 import { categoryFromCatalog, type ProductCategory } from "./cadastros/produtos/categoryModel"
 import { chaveDoCaixa, chaveDoCaixaSnap } from "./dashboard/mockData"
 import { carregarTextosRecibo, destinatarioPorNome, ReciboNota, type ReciboDestinatario, type TextoImpressao } from "./pdv/ReciboNota"
+import ModalEmitirNota from "./cadastros/fiscal/ModalEmitirNota"
+import { baixarDanfePdf, listarNotasFiscais, type NotaFiscalItem } from "../../services/fiscalApi"
 import { emitenteDaLoja } from "./pdv/emitenteLoja"
 import "./cadastros/cadastros.css"
 
@@ -131,6 +133,7 @@ type PessoaNota = {
 
 type PrintedSale = {
   kind: "" | "nf" | "recibo"
+  id: string
   code: string
   customer: string
   document: string
@@ -436,6 +439,7 @@ function SeletorImei({
   const [falha, setFalha] = useState(false)
   const [q, setQ] = useState("")
   const [aberto, setAberto] = useState(false)
+  const [pendente, setPendente] = useState("")
 
   useEffect(() => {
     let ativo = true
@@ -458,10 +462,30 @@ function SeletorImei({
 
   const bloqueados = new Set(ocupados.map(imeiLimpo).filter(Boolean))
   const filtro = imeiLimpo(q)
+  const cadastrados = new Set(lista || [])
   const visiveis = (lista || []).filter((imei) => {
     if (bloqueados.has(imei) && imei !== imeiLimpo(value)) return false
     return !filtro || imei.includes(filtro)
   })
+
+  function aceitar(imei: string) {
+    onChange(imei)
+    setQ("")
+    setAberto(false)
+    setPendente("")
+  }
+
+  function tentar(bruto: string) {
+    const imei = imeiLimpo(bruto)
+    if (imei.length < 8 || lista === null) return
+    if (bloqueados.has(imei) && imei !== imeiLimpo(value)) return
+    if (cadastrados.has(imei)) {
+      aceitar(imei)
+      return
+    }
+    setAberto(false)
+    setPendente(imei)
+  }
 
   return (
     <div className="cx-imei-pick">
@@ -475,11 +499,16 @@ function SeletorImei({
         spellCheck={false}
         onFocus={() => {
           setAberto(true)
-          setQ("")
+          setQ(value)
         }}
         onChange={(event) => {
           setQ(event.target.value.toUpperCase())
           setAberto(true)
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return
+          event.preventDefault()
+          tentar(q)
         }}
         onBlur={() => {
           window.setTimeout(() => setAberto(false), 160)
@@ -495,7 +524,21 @@ function SeletorImei({
           {lista === null ? <li>Buscando IMEIs...</li> : falha ? (
             <li>Não deu para buscar os IMEIs agora.</li>
           ) : visiveis.length === 0 ? (
-            <li>Nenhum IMEI deste produto no estoque.</li>
+            filtro.length >= 8 && !bloqueados.has(filtro) ? (
+              <li>
+                <button
+                  type="button"
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                    tentar(filtro)
+                  }}
+                >
+                  Colocar {filtro} mesmo sem cadastro
+                </button>
+              </li>
+            ) : (
+              <li>{bloqueados.has(filtro) ? "Este IMEI já está nesta venda." : "Nenhum IMEI deste produto no estoque."}</li>
+            )
           ) : visiveis.slice(0, 12).map((imei) => (
             <li key={imei}>
               <button
@@ -512,6 +555,18 @@ function SeletorImei({
             </li>
           ))}
         </ul>
+      ) : null}
+      {pendente ? (
+        <div className="pdv-caixa-confirm">
+          <div className="pdv-caixa-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="cx-imei-fora">
+            <h2 id="cx-imei-fora">IMEI sem cadastro</h2>
+            <p>O IMEI {pendente} não está no estoque deste produto. Colocar mesmo assim?</p>
+            <div className="pdv-caixa-confirm-actions">
+              <button className="pdv-cad-btn" type="button" onClick={() => setPendente("")}>Voltar</button>
+              <button className="pdv-cad-btn pdv-cad-btn-green" type="button" onClick={() => aceitar(pendente)}>Colocar</button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   )
@@ -656,8 +711,13 @@ function PdvBoard() {
   const [stockAlert, setStockAlert] = useState<string | null>(null)
   const [askCancel, setAskCancel] = useState(false)
   const [busy, setBusy] = useState(false)
+  const enviandoRef = useRef(false)
   const [openSales, setOpenSales] = useState<OpenSale[] | null>(null)
   const [printSale, setPrintSale] = useState<PrintedSale | null>(null)
+  const [emitirNota, setEmitirNota] = useState(false)
+  const [notasNota, setNotasNota] = useState<NotaFiscalItem[]>([])
+  const [pessoaNota, setPessoaNota] = useState<ReciboDestinatario | null>(null)
+  const [abrindoNota, setAbrindoNota] = useState(false)
   const [pessoaAberta, setPessoaAberta] = useState<ReciboDestinatario>({ nome: "" })
   const [textosNota, setTextosNota] = useState<TextoImpressao[]>([])
   const [blockTrocarModal, setBlockTrocarModal] = useState(false)
@@ -681,6 +741,30 @@ function PdvBoard() {
     if (!message) return
     setToast(message)
     window.setTimeout(() => setToast((current) => (current === message ? "" : current)), 3500)
+  }
+
+  async function imprimirNotaFiscal(venda: PrintedSale) {
+    if (abrindoNota) return
+    setAbrindoNota(true)
+    try {
+      const [notas, pessoa] = await Promise.all([
+        listarNotasFiscais({ saleId: venda.id }),
+        destinatarioPorNome(venda.customer),
+      ])
+      const daVenda = notas.filter((item) => item.status === "AUTORIZADA" && (item.saleId === venda.id || item.saleCode === venda.code))
+      const pronta = daVenda[0]
+      if (pronta) {
+        await baixarDanfePdf(pronta)
+        return
+      }
+      setNotasNota(daVenda)
+      setPessoaNota(pessoa)
+      setEmitirNota(true)
+    } catch (err) {
+      flashToast(parseError(err).friend || "Não foi possível abrir a nota fiscal.")
+    } finally {
+      setAbrindoNota(false)
+    }
   }
 
   useEffect(() => {
@@ -814,7 +898,7 @@ function PdvBoard() {
 
   async function refreshReserved(excludeId?: string | null) {
     try {
-      const { data } = await api.get("/clients/pdv-vendas", { params: { status: "espera" } })
+      const { data } = await api.get("/clients/pdv-vendas", { params: { status: "espera", ...(storeId ? { storeId } : {}) } })
       const map: Record<string, number> = {}
       for (const sale of (data.sales || []) as OpenSale[]) {
         if (excludeId && sale.id === excludeId) continue
@@ -1306,7 +1390,7 @@ function PdvBoard() {
   async function finish(forceStatus?: "espera" | "finalizada") {
     const wantsFinalize = forceStatus === "finalizada" || (forceStatus !== "espera" && Boolean(finishingSaleId && canBaixa))
     const nextStatus = forceStatus ?? (finishingSaleId && canBaixa ? "finalizada" : modo === "finaliza" ? "finalizada" : "espera")
-    if (busy) return
+    if (busy || enviandoRef.current) return
     if (finishingSaleId && !canBaixa && wantsFinalize) {
       flashToast("Este caixa não pode dar baixa. Envie para vendas em aberto.")
       return
@@ -1332,6 +1416,7 @@ function PdvBoard() {
     }
     const nextPayments = pagamentoFecha()
     if (!nextPayments) return
+    enviandoRef.current = true
     setBusy(true)
     try {
       let sale: OpenSale
@@ -1354,6 +1439,7 @@ function PdvBoard() {
         const pessoa = await destinatarioPorNome(sale.customerName)
         setPrintSale({
           kind: "",
+          id: sale.id,
           code: sale.code,
           customer: pessoa.nome || sale.customerName,
           document: pessoa.documento || "",
@@ -1375,6 +1461,7 @@ function PdvBoard() {
     } catch (err) {
       flashToast(parseError(err).friend || "Não foi possível gravar a venda.")
     } finally {
+      enviandoRef.current = false
       setBusy(false)
     }
   }
@@ -1400,7 +1487,7 @@ function PdvBoard() {
 
   async function showOpenSales() {
     try {
-      const { data } = await api.get("/clients/pdv-vendas", { params: { status: "espera" } })
+      const { data } = await api.get("/clients/pdv-vendas", { params: { status: "espera", ...(storeId ? { storeId } : {}) } })
       const sales = (data.sales || []) as OpenSale[]
       setOpenSales(sales)
       const map: Record<string, number> = {}
@@ -1956,7 +2043,7 @@ function PdvBoard() {
           )}
           {modo === "finaliza" && !finishingSaleId ? (
             <button className="cx-finish cx-finish-open" type="button" onClick={() => void finish("espera")} disabled={busy || cart.length === 0}>
-              {busy ? "Enviando..." : "Enviar para vendas em aberto"}
+              Enviar para vendas em aberto
             </button>
           ) : null}
           <button className="cx-print" type="button" onClick={() => imprimirRecibo()}>
@@ -2447,21 +2534,56 @@ function PdvBoard() {
       ) : null}
 
       {printSale ? (
-        <div className="pdv-caixa-confirm" onClick={() => setPrintSale(null)}>
-          <div className="pdv-caixa-confirm-card" role="dialog" aria-modal="true" aria-labelledby="cx-print-title" onClick={(event) => event.stopPropagation()}>
-            <h2 id="cx-print-title">Venda {printSale.code} concluída</h2>
-            <p>Total {formatMoneyRs(printSale.total)} · Troco {formatMoneyRs(printSale.changeAmount)}</p>
+        <>
+        <div className="pdv-caixa-confirm" onClick={() => { if (!emitirNota) setPrintSale(null) }}>
+          <div className="pdv-caixa-confirm-card cx-venda-feita" role="dialog" aria-modal="true" aria-labelledby="cx-print-title" onClick={(event) => event.stopPropagation()}>
+            <div className="cx-venda-feita-topo">
+              <span className="cx-venda-feita-ok" aria-hidden="true"><Check size={22} /></span>
+              <div>
+                <p>Venda concluída</p>
+                <h2 id="cx-print-title">Venda {printSale.code}</h2>
+              </div>
+            </div>
+            <div className="cx-venda-feita-valores">
+              <div>
+                <span>Total</span>
+                <b>{formatMoneyRs(printSale.total)}</b>
+              </div>
+              <div>
+                <span>Troco</span>
+                <b>{formatMoneyRs(printSale.changeAmount)}</b>
+              </div>
+            </div>
             <div className="pdv-caixa-confirm-actions">
-              <button className="pdv-cad-btn" type="button" onClick={() => { setPrintSale((current) => current ? { ...current, kind: "nf" } : current); window.setTimeout(() => imprimirRecibo(), 150) }}>
-                Imprimir NF
+              <button className="pdv-cad-btn pdv-cad-btn-green" type="button" disabled={abrindoNota} onClick={() => void imprimirNotaFiscal(printSale)}>
+                <Printer size={15} aria-hidden="true" />
+                {abrindoNota ? "Abrindo nota..." : "Imprimir NF"}
               </button>
               <button className="pdv-cad-btn" type="button" onClick={() => { setPrintSale((current) => current ? { ...current, kind: "recibo" } : current); window.setTimeout(() => imprimirRecibo(), 150) }}>
+                <Receipt size={15} aria-hidden="true" />
                 Imprimir recibo
               </button>
-              <button className="pdv-cad-btn" type="button" onClick={() => setPrintSale(null)}>Fechar</button>
+              <button className="pdv-cad-btn cx-venda-feita-fechar" type="button" onClick={() => setPrintSale(null)}>Fechar</button>
             </div>
           </div>
         </div>
+        {emitirNota && pessoaNota ? (
+          <ModalEmitirNota
+            saleId={printSale.id}
+            saleCode={printSale.code}
+            customerName={printSale.customer}
+            documentoInicial={printSale.document}
+            total={printSale.total}
+            notasIniciais={notasNota}
+            destinatarioInicial={pessoaNota}
+            onClose={() => setEmitirNota(false)}
+            onIssued={(nota) => {
+              if (nota.status !== "AUTORIZADA") return
+              void baixarDanfePdf(nota).catch((err) => flashToast(parseError(err).friend || "Não foi possível abrir a nota fiscal."))
+            }}
+          />
+        ) : null}
+        </>
       ) : null}
     </section>
   )

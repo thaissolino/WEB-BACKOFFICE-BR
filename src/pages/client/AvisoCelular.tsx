@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { clienteSoCompras, useClientAuth } from "../../hooks/clientAuth"
 import { api } from "../../services/api"
 import "../backoffice/Avisos/avisos.css"
 
@@ -53,10 +54,17 @@ async function guardar(aparelho: PushSubscription) {
 }
 
 export default function AvisoCelular() {
+  const { client } = useClientAuth()
   const pronto = useRef<Pronto | null>(null)
   const [modo, setModo] = useState<"oculto" | "pedir" | "receber" | "instalar" | "falhou">("oculto")
+  const aguardandoLiberacao = clienteSoCompras(client)
 
   useEffect(() => {
+    if (aguardandoLiberacao) {
+      setModo("oculto")
+      return
+    }
+    if (window.self !== window.top) return
     const iphone = noIphone()
     if (iphone && !naTelaDeInicio()) {
       setModo("instalar")
@@ -88,7 +96,7 @@ export default function AvisoCelular() {
     return () => {
       vivo = false
     }
-  }, [])
+  }, [aguardandoLiberacao])
 
   async function concluir(aparelho: PushSubscription) {
     const ok = await guardar(aparelho).catch(() => false)
@@ -132,7 +140,7 @@ export default function AvisoCelular() {
       })
   }
 
-  if (modo === "oculto") return null
+  if (aguardandoLiberacao || modo === "oculto") return null
 
   const titulo =
     modo === "instalar"

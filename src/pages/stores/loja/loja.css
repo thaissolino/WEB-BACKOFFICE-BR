@@ -579,10 +579,20 @@
   word-break: break-all;
 }
 
+.loja-file {
+  display: none;
+}
+
 .loja-logos {
   display: flex;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+.loja-logo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .loja-logo-box {
@@ -595,6 +605,161 @@
   font-size: 0.75rem;
   text-align: center;
   color: var(--loja-muted);
+}
+
+.loja-page.pdv-padrao-lista .loja-save {
+  justify-content: center;
+}
+
+.loja-page.pdv-padrao-lista .loja-save .cli-edit-save {
+  justify-content: center;
+}
+
+.loja-page.pdv-padrao-lista .loja-panel {
+  background: #fffdf8;
+  border-color: #cfc6b8;
+}
+
+.loja-page.pdv-padrao-lista .loja-panel-head {
+  background: #f4f1ea;
+  border-bottom-color: #cfc6b8;
+}
+
+.loja-page.pdv-padrao-lista .loja-panel-head .pdv-cad-actions {
+  margin: 0;
+}
+
+.loja-page.pdv-padrao-lista .loja-field input,
+.loja-page.pdv-padrao-lista .loja-field select {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #fff;
+  color: #1a1511;
+}
+
+.loja-page.pdv-padrao-lista .loja-simnao {
+  border-color: #cfc6b8;
+}
+
+.loja-page.pdv-padrao-lista .loja-simnao button {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 14px;
+  background: #f4f1ea;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-page.pdv-padrao-lista .loja-simnao button[aria-pressed="true"] {
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+.loja-page.pdv-padrao-lista .loja-logos {
+  margin-top: 12px;
+}
+
+.loja-page.pdv-padrao-lista .loja-logo-box {
+  border-color: #cfc6b8;
+  background: #fffdf8;
+  color: #4a433c;
+}
+
+.loja-page.pdv-padrao-lista .pdv-cad-table-wrap {
+  margin-top: 12px;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-page.pdv-padrao-lista .pdv-cad-actions button.pdv-cad-btn[type="button"] {
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-page.pdv-padrao-lista button.pdv-cad-btn-ink[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .loja-page.pdv-padrao-lista a.pdv-cad-btn-ink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 14px !important;
+  border: 1px solid #1a1511 !important;
+  border-radius: 999px !important;
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  text-decoration: none;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-page.pdv-padrao-lista button.loja-info[type="button"] {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #f4f1ea !important;
+  background-color: #f4f1ea !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-page.pdv-padrao-lista button.loja-info[type="button"]:hover {
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-page.pdv-padrao-lista .pdv-cad-actions button.pdv-cad-btn-green[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .loja-page.pdv-padrao-lista .cli-edit-save button.pdv-cad-btn-green[type="button"] {
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid #2e7d32 !important;
+  background: #43a047 !important;
+  background-color: #43a047 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-page.pdv-padrao-lista .pdv-cad-actions button.pdv-cad-btn-back[type="button"] {
+  border: 1px solid #1a1511 !important;
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.loja-page.pdv-padrao-lista .pdv-cad-actions .pdv-cad-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-page.pdv-padrao-lista .pdv-cad-actions button.pdv-cad-btn-green[type="button"]:disabled {
+  background: #f4f1ea !important;
+  background-color: #f4f1ea !important;
+  border-color: #e0d6c8 !important;
+  color: #b3a89c !important;
+  -webkit-text-fill-color: #b3a89c !important;
+  box-shadow: none !important;
+  transform: none !important;
 }
 
 @media (max-width: 900px) {

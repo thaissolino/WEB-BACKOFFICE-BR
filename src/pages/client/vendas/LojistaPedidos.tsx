@@ -5,8 +5,9 @@ import { ArrowLeft, Ban, Boxes, CircleCheck, ClipboardList, List, LoaderCircle, 
 import { api, parseError } from "../../../services/api";
 import { isOpenStoreCategory, openCategoryRank } from "../cadastros/produtos/categoryModel";
 function supplierOrderPrice(product: { tableSalePrice?: number | null; salePrice?: number | null }) {
-  if (product.tableSalePrice != null && Number.isFinite(Number(product.tableSalePrice))) {
-    return Number(product.tableSalePrice);
+  const tabela = Number(product.tableSalePrice);
+  if (product.tableSalePrice != null && Number.isFinite(tabela) && tabela > 0) {
+    return tabela;
   }
   return Number(product.salePrice) || 0;
 }
@@ -1352,22 +1353,28 @@ function addressLine(address: Address) {
 function Historico() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { storeId } = usePdvSession();
   const justClosed = (location.state as { justClosed?: { id: string; total: number; qty: number } } | null)?.justClosed || null;
-  const [orders, setOrders] = useState<SavedOrder[]>(() => (lerHistoricoPedido() || []) as SavedOrder[]);
+  const [orders, setOrders] = useState<SavedOrder[]>(() => (lerHistoricoPedido(storeId) || []) as SavedOrder[]);
   const [faixa, setFaixa] = useState<"separacao" | "concluidas" | "estornadas">("separacao");
   useEffect(() => {
+    if (!storeId) {
+      setOrders([]);
+      return;
+    }
     let ativo = true;
-    carregarHistoricoPedido(Boolean(justClosed))
+    setOrders((lerHistoricoPedido(storeId) || []) as SavedOrder[]);
+    carregarHistoricoPedido(storeId, Boolean(justClosed))
       .then((lista) => {
         if (ativo) setOrders(lista as SavedOrder[]);
       })
       .catch(() => {
-        if (ativo && !(lerHistoricoPedido() || []).length) setOrders([]);
+        if (ativo && !(lerHistoricoPedido(storeId) || []).length) setOrders([]);
       });
     return () => {
       ativo = false;
     };
-  }, [justClosed]);
+  }, [justClosed, storeId]);
   const grupos = useMemo(() => ({
     separacao: orders.filter((order) => !order.estornada && !orderDone(order.dispatchStatus)),
     concluidas: orders.filter((order) => !order.estornada && orderDone(order.dispatchStatus)),
@@ -1450,25 +1457,26 @@ function Historico() {
 function PedidoDetalhe() {
   const { pathname } = useLocation();
   const { client } = useClientAuth();
+  const { storeId } = usePdvSession();
   const orderId = pathname.split("/historico/")[1]?.split("/")[0] || "";
   const [order, setOrder] = useState<SavedOrder | null>(null);
   const [missing, setMissing] = useState(false);
   const [openLines, setOpenLines] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    if (!orderId) {
+    if (!orderId || !storeId) {
       setMissing(true);
       return;
     }
     api
-      .get("/clients/pre-vendas/fechadas")
+      .get("/clients/pre-vendas/fechadas", { params: { storeId } })
       .then(({ data }) => {
         const found = ((data?.orders || []) as SavedOrder[]).find((item) => item.id === orderId) || null;
         setOrder(found);
         setMissing(!found);
       })
       .catch(() => setMissing(true));
-  }, [orderId]);
+  }, [orderId, storeId]);
 
   if (missing) {
     return (
@@ -2035,24 +2043,25 @@ function OrderBarcode({ value }: { value: string }) {
 function Imprimir() {
   const { pathname } = useLocation();
   const { client } = useClientAuth();
+  const { storeId } = usePdvSession();
   const orderId = pathname.split("/imprimir/")[1] || "";
   const [order, setOrder] = useState<SavedOrder | null>(null);
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {
-    if (!orderId) {
+    if (!orderId || !storeId) {
       setMissing(true);
       return;
     }
     api
-      .get("/clients/pre-vendas/fechadas")
+      .get("/clients/pre-vendas/fechadas", { params: { storeId } })
       .then(({ data }) => {
         const found = ((data?.orders || []) as SavedOrder[]).find((item) => item.id === orderId) || null;
         setOrder(found);
         setMissing(!found);
       })
       .catch(() => setMissing(true));
-  }, [orderId]);
+  }, [orderId, storeId]);
 
   if (missing) {
     return (

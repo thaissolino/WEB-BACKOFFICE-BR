@@ -1,6 +1,9 @@
 import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import { Ban, Settings } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../../../services/api";
+import { avisarSalvo } from "../../../client/avisoSalvo";
 import { loadProductCategories, openCategoryRank, slugifyCategory, toFlatOptions } from "../../../client/cadastros/produtos/categoryModel";
 import { formatMoneyBr, moneyWidthCh } from "../../../client/cadastros/produtos/types";
 import {
@@ -8,8 +11,11 @@ import {
   chaveItemLista,
   ListaFornecedor,
   migrarChaveVinculo,
+  blocoAtivado,
+  corMarcadorAtivado,
   modeloAtivado,
   ehIphone,
+  linhaSemCor,
   type ListaFornecedorDados,
 } from "./ListaFornecedor";
 
@@ -31,6 +37,15 @@ const LOJAS_PY = [
   { nome: "Mundo do Celular", chaves: ["mundo do celular", "mundo celular", "mundocelular"] },
 ] as const;
 
+function nomeDaListaPy(nome: string) {
+  const texto = nome.trim();
+  const semMarca = texto.replace(/^\s*iphones?\s+/i, "").trim();
+  const base = semAcento(semMarca);
+  if (/\b(macbooks?|ipads?|imacs?|airpods?|watch|mac\s*mini)\b/.test(base)) return semMarca;
+  if (/^iphones?\b/.test(semAcento(texto))) return texto;
+  return `iPhone ${texto}`;
+}
+
 function listasDasLojasPy(painel: PainelParaguai): ListaFornecedorDados[] {
   return LOJAS_PY.map((coluna) => {
     const blocos: ListaFornecedorDados["blocos"] = [];
@@ -50,8 +65,7 @@ function listasDasLojasPy(painel: PainelParaguai): ListaFornecedorDados[] {
         if (preco != null) itens.push({ cor: nomeCor, preco });
       }
       if (!itens.length) continue;
-      const nome = modelo.modelo.trim();
-      blocos.push({ secao: "lacrados", modelo: /^iphone\b/i.test(nome) ? nome : `iPhone ${nome}`, itens });
+      blocos.push({ secao: "lacrados", modelo: nomeDaListaPy(modelo.modelo), itens });
     }
     return { lugar: coluna.nome, quando: "", blocos, moeda: "usd" };
   });
@@ -241,40 +255,86 @@ function bordaPalavra(texto: string, inicio: number, fim: number) {
   return !/[a-z0-9]/.test(antes) && !/[a-z0-9]/.test(depois);
 }
 
+const ALVOS_MODELO = [...MODELOS]
+  .map((item) => ({ item, alvo: chaveModelo(item) }))
+  .sort((a, b) => b.alvo.length - a.alvo.length);
+const CORES_ORDENADAS = [...CORES].sort((a, b) => b[0].length - a[0].length);
+const cacheModelo = new Map<string, string | null>();
+const cacheCor = new Map<string, string | null>();
+
+function chaveWatch(nome: string) {
+  const base = semAcento(nome)
+    .replace(/(\d+)\s*mm\b/g, "$1")
+    .replace(/\bs(\d{1,2})\b/g, "series $1")
+    .replace(/\bserie\b/g, "series");
+  if (!/\bwatch\b/.test(base)) return null;
+  const ultra = base.match(/\bultra\s*(\d)\b/);
+  if (ultra || /\bultra\b/.test(base)) {
+    const tamanho = base.match(/\b(4\d)\b/)?.[1] || "";
+    return ["watch", "ultra", ultra?.[1] || "", tamanho].filter(Boolean).join(" ");
+  }
+  const serie = base.match(/\bseries\s*(\d{1,2})\b/)?.[1] || "";
+  const tamanho = base.match(/\b(3\d|4\d)\b/)?.[1] || "";
+  if (serie) return ["watch", "series", serie, tamanho].filter(Boolean).join(" ");
+  return "watch";
+}
+
 function modeloDoNome(nome: string) {
-  if (/\b(realme|poco|xiaomi|redmi|notes?)\b/.test(semAcento(nome))) return null;
-  const base = chaveModelo(nome);
-  const modelo = [...MODELOS]
-    .sort((a, b) => chaveModelo(b).length - chaveModelo(a).length)
-    .find((item) => {
-      const alvo = chaveModelo(item);
+  const bruto = semAcento(nome);
+  const guardado = cacheModelo.get(bruto);
+  if (guardado !== undefined) return guardado;
+  const relogio = chaveWatch(nome);
+  if (relogio) {
+    cacheModelo.set(bruto, relogio);
+    return relogio;
+  }
+  let achado: string | null = null;
+  if (!/\b(realme|poco|xiaomi|redmi|notes?)\b/.test(bruto)) {
+    const base = chaveModelo(nome);
+    for (const { item, alvo } of ALVOS_MODELO) {
       let desde = 0;
+      let casa = false;
       while (desde < base.length) {
         const indice = base.indexOf(alvo, desde);
-        if (indice < 0) return false;
-        if (bordaPalavra(base, indice, indice + alvo.length)) return true;
+        if (indice < 0) break;
+        if (bordaPalavra(base, indice, indice + alvo.length)) {
+          casa = true;
+          break;
+        }
         desde = indice + 1;
       }
-      return false;
-    });
-  if (modelo) return modelo;
-  if (/\bultra 4\b/.test(base)) return "watch ultra 4";
-  return null;
+      if (casa) {
+        achado = item;
+        break;
+      }
+    }
+    if (!achado && /\bultra 4\b/.test(base)) achado = "watch ultra 4";
+  }
+  cacheModelo.set(bruto, achado);
+  return achado;
 }
 
 function corDoNome(nome: string) {
   const texto = semAcento(nome);
-  const aliases = [...CORES].sort((a, b) => b[0].length - a[0].length);
+  const guardado = cacheCor.get(texto);
+  if (guardado !== undefined) return guardado;
+  const aliases = CORES_ORDENADAS;
+  let achado: string | null = null;
   for (const [alias, cor] of aliases) {
     let desde = 0;
     while (desde < texto.length) {
       const indice = texto.indexOf(alias, desde);
       if (indice < 0) break;
-      if (bordaPalavra(texto, indice, indice + alias.length)) return cor;
+      if (bordaPalavra(texto, indice, indice + alias.length)) {
+        achado = cor;
+        break;
+      }
       desde = indice + 1;
     }
+    if (achado) break;
   }
-  return null;
+  cacheCor.set(texto, achado);
+  return achado;
 }
 
 function identificar(nome: string) {
@@ -421,7 +481,17 @@ type Catalogo = {
   salePrice?: number;
   stockQuantity?: number;
   custoMedio?: number | null;
+  emTransito?: number | null;
+  foraDaLista?: boolean;
 };
+
+function custoDaLinha(produto: { stockQuantity?: number | null; emTransito?: number | null; custoMedio?: number | null }) {
+  const custo = produto.custoMedio == null ? null : Number(produto.custoMedio);
+  if (!(custo > 0)) return null;
+  if (Number(produto.stockQuantity) > 0) return custo;
+  if (Number(produto.emTransito) > 0) return custo;
+  return null;
+}
 
 type Cotacao = {
   produtoId: string;
@@ -489,13 +559,16 @@ function indiceCatalogo(produtos: Catalogo[]) {
 }
 
 function produtosDaLista(produtos: Catalogo[], modelo: string, cor: string, secao?: string) {
-  const corAlvo = corDoNome(cor) || corDoNome(`${modelo} ${cor}`);
-  if (!corAlvo) return [];
-  const aceitas = new Set(coresAceitas(corAlvo).map((item) => semAcento(item)));
+  if (corMarcadorAtivado(cor) || modeloAtivado(modelo)) return [];
+  const semCor = linhaSemCor(cor);
+  const corAlvo = semCor ? null : corDoNome(cor) || corDoNome(`${modelo} ${cor}`);
+  if (!semCor && !corAlvo) return [];
+  const aceitas = corAlvo ? new Set(coresAceitas(corAlvo).map((item) => semAcento(item))) : null;
   const chave = modeloDoNome(modelo);
   const base = chave ? indiceCatalogo(produtos).get(chaveModelo(chave)) || [] : produtos;
   const candidatos = base.filter((produto) => {
     if (!mesmaLinha(modelo, nomeDoProduto(produto))) return false;
+    if (!aceitas) return true;
     const deles = corDoNome(nomeDoProduto(produto));
     return !!deles && aceitas.has(semAcento(deles));
   });
@@ -505,12 +578,34 @@ function produtosDaLista(produtos: Catalogo[], modelo: string, cor: string, seca
   return novos;
 }
 
+function chavePrecoAtivado(lugar: string, produto: string, cor: string) {
+  return `${listaDoLugar(lugar)}|${produto}|${semAcento(cor)}`;
+}
+
+function brutasSemAtivado(brutas: CotacaoBruta[], listas: ListaFornecedorDados[]) {
+  const bloqueadas = new Set<string>();
+  for (const lista of listas) {
+    for (const bloco of lista.blocos) {
+      if (!blocoAtivado(bloco)) continue;
+      const produto = modeloDoNome(bloco.modelo);
+      if (!produto) continue;
+      for (const item of bloco.itens) {
+        if (item.preco == null || corMarcadorAtivado(item.cor)) continue;
+        bloqueadas.add(chavePrecoAtivado(lista.lugar, produto, corDoNome(item.cor) || item.cor));
+      }
+    }
+  }
+  if (!bloqueadas.size) return brutas;
+  return brutas.filter((item) => !bloqueadas.has(chavePrecoAtivado(item.lugar, item.produto, item.cor)));
+}
+
 function montarCotacoes(
   produtos: Catalogo[],
   brutas: CotacaoBruta[],
   listas: ListaFornecedorDados[],
   preferencia: PreferenciaLista,
 ): Cotacao[] {
+  const cotacoes = brutasSemAtivado(brutas, listas);
   const oficiais = new Set(
     listas
       .filter((lista) => lista.blocos.some((bloco) => bloco.itens.some((item) => item.preco != null)))
@@ -519,14 +614,14 @@ function montarCotacoes(
   );
   const saida = encaixar(
     produtos,
-    brutas.filter((item) => !oficiais.has(listaDoLugar(item.lugar))),
+    cotacoes.filter((item) => !oficiais.has(listaDoLugar(item.lugar))),
   );
   const fora = new Set(preferencia.excluidos);
   for (const lista of listas) {
     const nome = listaDoLugar(lista.lugar);
     if (!nome) continue;
     for (const bloco of lista.blocos) {
-      if (!ehIphone(bloco.modelo)) continue;
+      if (!ehIphone(bloco.modelo) && !/\bwatch\b/.test(semAcento(bloco.modelo))) continue;
       const excluidoBloco = blocoExcluido(fora, lista.lugar, bloco.modelo, bloco.secao);
       for (const item of bloco.itens) {
         if (item.preco == null) continue;
@@ -534,7 +629,7 @@ function montarCotacoes(
         const manual = preferencia.vinculos[chaveItem];
         const corFora = Boolean(!manual && (fora.has(chaveItem) || excluidoBloco));
         if (corFora) continue;
-        if (bloco.secao === "cpo" || modeloAtivado(bloco.modelo)) {
+        if (bloco.secao === "cpo" || blocoAtivado(bloco)) {
           if (manual) saida.push({ produtoId: manual, lista: nome, preco: item.preco });
           continue;
         }
@@ -556,7 +651,7 @@ function montarCotacoes(
   const jaTem = new Set(saida.map((item) => `${item.produtoId}|${item.lista}`));
   for (const extra of encaixar(
     produtos,
-    brutas.filter((item) => oficiais.has(listaDoLugar(item.lugar))),
+    cotacoes.filter((item) => oficiais.has(listaDoLugar(item.lugar))),
   )) {
     const chave = `${extra.produtoId}|${extra.lista}`;
     if (jaTem.has(chave)) continue;
@@ -705,6 +800,8 @@ function mesmoCatalogo(atual: Catalogo[], lista: Catalogo[]) {
     const depois = lista[i];
     if (antes.id !== depois.id || antes.name !== depois.name || antes.category !== depois.category) return false;
     if (Number(antes.stockQuantity) !== Number(depois.stockQuantity)) return false;
+    if ((antes.emTransito ?? null) !== (depois.emTransito ?? null)) return false;
+    if (Boolean(antes.foraDaLista) !== Boolean(depois.foraDaLista)) return false;
     const custoAntes = antes.custoMedio == null ? null : Number(antes.custoMedio);
     const custoDepois = depois.custoMedio == null ? null : Number(depois.custoMedio);
     if (custoAntes !== custoDepois) return false;
@@ -726,6 +823,169 @@ function visaoNaUrl(visao: VisaoPrecos) {
   return null;
 }
 
+const LISTAS_ABERTAS = "gv-melhores-lista-fornecedor";
+
+function listasAbertas() {
+  try {
+    const salvo = JSON.parse(sessionStorage.getItem(LISTAS_ABERTAS) || "{}");
+    return salvo && typeof salvo === "object" ? (salvo as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function guardarListaAberta(fornecedor: string, id: string) {
+  const atual = listasAbertas();
+  atual[fornecedor] = id;
+  sessionStorage.setItem(LISTAS_ABERTAS, JSON.stringify(atual));
+}
+
+function idDoGestor() {
+  try {
+    const salvo = JSON.parse(localStorage.getItem("@backoffice:user") || "{}");
+    return String(salvo?.id || salvo?.user?.id || "user-id");
+  } catch {
+    return "user-id";
+  }
+}
+
+function MenuLista({
+  produto,
+  ofertas,
+  fornecedorInicial,
+  soFora,
+  rect,
+  onFora,
+  onFechar,
+}: {
+  produto: { id: string; name: string };
+  ofertas: { nome: string; preco: number | null }[];
+  fornecedorInicial: string;
+  soFora: boolean;
+  rect: DOMRect;
+  onFora: () => void;
+  onFechar: () => void;
+}) {
+  const painel = useRef<HTMLDivElement>(null);
+  const [quantidade, setQuantidade] = useState("1");
+  const [fornecedor, setFornecedor] = useState(fornecedorInicial);
+  const [aviso, setAviso] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const preco = ofertas.find((oferta) => oferta.nome === fornecedor)?.preco ?? null;
+  const acima = rect.bottom + 280 > window.innerHeight;
+  const esquerda = Math.max(8, Math.min(rect.right - 248, window.innerWidth - 256));
+
+  useEffect(() => {
+    const fechar = (event: MouseEvent) => {
+      const alvo = event.target as Node;
+      if (painel.current?.contains(alvo)) return;
+      if ((alvo as HTMLElement).closest?.("[data-engrenagem]")) return;
+      onFechar();
+    };
+    const noScroll = () => onFechar();
+    document.addEventListener("mousedown", fechar);
+    document.querySelector(".melhores-grade")?.addEventListener("scroll", noScroll);
+    return () => {
+      document.removeEventListener("mousedown", fechar);
+      document.querySelector(".melhores-grade")?.removeEventListener("scroll", noScroll);
+    };
+  }, [onFechar]);
+
+  async function adicionar() {
+    const qtd = Number(quantidade.replace(",", "."));
+    if (!Number.isFinite(qtd) || qtd <= 0) {
+      setAviso("Informe a quantidade.");
+      return;
+    }
+    setSalvando(true);
+    setAviso("");
+    const nota = preco != null ? `R$ ${formatMoneyBr(preco)}` : undefined;
+    const itemNovo = { productId: produto.id, quantity: qtd, notes: nota };
+    try {
+      const aberta = listasAbertas()[fornecedor];
+      let entrou = false;
+      if (aberta) {
+        try {
+          const { data } = await api.get(`/invoice/shopping-lists/${aberta}`);
+          const atuais = Array.isArray(data?.shoppingListItems) ? data.shoppingListItems : [];
+          const items: { itemId?: string; productId: string; quantity: number; notes?: string }[] = atuais.map(
+            (item: { id: string; productId: string; quantity: number; notes?: string | null }) => ({
+              itemId: item.id,
+              productId: item.productId,
+              quantity: Number(item.quantity) || 0,
+              notes: item.notes || undefined,
+            }),
+          );
+          const ja = items.find((item) => item.productId === produto.id);
+          if (ja) {
+            ja.quantity += qtd;
+            ja.notes = nota;
+          } else {
+            items.push(itemNovo);
+          }
+          await api.put(`/invoice/shopping-lists/${aberta}`, { items });
+          entrou = true;
+        } catch {
+          const atual = listasAbertas();
+          delete atual[fornecedor];
+          sessionStorage.setItem(LISTAS_ABERTAS, JSON.stringify(atual));
+        }
+      }
+      if (!entrou) {
+        const { data } = await api.post("/invoice/shopping-lists", {
+          name: fornecedor,
+          description: "Melhores preços",
+          createdBy: idDoGestor(),
+          items: [itemNovo],
+        });
+        if (data?.id) guardarListaAberta(fornecedor, data.id);
+      }
+      const qtdTexto = Number.isInteger(qtd) ? String(qtd) : String(qtd).replace(".", ",");
+      avisarSalvo(`${qtdTexto} na lista da ${fornecedor}.`);
+      onFechar();
+    } catch {
+      setAviso("Não foi possível adicionar.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return createPortal(
+    <div
+      ref={painel}
+      className="melhores-menu"
+      style={{ top: acima ? rect.top - 8 : rect.bottom + 8, left: esquerda, transform: acima ? "translateY(-100%)" : undefined }}
+    >
+      <p className="melhores-menu-nome" title={produto.name}>{produto.name}</p>
+      <label className="melhores-menu-campo">
+        Quantidade
+        <input value={quantidade} inputMode="decimal" onChange={(event) => setQuantidade(event.target.value)} />
+      </label>
+      <label className="melhores-menu-campo">
+        Fornecedor
+        <select value={fornecedor} onChange={(event) => setFornecedor(event.target.value)}>
+          {ofertas.map((oferta) => (
+            <option key={oferta.nome} value={oferta.nome}>
+              {oferta.nome}
+              {oferta.preco != null ? ` · R$ ${formatMoneyBr(oferta.preco)}` : " · sem preço"}
+              {oferta.nome === fornecedorInicial && oferta.preco != null ? " · mais barato" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="button" className="melhores-menu-por" disabled={salvando} onClick={adicionar}>
+        {salvando ? "Adicionando..." : "Adicionar à lista"}
+      </button>
+      <button type="button" className="melhores-menu-fora" onClick={onFora}>
+        <Ban size={15} />
+        {soFora ? "Voltar para a lista" : "Não trabalhamos"}
+      </button>
+      {aviso ? <p className="melhores-menu-aviso">{aviso}</p> : null}
+    </div>,
+    document.body,
+  );
+}
+
 export function MelhoresPrecos() {
   const [, setSearchParams] = useSearchParams();
   const [cacheInicial] = useState<CachePainel | null>(null);
@@ -742,6 +1002,8 @@ export function MelhoresPrecos() {
   const [paraguaiEm, setParaguaiEm] = useState(cacheInicial?.paraguaiEm || "");
   const [categoriaAtiva, setCategoriaAtiva] = useState(() => new URLSearchParams(window.location.search).get("cat") || "");
   const [busca, setBusca] = useState("");
+  const [soFora, setSoFora] = useState(false);
+  const [engrenagem, setEngrenagem] = useState<{ id: string; rect: DOMRect } | null>(null);
   const [painelLido, setPainelLido] = useState(() => Array.isArray(cacheInicial?.listas));
   const [erro, setErro] = useState("");
   const pacoteRef = useRef<CachePainel | null>(cacheInicial);
@@ -963,25 +1225,33 @@ export function MelhoresPrecos() {
       })
       .map(([nome, lista]) => ({
         nome,
-        itens: (slugifyCategory(nome).includes("seminovo") ? lista.filter((item) => !foraDaListaSeminovo(item)) : lista).sort((a, b) =>
-          a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }),
-        ),
+        itens: (slugifyCategory(nome).includes("seminovo") ? lista.filter((item) => !foraDaListaSeminovo(item)) : lista)
+          .filter((item) => !item.foraDaLista)
+          .sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" })),
       }));
   }, [produtos, ordemCategorias]);
 
   const categoriaSelecionada = abas.some((aba) => aba.nome === categoriaAtiva) ? categoriaAtiva : abas[0]?.nome || "";
 
+  const foraDaLista = useMemo(
+    () => produtos.filter((item) => item.foraDaLista).sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" })),
+    [produtos],
+  );
+
+  const linhasDaCategoria = useMemo(() => {
+    if (soFora) return foraDaLista;
+    return abas.find((aba) => aba.nome === categoriaSelecionada)?.itens || [];
+  }, [abas, categoriaSelecionada, soFora, foraDaLista]);
+
   const linhas = useMemo(() => {
-    const grupo = abas.find((aba) => aba.nome === categoriaSelecionada);
-    if (!grupo) return [];
     const termo = busca.trim().toLocaleLowerCase("pt-BR");
-    if (!termo) return grupo.itens;
-    return grupo.itens.filter((item) => `${item.name} ${item.code}`.toLocaleLowerCase("pt-BR").includes(termo));
-  }, [abas, categoriaSelecionada, busca]);
+    if (!termo) return linhasDaCategoria;
+    return linhasDaCategoria.filter((item) => `${item.name} ${item.code}`.toLocaleLowerCase("pt-BR").includes(termo));
+  }, [linhasDaCategoria, busca]);
 
   const cotacoes = useMemo(
-    () => (visao === "estoque" ? montarCotacoes(linhas, brutasHoje, listasHoje, preferencia) : []),
-    [visao, linhas, brutasHoje, listasHoje, preferencia],
+    () => (visao === "estoque" ? montarCotacoes(linhasDaCategoria, brutasHoje, listasHoje, preferencia) : []),
+    [visao, linhasDaCategoria, brutasHoje, listasHoje, preferencia],
   );
 
   const precoDe = useMemo(() => {
@@ -999,7 +1269,7 @@ export function MelhoresPrecos() {
   const gradeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setLimite(80);
-  }, [categoriaSelecionada, busca, visao]);
+  }, [categoriaSelecionada, busca, visao, soFora]);
   function maisLinhas() {
     const el = gradeRef.current;
     if (!el) return;
@@ -1012,7 +1282,7 @@ export function MelhoresPrecos() {
     for (const lista of LISTAS_SP) {
       porLista[lista.nome] = larguraDinheiro(linhas.map((item) => precoDe.get(`${item.id}|${lista.nome}`)));
     }
-    porLista.custo = larguraDinheiro(linhas.map((item) => (Number(item.stockQuantity) > 0 ? item.custoMedio : null)));
+    porLista.custo = larguraDinheiro(linhas.map((item) => custoDaLinha(item)));
     porLista.melhor = larguraDinheiro(linhas.map((item) => {
       let menorValor: number | null = null;
       for (const lista of LISTAS_SP) {
@@ -1026,6 +1296,7 @@ export function MelhoresPrecos() {
   }, [linhas, precoDe]);
 
   const tabelaParaguai = useMemo(() => {
+    if (visao !== "paraguai") return { linhasLojas: [], colunas: LOJAS_PY.map((coluna) => coluna.nome) };
     const porChave = new Map<string, LojaParaguai[]>();
     for (const modelo of paraguai.modelos || []) {
       const chave = modeloDoNome(modelo.modelo);
@@ -1068,7 +1339,7 @@ export function MelhoresPrecos() {
       return { produto, precos, ganhadora };
     });
     return { linhasLojas, colunas: LOJAS_PY.map((coluna) => coluna.nome) };
-  }, [paraguai, linhas]);
+  }, [visao, paraguai, linhas]);
 
   const larguraPy = useMemo(() => {
     const porLoja: Record<string, string> = {};
@@ -1112,13 +1383,32 @@ export function MelhoresPrecos() {
 
   function escolherCategoria(nome: string) {
     startTransition(() => {
+      setSoFora(false);
       setCategoriaAtiva(nome);
       gravarTela({ cat: nome });
     });
   }
 
+  function marcarFora(produto: Catalogo, fora: boolean) {
+    setProdutos((atual) => atual.map((item) => (item.id === produto.id ? { ...item, foraDaLista: fora } : item)));
+    api.patch(`/clients/products/${produto.id}/fora-da-lista`, { fora }).catch(() => {
+      setProdutos((atual) => atual.map((item) => (item.id === produto.id ? { ...item, foraDaLista: !fora } : item)));
+    });
+  }
+
+  const menuAberto = engrenagem ? linhas.find((produto) => produto.id === engrenagem.id) : undefined;
+  const ofertasDoMenu = menuAberto
+    ? LISTAS_SP.map((lista) => {
+        const valor = precoDe.get(menuAberto.id + "|" + lista.nome);
+        return { nome: lista.nome, preco: valor == null ? null : valor };
+      })
+    : [];
+  const fornecedorDoMenu = menuAberto
+    ? menor(menuAberto.id)?.lista || ofertasDoMenu.find((oferta) => oferta.preco != null)?.nome || LISTAS_SP[0].nome
+    : LISTAS_SP[0].nome;
+
   return (
-    <div>
+    <div className="melhores-painel">
       <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2 border-b border-gray-200 pb-2">
         <button
           type="button"
@@ -1171,10 +1461,22 @@ export function MelhoresPrecos() {
             className="mb-4 w-full rounded-md border border-gray-300 p-2"
           />
           <div ref={gradeRef} onScroll={maisLinhas} className="melhores-grade rounded-2xl border border-gray-100 shadow-sm">
-            <table className="gestao-prod-table min-w-full divide-y divide-gray-100">
-              <thead>
-                <tr>
-                  <th colSpan={2 + tabelaParaguai.colunas.length} />
+          <table className="gestao-prod-table min-w-full divide-y divide-gray-100">
+            <colgroup>
+              <col className="melhores-cod" />
+              <col className="melhores-nome" />
+              {tabelaParaguai.colunas.map((loja) => (
+                <col key={loja} className="melhores-loja" />
+              ))}
+              <col className="melhores-ganha" />
+              <col className="melhores-valor" />
+              <col className="melhores-valor" />
+              <col className="melhores-valor" />
+              <col className="melhores-valor" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th colSpan={2 + tabelaParaguai.colunas.length} />
                   <th colSpan={5} className="border-l border-gray-200 px-3 py-2 text-left normal-case">
                     <div className="flex items-center justify-between gap-4 text-sm font-medium normal-case text-gray-800">
                       <span className="text-xs font-medium uppercase text-gray-500">Dólar de hoje</span>
@@ -1219,25 +1521,21 @@ export function MelhoresPrecos() {
                   <th className="num">Código</th>
                   <th className="gestao-prod-name">Produto</th>
                   {tabelaParaguai.colunas.map((loja) => (
-                    <th
-                      key={loja}
-                      className="num gestao-prod-sale"
-                      style={{ "--money-ch": larguraPy[loja] } as CSSProperties}
-                    >
+                    <th key={loja} className="num gestao-prod-sale">
                       <span className="gestao-prod-money-title">{loja}</span>
                     </th>
                   ))}
-                  <th className="border-l border-gray-200">Ganhadora</th>
-                  <th className="num gestao-prod-sale" style={{ "--money-ch": larguraPy.preco } as CSSProperties}>
+                  <th className="melhores-ganha border-l border-gray-200">Ganhadora</th>
+                  <th className="num gestao-prod-sale">
                     <span className="gestao-prod-money-title">Preço</span>
                   </th>
-                  <th className="num gestao-prod-sale" style={{ "--money-ch": larguraPy.frete } as CSSProperties}>
+                  <th className="num gestao-prod-sale">
                     <span className="gestao-prod-money-title">Frete</span>
                   </th>
-                  <th className="num gestao-prod-sale" style={{ "--money-ch": larguraPy.dolar } as CSSProperties}>
+                  <th className="num gestao-prod-sale">
                     <span className="gestao-prod-money-title">Total em dólar</span>
                   </th>
-                  <th className="num gestao-prod-sale" style={{ "--money-ch": larguraPy.real } as CSSProperties}>
+                  <th className="num gestao-prod-sale">
                     <span className="gestao-prod-money-title">Total em real</span>
                   </th>
                 </tr>
@@ -1246,7 +1544,7 @@ export function MelhoresPrecos() {
                 {tabelaParaguai.linhasLojas.slice(0, limite).map((linha) => (
                   <tr key={linha.produto.id}>
                     <td className="num">{linha.produto.code || "—"}</td>
-                    <td className="gestao-prod-name">{linha.produto.name}</td>
+                    <td className="gestao-prod-name" title={linha.produto.name}>{linha.produto.name}</td>
                     {linha.precos.map((coluna) => {
                       const marcado = linha.ganhadora?.nome === coluna.nome;
                       return (
@@ -1255,7 +1553,7 @@ export function MelhoresPrecos() {
                         </td>
                       );
                     })}
-                    <td className="border-l border-gray-200">
+                    <td className="melhores-ganha border-l border-gray-200">
                       {linha.ganhadora ? <span className="font-semibold text-green-700">{linha.ganhadora.nome}</span> : "Sem preço"}
                     </td>
                     <td className="num gestao-prod-sale">
@@ -1316,7 +1614,7 @@ export function MelhoresPrecos() {
       <div>
       <div className="sticky top-0 z-10 mb-4 flex flex-wrap gap-x-5 gap-y-2 border-b border-gray-200 bg-white pb-2">
         {abas.map((aba) => {
-          const ativa = aba.nome === categoriaSelecionada;
+          const ativa = aba.nome === categoriaSelecionada && !soFora;
           return (
             <button
               key={aba.nome}
@@ -1328,6 +1626,13 @@ export function MelhoresPrecos() {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => startTransition(() => setSoFora(true))}
+          className={`pb-1 text-base font-semibold ${soFora ? "border-b-2 border-blue-700 text-blue-700" : "text-gray-400"}`}
+        >
+          Não trabalhamos ({foraDaLista.length})
+        </button>
       </div>
       {painelLido ? (
       <p className="mb-4 text-sm text-gray-600">
@@ -1351,23 +1656,38 @@ export function MelhoresPrecos() {
       {produtos.length > 0 ? (
         <div ref={gradeRef} onScroll={maisLinhas} className="melhores-grade rounded-2xl border border-gray-100 shadow-sm">
           <table className="gestao-prod-table min-w-full divide-y divide-gray-100">
+            <colgroup>
+              <col className="melhores-cod" />
+              <col className="melhores-nome" />
+              <col className="melhores-transito" />
+              <col className="melhores-qtd" />
+              <col className="melhores-valor" />
+              {LISTAS_SP.map((lista) => (
+                <col key={lista.nome} className="melhores-loja" />
+              ))}
+              <col className="melhores-ganha" />
+              <col className="melhores-valor" />
+              <col className="melhores-flag" />
+            </colgroup>
             <thead>
               <tr>
                 <th className="num">Código</th>
                 <th className="gestao-prod-name">Produto</th>
-                <th className="num">Em estoque</th>
-                <th className="num gestao-prod-sale" style={{ "--money-ch": larguraSp.custo } as CSSProperties}>
-                  <span className="gestao-prod-money-title">Custo médio</span>
+                <th className="num melhores-transito" title="Comprado nas notas, pendente ou paga, e ainda não chegou">Trânsito</th>
+                <th className="num" title="Em estoque">Estoque</th>
+                <th className="num gestao-prod-sale">
+                  <span className="gestao-prod-money-title">Custo</span>
                 </th>
-                {LISTAS_SP.map((lista) => (
-                  <th key={lista.nome} className="num gestao-prod-sale" style={{ "--money-ch": larguraSp[lista.nome] } as CSSProperties}>
+                {LISTAS_SP.map((lista, indice) => (
+                  <th key={lista.nome} className={`num gestao-prod-sale${indice === 0 ? " border-l border-gray-200" : ""}`}>
                     <span className="gestao-prod-money-title">{lista.nome}</span>
                   </th>
                 ))}
-                <th className="border-l border-gray-200">Ganhadora</th>
-                <th className="num gestao-prod-sale" style={{ "--money-ch": larguraSp.melhor } as CSSProperties}>
+                <th className="melhores-ganha border-l border-gray-200">Ganhadora</th>
+                <th className="num gestao-prod-sale">
                   <span className="gestao-prod-money-title">Preço</span>
                 </th>
+                <th className="melhores-flag" title="Lista de compras e não trabalhamos">Ação</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -1376,41 +1696,75 @@ export function MelhoresPrecos() {
                 return (
                   <tr key={produto.id}>
                     <td className="num">{produto.code || "—"}</td>
-                    <td className="gestao-prod-name">{produto.name}</td>
+                    <td className="gestao-prod-name" title={produto.name}>{produto.name}</td>
+                    <td className="num melhores-transito">
+                      {produto.emTransito == null ? "—" : String(Math.max(0, Math.floor(Number(produto.emTransito) || 0)))}
+                    </td>
                     <td className="num">
                       {produto.stockQuantity == null ? "—" : String(Math.max(0, Math.floor(Number(produto.stockQuantity) || 0)))}
                     </td>
-                    <td className="num gestao-prod-sale">
-                      <CelulaDinheiro valor={Number(produto.stockQuantity) > 0 ? produto.custoMedio : null} cifra="R$" largura={larguraSp.custo} />
+                    <td className="num gestao-prod-sale" title={custoDaLinha(produto) != null && !(Number(produto.stockQuantity) > 0) ? "Custo do que está em trânsito" : undefined}>
+                      <CelulaDinheiro valor={custoDaLinha(produto)} cifra="R$" largura={larguraSp.custo} />
                     </td>
-                    {LISTAS_SP.map((lista) => {
+                    {LISTAS_SP.map((lista, indice) => {
                       const preco = precoDe.get(`${produto.id}|${lista.nome}`);
                       const marcado = melhor?.lista === lista.nome;
                       return (
-                        <td key={lista.nome} className={`num gestao-prod-sale${marcado ? " melhor" : ""}`}>
+                        <td key={lista.nome} className={`num gestao-prod-sale${marcado ? " melhor" : ""}${indice === 0 ? " border-l border-gray-200" : ""}`}>
                           <CelulaDinheiro valor={preco} cifra="R$" largura={larguraSp[lista.nome]} />
                         </td>
                       );
                     })}
-                    <td className="border-l border-gray-200">
+                    <td className="melhores-ganha border-l border-gray-200">
                       {melhor ? <span className="font-semibold text-green-700">{melhor.lista}</span> : "Sem preço"}
                     </td>
                     <td className={`num gestao-prod-sale${melhor ? " melhor" : ""}`}>
                       <CelulaDinheiro valor={melhor?.preco} cifra="R$" largura={larguraSp.melhor} />
+                    </td>
+                    <td className="melhores-flag">
+                      <button
+                        type="button"
+                        className="melhores-engrenagem"
+                        data-engrenagem={produto.id}
+                        title="Lista de compras e não trabalhamos"
+                        aria-label={`Ações de ${produto.name}`}
+                        aria-expanded={engrenagem?.id === produto.id}
+                        onClick={(event) => {
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          setEngrenagem((atual) => (atual?.id === produto.id ? null : { id: produto.id, rect }));
+                        }}
+                      >
+                        <Settings size={15} />
+                      </button>
                     </td>
                   </tr>
                 );
               })}
               {linhas.length === 0 ? (
                 <tr>
-                  <td className="px-3 py-4 text-gray-500" colSpan={LISTAS_SP.length + 6}>
-                    Nenhum produto encontrado.
+                  <td className="px-3 py-4 text-gray-500" colSpan={LISTAS_SP.length + 8}>
+                    {soFora ? "Nenhum produto marcado como não trabalhamos." : "Nenhum produto encontrado."}
                   </td>
                 </tr>
               ) : null}
             </tbody>
           </table>
         </div>
+      ) : null}
+      {menuAberto ? (
+        <MenuLista
+          key={menuAberto.id}
+          produto={menuAberto}
+          ofertas={ofertasDoMenu}
+          fornecedorInicial={fornecedorDoMenu}
+          soFora={soFora}
+          rect={engrenagem ? engrenagem.rect : new DOMRect()}
+          onFora={() => {
+            if (menuAberto) marcarFora(menuAberto, !soFora);
+            setEngrenagem(null);
+          }}
+          onFechar={() => setEngrenagem(null)}
+        />
       ) : null}
       </div>
       ) : null}
