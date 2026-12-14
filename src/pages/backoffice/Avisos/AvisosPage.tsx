@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react"
-import { Loader2, Megaphone, Plus, Trash2 } from "lucide-react"
+import { Ban, Loader2, Megaphone, Plus, RefreshCw } from "lucide-react"
 import { api, parseError } from "../../../services/api"
 import GestaoShell from "../../gestor/GestaoShell"
 import "./avisos.css"
@@ -149,10 +149,10 @@ export default function AvisosPage() {
       subtitle="O aviso fica na tela do cliente pelo tempo marcado e só depois libera o botão de continuar."
       badge={`${ativos} ${ativos === 1 ? "ativo" : "ativos"}`}
     >
-      <div className="pdv-lojistas-page">
+      <div className="pdv-lojistas-page aviso-page">
         {erro ? <div className="pdv-loj-alert" role="alert">{erro}</div> : null}
         {pronto ? <div className="pdv-loj-note" role="status">{pronto}</div> : null}
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="aviso-layout">
           <form className="pdv-loj-card" onSubmit={(event) => void salvar(event)}>
             <h2 className="mb-4 flex items-center gap-2 text-lg font-bold">
               <Megaphone size={18} aria-hidden />
@@ -232,7 +232,7 @@ export default function AvisosPage() {
             </div>
           </form>
 
-          <section className="pdv-loj-card">
+          <section className="pdv-loj-card aviso-lista">
             <h2 className="mb-4 flex items-center gap-2 text-lg font-bold">
               <Megaphone size={18} aria-hidden />
               Avisos
@@ -242,36 +242,50 @@ export default function AvisosPage() {
             ) : avisos.length === 0 ? (
               <p className="pdv-loj-hint">Nenhum aviso criado.</p>
             ) : (
-              <ul className="flex flex-col gap-3">
-                {avisos.map((aviso) => (
-                  <li key={aviso.id} className="pdv-loj-row">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <strong>{aviso.title}</strong>
-                        <p className="pdv-loj-hint">{aviso.body}</p>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <span className="pdv-loj-chip">{TEMPLATES.find((item) => item.id === aviso.template)?.nome}</span>
-                          <span className="pdv-loj-chip">{aviso.priority}</span>
-                          <span className="pdv-loj-chip">{aviso.active ? "Ativo" : "Inativo"}</span>
-                          <span className="pdv-loj-chip">{PUBLICO[aviso.audience]}</span>
-                          <span className="pdv-loj-chip">{aviso.minSeconds}s</span>
-                          <span className="pdv-loj-chip">{aviso.maxViews === 0 ? "Sempre" : `${aviso.maxViews}x`}</span>
-                          <span className="pdv-loj-chip">{aviso.vistos} vistos</span>
-                          <span className="pdv-loj-chip">
-                            {aviso.celulares === 1 ? "1 celular no app" : `${aviso.celulares || 0} celulares no app`}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <button className="pdv-loj-btn" type="button" onClick={() => abrirEdicao(aviso)}>Editar</button>
-                        <button className="pdv-loj-btn pdv-loj-btn-danger pdv-loj-btn-icon" type="button" aria-label="Apagar" onClick={() => void apagar(aviso)}>
-                          <Trash2 size={16} aria-hidden />
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <div className="aviso-tabela-wrap">
+                <table className="aviso-tabela">
+                  <thead>
+                    <tr>
+                      <th className="pdv-col-texto">Título</th>
+                      <th className="pdv-col-texto">Público</th>
+                      <th className="pdv-col-texto">Prioridade</th>
+                      <th className="pdv-col-num">Tempo</th>
+                      <th className="pdv-col-num">Vezes</th>
+                      <th className="pdv-col-num">Vistos</th>
+                      <th className="pdv-col-num">Celulares</th>
+                      <th className="pdv-col-num">Atualizar</th>
+                      <th className="pdv-col-num">Apagar</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {avisos.map((aviso) => (
+                      <tr key={aviso.id}>
+                        <td className="pdv-col-texto">
+                          <strong>{aviso.title}</strong>
+                          <span className="aviso-tipo">{TEMPLATES.find((item) => item.id === aviso.template)?.nome}</span>
+                          {aviso.active ? null : <span className="aviso-tipo">Inativo</span>}
+                        </td>
+                        <td className="pdv-col-texto">{PUBLICO[aviso.audience]}</td>
+                        <td className="pdv-col-texto">{aviso.priority === "baixa" ? "Baixa" : aviso.priority === "alta" ? "Alta" : "Normal"}</td>
+                        <td className="pdv-col-num">{aviso.minSeconds}</td>
+                        <td className="pdv-col-num">{aviso.maxViews === 0 ? "Sempre" : aviso.maxViews}</td>
+                        <td className="pdv-col-num">{aviso.vistos}</td>
+                        <td className="pdv-col-num">{aviso.celulares || 0}</td>
+                        <td className="pdv-col-num">
+                          <button className="pdv-prod-gear" type="button" title="Atualizar" aria-label={`Atualizar ${aviso.title}`} onClick={() => abrirEdicao(aviso)}>
+                            <RefreshCw size={15} aria-hidden />
+                          </button>
+                        </td>
+                        <td className="pdv-col-num">
+                          <button className="pdv-prod-off" type="button" title="Apagar" aria-label={`Apagar ${aviso.title}`} onClick={() => void apagar(aviso)}>
+                            <Ban size={15} aria-hidden />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </div>

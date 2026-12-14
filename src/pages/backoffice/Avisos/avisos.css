@@ -1,3 +1,9 @@
+.aviso-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .pdv-lojistas-page .aviso-tipos {
   display: flex;
   flex-wrap: wrap;
@@ -6,11 +12,98 @@
 
 .pdv-lojistas-page textarea {
   min-height: 110px;
-  border: 1px solid #b7aa98 !important;
-  border-radius: 16px !important;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 18px !important;
   background: #fff !important;
   color: #1a1511 !important;
+  padding: 10px 14px;
+}
+
+.aviso-tabela-wrap {
+  overflow-x: auto;
+}
+
+.aviso-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  color: #1a1511;
+}
+
+.aviso-tabela th,
+.aviso-tabela td {
   padding: 10px 12px;
+  border-bottom: 1px solid #cfc6b8;
+  vertical-align: middle;
+}
+
+.aviso-tabela thead th {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1a1511;
+}
+
+.aviso-tabela .pdv-col-texto {
+  text-align: left;
+}
+
+.aviso-tabela .pdv-col-texto strong {
+  display: block;
+}
+
+.aviso-tipo {
+  display: block;
+  margin-top: 2px;
+  color: #6f675e;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.aviso-tabela .pdv-col-num {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.aviso-page .pdv-prod-gear,
+.aviso-page .pdv-prod-off {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.aviso-page .pdv-prod-gear {
+  background: #e5f6ea !important;
+  color: #1b8a3a !important;
+}
+
+.aviso-page .pdv-prod-off {
+  background: #fdecea !important;
+  color: #c0392b !important;
+}
+
+.aviso-page .pdv-prod-gear:hover,
+.aviso-page .pdv-prod-off:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.aviso-page .pdv-prod-gear:hover {
+  background: #1b8a3a !important;
+  color: #fffdf8 !important;
+}
+
+.aviso-page .pdv-prod-off:hover {
+  background: #c0392b !important;
+  color: #fffdf8 !important;
 }
 
 .aviso-trava {

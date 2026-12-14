@@ -13,7 +13,7 @@ import { SaleDetailPanel, type LojaPdvSale } from "../client/movimentacoes/LojaV
 import "../client/cadastros/cadastros.css";
 
 type Line = { name: string; code: string; price: number; qty: number; cost?: number; category?: string; discount?: number };
-type Buyer = { name: string; document?: string };
+type Buyer = { name: string; document?: string; storeName?: string };
 type Order = {
   id: string;
   lines: Line[];
@@ -314,10 +314,19 @@ function comoLista<T>(value: unknown): T[] {
   return [];
 }
 
+function localDoPedido(order: Order) {
+  const dono = texto(order.client?.name).trim();
+  const loja = texto(order.client?.storeName).trim();
+  if (dono && loja && dono.localeCompare(loja, "pt-BR", { sensitivity: "accent" }) !== 0) {
+    return `${dono} / ${loja}`;
+  }
+  return loja || dono || texto(order.address?.nome).trim() || "Sem local";
+}
+
 function flatten(orders: Order[], nomeEstoque: string): ItemVenda[] {
   return comoLista<Order>(orders).flatMap((order) => {
     if (!order) return [];
-    const lojista = texto(order.client?.name) || "—";
+    const local = localDoPedido(order);
     const folha = folhaDoPedido(order);
     return comoLista<Line>(order.lines).map((line) => {
       const qtd = Number(line?.qty) || 0;
@@ -332,7 +341,7 @@ function flatten(orders: Order[], nomeEstoque: string): ItemVenda[] {
         operador: "—",
         loja: nomeEstoque,
         aberta: texto(order.createdAt),
-        canal: lojista,
+        canal: local,
         categoria: texto(line?.category) || "—",
         codigo: texto(line?.code) || "—",
         produto: texto(line?.name) || "—",

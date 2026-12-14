@@ -63,40 +63,237 @@
 
 .gestao-page .melhores-grade {
   max-height: calc(100dvh - 230px);
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  box-shadow: none;
 }
 
-.gestao-page .melhores-grade table.gestao-prod-table,
-.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table {
-  table-layout: fixed;
-  width: max-content;
-  min-width: 100%;
+.gestao-page .melhores-grade col.melhores-cod { width: 5%; }
+.gestao-page .melhores-grade col.melhores-nome { width: 15%; }
+.gestao-page .melhores-grade col.melhores-qtd { width: 6%; }
+.gestao-page .melhores-grade col.melhores-transito { width: 6%; }
+.gestao-page .melhores-grade col.melhores-valor { width: 8%; }
+.gestao-page .melhores-grade col.melhores-loja { width: 8%; }
+.gestao-page .melhores-grade col.melhores-ganha { width: 8%; }
+.gestao-page .melhores-grade col.melhores-flag { width: 4%; }
+
+.gestao-page .melhores-grade th.melhores-flag,
+.gestao-page .melhores-grade td.melhores-flag {
+  text-align: center;
+  overflow: visible;
+}
+
+.gestao-page .melhores-grade button.melhores-engrenagem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #f4f1ea !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  cursor: pointer;
+}
+
+.gestao-page .melhores-grade button.melhores-engrenagem:hover,
+.gestao-page .melhores-grade button.melhores-engrenagem[aria-expanded="true"] {
+  background: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.melhores-menu {
+  position: fixed;
+  z-index: 4000;
+  width: 248px;
+  padding: 12px;
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(26, 21, 17, 0.16);
+  color: #1a1511;
+}
+
+.melhores-menu-nome {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.melhores-menu-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.melhores-menu-campo input,
+.melhores-menu-campo select {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #1a1511;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.melhores-menu-por,
+.melhores-menu-fora {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button.melhores-menu-por {
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  opacity: 1;
+}
+
+button.melhores-menu-por:disabled {
+  background: #f4f1ea !important;
+  background-color: #f4f1ea !important;
+  border-color: #e0d6c8;
+  color: #6d645c !important;
+  -webkit-text-fill-color: #6d645c !important;
+  cursor: wait;
+}
+
+button.melhores-menu-fora {
+  background: #fdecea !important;
+  color: #c0392b !important;
+  -webkit-text-fill-color: #c0392b !important;
+}
+
+.melhores-menu-aviso {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.gestao-page .melhores-grade th.num,
+.gestao-page .melhores-grade td.num,
+.gestao-page .melhores-grade th.melhores-ganha,
+.gestao-page .melhores-grade td.melhores-ganha,
+.pdv-chrome .gestao-page .melhores-grade th.num,
+.pdv-chrome .gestao-page .melhores-grade td.num,
+.pdv-chrome .gestao-page .melhores-grade th.melhores-ganha,
+.pdv-chrome .gestao-page .melhores-grade td.melhores-ganha {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
 }
 
 .gestao-page .melhores-grade th.gestao-prod-name,
 .gestao-page .melhores-grade td.gestao-prod-name,
 .pdv-chrome .gestao-page .melhores-grade th.gestao-prod-name,
 .pdv-chrome .gestao-page .melhores-grade td.gestao-prod-name {
-  min-width: 180px;
-  max-width: 280px;
+  min-width: 0;
+  max-width: none;
+  width: 15%;
+}
+
+.gestao-page .melhores-grade table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title,
+.gestao-page .melhores-grade table.gestao-prod-table .gestao-prod-money,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table .gestao-prod-money {
+  min-width: 0;
+  width: 100%;
+}
+
+.gestao-page .melhores-grade table.gestao-prod-table,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: #1a1511;
+}
+
+.gestao-page .melhores-grade th.gestao-prod-name,
+.gestao-page .melhores-grade td.gestao-prod-name,
+.pdv-chrome .gestao-page .melhores-grade th.gestao-prod-name,
+.pdv-chrome .gestao-page .melhores-grade td.gestao-prod-name {
+  min-width: 0;
+  max-width: none;
+  padding-left: 12px;
   text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gestao-page .melhores-grade table.gestao-prod-table th,
+.gestao-page .melhores-grade table.gestao-prod-table td,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table th,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table td {
+  padding: 10px 8px;
+}
+
+.gestao-page .melhores-grade table.gestao-prod-table thead th,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table thead th {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #1a1511 !important;
+  background: #f4f1ea !important;
 }
 
 .gestao-page .melhores-grade table.gestao-prod-table .gestao-prod-money,
 .pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table .gestao-prod-money {
-  display: inline-flex;
-  justify-content: flex-end;
-  gap: 0.35rem;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.2rem;
   width: auto;
+  max-width: 100%;
+  min-width: 0;
   margin-left: auto;
-  margin-right: 0;
-  text-align: left;
+  margin-right: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .gestao-page .melhores-grade table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title,
 .pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title {
-  width: max-content;
-  min-width: calc(1.85em + 0.35rem + var(--money-ch, 9ch));
+  width: 100%;
+  min-width: 0;
   margin-left: auto;
   margin-right: auto;
   text-align: center;
@@ -163,6 +360,62 @@
 .pdv-chrome .gestao-page table tbody tr.bg-blue-50 {
   background-color: color-mix(in srgb, var(--chrome-filament) 22%, var(--chrome-elevated)) !important;
   color: var(--chrome-ink) !important;
+}
+
+.gestao-page .melhores-painel {
+  color: #1a1511;
+}
+
+.gestao-page .melhores-grade .text-green-700,
+.pdv-chrome .gestao-page .melhores-grade .text-green-700 {
+  color: #1b8a3a !important;
+}
+
+.gestao-page .melhores-painel .border-blue-700 {
+  border-color: #1a1511 !important;
+}
+
+.gestao-page .melhores-painel .text-blue-700 {
+  color: #1a1511 !important;
+}
+
+.gestao-page .melhores-painel .sticky.bg-white {
+  background: #f4f1ea !important;
+  border-color: #cfc6b8 !important;
+}
+
+.gestao-page .melhores-painel input {
+  height: 36px;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px;
+  background: #f4f1ea !important;
+  color: #1a1511 !important;
+  padding: 0 14px;
+  font-size: 0.82rem;
+}
+
+.gestao-page .melhores-grade tbody tr,
+.pdv-chrome .gestao-page .melhores-grade tbody tr,
+.gestao-page .melhores-grade tbody td,
+.pdv-chrome .gestao-page .melhores-grade tbody td {
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+}
+
+.gestao-page .melhores-grade tbody tr:nth-child(even),
+.pdv-chrome .gestao-page .melhores-grade tbody tr:nth-child(even),
+.gestao-page .melhores-grade tbody tr:nth-child(even) td,
+.pdv-chrome .gestao-page .melhores-grade tbody tr:nth-child(even) td {
+  background: #f7f3ec !important;
+}
+
+.gestao-page .melhores-grade td.melhor,
+.gestao-page .melhores-grade td.melhor .gestao-prod-money,
+.gestao-page .melhores-grade td.melhor .gestao-prod-rs,
+.pdv-chrome .gestao-page .melhores-grade td.melhor,
+.pdv-chrome .gestao-page .melhores-grade td.melhor .gestao-prod-money,
+.pdv-chrome .gestao-page .melhores-grade td.melhor .gestao-prod-rs {
+  color: #1b8a3a !important;
 }
 
 .pdv-chrome .gestao-page {
@@ -2131,12 +2384,111 @@ button.iv-imprimir:disabled {
   color: #1a1511 !important;
 }
 
+.pdv-loj-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.pdv-loj-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pdv-loj-abre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1a1511;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pdv-loj-abre-texto {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.pdv-loj-nome {
+  font-weight: 700;
+  color: #1a1511;
+}
+
+.pdv-loj-meta {
+  color: #6f675e;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pdv-loj-sem-loja {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #f4f1ea;
+  color: #6f675e;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pdv-loj-seta {
+  flex: 0 0 auto;
+  color: #1a1511;
+}
+
+.pdv-loj-seta.is-open {
+  transform: rotate(180deg);
+}
+
+.pdv-loj-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pdv-loj-span {
+  grid-column: 1 / -1;
+}
+
+.pdv-loj-topo,
+.pdv-loj-acoes,
+.pdv-loj-controles,
+.pdv-loj-inline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pdv-loj-topo,
+.pdv-loj-controles {
+  margin-top: 12px;
+}
+
 .pdv-loj-row,
 .pdv-chrome .gestao-page .pdv-loj-row {
-  border: 1px solid #ddd4c6 !important;
+  border: 1px solid #cfc6b8 !important;
   border-radius: 18px !important;
-  background: #fff !important;
-  padding: 14px;
+  background: #fffdf8 !important;
+  padding: 10px 14px;
 }
 
 .pdv-loj-field {
@@ -2155,8 +2507,9 @@ button.iv-imprimir:disabled {
 .pdv-chrome[data-theme="light"] .gestao-page .pdv-lojistas-page input:not([type="checkbox"]),
 .pdv-chrome[data-theme="light"] .gestao-page .pdv-lojistas-page select {
   min-height: 40px;
-  border: 1px solid #b7aa98 !important;
-  border-radius: 16px !important;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px !important;
   background: #fff !important;
   color: #1a1511 !important;
   box-shadow: none;
@@ -2302,14 +2655,22 @@ button.iv-imprimir:disabled {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  height: 32px;
+  min-height: 32px;
   padding: 0 14px;
-  border: 1px solid #b7aa98 !important;
+  border: 1px solid #cfc6b8 !important;
   border-radius: 999px !important;
   background: #fffdf8 !important;
   color: #1a1511 !important;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 700;
+  cursor: pointer;
+}
+
+.pdv-lojistas-page button.pdv-loj-btn:hover:not(:disabled),
+.pdv-chrome .gestao-page .pdv-lojistas-page button.pdv-loj-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
 }
 
 .pdv-lojistas-page button.pdv-loj-btn-ink,
@@ -2330,15 +2691,20 @@ button.iv-imprimir:disabled {
 
 .pdv-lojistas-page button.pdv-loj-btn-icon,
 .pdv-chrome .gestao-page .pdv-lojistas-page button.pdv-loj-btn-icon {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   justify-content: center;
   padding: 0;
 }
 
 .pdv-lojistas-page button.pdv-loj-btn:disabled,
 .pdv-loj-modal button.pdv-loj-btn:disabled {
-  opacity: 0.6;
+  background: #f4f1ea !important;
+  border-color: #e0d6c8 !important;
+  color: #b3a89c !important;
+  box-shadow: none;
+  transform: none;
+  cursor: default;
 }
 
 .pdv-loj-modal button.pdv-loj-btn,
@@ -2348,14 +2714,21 @@ button.iv-imprimir:disabled {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  height: 32px;
+  min-height: 32px;
   padding: 0 14px;
-  border: 1px solid #b7aa98 !important;
+  border: 1px solid #cfc6b8 !important;
   border-radius: 999px !important;
   background: #fffdf8 !important;
   color: #1a1511 !important;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 700;
+  cursor: pointer;
+}
+
+.pdv-loj-modal button.pdv-loj-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
 }
 
 .pdv-loj-modal button.pdv-loj-btn-ink,
@@ -2375,8 +2748,8 @@ button.iv-imprimir:disabled {
 
 .pdv-loj-modal button.pdv-loj-btn-icon,
 .pdv-chrome .gestao-page .pdv-loj-modal button.pdv-loj-btn-icon {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   justify-content: center;
   padding: 0;
 }
@@ -2385,8 +2758,9 @@ button.iv-imprimir:disabled {
 .pdv-chrome .gestao-page .pdv-loj-modal input:not([type="checkbox"]),
 .pdv-chrome:not([data-theme="light"]) .gestao-page .pdv-loj-modal input:not([type="checkbox"]) {
   min-height: 40px;
-  border: 1px solid #b7aa98 !important;
-  border-radius: 16px !important;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px !important;
   background: #fff !important;
   color: #1a1511 !important;
   -webkit-text-fill-color: #1a1511 !important;
@@ -2407,7 +2781,7 @@ button.iv-imprimir:disabled {
 
 .lf-picker-list {
   position: fixed;
-  z-index: 80;
+  z-index: 4000;
   margin: 0;
   padding: 4px;
   list-style: none;

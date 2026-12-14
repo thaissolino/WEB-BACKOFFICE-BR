@@ -1,6 +1,6 @@
 import { FormEvent, Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Landmark, Loader2, Mail, Plus, Store as StoreIcon, Trash2, UserRound, X } from "lucide-react";
+import { ChevronDown, Landmark, Loader2, Mail, Plus, Trash2, UserRound, X } from "lucide-react";
 import { api, parseError } from "../../services/api";
 import GestaoShell from "./GestaoShell";
 import ModalVinculoBanco from "../gestao-invoices/components/modals/ModalVinculoBanco";
@@ -134,6 +134,18 @@ function parseLimit(value: string) {
   return Math.round(number * 100) / 100;
 }
 
+function compararNome(a?: string | null, b?: string | null) {
+  return String(a || "").localeCompare(String(b || ""), "pt-BR", { sensitivity: "base" });
+}
+
+function ordenarLojas<T extends { name?: string | null }>(lista: T[]) {
+  return [...lista].sort((a, b) => compararNome(a.name, b.name));
+}
+
+function ordenarLojistas(lista: Lojista[]) {
+  return ordenarLojas(lista.map((item) => ({ ...item, stores: ordenarLojas(item.stores || []) })));
+}
+
 function formatPhone(value: string) {
   const d = (value || "").replace(/\D/g, "").slice(0, 11);
   if (d.length <= 10) {
@@ -145,14 +157,6 @@ function formatPhone(value: string) {
 async function acertarCadastro(lista: Lojista[]) {
   return Promise.all(lista.map(async (item) => {
     let next = item;
-    if (item.stores.length === 0 && !item.somenteCompras) {
-      try {
-        await api.put(`/backoffice/lojistas/${item.id}/somente-compras`, { somenteCompras: true });
-        next = { ...next, somenteCompras: true };
-      } catch {
-        next = { ...next, somenteCompras: true };
-      }
-    }
     if (next.creditLimit == null) {
       try {
         await api.put(`/backoffice/lojistas/${item.id}/limite`, { creditLimit: 0 });
@@ -199,6 +203,8 @@ export default function GestorCadastroLojistas() {
   const [savingTable, setSavingTable] = useState(false);
   const [bankLinks, setBankLinks] = useState<VilaVaultLinkItem[]>([]);
   const [bankTarget, setBankTarget] = useState<BankAlvo | null>(null);
+  const [novoAberto, setNovoAberto] = useState(false);
+  const [abertos, setAbertos] = useState<Record<string, boolean>>({});
 
   async function load() {
     setIsLoading(true);
@@ -217,10 +223,10 @@ export default function GestorCadastroLojistas() {
       }));
       const lista = await acertarCadastro((data.lojistas || []) as Lojista[]);
       const padrao = loaded.find((item) => item.isDefault)?.id || "";
-      setLojistas(lista);
+      setLojistas(ordenarLojistas(lista));
       setLimits(Object.fromEntries(lista.map((item) => [item.id, moneyDraft(item.creditLimit ?? 0)])));
       setTableDrafts(Object.fromEntries(lista.map((item) => [item.id, item.priceTableId || padrao])));
-      setAvailableStores(data.availableStores || []);
+      setAvailableStores(ordenarLojas(data.availableStores || []));
       setError("");
     } catch (err) {
       const parsed = parseError(err);
@@ -266,6 +272,7 @@ export default function GestorCadastroLojistas() {
         emailSent: Boolean(data.emailSent),
       });
       setForm({ name: "", document: "", email: "", phone: "", priceTableId: tables.find((item) => item.isDefault)?.id || "", creditLimit: "R$ 0,00", somenteCompras: true });
+      setNovoAberto(false);
       await load();
     } catch (err) {
       const parsed = parseError(err);
@@ -405,8 +412,8 @@ export default function GestorCadastroLojistas() {
     setIsDeleting(true);
     try {
       const { data } = await api.delete(`/backoffice/lojistas/${deleting.id}`);
-      setLojistas(data.lojistas || []);
-      setAvailableStores(data.availableStores || []);
+      setLojistas(ordenarLojistas(data.lojistas || []));
+      setAvailableStores(ordenarLojas(data.availableStores || []));
       setDeleting(null);
       setError("");
     } catch (err) {
@@ -450,14 +457,24 @@ export default function GestorCadastroLojistas() {
           </div>
         ) : null}
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <form className="pdv-loj-card" onSubmit={handleSubmit}>
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-bold">
+        <div className="pdv-loj-barra">
+          <p>
+            <strong>{isLoading ? "Lojistas" : `${lojistas.length} lojista${lojistas.length === 1 ? "" : "s"} cadastrado${lojistas.length === 1 ? "" : "s"}`}</strong>
+          </p>
+          <button className="pdv-loj-btn pdv-loj-btn-ink shrink-0" type="button" onClick={() => setNovoAberto((aberto) => !aberto)}>
+            {novoAberto ? <X size={16} aria-hidden /> : <Plus size={16} aria-hidden />}
+            {novoAberto ? "Fechar" : "Novo lojista"}
+          </button>
+        </div>
+
+        {novoAberto ? (
+          <form className="pdv-loj-card pdv-loj-form" onSubmit={handleSubmit}>
+            <h2 className="mb-3 flex items-center gap-2 text-base font-bold">
               <UserRound size={18} aria-hidden />
               Novo lojista
             </h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="pdv-loj-field sm:col-span-2">
+            <div className="pdv-loj-form-grid">
+              <label className="pdv-loj-field">
                 Nome *
                 <input
                   className="mt-1 w-full px-3"
@@ -486,7 +503,7 @@ export default function GestorCadastroLojistas() {
                   inputMode="tel"
                 />
               </label>
-              <label className="pdv-loj-field sm:col-span-2">
+              <label className="pdv-loj-field">
                 Tabela de preço
                 <select
                   className="mt-1 w-full px-3"
@@ -498,7 +515,7 @@ export default function GestorCadastroLojistas() {
                   ))}
                 </select>
               </label>
-              <label className="pdv-loj-field sm:col-span-2">
+              <label className="pdv-loj-field">
                 Limite para comprar no estoque
                 <input
                   className="mt-1 w-full px-3"
@@ -513,9 +530,19 @@ export default function GestorCadastroLojistas() {
                   inputMode="numeric"
                   placeholder="R$ 0,00"
                 />
-                <span className="pdv-loj-hint">Quanto ele pode ficar devendo. Começa em R$ 0,00 e a compra não entra até ter limite.</span>
+                <span className="pdv-loj-hint">Começa em R$ 0,00. A compra não entra até ter limite.</span>
               </label>
-              <label className="pdv-loj-field sm:col-span-2 flex items-start gap-2">
+              <label className="pdv-loj-field">
+                E-mail *
+                <input
+                  className="mt-1 w-full px-3"
+                  type="email"
+                  value={form.email}
+                  onChange={(event) => setForm({ ...form, email: event.target.value })}
+                  required
+                />
+              </label>
+              <label className="pdv-loj-field pdv-loj-span flex items-start gap-2">
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -532,19 +559,9 @@ export default function GestorCadastroLojistas() {
                   </span>
                 </span>
               </label>
-              <label className="pdv-loj-field sm:col-span-2">
-                E-mail *
-                <input
-                  className="mt-1 w-full px-3"
-                  type="email"
-                  value={form.email}
-                  onChange={(event) => setForm({ ...form, email: event.target.value })}
-                  required
-                />
-              </label>
             </div>
 
-            <div className="mt-4">
+            <div className="pdv-loj-span mt-3">
               <p className="text-sm font-semibold">Lojas para vincular agora (opcional)</p>
               <p className="pdv-loj-hint">
                 Dá para cadastrar sem loja e marcar só compras. A loja entra depois, quando existir.
@@ -578,133 +595,56 @@ export default function GestorCadastroLojistas() {
               Cadastrar lojista
             </button>
           </form>
+        ) : null}
 
-          <section className="pdv-loj-card">
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-bold">
-              <StoreIcon size={18} aria-hidden />
-              Lojistas e suas lojas
-            </h2>
-            {isLoading ? (
+          {isLoading ? (
               <p className="flex items-center gap-2">
                 <Loader2 size={16} className="animate-spin" aria-hidden /> Carregando...
               </p>
             ) : lojistas.length === 0 ? (
-              <p>Nenhum lojista cadastrado ainda.</p>
+              <p className="pdv-loj-card">Nenhum lojista cadastrado ainda.</p>
             ) : (
-              <ul className="flex flex-col gap-3">
+              <ul className="pdv-loj-lista">
                 {lojistas.map((lojista) => {
                   const linkSemLoja = lojista.stores.length
                     ? null
                     : bankLinks.find((item) => item.partnerId && item.partnerId === lojista.caixaId) ||
                       bankLinks.find((item) => item.clientId === lojista.id) ||
                       null;
+                  const avisoAcesso = lojista.stores.length === 0
+                    ? "Sem loja, fica só em compras. O restante abre quando a loja existir."
+                    : "Entra só na gestão de pedidos.";
+                  const avisoLimite = (lojista.creditLimit ?? 0) === 0
+                    ? "Salvo em R$ 0,00. Compra nova não entra."
+                    : `Salvo: ${moneyDraft(lojista.creditLimit)}. A compra trava quando a dívida passa desse valor.`;
+                  const aberto = Boolean(abertos[lojista.id]);
+                  const resumoLojas = lojista.stores.length
+                    ? lojista.stores.map((store) => `${store.storeCode ? `${store.storeCode} — ` : ""}${store.name}`).join(" · ")
+                    : "Sem loja";
                   return (
                   <li key={lojista.id} className="pdv-loj-row">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold">{lojista.name}</p>
-                        <p className="text-sm">
-                          {lojista.email}
-                          {lojista.phone ? ` · ${lojista.phone}` : ""}
-                        </p>
-                        <p className="pdv-loj-hint">
-                          Doc.: {formatCpfCnpj(lojista.document)}
-                          {lojista.mustChangePassword ? " · aguardando 1º acesso" : ""}
-                        </p>
-                        <label className="mt-2 flex items-start gap-2 text-sm">
-                          <input
-                            type="checkbox"
-                            className="mt-1"
-                            checked={lojista.stores.length === 0 ? true : Boolean(lojista.somenteCompras)}
-                            disabled={lojista.stores.length === 0}
-                            onChange={(event) => saveSomenteCompras(lojista, event.target.checked)}
-                          />
-                          <span>
-                            Só compras
-                            <span className="pdv-loj-hint block">
-                              {lojista.stores.length === 0
-                                ? "Sem loja, fica só em compras. O restante abre quando a loja existir."
-                                : "Entra só na gestão de pedidos."}
-                            </span>
-                            {savedNotes[`${lojista.id}:acesso`] ? (
-                              <span className="pdv-loj-saved block">{savedNotes[`${lojista.id}:acesso`]}</span>
-                            ) : null}
-                          </span>
-                        </label>
-                        <label className="pdv-loj-field mt-2">
-                          Limite para comprar no estoque
-                          <div className="flex items-center gap-2">
-                            <input
-                              className="w-full max-w-xs px-3"
-                              value={formatMoneyInput(limits[lojista.id] ?? "")}
-                              onChange={(event) => {
-                                const digitado = event.target.value;
-                                limparSalvo(lojista.id, "limite");
-                                setLimits((current) => ({
-                                  ...current,
-                                  [lojista.id]: editMoney(formatMoneyInput(current[lojista.id] ?? ""), digitado),
-                                }));
-                              }}
-                              onKeyDown={(event) => {
-                                if (event.key === "Enter") {
-                                  event.preventDefault();
-                                  saveLimit(lojista);
-                                }
-                              }}
-                              inputMode="decimal"
-                              placeholder="R$ 0,00"
-                              disabled={savingLimitId === lojista.id}
-                            />
-                            <button
-                              className="pdv-loj-btn pdv-loj-btn-ink shrink-0"
-                              type="button"
-                              onClick={() => saveLimit(lojista)}
-                              disabled={savingLimitId === lojista.id}
-                            >
-                              {savingLimitId === lojista.id ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
-                              Salvar
-                            </button>
-                            {savedNotes[`${lojista.id}:limite`] ? (
-                              <span className="pdv-loj-saved">{savedNotes[`${lojista.id}:limite`]}</span>
-                            ) : null}
-                          </div>
-                          <span className="pdv-loj-hint block">
-                            {(lojista.creditLimit ?? 0) === 0
-                              ? "Salvo em R$ 0,00. Compra nova não entra."
-                              : `Salvo: ${moneyDraft(lojista.creditLimit)}. A compra trava quando a dívida passa desse valor.`}
-                          </span>
-                        </label>
-                        <label className="pdv-loj-field mt-2">
-                          Tabela de preço
-                          <div className="flex items-center gap-2">
-                            <select
-                              className="w-full max-w-xs px-3"
-                              value={tableDrafts[lojista.id] ?? tabelaSalva(lojista)}
-                              onChange={(event) => {
-                                limparSalvo(lojista.id, "tabela");
-                                setTableDrafts((current) => ({ ...current, [lojista.id]: event.target.value }));
-                              }}
-                              disabled={savingTable}
-                            >
-                              {tables.map((table) => (
-                                <option key={table.id} value={table.id}>{table.name}</option>
-                              ))}
-                            </select>
-                            <button
-                              className="pdv-loj-btn pdv-loj-btn-ink shrink-0"
-                              type="button"
-                              onClick={() => askTableChange(lojista, tableDrafts[lojista.id] ?? tabelaSalva(lojista))}
-                              disabled={savingTable}
-                            >
-                              Salvar
-                            </button>
-                            {savedNotes[`${lojista.id}:tabela`] ? (
-                              <span className="pdv-loj-saved">{savedNotes[`${lojista.id}:tabela`]}</span>
-                            ) : null}
-                          </div>
-                        </label>
-                      </div>
-                      <div className="flex flex-wrap gap-1">
+                    <button
+                      className="pdv-loj-abre"
+                      type="button"
+                      aria-expanded={aberto}
+                      onClick={() => setAbertos((atual) => ({ ...atual, [lojista.id]: !atual[lojista.id] }))}
+                    >
+                      <ChevronDown className={aberto ? "pdv-loj-seta is-open" : "pdv-loj-seta"} size={16} aria-hidden />
+                      <span className="pdv-loj-abre-texto">
+                        <span className="pdv-loj-nome">{lojista.name}</span>
+                        <span className={lojista.stores.length ? "pdv-loj-meta" : "pdv-loj-sem-loja"}>{resumoLojas}</span>
+                      </span>
+                    </button>
+                    {aberto ? (
+                    <>
+                    <div className="pdv-loj-topo">
+                      <p className="pdv-loj-meta">
+                        {lojista.email}
+                        {lojista.phone ? ` · ${lojista.phone}` : ""}
+                        {` · Doc. ${formatCpfCnpj(lojista.document)}`}
+                        {lojista.mustChangePassword ? " · aguardando 1º acesso" : ""}
+                      </p>
+                      <div className="pdv-loj-acoes">
                         <button
                           className="pdv-loj-btn"
                           type="button"
@@ -742,6 +682,85 @@ export default function GestorCadastroLojistas() {
                         </button>
                       </div>
                     </div>
+                    <div className="pdv-loj-controles">
+                      <label className="pdv-loj-check" title={avisoAcesso}>
+                        <input
+                          type="checkbox"
+                          checked={lojista.stores.length === 0 ? true : Boolean(lojista.somenteCompras)}
+                          disabled={lojista.stores.length === 0}
+                          onChange={(event) => saveSomenteCompras(lojista, event.target.checked)}
+                        />
+                        Só compras
+                        {savedNotes[`${lojista.id}:acesso`] ? (
+                          <span className="pdv-loj-saved">{savedNotes[`${lojista.id}:acesso`]}</span>
+                        ) : null}
+                      </label>
+                      <label className="pdv-loj-field pdv-loj-inline" title={avisoLimite}>
+                        Limite
+                        <span className="pdv-loj-inline-row">
+                          <input
+                            value={formatMoneyInput(limits[lojista.id] ?? "")}
+                            onChange={(event) => {
+                              const digitado = event.target.value;
+                              limparSalvo(lojista.id, "limite");
+                              setLimits((current) => ({
+                                ...current,
+                                [lojista.id]: editMoney(formatMoneyInput(current[lojista.id] ?? ""), digitado),
+                              }));
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                saveLimit(lojista);
+                              }
+                            }}
+                            inputMode="decimal"
+                            placeholder="R$ 0,00"
+                            disabled={savingLimitId === lojista.id}
+                          />
+                          <button
+                            className="pdv-loj-btn pdv-loj-btn-ink shrink-0"
+                            type="button"
+                            onClick={() => saveLimit(lojista)}
+                            disabled={savingLimitId === lojista.id}
+                          >
+                            {savingLimitId === lojista.id ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
+                            Salvar
+                          </button>
+                          {savedNotes[`${lojista.id}:limite`] ? (
+                            <span className="pdv-loj-saved">{savedNotes[`${lojista.id}:limite`]}</span>
+                          ) : null}
+                        </span>
+                      </label>
+                      <label className="pdv-loj-field pdv-loj-inline">
+                        Tabela
+                        <span className="pdv-loj-inline-row">
+                          <select
+                            value={tableDrafts[lojista.id] ?? tabelaSalva(lojista)}
+                            onChange={(event) => {
+                              limparSalvo(lojista.id, "tabela");
+                              setTableDrafts((current) => ({ ...current, [lojista.id]: event.target.value }));
+                            }}
+                            disabled={savingTable}
+                          >
+                            {tables.map((table) => (
+                              <option key={table.id} value={table.id}>{table.name}</option>
+                            ))}
+                          </select>
+                          <button
+                            className="pdv-loj-btn pdv-loj-btn-ink shrink-0"
+                            type="button"
+                            onClick={() => askTableChange(lojista, tableDrafts[lojista.id] ?? tabelaSalva(lojista))}
+                            disabled={savingTable}
+                          >
+                            Salvar
+                          </button>
+                          {savedNotes[`${lojista.id}:tabela`] ? (
+                            <span className="pdv-loj-saved">{savedNotes[`${lojista.id}:tabela`]}</span>
+                          ) : null}
+                        </span>
+                      </label>
+                    </div>
                     <div className="pdv-loj-lojas">
                       {lojista.stores.length === 0 ? (
                         <>
@@ -770,13 +789,13 @@ export default function GestorCadastroLojistas() {
                         })
                       )}
                     </div>
+                    </>
+                    ) : null}
                   </li>
                   );
                 })}
               </ul>
             )}
-          </section>
-        </div>
 
         {created ? (
           <div
