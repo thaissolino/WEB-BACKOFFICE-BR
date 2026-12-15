@@ -34,6 +34,7 @@ import ClientSso from "../pages/client/ClientSso";
 import ClientRegister from "../pages/client/Register";
 import ClientForgotPassword from "../pages/client/ForgotPassword";
 import ClientDashboard from "../pages/client/Dashboard";
+import FerramentaLoja from "../pages/client/dashboard/FerramentaLoja";
 import TrocarCaixa from "../pages/client/TrocarCaixa";
 import ClientPdv from "../pages/client/Pdv";
 import LojistaPedidos from "../pages/client/vendas/LojistaPedidos";
@@ -42,6 +43,7 @@ import ClientLoja from "../pages/client/Loja";
 import ClientesList from "../pages/client/cadastros/clientes/ClientesList";
 import ClienteForm from "../pages/client/cadastros/clientes/ClienteForm";
 import CadastrarFormStub from "../pages/client/cadastros/clientes/CadastrarFormStub";
+import ClienteArea from "../pages/client/cadastros/clientes/ClienteArea";
 import ClassificacaoClientes from "../pages/client/cadastros/clientes/ClassificacaoClientes";
 import CarteiraClientes from "../pages/client/cadastros/clientes/CarteiraClientes";
 import FornecedoresList from "../pages/client/cadastros/fornecedores/FornecedoresList";
@@ -204,6 +206,7 @@ export function Router() {
 
       <Route element={<ClientArea />}>
         <Route path="client/dashboard" element={<ClientDashboard />} />
+        <Route path="client/ferramentas/:id" element={<FerramentaLoja />} />
         <Route path="client/pedidos" element={<LojistaPedidos />} />
         <Route path="client/pedidos/*" element={<LojistaPedidos />} />
         <Route path="client/minha-loja" element={<CadastrarMinhaLoja />} />
@@ -225,7 +228,7 @@ export function Router() {
         <Route path="client/clientes/carteira/:code" element={<CadastrarFormStub />} />
         <Route path="client/clientes/carteira" element={<CarteiraClientes />} />
         <Route path="client/clientes/:code/atualizar" element={<ClienteForm />} />
-        <Route path="client/clientes/:id/:action" element={<CadastrarFormStub />} />
+        <Route path="client/clientes/:id/:action" element={<ClienteArea />} />
         <Route path="client/fornecedores" element={<FornecedoresList />} />
         <Route path="client/fornecedores/inativos" element={<FornecedoresList inactive />} />
         <Route path="client/fornecedores/cadastrar" element={<CadastrarFornecedor />} />

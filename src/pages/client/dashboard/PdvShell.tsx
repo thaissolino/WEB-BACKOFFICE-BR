@@ -33,7 +33,8 @@ import { observarLiberacaoLoja, openMenuHref, pedirLiberacaoLoja, searchMenus } 
 import { arquivoDaMarca, chaveDaMarca, logoDaMarca } from "./logos";
 import { aquecerCatalogoPedido } from "../vendas/pedidoCatalogo";
 import { aquecerTransferencias } from "../movimentacoes/transferenciasCache";
-import { aguardandoEvento, bloqueioDaRota, carregarEventos, observarEventos, publicarSessao } from "../cadastros/usuarios/acessoEvento";
+import { aquecerVendasLoja } from "../movimentacoes/LojaVendasPainel";
+import { acessoDaSessao, aguardandoEvento, bloqueioDaRota, carregarEventos, observarEventos, publicarSessao } from "../cadastros/usuarios/acessoEvento";
 import "./dashboard.css";
 import "./dashboard-classic.css";
 import "./pdv-modals.css";
@@ -86,6 +87,28 @@ function readStoredStoreId() {
   return sessionStorage.getItem(STORE_STORAGE_KEY) || "";
 }
 
+const LOJAS_CACHE = "gv-lojas-painel";
+
+function lojasGuardadas(clientId: string): StoreOption[] {
+  if (!clientId || typeof sessionStorage === "undefined") return [];
+  try {
+    const cru = JSON.parse(sessionStorage.getItem(LOJAS_CACHE) || "") as { clientId?: string; stores?: StoreOption[] };
+    if (cru?.clientId !== clientId || !Array.isArray(cru.stores)) return [];
+    return cru.stores.filter((item) => item?.id);
+  } catch {
+    return [];
+  }
+}
+
+function guardarLojas(clientId: string, lista: StoreOption[]) {
+  if (!clientId || typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.setItem(LOJAS_CACHE, JSON.stringify({ clientId, stores: lista }));
+  } catch {
+    /* a sessão encheu; a lista segue na memória */
+  }
+}
+
 function StoreCluster({
   stores,
   value,
@@ -102,6 +125,7 @@ function StoreCluster({
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const selected = stores.find((item) => item.id === value) ?? stores[0];
+  const podeAbrir = stores.length > 1;
 
   useEffect(() => {
     function onPointerDown(event: PointerEvent) {
@@ -134,18 +158,21 @@ function StoreCluster({
           <button
             className="pdv-shop-trigger"
             type="button"
-            aria-haspopup="listbox"
-            aria-expanded={open}
-            title="Lista de lojas"
-            aria-label="Lista de lojas. Selecione a loja que desejar gerenciar"
-            onClick={() => setOpen((current) => !current)}
+            aria-haspopup={podeAbrir ? "listbox" : undefined}
+            aria-expanded={podeAbrir ? open : undefined}
+            data-locked={podeAbrir ? undefined : "true"}
+            title={podeAbrir ? "Lista de lojas" : selected?.name || "Loja"}
+            aria-label={podeAbrir ? "Lista de lojas. Selecione a loja que desejar gerenciar" : selected?.name || "Loja"}
+            onClick={() => {
+              if (podeAbrir) setOpen((current) => !current);
+            }}
           >
             <span>{selected?.name || "Lista de lojas"}</span>
-            <ChevronDown className="pdv-shop-caret" size={16} strokeWidth={2} aria-hidden="true" />
+            {podeAbrir ? <ChevronDown className="pdv-shop-caret" size={16} strokeWidth={2} aria-hidden="true" /> : null}
           </button>
         </PdvTip>
       </div>
-      {open ? (
+      {open && podeAbrir ? (
         <ul className="pdv-shop-list" role="listbox" aria-label="Lista de lojas">
           {stores.map((item) => (
             <li key={item.id} role="presentation">
@@ -184,8 +211,12 @@ function marcaGuardada(storeId: string) {
 }
 
 function guardarMarca(storeId: string, nome: string, codigo = "") {
+  if (!storeId || typeof localStorage === "undefined") return;
   const chave = chaveDaMarca(nome, codigo);
-  if (!storeId || !chave || typeof localStorage === "undefined") return;
+  if (!chave) {
+    localStorage.removeItem(MARCA_STORAGE + storeId);
+    return;
+  }
   localStorage.setItem(MARCA_STORAGE + storeId, chave);
 }
 
@@ -349,7 +380,7 @@ function PdvShellView({
   const searchRef = useRef<HTMLFormElement>(null);
   const menuHits = useMemo(() => searchMenus(query), [query]);
   const [storeId, setStoreId] = useState(readStoredStoreId);
-  const [stores, setStores] = useState<StoreOption[]>([]);
+  const [stores, setStores] = useState<StoreOption[]>(() => lojasGuardadas(client?.id || ""));
   const [pendingStoreId, setPendingStoreId] = useState<string | null>(null);
   const [chromeModal, setChromeModal] = useState<"config" | "support" | "logo" | null>(null);
   const bank = useBankSwitch();
@@ -365,9 +396,15 @@ function PdvShellView({
 
   useEffect(() => {
     aquecerCatalogoPedido();
-    aquecerTransferencias();
     return observarEventos(() => setEventoTick((value) => value + 1));
   }, []);
+
+  useEffect(() => {
+    if (storeId) {
+      void aquecerTransferencias(storeId);
+      void aquecerVendasLoja(storeId);
+    }
+  }, [storeId]);
 
   useEffect(() => {
     let ativo = true;
@@ -385,7 +422,14 @@ function PdvShellView({
       })
       .catch(() => {
         if (!ativo) return;
-        publicarSessao({ pronto: true, catalogo: false, eventos: null, nome: "" });
+        publicarSessao({
+          pronto: true,
+          catalogo: false,
+          eventos: null,
+          nome: "",
+          email: client.email.trim().toLowerCase(),
+          login: client.username.trim().toLowerCase(),
+        });
         setNomeUsuario("");
       });
     return () => {
@@ -393,11 +437,32 @@ function PdvShellView({
     };
   }, [client]);
 
-  const currentStore = stores.find((item) => item.id === storeId) ?? stores[0];
+  const acessoLoja = useMemo(() => {
+    void eventoTick;
+    return acessoDaSessao(client?.email || "", client?.username || "");
+  }, [eventoTick, client?.email, client?.username]);
+  const lojasNaTela = useMemo(() => {
+    if (!stores.length) return stores;
+    if (!acessoLoja.pronto || acessoLoja.pode) return stores;
+    const marcada = stores.filter((item) => {
+      if (acessoLoja.storeId && item.id === acessoLoja.storeId) return true;
+      return Boolean(acessoLoja.loja) && item.name.localeCompare(acessoLoja.loja, "pt-BR", { sensitivity: "accent" }) === 0;
+    });
+    if (marcada.length) return [marcada[0]];
+    const atual = stores.find((item) => item.id === storeId);
+    return atual ? [atual] : [stores[0]];
+  }, [acessoLoja, stores, storeId]);
+  const currentStore = lojasNaTela.find((item) => item.id === storeId) ?? lojasNaTela[0];
   const storeName = currentStore?.name || nomeGuardado(storeId);
   const storeCode = currentStore?.code || "";
   const storeOwner = currentStore?.owner ?? "";
-  const pendingStore = stores.find((item) => item.id === pendingStoreId);
+  const pendingStore = lojasNaTela.find((item) => item.id === pendingStoreId);
+
+  useEffect(() => {
+    if (lojasNaTela.length !== 1) return;
+    const unica = lojasNaTela[0].id;
+    if (unica && unica !== storeId) setStoreId(unica);
+  }, [lojasNaTela, storeId]);
 
   useEffect(() => {
     let active = true;
@@ -412,6 +477,7 @@ function PdvShellView({
           .filter((item) => item?.id)
           .map(toStoreOption);
         setStores(list);
+        if (client?.id) guardarLojas(client.id, list);
         list.forEach((item) => guardarMarca(item.id, item.name, item.code));
         setStoreId((current) => {
           if (current && list.some((item) => item.id === current)) return current;
@@ -430,6 +496,7 @@ function PdvShellView({
         }));
         if (!active) return;
         setStores(named);
+        if (client?.id) guardarLojas(client.id, named);
         setLojasProntas(true);
       })
       .catch(() => {
@@ -674,6 +741,8 @@ function PdvShellView({
   }, []);
 
   function requestStoreChange(nextId: string) {
+    if (!acessoLoja.pode) return;
+    if (!lojasNaTela.some((item) => item.id === nextId)) return;
     if (nextId === storeId) return;
     setPendingStoreId(nextId);
   }
@@ -690,7 +759,7 @@ function PdvShellView({
     else navigate("/client/caixa");
   }
 
-  const marca = logoDaMarca(storeName, storeCode) || marcaGuardada(storeId);
+  const marca = storeName ? logoDaMarca(storeName, storeCode) : marcaGuardada(storeId);
   const logoVisivel = marca || logoSrc;
   const mostrarVazio = !logoVisivel && lojasProntas && logoConsulta === "fim";
   const onDashboard = location.pathname === "/client/dashboard";
@@ -713,7 +782,7 @@ function PdvShellView({
 
   return (
     <PdvUiConfigContext.Provider value={uiConfig}>
-    <PdvSessionContext.Provider value={{ query, storeId, storeName, storeOwner, nomeUsuario, stores, openStoreLogo: () => setChromeModal("logo"), chooseStore: requestStoreChange }}>
+    <PdvSessionContext.Provider value={{ query, storeId, storeName, storeOwner, nomeUsuario, stores: lojasNaTela, openStoreLogo: () => setChromeModal("logo"), chooseStore: requestStoreChange }}>
       <div
         className={className ? `pdv-root ${className}` : "pdv-root"}
         data-surface="cream"
@@ -770,7 +839,7 @@ function PdvShellView({
             {showMenu ? <MenuBar uiConfig={uiConfig} /> : null}
             {isClassic ? (
               <StoreCluster
-                stores={stores}
+                stores={lojasNaTela}
                 value={storeId}
                 onChange={requestStoreChange}
                 onHome={handleHome}
@@ -903,7 +972,7 @@ function PdvShellView({
           </nav>
           {showMenu ? (
             <StoreCluster
-              stores={stores}
+              stores={lojasNaTela}
               value={storeId}
               onChange={requestStoreChange}
               onHome={handleHome}

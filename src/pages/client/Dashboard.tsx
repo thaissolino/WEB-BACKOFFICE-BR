@@ -21,6 +21,10 @@ import {
   UserCog,
   List,
   ClipboardList,
+  Receipt,
+  Smartphone,
+  ArrowLeftRight,
+  Search,
   Wallet,
 } from "lucide-react";
 import { useClientAuth, type ClientUser } from "../../hooks/clientAuth";
@@ -35,6 +39,7 @@ import { bloqueioDaRota } from "./cadastros/usuarios/acessoEvento";
 import PdvShell, { PdvLoading, usePdvSession, usePdvUiConfig } from "./dashboard/PdvShell";
 import { accordionWidgetId, isDashboardVisible } from "./dashboard/pdvUiConfig";
 import { usePdvLayoutMode } from "../../store/pdvLayoutMode";
+import PainelVendasHome from "./dashboard/PainelVendasHome";
 
 const SHORTCUT_ICONS: Record<string, ReactNode> = {
   "cadastro-clientes": <Users size={26} strokeWidth={1.75} aria-hidden="true" />,
@@ -42,6 +47,13 @@ const SHORTCUT_ICONS: Record<string, ReactNode> = {
   "cadastro-usuarios": <UserCog size={26} strokeWidth={1.75} aria-hidden="true" />,
   "produtos-listar": <List size={26} strokeWidth={1.75} aria-hidden="true" />,
   "meus-pedidos": <ClipboardList size={26} strokeWidth={1.75} aria-hidden="true" />,
+  pdv: <Banknote size={26} strokeWidth={1.75} aria-hidden="true" />,
+  vendas: <Receipt size={26} strokeWidth={1.75} aria-hidden="true" />,
+  financeiro: <Wallet size={26} strokeWidth={1.75} aria-hidden="true" />,
+  imei: <Smartphone size={26} strokeWidth={1.75} aria-hidden="true" />,
+  upgrade: <ArrowLeftRight size={26} strokeWidth={1.75} aria-hidden="true" />,
+  "imei-rota": <Search size={26} strokeWidth={1.75} aria-hidden="true" />,
+  taxas: <CreditCard size={26} strokeWidth={1.75} aria-hidden="true" />,
 };
 
 const SHORTCUT_COPY: Record<string, string> = {
@@ -50,15 +62,55 @@ const SHORTCUT_COPY: Record<string, string> = {
   "cadastro-usuarios": "Quem entra no painel.",
   "produtos-listar": "Catálogo e estoque.",
   "meus-pedidos": "Abrir, acompanhar e fechar os pedidos da loja.",
+  pdv: "Abre a venda da loja.",
+  vendas: "Vendas feitas na loja.",
+  financeiro: "Receitas e despesas.",
 };
 
-const SHORTCUT_PHOTO: Record<string, string> = {
-  "cadastro-clientes": "/atalho-clientes-claro.jpg?v=6",
-  "cadastro-fornecedores": "/atalho-fornecedores-claro.jpg?v=6",
-  "cadastro-usuarios": "/atalho-usuarios-claro.jpg?v=6",
-  "produtos-listar": "/atalho-produtos-claro.jpg?v=6",
-  "meus-pedidos": "/atalho-pedidos-claro.jpg",
+const ARTES: Record<string, string> = {
+  "meus-pedidos": "/atalhos/gestao.jpg?v=3",
+  pdv: "/atalhos/pdv.jpg?v=3",
+  "produtos-listar": "/atalhos/produtos.jpg?v=3",
+  "cadastro-clientes": "/atalhos/clientes.jpg?v=3",
+  vendas: "/atalhos/vendas.jpg?v=3",
+  "cadastro-fornecedores": "/atalhos/fornecedores.jpg?v=3",
+  "cadastro-usuarios": "/atalhos/usuarios.jpg?v=3",
+  financeiro: "/atalhos/financeiro.jpg?v=3",
+  imei: "/atalhos/imei.jpg?v=3",
+  upgrade: "/atalhos/upgrade.jpg?v=3",
+  "imei-rota": "/atalhos/buscar.jpg?v=3",
+  taxas: "/atalhos/taxas.jpg?v=3",
 };
+
+const FERRAMENTAS_HOME = [
+  { id: "imei", titulo: "Consulta de IMEI", texto: "iCloud, blacklist e operadora.", href: "/client/ferramentas/imei" },
+  { id: "upgrade", titulo: "Calculadora de upgrade", texto: "Avalia o usado e calcula a troca.", href: "/client/ferramentas/upgrade" },
+  { id: "imei-rota", titulo: "Buscar IMEI", texto: "De onde veio e para quem foi vendido.", href: "/client/relatorios/imei" },
+  { id: "taxas", titulo: "Taxas de cartão", texto: "Maquininha e link, parcela por parcela.", href: "/client/ferramentas/taxas" },
+] as const;
+
+function FerramentasHome({ onIr }: { onIr: (href: string) => void }) {
+  return (
+    <nav className="pdv-home-ferramentas" aria-label="Ferramentas da loja">
+      <p className="pdv-home-shortcuts-title">Ferramentas</p>
+      <div className="pdv-home-ferramentas-grid">
+        {FERRAMENTAS_HOME.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`pdv-home-shortcut pdv-home-atalho-icone tom-${item.id} tem-arte`}
+            onClick={() => onIr(item.href)}
+          >
+            <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" />
+            <span className="pdv-home-atalho-marca">{SHORTCUT_ICONS[item.id]}</span>
+            <span className="pdv-home-shortcut-label">{item.titulo}</span>
+            <span className="pdv-home-shortcut-copy">{item.texto}</span>
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
 
 const MODULES = [
   "Novidades do Sistema",
@@ -334,12 +386,22 @@ function DashboardBoard({ client }: { client: ClientUser }) {
 
   const shortcuts = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return DASHBOARD_SHORTCUTS;
-    return DASHBOARD_SHORTCUTS.filter((item) => words.every((word) => item.label.toLowerCase().includes(word)));
+    const ordem = ["pdv", "produtos-listar", "cadastro-clientes", "vendas", "cadastro-fornecedores", "cadastro-usuarios", "financeiro", "meus-pedidos"];
+    const porId = new Map(
+      [
+        ...DASHBOARD_SHORTCUTS,
+        { id: "pdv", label: "PDV", href: "/client/movimentacoes/vendas/pdv" },
+        { id: "vendas", label: "Vendas", href: "/client/movimentacoes/vendas/todas" },
+        { id: "financeiro", label: "Financeiro", href: "/client/movimentacoes/financeiro/despesas" },
+      ].map((item) => [item.id, item]),
+    );
+    return ordem
+      .map((id) => porId.get(id))
+      .filter((item): item is { id: string; label: string; href: string } => Boolean(item))
+      .filter((item) => words.every((word) => item.label.toLowerCase().includes(word)));
   }, [query]);
 
   const layoutMode = usePdvLayoutMode((state) => state.mode);
-
   // Layout "Clássico" (temporário): estrutura invoices-like com a paleta premium.
   if (layoutMode === "classic") {
     return (
@@ -356,27 +418,24 @@ function DashboardBoard({ client }: { client: ClientUser }) {
             <p className="pdvc-card-sub">Atalhos para os cadastros mais usados da loja</p>
           </div>
           <div className="pdvc-shortcut-grid">
-            {shortcuts.map((item) => {
-              const photo = SHORTCUT_PHOTO[item.id];
-              return (
+            {shortcuts.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  className={photo ? `pdvc-shortcut pdvc-shortcut-photo${item.id === "meus-pedidos" ? "" : " pdvc-shortcut-arte"}` : "pdvc-shortcut"}
+                  className="pdvc-shortcut"
                   onClick={() => navigate(item.href)}
                 >
-                  {photo ? <img src={photo} alt="" /> : (
-                    <span className="pdvc-shortcut-icon" aria-hidden="true">
-                      {SHORTCUT_ICONS[item.id]}
-                    </span>
-                  )}
+                  <span className="pdvc-shortcut-icon" aria-hidden="true">
+                    {SHORTCUT_ICONS[item.id]}
+                  </span>
                   <span className="pdvc-shortcut-label">{item.label}</span>
                 </button>
-              );
-            })}
+            ))}
           </div>
           {shortcuts.length === 0 ? <p className="pdvc-empty">Nada encontrado.</p> : null}
         </nav>
+        <FerramentasHome onIr={navigate} />
+        <PainelVendasHome />
       </div>
     );
   }
@@ -408,14 +467,13 @@ function DashboardBoard({ client }: { client: ClientUser }) {
           <p className="pdv-home-shortcuts-title">Acesso rápido</p>
           <div className="pdv-home-shortcuts-grid">
             {shortcuts.map((item) => {
-              const feature = item.id === "meus-pedidos";
-              const photo = SHORTCUT_PHOTO[item.id];
+              const lado = item.id === "meus-pedidos" ? "esq" : item.id === "pdv" ? "dir" : "";
               const aviso = bloqueioDaRota(item.href);
               return (
                 <button
                   key={item.id}
                   type="button"
-                  className={feature ? "pdv-home-shortcut pdv-home-shortcut-feature" : `pdv-home-shortcut${photo ? " pdv-home-shortcut-arte" : ""}`}
+                  className={`${lado ? `pdv-home-shortcut pdv-home-shortcut-feature pdv-home-lado-${lado}` : `pdv-home-shortcut pdv-home-atalho-icone tom-${item.id}`}${ARTES[item.id] ? " tem-arte" : ""}`}
                   title={aviso || undefined}
                   data-locked={aviso ? "true" : undefined}
                   aria-disabled={aviso ? true : undefined}
@@ -424,20 +482,20 @@ function DashboardBoard({ client }: { client: ClientUser }) {
                     navigate(item.href);
                   }}
                 >
-                  {photo ? null : (
-                    <span className="pdv-home-shortcut-ico" aria-hidden="true">
-                      {SHORTCUT_ICONS[item.id]}
-                    </span>
-                  )}
+                  {ARTES[item.id] ? <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" /> : null}
+                  <span className="pdv-home-atalho-marca" aria-hidden="true">
+                    {SHORTCUT_ICONS[item.id]}
+                  </span>
                   <span className="pdv-home-shortcut-label">{item.label}</span>
                   <span className="pdv-home-shortcut-copy">{SHORTCUT_COPY[item.id]}</span>
-                  {photo ? <img className="pdv-home-shortcut-photo" src={photo} alt="" /> : null}
                 </button>
               );
             })}
           </div>
           {shortcuts.length === 0 ? <p className="pdv-empty">Nada encontrado.</p> : null}
         </nav>
+        <FerramentasHome onIr={navigate} />
+        <PainelVendasHome />
 
         {/* Demonstrativo: widgets/cards ocultos — reativar (trocar false por true) quando o cliente definir o conteúdo */}
         {false &&
