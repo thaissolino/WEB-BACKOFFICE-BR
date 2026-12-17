@@ -24,6 +24,7 @@ export type PdvProduct = {
   lojaCostAverage?: number
   stockQuantity: number
   lojaStock?: number
+  manutencao?: number
   fixedStock?: number
   supplierCode: string
   supplierName: string

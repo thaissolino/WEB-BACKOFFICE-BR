@@ -239,5 +239,13 @@ export async function baixarDanfePdf(nota: Pick<NotaFiscalItem, "id" | "modelo" 
 }
 
 export function formatFiscalError(err: unknown): string {
-  return parseError(err)
+  const parsed = parseError(err)
+  const friend = typeof parsed?.friend === "string" ? parsed.friend.trim() : ""
+  const message = typeof parsed?.message === "string" ? parsed.message.trim() : ""
+  const texto = friend || message
+  if (!texto) return "Não foi possível emitir a nota."
+  if (/not found/i.test(texto) || /cannot (post|get|put|delete)/i.test(texto)) {
+    return "A emissão da nota ainda não está ligada neste servidor."
+  }
+  return texto
 }

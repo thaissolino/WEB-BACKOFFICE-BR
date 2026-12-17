@@ -467,6 +467,7 @@ export const PDV_MENUS: PdvMenuRoot[] = [
           { id: "mov-transf-buscar", label: "Buscar", href: "/client/movimentacoes/transferencias/buscar" },
         ],
       },
+      { id: "mov-manutencao", label: "Em manutenção", href: "/client/movimentacoes/manutencao" },
       { id: "mov-contagem", label: "Contagem de Estoque", href: "/client/movimentacoes/contagem" },
       {
         id: "mov-docs",
@@ -502,6 +503,7 @@ export const PDV_MENUS: PdvMenuRoot[] = [
           { id: "rel-auditoria-preco-compra", label: "Preço de Compra", href: "/client/relatorios/auditoria/preco-compra" },
         ],
       },
+      { id: "rel-trocas-pendentes", label: "Trocas pendentes", href: "/client/relatorios/trocas-pendentes" },
       {
         id: "rel-clientes",
         label: "Clientes",

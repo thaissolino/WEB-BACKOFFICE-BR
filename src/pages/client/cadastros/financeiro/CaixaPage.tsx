@@ -1,10 +1,11 @@
 import { FormEvent, useEffect, useMemo, useState } from "react"
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
-import { CreditCard, KeyRound, Plus, RefreshCw, Settings, Users, X } from "lucide-react"
+import { Plus, RefreshCw, Settings } from "lucide-react"
+import { CaixaParametrosModal } from "./CaixaParametros"
 import { CadastroFrame } from "../CadastroShell"
 import { FormRow } from "../catalog/FormBits"
 import { getCatalog, createCatalog, listCatalog, updateCatalog } from "../catalog/catalogApi"
-import { createLojaCaixa, deleteLojaCaixas, listLojaCaixas, updateLojaCaixa, type LojaCaixa } from "./caixaApi"
+import { deleteLojaCaixas, listLojaCaixas, updateLojaCaixa, type LojaCaixa } from "./caixaApi"
 import { parseError } from "../../../../services/api"
 import { avisarSalvo } from "../../avisoSalvo"
 import { AtivoToggle } from "../produtos/QuickCadWindows"
@@ -18,20 +19,11 @@ export default function CaixaPage() {
   const [rows, setRows] = useState<LojaCaixa[]>([])
   const [picked, setPicked] = useState<number[]>([])
   const [nome, setNome] = useState("")
-  const [creating, setCreating] = useState(false)
+  const [criando, setCriando] = useState(false)
   const [askDelete, setAskDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState("")
   const [gear, setGear] = useState<LojaCaixa | null>(null)
-  const [payOptions, setPayOptions] = useState<string[]>([])
-  const [userOptions, setUserOptions] = useState<string[]>([])
-  const [gearPay, setGearPay] = useState<string[]>([])
-  const [gearUsers, setGearUsers] = useState<string[]>([])
-  const [gearModo, setGearModo] = useState<"finaliza" | "espera">("finaliza")
-  const [gearPermitirTrocar, setGearPermitirTrocar] = useState(true)
-  const [gearObrigarVendedor, setGearObrigarVendedor] = useState(true)
-  const [gearSenha, setGearSenha] = useState("")
-  const [gearSaving, setGearSaving] = useState(false)
 
   function load() {
     if (!storeId) {
@@ -46,65 +38,19 @@ export default function CaixaPage() {
   useEffect(() => { load() }, [storeId])
 
   useEffect(() => {
-    if (!askDelete && !gear) return
+    if (!askDelete) return
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !deleting && !gearSaving) {
-        setAskDelete(false)
-        setGear(null)
-      }
+      if (event.key === "Escape" && !deleting) setAskDelete(false)
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [askDelete, deleting, gear, gearSaving])
+  }, [askDelete, deleting])
 
-  function namesOf(value: unknown) {
-    return Array.isArray(value) ? value.map((item) => String(item)).filter(Boolean) : []
-  }
-
-  async function openGear(item: LojaCaixa) {
-    setGear(item)
-    setGearPay(namesOf(item.payload.formasPagamento))
-    setGearUsers(namesOf(item.payload.vendedores))
-    setGearModo(item.payload.modo === "espera" ? "espera" : "finaliza")
-    setGearPermitirTrocar(item.payload.permitirTrocarCaixa !== false)
-    setGearObrigarVendedor(item.payload.obrigarVendedor !== false)
-    setGearSenha(String(item.payload.senhaAcesso || ""))
-    try {
-      const [pays, users] = await Promise.all([
-        listCatalog("payment", true),
-        listCatalog("user", true),
-      ])
-      setPayOptions(pays.map((row) => row.name))
-      setUserOptions(users.map((row) => row.name))
-    } catch (err) {
-      setError(parseError(err).friend || "Não foi possível carregar formas e vendedores.")
-    }
-  }
-
-  function toggleName(list: string[], name: string, setList: (next: string[]) => void) {
-    setList(list.includes(name) ? list.filter((item) => item !== name) : [...list, name])
-  }
-
-  async function saveGear() {
-    if (!gear || gearSaving) return
-    setGearSaving(true)
-    setError("")
-    try {
-      await patch(gear, {
-        formasPagamento: gearPay,
-        vendedores: gearUsers,
-        obrigarVendedor: gearObrigarVendedor,
-        modo: gearModo,
-        permitirTrocarCaixa: gearPermitirTrocar,
-        senhaAcesso: gearSenha.trim(),
-      })
-      avisarSalvo("Caixa salvo.")
-      setGear(null)
-    } catch (err) {
-      setError(parseError(err).friend || "Não foi possível salvar os parâmetros.")
-    } finally {
-      setGearSaving(false)
-    }
+  function pedirExcluirGear() {
+    if (!gear) return
+    setPicked([gear.code])
+    setGear(null)
+    setAskDelete(true)
   }
 
   function toggle(code: number) {
@@ -145,22 +91,10 @@ export default function CaixaPage() {
     load()
   }
 
-  async function onCreate(event: FormEvent) {
+  function abrirCriacao(event: FormEvent) {
     event.preventDefault()
-    const name = nome.trim()
-    if (!name || creating || !storeId) return
-    setCreating(true)
-    setError("")
-    try {
-      await createLojaCaixa(name, storeId)
-      avisarSalvo("Caixa criado.")
-      setNome("")
-      load()
-    } catch (err) {
-      setError(parseError(err).friend || "Não foi possível criar o caixa.")
-    } finally {
-      setCreating(false)
-    }
+    if (!storeId) return
+    setCriando(true)
   }
 
   return (
@@ -169,22 +103,22 @@ export default function CaixaPage() {
         <div className="pdv-cad-sheet pdv-cad-sheet-wide">
           <h1 id="pdv-caixa-cad">CAIXAS DA LOJA</h1>
           {error ? <p className="pdv-prod-status" role="alert">{error}</p> : null}
-          <form className="pdv-cad-caixa-new" onSubmit={onCreate}>
+          <form className="pdv-cad-caixa-new" onSubmit={abrirCriacao}>
             <input
               value={nome}
-              onChange={(event) => setNome(event.target.value)}
+              onChange={(event) => setNome(event.target.value.toLocaleUpperCase("pt-BR"))}
               placeholder="Nome do caixa"
               aria-label="Nome do caixa"
               autoComplete="off"
             />
-            <button className="pdv-cad-btn pdv-cad-btn-green" type="submit" disabled={creating || !nome.trim()}>
+            <button className="pdv-cad-btn pdv-cad-btn-green" type="submit">
               <Plus size={16} strokeWidth={2.6} aria-hidden="true" />
-              {creating ? "Criando..." : "Novo caixa"}
+              Novo caixa
             </button>
             <button className="pdv-cad-btn" type="button" disabled={!picked.length} onClick={inactivateSelected}>
               Inativar selecionados
             </button>
-            <button className="pdv-cad-btn" type="button" disabled={!picked.length} onClick={() => setAskDelete(true)}>
+            <button className="pdv-cad-btn pdv-cad-btn-red" type="button" disabled={!picked.length} onClick={() => setAskDelete(true)}>
               Excluir selecionados
             </button>
           </form>
@@ -230,13 +164,13 @@ export default function CaixaPage() {
                       />
                     </td>
                     <td>
-                      <button className="pdv-cad-icon-btn" type="button" aria-label={`Parâmetros de ${item.name}`} onClick={() => openGear(item)}>
+                      <button className="pdv-cad-icon-btn" type="button" aria-label={`Parâmetros de ${item.name}`} onClick={() => { setCriando(false); setGear(item) }}>
                         <Settings size={16} aria-hidden="true" />
                       </button>
                     </td>
                     <td><AtivoToggle value={Boolean(item.payload.liberarPdv ?? true)} onChange={(next) => patch(item, { liberarPdv: next })} /></td>
                     <td>{item.code}</td>
-                    <td className="pdv-fin-nome">{item.name}</td>
+                    <td className="pdv-fin-nome">{item.name.toLocaleUpperCase("pt-BR")}</td>
                     <td><AtivoToggle value={Boolean(item.payload.gerarDespesa)} onChange={(next) => patch(item, { gerarDespesa: next })} /></td>
                     <td>
                       <select
@@ -269,121 +203,22 @@ export default function CaixaPage() {
           </div>
         </div>
       </section>
-      {gear ? (
-        <div className="pdv-caixa-confirm">
-          <div
-            className="pdv-caixa-confirm-card pdv-gear-card pdv-fin-caixa"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pdv-caixa-gear-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className="pdv-gear-head">
-              <span className="pdv-gear-mark" aria-hidden="true">
-                <Settings size={18} />
-              </span>
-              <div className="pdv-gear-titles">
-                <h2 id="pdv-caixa-gear-title">Parâmetros do caixa</h2>
-                <p>{gear.name}</p>
-              </div>
-              <button className="pdv-cad-icon-btn pdv-gear-close" type="button" aria-label="Fechar" onClick={() => setGear(null)}>
-                <X size={16} />
-              </button>
-            </header>
-            <div className="pdv-gear-grid">
-              <section className="pdv-gear-block">
-                <div className="pdv-gear-block-head">
-                  <CreditCard size={16} aria-hidden="true" />
-                  <div>
-                    <strong>Formas de pagamento</strong>
-                    <p>Marque uma ou várias. Sem marca, o PDV libera todas.</p>
-                  </div>
-                  <span className="pdv-gear-count">{gearPay.length ? `${gearPay.length} marcada${gearPay.length === 1 ? "" : "s"}` : "Todas"}</span>
-                </div>
-                <div className="pdv-gear-list">
-                  {[...new Set([...payOptions, ...gearPay])].length === 0 ? <span>Nenhuma forma cadastrada.</span> : null}
-                  {[...new Set([...payOptions, ...gearPay])].map((name) => (
-                    <label key={name} className={gearPay.includes(name) ? "pdv-gear-opt is-on" : "pdv-gear-opt"}>
-                      <input
-                        type="checkbox"
-                        checked={gearPay.includes(name)}
-                        onChange={() => toggleName(gearPay, name, setGearPay)}
-                      />
-                      {name}
-                    </label>
-                  ))}
-                </div>
-              </section>
-              <section className="pdv-gear-block">
-                <div className="pdv-gear-block-head">
-                  <Users size={16} aria-hidden="true" />
-                  <div>
-                    <strong>Vendedores neste caixa</strong>
-                    <p>Marque quem pode vender neste caixa.</p>
-                  </div>
-                  <span className="pdv-gear-count">{gearUsers.length ? `${gearUsers.length}` : "0"}</span>
-                </div>
-                <label className={gearObrigarVendedor ? "pdv-gear-opt is-on" : "pdv-gear-opt"}>
-                  <input type="checkbox" checked={gearObrigarVendedor} onChange={(event) => setGearObrigarVendedor(event.target.checked)} />
-                  Obrigar vendedor na venda
-                </label>
-                <div className="pdv-gear-list">
-                  {[...new Set([...userOptions, ...gearUsers])].length === 0 ? <span>Nenhum usuário cadastrado.</span> : null}
-                  {[...new Set([...userOptions, ...gearUsers])].map((name) => (
-                    <label key={name} className={gearUsers.includes(name) ? "pdv-gear-opt is-on" : "pdv-gear-opt"}>
-                      <input
-                        type="checkbox"
-                        checked={gearUsers.includes(name)}
-                        onChange={() => toggleName(gearUsers, name, setGearUsers)}
-                      />
-                      {name}
-                    </label>
-                  ))}
-                </div>
-              </section>
-              <fieldset className="pdv-gear-block">
-                <legend className="pdv-gear-block-head">
-                  <Settings size={16} aria-hidden="true" />
-                  <strong>Baixa da venda</strong>
-                </legend>
-                <label className={gearModo === "finaliza" ? "pdv-gear-choice is-on" : "pdv-gear-choice"}>
-                  <input type="radio" name="modo-caixa" checked={gearModo === "finaliza"} onChange={() => setGearModo("finaliza")} />
-                  <span>
-                    <b>Finaliza a venda</b>
-                    Este caixa fecha o pedido na hora.
-                  </span>
-                </label>
-                <label className={gearModo === "espera" ? "pdv-gear-choice is-on" : "pdv-gear-choice"}>
-                  <input type="radio" name="modo-caixa" checked={gearModo === "espera"} onChange={() => setGearModo("espera")} />
-                  <span>
-                    <b>Vendas em aberto</b>
-                    Este caixa só envia para vendas em aberto.
-                  </span>
-                </label>
-              </fieldset>
-              <fieldset className="pdv-gear-block">
-                <legend className="pdv-gear-block-head">
-                  <KeyRound size={16} aria-hidden="true" />
-                  <strong>Acesso</strong>
-                </legend>
-                <label className={gearPermitirTrocar ? "pdv-gear-opt is-on" : "pdv-gear-opt"}>
-                  <input type="checkbox" checked={gearPermitirTrocar} onChange={(event) => setGearPermitirTrocar(event.target.checked)} />
-                  Permitir trocar de caixa no PDV
-                </label>
-                <label className="pdv-gear-field">
-                  Senha para abrir o caixa (opcional)
-                  <input value={gearSenha} onChange={(event) => setGearSenha(event.target.value)} autoComplete="new-password" placeholder="Deixe vazio para não exigir" />
-                </label>
-              </fieldset>
-            </div>
-            <div className="pdv-caixa-confirm-actions">
-              <button className="pdv-cad-btn" type="button" disabled={gearSaving} onClick={() => setGear(null)}>Cancelar</button>
-              <button className="pdv-cad-btn pdv-cad-btn-green" type="button" disabled={gearSaving} onClick={saveGear}>
-                {gearSaving ? "Salvando..." : "Salvar"}
-              </button>
-            </div>
-          </div>
-        </div>
+      {gear || criando ? (
+        <CaixaParametrosModal
+          mode={gear ? "editar" : "criar"}
+          caixa={gear}
+          nomeInicial={nome}
+          storeId={storeId}
+          onClose={() => { setGear(null); setCriando(false) }}
+          onSaved={() => {
+            avisarSalvo(gear ? "Caixa salvo." : "Caixa criado.")
+            setNome("")
+            setGear(null)
+            setCriando(false)
+            load()
+          }}
+          onExcluir={gear ? pedirExcluirGear : undefined}
+        />
       ) : null}
       {askDelete ? (
         <div className="pdv-caixa-confirm" onClick={() => { if (!deleting) setAskDelete(false) }}>

@@ -1,118 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { Check, ChevronDown, Search } from "lucide-react";
 import { useClientAuth } from "../../hooks/clientAuth";
 import { CODIGO_CRIAR_CAIXA, EVENTO_CRIAR_CAIXA, eventoPermitido } from "./cadastros/usuarios/groupEvents";
 import { listCatalog } from "./cadastros/catalog/catalogApi";
 import PdvShell, { PdvLoading, usePdvSession } from "./dashboard/PdvShell";
-import PdvTip from "./dashboard/PdvTip";
 import { NENHUM_CAIXA, chaveDoCaixa, chaveDoCaixaSnap } from "./dashboard/mockData";
-import { createLojaCaixa, listLojaCaixas, type LojaCaixa } from "./cadastros/financeiro/caixaApi";
+import { listLojaCaixas, type LojaCaixa } from "./cadastros/financeiro/caixaApi";
+import { CaixaParametrosModal } from "./cadastros/financeiro/CaixaParametros";
 import { parseError } from "../../services/api";
 
-const ABRIR_PDV_TIP = `Troca a sessão do caixa.
-Abre o PVD(tela de venda) e faz no caixa
-selecionado retiradas e entradas necessárias
-caso esteja com valores diferentes de zero(0,00)
-e a 'Transferência de Saldo' esteja
-parametrizado como 'Abertura de Caixa'.`;
-
-function CaixaCombo({
-  value,
-  options,
-  onChange,
-}: {
-  value: string;
-  options: string[];
-  onChange: (next: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState("");
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  const filtered = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    if (!q) return options;
-    return options.filter((item) => item.toLowerCase().includes(q));
-  }, [filter, options]);
-
-  useEffect(() => {
-    function onPointerDown(event: PointerEvent) {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (open) {
-      setFilter("");
-      window.requestAnimationFrame(() => searchRef.current?.focus());
-    }
-  }, [open]);
-
-  return (
-    <div className="pdv-caixa-combo" ref={wrapRef} data-open={open ? "true" : undefined}>
-      <button
-        id="pdv-caixa-trigger"
-        className="pdv-caixa-trigger"
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls="pdv-caixa-list"
-        onClick={() => setOpen((current) => !current)}
-      >
-        <span>{value}</span>
-        <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
-      </button>
-      {open ? (
-        <div className="pdv-caixa-panel-list" id="pdv-caixa-list">
-          <div className="pdv-caixa-filter">
-            <Search size={14} aria-hidden="true" />
-            <input
-              ref={searchRef}
-              type="search"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              aria-label="Filtrar caixas"
-              autoComplete="off"
-            />
-          </div>
-          <ul className="pdv-caixa-options" role="listbox" aria-label="SELECIONAR CAIXA">
-            {filtered.length === 0 ? (
-              <li className="pdv-caixa-empty">Nenhum caixa encontrado.</li>
-            ) : (
-              filtered.map((item) => (
-                <li key={item} role="presentation">
-                  <button
-                    className="pdv-caixa-option"
-                    type="button"
-                    role="option"
-                    aria-selected={item === value}
-                    onClick={() => {
-                      onChange(item);
-                      setOpen(false);
-                    }}
-                  >
-                    {item}
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-        </div>
-      ) : null}
-    </div>
-  );
-}
+const CORES_CAIXA = ["amarelo", "verde", "azul", "rosa"] as const;
 
 function TrocarCaixaBoard() {
   const navigate = useNavigate();
@@ -125,7 +22,7 @@ function TrocarCaixaBoard() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [novo, setNovo] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [configurar, setConfigurar] = useState(false);
   const [rows, setRows] = useState<LojaCaixa[]>([]);
   const [passAsk, setPassAsk] = useState(false);
   const [passInput, setPassInput] = useState("");
@@ -142,12 +39,12 @@ function TrocarCaixaBoard() {
     listLojaCaixas(true, storeId)
       .then((items) => {
         setRows(items);
-        const next = [NENHUM_CAIXA, ...items.map((item) => item.name)];
+        const next = [NENHUM_CAIXA, ...items.map((item) => item.name.toLocaleUpperCase("pt-BR"))];
         setNames(next);
         const stored =
           typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || "";
-        const wanted = prefer && next.includes(prefer) ? prefer : stored;
-        const current = wanted && next.includes(wanted) ? wanted : NENHUM_CAIXA;
+        const pedido = (prefer || stored).toLocaleUpperCase("pt-BR");
+        const current = next.find((item) => item.toLocaleUpperCase("pt-BR") === pedido) || NENHUM_CAIXA;
         setPicked(current);
         if (!prefer) setActive(current);
         if (current === NENHUM_CAIXA) {
@@ -193,20 +90,10 @@ function TrocarCaixaBoard() {
     };
   }, [client]);
 
-  async function onNovoCaixa() {
-    const name = novo.trim();
-    if (!name || creating || !podeCriar || !storeId) return;
-    setCreating(true);
-    try {
-      await createLojaCaixa(name, storeId);
-      setNovo("");
-      setNotice(`Caixa ${name} criado.`);
-      loadCaixas(name);
-    } catch (err) {
-      setError(parseError(err).friend || "Não foi possível criar o caixa.");
-    } finally {
-      setCreating(false);
-    }
+  function abrirNovoCaixa(event: { preventDefault: () => void }) {
+    event.preventDefault();
+    if (!podeCriar || !storeId) return;
+    setConfigurar(true);
   }
 
   function applyCaixa(name: string, persist = true) {
@@ -268,45 +155,57 @@ function TrocarCaixaBoard() {
   return (
     <section className="pdv-caixa-page" aria-labelledby="pdv-caixa-title">
       <div className="pdv-caixa-sheet">
-        <div className="pdv-caixa-head">
-          <h1 id="pdv-caixa-title">Trocar de Caixa</h1>
-        </div>
+        <header className="pdv-caixa-abrir-head">
+          <h1 id="pdv-caixa-title">Abrir caixa</h1>
+          <p>Toque no caixa desta loja para entrar no PDV.</p>
+        </header>
 
-        <div className="pdv-caixa-row">
-          <CaixaCombo value={picked} options={names} onChange={(next) => requestAction(next, "select")} />
-          <PdvTip label="Abrir PDV" rich text={ABRIR_PDV_TIP}>
-            <button className="pdv-wm-btn pdv-caixa-go" type="button" onClick={() => requestAction(picked, "pdv")}>
-              <Check size={16} strokeWidth={2.6} aria-hidden="true" />
-              Abrir PDV
-            </button>
-          </PdvTip>
-        </div>
+        {rows.length === 0 ? (
+          <p className="pdv-caixa-vazio">Nenhum caixa nesta loja. Crie o primeiro aqui embaixo.</p>
+        ) : (
+          <div className="pdv-caixa-grade">
+            {rows.map((item, index) => {
+              const nome = item.name.toLocaleUpperCase("pt-BR");
+              const cor = CORES_CAIXA[index % CORES_CAIXA.length];
+              const emUso = active === nome;
+              return (
+                <button
+                  key={item.code}
+                  className={`pdv-caixa-tile pdv-caixa-tile-${cor}${picked === nome ? " is-on" : ""}`}
+                  type="button"
+                  onClick={() => requestAction(nome, "pdv")}
+                >
+                  <span>Caixa {item.code}</span>
+                  <strong>{nome}</strong>
+                  <em>{emUso ? "Em uso · tocar para abrir" : "Tocar para abrir"}</em>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <section className="pdv-caixa-store" aria-labelledby="pdv-caixa-store-title">
-          <h2 id="pdv-caixa-store-title">Caixas da loja</h2>
+          <h2 id="pdv-caixa-store-title">Novo caixa</h2>
           <span className={podeCriar ? "pdv-caixa-create-tip" : "pdv-tip pdv-caixa-create-tip"}>
             <form
               className="pdv-caixa-create"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void onNovoCaixa();
-              }}
+              onSubmit={abrirNovoCaixa}
             >
               <input
                 id="pdv-caixa-novo"
                 value={novo}
-                onChange={(event) => setNovo(event.target.value)}
+                onChange={(event) => setNovo(event.target.value.toLocaleUpperCase("pt-BR"))}
                 autoComplete="off"
                 placeholder="Nome do caixa"
                 aria-label="Nome do caixa"
                 disabled={!podeCriar}
               />
               <button
-                className="pdv-wm-btn"
+                className="pdv-wm-btn pdv-caixa-criar"
                 type="submit"
-                disabled={creating || !novo.trim() || !podeCriar}
+                disabled={!podeCriar}
               >
-                {creating ? "Criando..." : "Criar"}
+                Criar
               </button>
             </form>
             {podeCriar ? null : (
@@ -315,30 +214,6 @@ function TrocarCaixaBoard() {
               </span>
             )}
           </span>
-          <div className="pdv-caixa-store-list">
-            <table>
-              <thead>
-                <tr>
-                  <th>Cód.</th>
-                  <th>Nome</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={2}>Nenhum caixa nesta loja.</td>
-                  </tr>
-                ) : (
-                  rows.map((item) => (
-                    <tr key={item.code}>
-                      <td>{item.code}</td>
-                      <td>{item.name}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
         </section>
 
         {error ? (
@@ -352,6 +227,22 @@ function TrocarCaixaBoard() {
           </p>
         ) : null}
       </div>
+
+      {configurar ? (
+        <CaixaParametrosModal
+          mode="criar"
+          caixa={null}
+          nomeInicial={novo}
+          storeId={storeId}
+          onClose={() => setConfigurar(false)}
+          onSaved={(item) => {
+            setConfigurar(false);
+            setNovo("");
+            setNotice(`Caixa ${item.name} criado.`);
+            loadCaixas(item.name);
+          }}
+        />
+      ) : null}
 
       {passAsk ? (
         <div className="pdv-caixa-confirm">

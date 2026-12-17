@@ -729,6 +729,32 @@ a.pdv-sup-tube:focus-visible {
   gap: 12px;
 }
 
+.pdv-forn-abas {
+  display: flex;
+  gap: 8px;
+}
+
+.pdv-modal-card .pdv-forn-abas button {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px;
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pdv-modal-card .pdv-forn-abas button.is-on {
+  background: #9a4e24 !important;
+  border-color: #9a4e24 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
 .pdv-forn-kicker {
   margin: 0;
   font-size: 0.78rem;

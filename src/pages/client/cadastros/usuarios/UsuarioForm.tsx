@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import CadastroShell from "../CadastroShell"
-import { FormRow, RadioSimNao } from "../catalog/FormBits"
+import { RadioSimNao } from "../catalog/FormBits"
 import { createCatalog, getCatalog, listCatalog, updateCatalog } from "../catalog/catalogApi"
 import { api, parseError } from "../../../../services/api"
 import { avisarSalvo } from "../../avisoSalvo"
@@ -103,14 +103,11 @@ export default function UsuarioForm() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     const faltando = [
-      !form.nome.trim() ? "nome completo" : "",
-      !form.usuario.trim() ? "usuário para logar" : "",
+      !form.usuario.trim() ? "usuário" : "",
       !editId && !enviarSenha && form.senha.trim().length < 6 ? "senha com 6 caracteres ou mais" : "",
-      !form.apelido.trim() ? "apelido" : "",
-      !form.email.trim() ? "e-mail" : "",
-      !form.celular.trim() ? "celular" : "",
       !form.loja ? "loja" : "",
       !form.grupo ? "grupo de acesso" : "",
+      enviarSenha && !form.email.trim() ? "e-mail para enviar a senha" : "",
     ].filter(Boolean)
     if (faltando.length) {
       setStatus(`Preencha: ${faltando.join(", ")}.`)
@@ -118,15 +115,16 @@ export default function UsuarioForm() {
     }
     setSaving(true)
     setStatus("")
+    const nome = form.nome.trim() || form.usuario.trim()
     const { senha, ...rest } = form
-    const payload: Record<string, unknown> = { ...rest }
+    const payload: Record<string, unknown> = { ...rest, nome }
     const store = stores.find((item) => item.name === form.loja)
     if (store?.id) payload.storeId = store.id
     if (senha.trim()) payload.senha = senha.trim()
     try {
       const saved = editId
-        ? await updateCatalog("user", editId, { name: form.nome, payload, active: true })
-        : await createCatalog("user", { name: form.nome, payload, active: true })
+        ? await updateCatalog("user", editId, { name: nome, payload, active: true })
+        : await createCatalog("user", { name: nome, payload, active: true })
       if (enviarSenha) {
         try {
           await api.post(`/clients/catalog/user/${saved.code}/senha`)
@@ -150,123 +148,166 @@ export default function UsuarioForm() {
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page pdv-cli-page" aria-labelledby="pdv-user-form">
-        <div className="pdv-cad-sheet">
-          <div className="pdv-cad-head">
-            <h1 id="pdv-user-form">{editId ? "ATUALIZAR USUÁRIO" : "CADASTRAR USUÁRIO"}</h1>
+      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista" aria-labelledby="pdv-user-form">
+        <div className="pdv-cad-sheet cli-edit">
+          <div className="cli-edit-head">
             <button className="pdv-cad-btn pdv-cad-btn-back pdv-voltar" type="button" onClick={() => navigate("/client/usuarios")}>
               Voltar
             </button>
+            <h1 id="pdv-user-form">{editId ? "ATUALIZAR USUÁRIO" : "CADASTRAR USUÁRIO"}</h1>
           </div>
-          <form className="pdv-cad-form" onSubmit={onSubmit}>
-            <div className="pdv-cad-form-bar">{editId ? "Atualizar usuário" : "Cadastrar usuário"}</div>
-            <FormRow label="Nome Completo" required>
-              <input value={form.nome} onChange={(event) => setForm((current) => ({ ...current, nome: event.target.value }))} autoComplete="off" />
-            </FormRow>
-            <FormRow label="Usuário para logar no sistema" required>
-              <input value={form.usuario} onChange={(event) => setForm((current) => ({ ...current, usuario: event.target.value }))} autoComplete="off" />
-            </FormRow>
-            <FormRow label="Senha" required={!enviarSenha && !editId}>
-              <input type="password" value={form.senha} onChange={(event) => setForm((current) => ({ ...current, senha: event.target.value }))} autoComplete="new-password" placeholder={editId ? "Deixe em branco para manter a atual" : undefined} />
-            </FormRow>
-            <FormRow label="Troca no primeiro acesso">
-              <label>
-                <input type="checkbox" checked={enviarSenha} onChange={(event) => setEnviarSenha(event.target.checked)} />
-                Enviar senha para o e-mail cadastrado e pedir troca no primeiro acesso
-              </label>
-            </FormRow>
-            <FormRow label="Apelido" required>
-              <input value={form.apelido} onChange={(event) => setForm((current) => ({ ...current, apelido: event.target.value }))} autoComplete="off" />
-            </FormRow>
-            <FormRow label="E-mail" required>
-              <input value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} autoComplete="off" />
-            </FormRow>
-            <FormRow label="Celular" required>
-              <input value={form.celular} onChange={(event) => setForm((current) => ({ ...current, celular: formatPhoneBr(event.target.value) }))} autoComplete="off" />
-            </FormRow>
-            <FormRow label="Telefone">
-              <input value={form.telefone} onChange={(event) => setForm((current) => ({ ...current, telefone: formatPhoneBr(event.target.value) }))} autoComplete="off" />
-            </FormRow>
-            <FormRow label="Loja" required>
-              <fieldset className="pdv-cad-radios pdv-cad-radios-stack">
-                <legend className="pdv-sr">Loja</legend>
-                {stores.map((store) => (
-                  <label key={store.id}>
-                    <input type="radio" name="loja" checked={form.loja === store.name} onChange={() => setForm((current) => ({ ...current, loja: store.name }))} />
-                    {store.name}
-                  </label>
-                ))}
-              </fieldset>
-            </FormRow>
-            <FormRow label="Grupo de acesso" required>
-              <select value={form.grupo} onChange={(event) => setForm((current) => ({ ...current, grupo: event.target.value }))}>
-                <option value="">{"Selecione>>"}</option>
-                {groups.map((group) => (
-                  <option key={group.code} value={group.name}>{group.name.toLocaleUpperCase("pt-BR")}</option>
-                ))}
-              </select>
-            </FormRow>
-            <FormRow label="FILIAIS">
-              <div className="pdv-cad-check-grid">
-                {stores.map((store) => (
-                  <label key={store.id}>
-                    <input type="checkbox" checked={form.filiais.includes(store.name)} onChange={() => toggleList("filiais", store.name)} />
-                    {store.name}
-                  </label>
-                ))}
+          {status ? <p className="pdv-cad-error" role="status">{status}</p> : null}
+          <form className="cli-edit-scroll" onSubmit={onSubmit}>
+            <fieldset>
+              <legend>Acesso</legend>
+              <div className="cli-edit-grid">
+                <label>
+                  Usuário *
+                  <input value={form.usuario} onChange={(event) => setForm((current) => ({ ...current, usuario: event.target.value }))} autoComplete="off" autoFocus={!editId} />
+                </label>
+                <label>
+                  Senha{editId || enviarSenha ? "" : " *"}
+                  <input type="password" value={form.senha} onChange={(event) => setForm((current) => ({ ...current, senha: event.target.value }))} autoComplete="new-password" placeholder={editId ? "Em branco mantém a atual" : undefined} />
+                </label>
+                <label>
+                  Grupo de acesso *
+                  <select value={form.grupo} onChange={(event) => setForm((current) => ({ ...current, grupo: event.target.value }))}>
+                    <option value="">Selecione</option>
+                    {groups.map((group) => (
+                      <option key={group.code} value={group.name}>{group.name.toLocaleUpperCase("pt-BR")}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="cli-edit-span">
+                  <span className="cli-edit-label">Loja *</span>
+                  <fieldset className="cli-edit-radios">
+                    <legend className="pdv-sr">Loja</legend>
+                    {stores.map((store) => (
+                      <label key={store.id}>
+                        <input type="radio" name="loja" checked={form.loja === store.name} onChange={() => setForm((current) => ({ ...current, loja: store.name }))} />
+                        {store.name}
+                      </label>
+                    ))}
+                  </fieldset>
+                </div>
+                <label className="cli-edit-span">
+                  <span className="cli-edit-check">
+                    <input type="checkbox" checked={enviarSenha} onChange={(event) => setEnviarSenha(event.target.checked)} />
+                    Enviar senha para o e-mail e pedir troca no primeiro acesso
+                  </span>
+                </label>
               </div>
-            </FormRow>
-            <FormRow label="CEP">
-              <input value={form.cep} onChange={(event) => setForm({ ...form, cep: event.target.value })} autoComplete="off" />
-            </FormRow>
-            <FormRow label="Endereço">
-              <input value={form.endereco} onChange={(event) => setForm({ ...form, endereco: event.target.value })} autoComplete="off" />
-            </FormRow>
-            <FormRow label="Número / Complemento">
-              <input value={form.complemento} onChange={(event) => setForm({ ...form, complemento: event.target.value })} autoComplete="off" />
-            </FormRow>
-            <FormRow label="Bairro">
-              <input value={form.bairro} onChange={(event) => setForm({ ...form, bairro: event.target.value })} autoComplete="off" />
-            </FormRow>
-            <FormRow label="Cidade">
-              <input value={form.cidade} onChange={(event) => setForm({ ...form, cidade: event.target.value })} autoComplete="off" />
-            </FormRow>
-            <FormRow label="UF">
-              <input value={form.uf} onChange={(event) => setForm({ ...form, uf: event.target.value })} autoComplete="off" />
-            </FormRow>
-            <FormRow label="RG">
-              <input value={form.rg} onChange={(event) => setForm({ ...form, rg: event.target.value })} autoComplete="off" />
-            </FormRow>
-            <FormRow label="CPF">
-              <input value={form.cpf} onChange={(event) => setForm({ ...form, cpf: event.target.value })} autoComplete="off" />
-            </FormRow>
-            <FormRow label="Operador de caixa">
-              <select multiple value={form.operadorCaixa} onChange={(event) => setForm({ ...form, operadorCaixa: Array.from(event.target.selectedOptions).map((opt) => opt.value) })}>
-                <option value="">{"Nenhum >>"}</option>
-                {caixas.map((caixa) => (
-                  <option key={caixa.code} value={caixa.name}>{caixa.name}</option>
-                ))}
-              </select>
-            </FormRow>
-            <FormRow label="Vendedor no caixa">
-              <select multiple value={form.vendedorCaixa} onChange={(event) => setForm({ ...form, vendedorCaixa: Array.from(event.target.selectedOptions).map((opt) => opt.value) })}>
-                <option value="">{"Nenhum >>"}</option>
-                {caixas.map((caixa) => (
-                  <option key={caixa.code} value={caixa.name}>{caixa.name}</option>
-                ))}
-              </select>
-            </FormRow>
-            <FormRow label="Recebe notificação por e-mail">
-              <RadioSimNao name="notificaEmail" value={form.notificaEmail} onChange={(next) => setForm({ ...form, notificaEmail: next })} />
-            </FormRow>
-            <FormRow label="Inativar por tempo sem logar">
-              <RadioSimNao name="inativarSemLogar" value={form.inativarSemLogar} onChange={(next) => setForm({ ...form, inativarSemLogar: next })} />
-            </FormRow>
-            {status ? <p className="pdv-prod-status" role="status">{status}</p> : null}
-            <div className="pdv-cad-form-go">
+            </fieldset>
+
+            <fieldset>
+              <legend>Dados</legend>
+              <div className="cli-edit-grid">
+                <label className="cli-edit-span">
+                  Nome
+                  <input value={form.nome} onChange={(event) => setForm((current) => ({ ...current, nome: event.target.value.toLocaleUpperCase("pt-BR") }))} autoComplete="off" />
+                </label>
+                <label>
+                  Apelido
+                  <input value={form.apelido} onChange={(event) => setForm((current) => ({ ...current, apelido: event.target.value.toLocaleUpperCase("pt-BR") }))} autoComplete="off" />
+                </label>
+                <label>
+                  E-mail
+                  <input value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} autoComplete="off" />
+                </label>
+                <label>
+                  Celular
+                  <input value={form.celular} onChange={(event) => setForm((current) => ({ ...current, celular: formatPhoneBr(event.target.value) }))} autoComplete="off" inputMode="tel" />
+                </label>
+                <label>
+                  Telefone
+                  <input value={form.telefone} onChange={(event) => setForm((current) => ({ ...current, telefone: formatPhoneBr(event.target.value) }))} autoComplete="off" inputMode="tel" />
+                </label>
+                <label>
+                  CPF
+                  <input value={form.cpf} onChange={(event) => setForm({ ...form, cpf: event.target.value })} autoComplete="off" />
+                </label>
+                <label>
+                  RG
+                  <input value={form.rg} onChange={(event) => setForm({ ...form, rg: event.target.value })} autoComplete="off" />
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Endereço</legend>
+              <div className="cli-edit-grid">
+                <label>
+                  CEP
+                  <input value={form.cep} onChange={(event) => setForm({ ...form, cep: event.target.value })} autoComplete="off" />
+                </label>
+                <label className="cli-edit-span">
+                  Endereço
+                  <input value={form.endereco} onChange={(event) => setForm({ ...form, endereco: event.target.value })} autoComplete="off" />
+                </label>
+                <label>
+                  Número / complemento
+                  <input value={form.complemento} onChange={(event) => setForm({ ...form, complemento: event.target.value })} autoComplete="off" />
+                </label>
+                <label>
+                  Bairro
+                  <input value={form.bairro} onChange={(event) => setForm({ ...form, bairro: event.target.value })} autoComplete="off" />
+                </label>
+                <label>
+                  Cidade
+                  <input value={form.cidade} onChange={(event) => setForm({ ...form, cidade: event.target.value })} autoComplete="off" />
+                </label>
+                <label>
+                  UF
+                  <input value={form.uf} onChange={(event) => setForm({ ...form, uf: event.target.value.toLocaleUpperCase("pt-BR").slice(0, 2) })} autoComplete="off" />
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Caixa</legend>
+              <div className="cli-edit-grid">
+                <label>
+                  Operador de caixa
+                  <select multiple value={form.operadorCaixa} onChange={(event) => setForm({ ...form, operadorCaixa: Array.from(event.target.selectedOptions).map((opt) => opt.value) })}>
+                    {caixas.map((caixa) => (
+                      <option key={caixa.code} value={caixa.name}>{caixa.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Vendedor no caixa
+                  <select multiple value={form.vendedorCaixa} onChange={(event) => setForm({ ...form, vendedorCaixa: Array.from(event.target.selectedOptions).map((opt) => opt.value) })}>
+                    {caixas.map((caixa) => (
+                      <option key={`v-${caixa.code}`} value={caixa.name}>{caixa.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="cli-edit-span">
+                  <span className="cli-edit-label">Filiais</span>
+                  <div className="pdv-cad-check-grid">
+                    {stores.map((store) => (
+                      <label key={store.id}>
+                        <input type="checkbox" checked={form.filiais.includes(store.name)} onChange={() => toggleList("filiais", store.name)} />
+                        {store.name}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <span className="cli-edit-label">Recebe notificação por e-mail</span>
+                  <RadioSimNao name="notificaEmail" value={form.notificaEmail} onChange={(next) => setForm({ ...form, notificaEmail: next })} />
+                </div>
+                <div>
+                  <span className="cli-edit-label">Inativar por tempo sem logar</span>
+                  <RadioSimNao name="inativarSemLogar" value={form.inativarSemLogar} onChange={(next) => setForm({ ...form, inativarSemLogar: next })} />
+                </div>
+              </div>
+            </fieldset>
+
+            <div className="cli-edit-save">
               <button className="pdv-cad-btn pdv-cad-btn-green" type="submit" disabled={saving}>
                 <Plus size={16} strokeWidth={2.6} aria-hidden="true" />
-                {editId ? "Atualizar" : "Cadastrar"}
+                {saving ? "Salvando..." : editId ? "Atualizar" : "Cadastrar"}
               </button>
             </div>
           </form>

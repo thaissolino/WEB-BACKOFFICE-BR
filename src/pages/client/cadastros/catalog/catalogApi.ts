@@ -33,11 +33,62 @@ export type CatalogItem = {
   createdAt: string
 }
 
+const catalogoMemoria = new Map<string, CatalogItem[]>()
+const catalogoVoos = new Map<string, Promise<CatalogItem[]>>()
+const CATALOGO_DISCO = "gv-catalogo"
+
+function chaveCatalogo(kind: CatalogKind, ativo?: boolean) {
+  return `${kind}:${ativo === undefined ? "*" : ativo ? "1" : "0"}`
+}
+
+function lerCatalogoDisco() {
+  try {
+    const raw = sessionStorage.getItem(CATALOGO_DISCO)
+    if (!raw) return {} as Record<string, CatalogItem[]>
+    const data = JSON.parse(raw) as Record<string, CatalogItem[]>
+    return data && typeof data === "object" ? data : {}
+  } catch {
+    return {} as Record<string, CatalogItem[]>
+  }
+}
+
+function gravarCatalogo(chave: string, items: CatalogItem[]) {
+  catalogoMemoria.set(chave, items)
+  try {
+    const disco = lerCatalogoDisco()
+    disco[chave] = items
+    sessionStorage.setItem(CATALOGO_DISCO, JSON.stringify(disco))
+  } catch {
+    /* a sessão encheu; a lista segue na memória */
+  }
+}
+
+export function catalogoPronto(kind: CatalogKind, ativo?: boolean) {
+  const chave = chaveCatalogo(kind, ativo)
+  const memoria = catalogoMemoria.get(chave)
+  if (memoria) return memoria
+  const disco = lerCatalogoDisco()[chave]
+  if (!Array.isArray(disco)) return null
+  catalogoMemoria.set(chave, disco)
+  return disco
+}
+
+export function aquecerCatalogo(kind: CatalogKind, ativo?: boolean) {
+  const chave = chaveCatalogo(kind, ativo)
+  const voo = catalogoVoos.get(chave)
+  if (voo) return voo
+  const novo = listCatalog(kind, ativo).finally(() => catalogoVoos.delete(chave))
+  catalogoVoos.set(chave, novo)
+  return novo
+}
+
 export async function listCatalog(kind: CatalogKind, ativo?: boolean) {
   const { data } = await api.get(`/clients/catalog/${kind}`, {
     params: ativo === undefined ? undefined : { ativo: ativo ? "1" : "0" },
   })
-  return (data.items as CatalogItem[]) ?? []
+  const items = (data.items as CatalogItem[]) ?? []
+  gravarCatalogo(chaveCatalogo(kind, ativo), items)
+  return items
 }
 
 export async function getCatalog(kind: CatalogKind, code: number) {

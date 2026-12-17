@@ -17,6 +17,7 @@ export const EVENTO_ATUALIZAR_PESO = "wm10.903"
 export const EVENTO_ESTORNAR_VENDA = "wm10.14"
 export const AVISO_ESTORNAR_VENDA = "Para estornar a venda, ative o evento 14 — Venda :Venda Concluída >> Estornar."
 export const EVENTO_ESTORNAR_COMPRA = "wm10.50"
+export const EVENTO_ALTERAR_LOJA = "wm10.65"
 export const AVISO_ESTORNAR_COMPRA = "Para estornar a compra, ative o evento 50 — Compra: Compra Concluída >> Estornar."
 export const CODIGO_CRIAR_CAIXA = "901"
 

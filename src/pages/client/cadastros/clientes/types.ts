@@ -15,7 +15,9 @@ export type StoreCustomer = {
   neighborhood: string;
   complement: string;
   document: string;
+  email?: string;
   financialCode: string;
+  lastProduct?: string;
   active: boolean;
 };
 

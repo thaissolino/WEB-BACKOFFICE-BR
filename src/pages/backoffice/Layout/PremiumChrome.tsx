@@ -31,6 +31,8 @@ import { PageJumps } from "../../client/dashboard/PageJumps";
 import { aquecerEtiquetas } from "../../gestao-invoices/components/sections/etiquetaCache";
 import { aquecerRelatorio } from "../../gestao-invoices/components/sections/relatorioCache";
 import { aquecerVendas } from "../../gestor/vendasCache";
+import { aquecerVendasGestao } from "../../client/movimentacoes/LojaVendasPainel";
+import { aquecerCatalogo } from "../../client/cadastros/catalog/catalogApi";
 import { aquecerOperadores } from "../../form-operators/operadoresCache";
 import { ESTOQUE_DOIS, estoqueAtual, gravarEstoqueAtual } from "../../../services/estoqueAtual";
 
@@ -126,14 +128,19 @@ function NavBranch({
     wasCurrent.current = current;
   }, [current]);
 
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (el && el.open !== open) el.open = open;
+  }, [open]);
+
   useEffect(() => {
-    if (!open || nested) return;
+    if (!open || nested || current) return;
     function onClick(event: MouseEvent) {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     }
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
-  }, [open, nested]);
+  }, [open, nested, current]);
 
   return (
     <details
@@ -257,6 +264,9 @@ export function PremiumChrome() {
     aquecerRelatorio();
     aquecerVendas();
     aquecerOperadores();
+    void aquecerVendasGestao().catch(() => undefined);
+    void aquecerCatalogo("account_plan", true).catch(() => undefined);
+    void aquecerCatalogo("expense").catch(() => undefined);
   }, []);
 
   useLayoutEffect(() => {

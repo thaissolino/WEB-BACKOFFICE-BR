@@ -40,7 +40,6 @@ export default function CalculadoraUpgrade() {
   const [precoNovo, setPrecoNovo] = useState("")
   const [erro, setErro] = useState("")
   const [laudos, setLaudos] = useState<LaudoUpgrade[]>(() => listarLaudos())
-  const [aberto, setAberto] = useState("")
 
   const catalogo = catalogoDaTroca(modo)
   const modelo = catalogo.flatMap((grupo) => grupo.modelos).find((item) => item.chave === chave) || null
@@ -65,7 +64,7 @@ export default function CalculadoraUpgrade() {
         carcaca,
         funcionamento,
         peca,
-        comAcessorios: modo === "android" ? false : comCaixa,
+        comAcessorios: comCaixa,
         bonusAcessorios: config.bonusAcessorios,
         descontoMaximo: config.descontoMaximo,
       })
@@ -96,7 +95,7 @@ export default function CalculadoraUpgrade() {
       setErro("Informe o telefone com DDD.")
       return
     }
-    const salvo = salvarLaudo({
+    salvarLaudo({
       clienteNome: cliente.trim(),
       clienteTelefone: telefone,
       aparelho: aparelho?.nome || "",
@@ -117,7 +116,6 @@ export default function CalculadoraUpgrade() {
       },
     })
     setLaudos(listarLaudos())
-    setAberto(salvo.id)
     setEtapa(ETAPAS.length - 1)
     setErro("")
   }
@@ -138,27 +136,40 @@ export default function CalculadoraUpgrade() {
   )
 
   return (
-    <div className="pdv-up">
-      <div className="pdv-bi-chips">
-        <button type="button" className={aba === "calculadora" ? "on" : ""} onClick={() => setAba("calculadora")}>Calculadora</button>
-        <button type="button" className={aba === "laudos" ? "on" : ""} onClick={() => setAba("laudos")}>Avaliações realizadas</button>
-        <button type="button" onClick={() => navigate("/client/ferramentas/precos")}>Preços</button>
+    <div className="pdv-up pdv-upgrade pdv-cad-page pdv-cli-page pdv-padrao-lista">
+      <div className="pdv-cad-actions">
+        <button type="button" className={aba === "calculadora" ? "pdv-cad-btn on" : "pdv-cad-btn"} onClick={() => setAba("calculadora")}>Calculadora</button>
+        <button type="button" className={aba === "laudos" ? "pdv-cad-btn on" : "pdv-cad-btn"} onClick={() => setAba("laudos")}>Avaliações realizadas</button>
+        <button type="button" className="pdv-cad-btn" onClick={() => navigate("/client/ferramentas/precos")}>Preços</button>
       </div>
 
       {aba === "laudos" ? (
         <section className="pdv-bi-card">
           <h2>Laudos dos últimos 30 dias</h2>
-          {laudos.length === 0 ? <p className="pdv-bi-vazio">Nenhuma avaliação salva neste computador.</p> : null}
-          {laudos.map((item) => (
-            <button key={item.id} type="button" className="pdv-up-laudo" onClick={() => setAberto(aberto === item.id ? "" : item.id)}>
-              <span>
-                <b>{item.clienteNome}</b>
-                <small>{item.aparelho}</small>
-              </span>
-              <b>{brl(item.valorTroca)}</b>
-              {aberto === item.id ? <small className="pdv-up-laudo-detalhe">{new Date(item.criadoEm).toLocaleString("pt-BR")} · {item.clienteTelefone}</small> : null}
-            </button>
-          ))}
+          {laudos.length === 0 ? <p className="pdv-bi-vazio">Nenhuma avaliação salva neste computador.</p> : (
+            <div className="pdv-cad-table-wrap">
+              <table className="pdv-cad-table">
+                <thead>
+                  <tr>
+                    <th className="pdv-col-texto">Cliente</th>
+                    <th className="pdv-col-texto">Aparelho</th>
+                    <th className="pdv-col-num">Valor</th>
+                    <th className="pdv-col-num">Data</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {laudos.map((item) => (
+                    <tr key={item.id}>
+                      <td className="pdv-col-texto">{item.clienteNome}<small>{item.clienteTelefone}</small></td>
+                      <td className="pdv-col-texto">{item.aparelho}</td>
+                      <td className="pdv-col-num">{brl(item.valorTroca)}</td>
+                      <td className="pdv-col-num">{new Date(item.criadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       ) : (
         <section className="pdv-bi-card">
@@ -266,15 +277,17 @@ export default function CalculadoraUpgrade() {
               {calculo?.descontos.map((item) => (
                 <small key={item.criterio}>{item.criterio}: {item.item.label} (−{Math.round(item.item.desconto * 100)}%)</small>
               ))}
-              <a href={`https://wa.me/?text=${textoWhats}`} target="_blank" rel="noreferrer">Compartilhar no WhatsApp</a>
-              <button type="button" onClick={novo}>Nova avaliação</button>
+              <div className="pdv-cad-actions">
+                <a className="pdv-cad-btn" href={`https://wa.me/?text=${textoWhats}`} target="_blank" rel="noreferrer">WhatsApp</a>
+                <button type="button" className="pdv-cad-btn" onClick={novo}>Nova avaliação</button>
+              </div>
             </div>
           ) : null}
 
           {erro ? <p className="pdv-up-erro">{erro}</p> : null}
           {ETAPAS[etapa] !== "tipo" && ETAPAS[etapa] !== "resultado" ? (
-            <div className="pdv-up-acoes">
-              <button type="button" onClick={() => setEtapa((atual) => Math.max(0, atual - 1))}>Voltar</button>
+            <div className="pdv-cad-actions">
+              <button type="button" className="pdv-cad-btn" onClick={() => setEtapa((atual) => Math.max(0, atual - 1))}>Voltar</button>
               {ETAPAS[etapa] === "cliente" ? <button type="button" className="pdv-up-seguir" onClick={gravar}>Salvar e ver resultado</button> : <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar</button>}
             </div>
           ) : null}

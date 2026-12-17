@@ -154,7 +154,7 @@ export default function NfeListPainel() {
             </div>
           </form>
 
-          {error ? (
+          {typeof error === "string" && error ? (
             <div style={{ padding: "10px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: 13, marginBottom: 12 }}>
               {error}
             </div>
@@ -201,7 +201,7 @@ export default function NfeListPainel() {
                         <td>
                           <strong>#{nota.numero}</strong> / S.{nota.serie}
                           <div style={{ fontSize: 10, fontFamily: "monospace", color: "#64748b" }}>
-                            {nota.chaveAcesso.slice(0, 16)}…
+                            {(nota.chaveAcesso || "").slice(0, 16)}…
                           </div>
                         </td>
                         <td>{nota.saleCode ? `#${nota.saleCode}` : "—"}</td>

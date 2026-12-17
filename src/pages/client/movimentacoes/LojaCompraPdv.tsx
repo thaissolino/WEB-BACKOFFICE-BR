@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { Ban, FileUp, Info, Plus, Search } from "lucide-react"
+import { Ban, Battery, FileUp, Info, Plus, Search } from "lucide-react"
 import { api, parseError } from "../../../services/api"
 import { useClientAuth } from "../../../hooks/clientAuth"
 import { CadastroFrame } from "../cadastros/CadastroShell"
@@ -26,6 +26,7 @@ type Linha = {
   saleCurrent: number
   stock: number
   serials: string[]
+  baterias: Array<number | null>
   categoryId: string
   category: string
 }
@@ -168,6 +169,20 @@ function tag(root: Document | Element, name: string) {
   return root.getElementsByTagNameNS("*", name)[0]?.textContent?.trim() || ""
 }
 
+function seminovo(nome: string, categoria = "") {
+  return `${nome} ${categoria}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes("seminovo")
+}
+
+function textoBateria(valor: number | null | undefined) {
+  return valor == null ? "" : String(valor)
+}
+
+function lerBateria(valor: string) {
+  const limpo = valor.replace(/\D/g, "").slice(0, 3)
+  if (!limpo) return null
+  return Math.min(100, Number(limpo))
+}
+
 function linhaDe(produto: PdvProduct): Linha {
   return {
     productId: produto.id,
@@ -181,6 +196,7 @@ function linhaDe(produto: PdvProduct): Linha {
     saleCurrent: productSalePrice(produto),
     stock: Number(produto.lojaStock ?? produto.stockQuantity) || 0,
     serials: [],
+    baterias: [],
     categoryId: produto.categoryId || "",
     category: produto.category || "",
   }
@@ -291,6 +307,7 @@ export function NovaCompra() {
           saleCurrent: Number(linha.saleCurrent) || 0,
           stock: Number(linha.stock) || 0,
           serials: Array.isArray(linha.serials) ? linha.serials.map((item) => String(item || "")) : [],
+          baterias: Array.isArray(linha.baterias) ? linha.baterias.map((item) => (item == null ? null : Number(item))) : [],
           categoryId: linha.categoryId || "",
           category: linha.category || "",
         })))
@@ -356,6 +373,15 @@ export function NovaCompra() {
       const serials = item.serials.slice()
       serials[index] = imei
       return { ...item, serials }
+    }))
+  }
+
+  function mudarBateria(productId: string, index: number, valor: string) {
+    setLinhas((atual) => atual.map((item) => {
+      if (item.productId !== productId) return item
+      const baterias = item.baterias.slice()
+      baterias[index] = lerBateria(valor)
+      return { ...item, baterias }
     }))
   }
 
@@ -514,7 +540,7 @@ export function NovaCompra() {
     try {
       await api.post(`/clients/compras/${id}/finalizar`, { lines: linhas, meta })
       pronto.current = false
-      navigate("/client/movimentacoes/compras?faixa=concluidas")
+      navigate("/client/movimentacoes/compras/concluidas")
     } catch (err) {
       setAviso(parseError(err).friend || "Não foi possível finalizar a compra.")
       setBusy(false)
@@ -801,18 +827,34 @@ export function NovaCompra() {
                             {serialObrigatorio(flagsSerial, linha.categoryId, linha.category) ? (
                               <div className="pdv-compra-imeis">
                                 {Array.from({ length: linha.qty }, (_, index) => (
-                                  <input
-                                    key={`${linha.productId}-${index}`}
-                                    className="pdv-compra-imei"
-                                    value={linha.serials[index] || ""}
-                                    placeholder="IMEI/SERIAL"
-                                    aria-label={`IMEI ou serial de ${linha.name}`}
-                                    maxLength={20}
-                                    autoComplete="off"
-                                    spellCheck={false}
-                                    disabled={travada}
-                                    onChange={(event) => mudarImei(linha.productId, index, event.target.value)}
-                                  />
+                                  <div className="pdv-compra-imei-par" key={`${linha.productId}-${index}`}>
+                                    <input
+                                      className="pdv-compra-imei"
+                                      value={linha.serials[index] || ""}
+                                      placeholder="IMEI/SERIAL"
+                                      aria-label={`IMEI ou serial de ${linha.name}`}
+                                      maxLength={20}
+                                      autoComplete="off"
+                                      spellCheck={false}
+                                      disabled={travada}
+                                      onChange={(event) => mudarImei(linha.productId, index, event.target.value)}
+                                    />
+                                    {seminovo(linha.name, linha.category) ? (
+                                      <label className="pdv-bateria">
+                                        <Battery size={13} strokeWidth={2.2} aria-hidden="true" />
+                                        <input
+                                          value={textoBateria(linha.baterias[index])}
+                                          inputMode="numeric"
+                                          maxLength={3}
+                                          placeholder=""
+                                          aria-label={`Bateria de ${linha.name}`}
+                                          disabled={travada}
+                                          onChange={(event) => mudarBateria(linha.productId, index, event.target.value)}
+                                        />
+                                        <span>%</span>
+                                      </label>
+                                    ) : null}
+                                  </div>
                                 ))}
                               </div>
                             ) : null}
@@ -957,6 +999,20 @@ export function NovaCompra() {
                               }
                             }}
                           />
+                          {seminovo(linhaImei.name, linhaImei.category) ? (
+                            <span className="pdv-bateria">
+                              <Battery size={13} strokeWidth={2.2} aria-hidden="true" />
+                              <input
+                                value={textoBateria(linhaImei.baterias[index])}
+                                inputMode="numeric"
+                                maxLength={3}
+                                placeholder=""
+                                aria-label={`Bateria ${index + 1} de ${linhaImei.name}`}
+                                onChange={(event) => mudarBateria(linhaImei.productId, index, event.target.value)}
+                              />
+                              <span>%</span>
+                            </span>
+                          ) : null}
                         </label>
                       )
                     })}

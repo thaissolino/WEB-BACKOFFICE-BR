@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { brl, type AvaliacaoConfig } from "./upgrade/calculo"
+import { Ban } from "lucide-react"
+import { type AvaliacaoConfig } from "./upgrade/calculo"
 import { lerConfig, lerPrecos, restaurarConfig, salvarConfig, salvarPrecos } from "./upgrade/guardar"
 
 export default function PrecosUpgrade() {
@@ -14,21 +15,50 @@ export default function PrecosUpgrade() {
   }
 
   return (
-    <div className="pdv-up">
+    <div className="pdv-up pdv-precos pdv-cad-page pdv-cli-page pdv-padrao-lista">
       <section className="pdv-bi-card">
         <h2>Preços de troca</h2>
         <p className="pdv-bi-nota">O valor base é o aparelho 100% conservado. A calculadora desconta tela, bateria e o restante em cima disso.</p>
-        {lista.map((item, indice) => (
-          <div className="pdv-up-preco" key={`${item.nome}-${indice}`}>
-            <input value={item.nome} onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, nome: event.target.value } : linha))} />
-            <label>
-              R$
-              <input value={item.precoBase || ""} inputMode="decimal" onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, precoBase: Number(event.target.value) || 0 } : linha))} />
-            </label>
-            <button type="button" onClick={() => setLista((atual) => atual.filter((_, i) => i !== indice))} aria-label="Remover">×</button>
-          </div>
-        ))}
-        <button type="button" className="pdv-up-add" onClick={() => setLista((atual) => [...atual, { nome: "", precoBase: 0 }])}>Adicionar modelo</button>
+        <div className="pdv-cad-actions">
+          <button type="button" className="pdv-cad-btn" onClick={() => setLista((atual) => [...atual, { nome: "", precoBase: 0 }])}>Adicionar modelo</button>
+        </div>
+        <div className="pdv-cad-table-wrap">
+          <table className="pdv-cad-table">
+            <thead>
+              <tr>
+                <th className="pdv-col-texto">Modelo</th>
+                <th className="pdv-col-num">Preço</th>
+                <th className="pdv-col-num">Remover</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lista.map((item, indice) => (
+                <tr key={`${item.nome}-${indice}`}>
+                  <td className="pdv-col-texto">
+                    <input
+                      value={item.nome}
+                      aria-label="Modelo"
+                      onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, nome: event.target.value } : linha))}
+                    />
+                  </td>
+                  <td className="pdv-col-num">
+                    <input
+                      value={item.precoBase || ""}
+                      inputMode="decimal"
+                      aria-label="Preço"
+                      onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, precoBase: Number(event.target.value) || 0 } : linha))}
+                    />
+                  </td>
+                  <td className="pdv-col-num">
+                    <button type="button" className="pdv-prod-off" aria-label="Remover" onClick={() => setLista((atual) => atual.filter((_, i) => i !== indice))}>
+                      <Ban size={15} aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="pdv-bi-card">
@@ -37,25 +67,12 @@ export default function PrecosUpgrade() {
           <Regra rotulo="Bônus com caixa" valor={config.bonusAcessorios} onChange={(valor) => setConfig({ ...config, bonusAcessorios: valor })} />
           <Regra rotulo="Desconto máximo" valor={config.descontoMaximo} onChange={(valor) => setConfig({ ...config, descontoMaximo: valor })} />
           <Regra rotulo="Margem de negociação" valor={config.margemNegociacao} onChange={(valor) => setConfig({ ...config, margemNegociacao: valor })} />
-          <Regra rotulo="Android sem caixa" valor={config.descontoSemCaixaAndroid} onChange={(valor) => setConfig({ ...config, descontoSemCaixaAndroid: valor })} />
-          <Regra rotulo="Desconto inicial do Android" valor={config.descontoInicialAndroid} onChange={(valor) => setConfig({ ...config, descontoInicialAndroid: valor })} />
         </div>
-        {config.categoriasAndroid.map((item, indice) => (
-          <div className="pdv-up-preco" key={item.chave}>
-            <input value={item.nome} onChange={(event) => setConfig({ ...config, categoriasAndroid: config.categoriasAndroid.map((linha, i) => i === indice ? { ...linha, nome: event.target.value } : linha) })} />
-            <label>
-              Teto
-              <input value={item.teto || ""} inputMode="decimal" onChange={(event) => setConfig({ ...config, categoriasAndroid: config.categoriasAndroid.map((linha, i) => i === indice ? { ...linha, teto: Number(event.target.value) || 0 } : linha) })} />
-            </label>
-            <span>{brl(item.teto)}</span>
-          </div>
-        ))}
-        <div className="pdv-up-acoes">
-          <button type="button" onClick={() => { setConfig(restaurarConfig()); setAviso("Regras voltaram ao padrão. Salve para guardar.") }}>Restaurar padrão</button>
+        <div className="pdv-cad-actions">
+          <button type="button" className="pdv-cad-btn" onClick={() => { setConfig(restaurarConfig()); setAviso("Regras voltaram ao padrão. Salve para guardar.") }}>Restaurar padrão</button>
           <button type="button" className="pdv-up-seguir" onClick={salvar}>Salvar</button>
         </div>
         {aviso ? <p className="pdv-bi-nota">{aviso}</p> : null}
-        <p className="pdv-bi-nota">Exemplo de impacto: em {brl(1000)}, um desconto de tela trincada (−30%) tira {brl(300)}.</p>
       </section>
     </div>
   )
@@ -66,8 +83,10 @@ function Regra({ rotulo, valor, onChange }: { rotulo: string; valor: number; onC
   return (
     <label>
       {rotulo}
-      <input value={pct} inputMode="decimal" onChange={(event) => onChange((Number(event.target.value) || 0) / 100)} />
-      <span>%</span>
+      <span>
+        <input value={pct} inputMode="decimal" onChange={(event) => onChange((Number(event.target.value) || 0) / 100)} />
+        <b>%</b>
+      </span>
     </label>
   )
 }

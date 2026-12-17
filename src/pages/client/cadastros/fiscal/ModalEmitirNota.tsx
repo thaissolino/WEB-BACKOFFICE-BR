@@ -1,7 +1,7 @@
-import { FormEvent, useState } from "react"
+import { FormEvent, useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { CheckCircle2, Download, FileText, X, XCircle } from "lucide-react"
-import type { ReciboDestinatario } from "../../pdv/ReciboNota"
+import { destinatarioAtual, type ReciboDestinatario } from "../../pdv/ReciboNota"
 import {
   baixarDanfePdf,
   baixarNotaXml,
@@ -63,6 +63,29 @@ export default function ModalEmitirNota({
   const [uf, setUf] = useState((pessoa?.uf || "").slice(0, 2).toUpperCase())
   const [cep, setCep] = useState(pessoa?.cep || "")
   const [observacao, setObservacao] = useState(`Ref. Venda #${saleCode}`)
+
+  useEffect(() => {
+    let vivo = true
+    const nome = (customerName || pessoa?.nome || "").trim()
+    const doc = (documentoInicial || pessoa?.documento || "").trim()
+    if (!nome && doc.replace(/\D/g, "").length < 11) return
+    void destinatarioAtual(nome, doc).then((achou) => {
+      if (!vivo) return
+      if (!(achou.logradouro || achou.bairro || achou.cep || achou.cidade || achou.documento)) return
+      if (achou.documento) setDocumento(achou.documento)
+      if (achou.nome && achou.nome.toLocaleUpperCase("pt-BR") !== "CONSUMIDOR FINAL") setNome(achou.nome)
+      setXLgr(achou.logradouro || "")
+      setNro(achou.numero || "")
+      setXBairro(achou.bairro || "")
+      setXMun(achou.cidade || "")
+      setUf((achou.uf || "").slice(0, 2).toUpperCase())
+      setCep(achou.cep || "")
+      if (achou.email) setEmail(achou.email)
+    })
+    return () => {
+      vivo = false
+    }
+  }, [customerName, documentoInicial, pessoa?.documento, pessoa?.nome])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [nota, setNota] = useState<NotaFiscalItem | null>(null)
@@ -352,7 +375,7 @@ export default function ModalEmitirNota({
                 </label>
               </div>
 
-              {error ? (
+              {typeof error === "string" && error ? (
                 <div
                   style={{
                     padding: "10px 12px",

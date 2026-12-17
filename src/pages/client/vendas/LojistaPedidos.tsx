@@ -529,7 +529,10 @@ function CriarVendas() {
         linhas = (aberto?.lines || linhas).map((line) => ({ ...line }));
         let entrou = 0;
         for (const falta of faltas) {
-          const alvo = Math.max(0, Math.floor(Number(falta.fixedStock) || 0) - Math.floor(Number(falta.lojaStock) || 0));
+          const fixo = Math.max(0, Math.floor(Number(falta.fixedStock) || 0));
+          const aCaminho = Math.max(0, Math.floor(Number(falta.aCaminho) || 0));
+          const naLoja = Math.max(0, Math.floor(Number(falta.estoqueLoja ?? falta.lojaStock) || 0));
+          const alvo = Math.max(0, fixo - naLoja - (falta.estoqueLoja == null ? 0 : aCaminho));
           const geral = Math.max(0, Math.floor(Number(falta.stockQuantity) || 0));
           if (alvo <= 0 || geral <= 0) continue;
           const produto = mapCatalog([falta])[0];
@@ -1700,86 +1703,108 @@ function Financeiro() {
   }, [openOrder]);
 
   return (
-    <section className="loja-panel loja-ledger">
-      <h1 className="loja-title">Financeiro</h1>
-      <p className="loja-lede">Conta da loja {storeName || "selecionada"} com o atacado. Cada loja tem o próprio débito. Pedido fechado entra como débito. Estorno e pagamento lançado no caixa entram como crédito.</p>
-      <form
-        className="loja-ledger-filter"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const inicio = de && ate && de > ate ? ate : de;
-          const fim = de && ate && de > ate ? de : ate;
-          setDe(inicio);
-          setAte(fim);
-          setPeriodo({ de: inicio, ate: fim });
-        }}
-      >
-        <label>
-          <span>De</span>
-          <span className="pdv-date-field">
-            <input type="date" value={de} onChange={(event) => setDe(event.target.value)} />
-            <DatePreset
-              onPick={(inicio, fim) => {
-                setDe(inicio);
-                setAte(fim);
-                setPeriodo({ de: inicio, ate: fim });
-              }}
-            />
-          </span>
-        </label>
-        <label>
-          <span>Até</span>
-          <span className="pdv-date-field">
-            <input type="date" value={ate} onChange={(event) => setAte(event.target.value)} />
-            <DatePreset
-              onPick={(inicio, fim) => {
-                setDe(inicio);
-                setAte(fim);
-                setPeriodo({ de: inicio, ate: fim });
-              }}
-            />
-          </span>
-        </label>
-        <button className="loja-btn primary" type="submit">Filtrar</button>
-      </form>
-      {groups.dates.length === 0 ? <p>{periodo.de || periodo.ate ? "Nenhum movimento neste período." : "Nenhum movimento nesta conta."}</p> : null}
-      {groups.dates.length > 0 ? (
-        <p className="loja-ledger-open">
-          <span>Saldo anterior</span>
-          <strong className={groups.anterior < 0 ? "neg" : "pos"}>{signedMoney(groups.anterior)}</strong>
-        </p>
-      ) : null}
-      {groups.dates.map(([date, rows]) => {
-        const dayBalance = rows[rows.length - 1]?.balance || 0;
-        return (
-          <div key={date} className="loja-ledger-day">
-            <h2>{date}</h2>
-            <p className="loja-ledger-head">
-              <span>Movimento</span>
-              <span>Valor</span>
-              <span>Saldo</span>
-            </p>
-            {rows.map((row) => (
-              <p key={`${row.orderId}-${row.label}`} className="loja-ledger-row">
-                {row.orderId ? (
-                  <button type="button" onClick={() => setOpenId(row.orderId)}>{row.label}</button>
-                ) : (
-                  <span>{row.label}</span>
-                )}
-                <span className={row.amount < 0 ? "neg" : "pos"}>{signedMoney(row.amount)}</span>
-                <strong className={row.balance < 0 ? "neg" : "pos"}>{signedMoney(row.balance)}</strong>
-              </p>
-            ))}
-            <p className="loja-ledger-close">
-              <span>Saldo do dia</span>
-              <strong className={dayBalance < 0 ? "neg" : "pos"}>{signedMoney(dayBalance)}</strong>
-            </p>
+    <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista loja-page loja-fin" aria-labelledby="loja-fin-title">
+      <div className="pdv-cad-sheet">
+        <h1 id="loja-fin-title">FINANCEIRO</h1>
+        <p className="pdv-cad-hint">Conta da loja {storeName || "selecionada"} com o atacado. Pedido fechado entra como débito. Estorno e pagamento no caixa entram como crédito.</p>
+        <form
+          className="pdv-cad-filters pdv-cad-filters-linha"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const inicio = de && ate && de > ate ? ate : de;
+            const fim = de && ate && de > ate ? de : ate;
+            setDe(inicio);
+            setAte(fim);
+            setPeriodo({ de: inicio, ate: fim });
+          }}
+        >
+          <label>
+            De
+            <span className="pdv-date-field">
+              <input type="date" value={de} onChange={(event) => setDe(event.target.value)} />
+              <DatePreset
+                onPick={(inicio, fim) => {
+                  setDe(inicio);
+                  setAte(fim);
+                  setPeriodo({ de: inicio, ate: fim });
+                }}
+              />
+            </span>
+          </label>
+          <label>
+            Até
+            <span className="pdv-date-field">
+              <input type="date" value={ate} onChange={(event) => setAte(event.target.value)} />
+              <DatePreset
+                onPick={(inicio, fim) => {
+                  setDe(inicio);
+                  setAte(fim);
+                  setPeriodo({ de: inicio, ate: fim });
+                }}
+              />
+            </span>
+          </label>
+          <div className="pdv-cad-filters-go">
+            <button className="pdv-cad-btn pdv-cad-btn-ink" type="submit">Filtrar</button>
           </div>
-        );
-      })}
-      {groups.dates.length > 0 ? (
-        <p className={`loja-ledger-final ${groups.balance < 0 ? "neg" : "pos"}`}>{signedMoney(groups.balance)}</p>
-      ) : null}
+        </form>
+        {groups.dates.length === 0 ? <p className="pdv-cad-hint">{periodo.de || periodo.ate ? "Nenhum movimento neste período." : "Nenhum movimento nesta conta."}</p> : null}
+        {groups.dates.length > 0 ? (
+          <p className="loja-fin-saldo">
+            <span>Saldo anterior</span>
+            <strong className={groups.anterior < 0 ? "pdv-valor-neg" : "pdv-valor-pos"}>{signedMoney(groups.anterior)}</strong>
+          </p>
+        ) : null}
+        {groups.dates.map(([date, rows]) => {
+          const dayBalance = rows[rows.length - 1]?.balance || 0;
+          return (
+            <div key={date} className="pdv-cad-table-wrap">
+              <h2 className="loja-fin-dia">{date}</h2>
+              <table className="pdv-cad-table">
+                <thead>
+                  <tr>
+                    <th className="pdv-col-texto">Movimento</th>
+                    <th className="pdv-col-num">Valor</th>
+                    <th className="pdv-col-num">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={`${row.orderId}-${row.label}`}>
+                      <td className="pdv-col-texto">
+                        {row.orderId ? (
+                          <button type="button" onClick={() => setOpenId(row.orderId)}>{row.label}</button>
+                        ) : row.label}
+                      </td>
+                      <td className="pdv-col-num">
+                        <span className={row.amount < 0 ? "pdv-valor-neg" : "pdv-valor-pos"}>{signedMoney(row.amount)}</span>
+                      </td>
+                      <td className="pdv-col-num">
+                        <span className={row.balance < 0 ? "pdv-valor-neg" : "pdv-valor-pos"}>{signedMoney(row.balance)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td className="pdv-col-texto">Saldo do dia</td>
+                    <td className="pdv-col-num" />
+                    <td className="pdv-col-num">
+                      <span className={dayBalance < 0 ? "pdv-valor-neg" : "pdv-valor-pos"}>{signedMoney(dayBalance)}</span>
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          );
+        })}
+        {groups.dates.length > 0 ? (
+          <p className="loja-fin-final">
+            <span>Saldo</span>
+            <strong className={groups.balance < 0 ? "pdv-valor-neg" : "pdv-valor-pos"}>{signedMoney(groups.balance)}</strong>
+          </p>
+        ) : null}
+      </div>
       {openOrder ? (
         <LojaScrim onClick={() => setOpenId(null)}>
           <div

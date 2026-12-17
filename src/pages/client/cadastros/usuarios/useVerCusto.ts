@@ -87,12 +87,45 @@ export function usePermissoesProduto() {
   return flags
 }
 
+const estornoVendaMemoria = new Map<string, boolean>()
+
+function lerEstornoVenda(chave: string) {
+  if (!chave) return null
+  if (estornoVendaMemoria.has(chave)) return estornoVendaMemoria.get(chave) ?? null
+  try {
+    const bruto = sessionStorage.getItem("gv-estorno-venda")
+    if (!bruto) return null
+    const mapa = JSON.parse(bruto) as Record<string, boolean>
+    if (typeof mapa[chave] !== "boolean") return null
+    estornoVendaMemoria.set(chave, mapa[chave])
+    return mapa[chave]
+  } catch {
+    return null
+  }
+}
+
+function gravarEstornoVenda(chave: string, pode: boolean) {
+  if (!chave) return
+  estornoVendaMemoria.set(chave, pode)
+  try {
+    const bruto = sessionStorage.getItem("gv-estorno-venda")
+    const mapa = bruto ? JSON.parse(bruto) as Record<string, boolean> : {}
+    mapa[chave] = pode
+    sessionStorage.setItem("gv-estorno-venda", JSON.stringify(mapa))
+  } catch {
+    /* a sessão encheu; a memória desta aba segue valendo */
+  }
+}
+
 export function usePodeEstornarVenda() {
   const { client } = useClientAuth()
-  const [pode, setPode] = useState<boolean | null>(null)
+  const chave = client?.id || ""
+  const [pode, setPode] = useState<boolean | null>(() => lerEstornoVenda(chave))
 
   useEffect(() => {
     if (!client) return
+    const guardado = lerEstornoVenda(chave)
+    if (guardado !== null) setPode(guardado)
     let ativo = true
     const email = client.email.trim().toLowerCase()
     const username = client.username.trim().toLowerCase()
@@ -104,20 +137,20 @@ export function usePodeEstornarVenda() {
           const login = String(item.payload.usuario || "").trim().toLowerCase()
           return (email && mail === email) || (username && login === username)
         })
-        if (!user) {
-          setPode(true)
-          return
-        }
-        const group = groups.find((item) => item.name === String(user.payload.grupo || ""))
-        setPode(eventoPermitido(group?.payload.eventos, EVENTO_ESTORNAR_VENDA))
+        const valor = !user
+          ? true
+          : eventoPermitido(groups.find((item) => item.name === String(user.payload.grupo || ""))?.payload.eventos, EVENTO_ESTORNAR_VENDA)
+        gravarEstornoVenda(chave, valor)
+        setPode((atual) => atual === valor ? atual : valor)
       })
       .catch(() => {
-        if (ativo) setPode(false)
+        if (!ativo || guardado !== null) return
+        setPode(false)
       })
     return () => {
       ativo = false
     }
-  }, [client])
+  }, [client, chave])
 
   return pode
 }

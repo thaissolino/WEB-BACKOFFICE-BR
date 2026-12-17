@@ -6,7 +6,7 @@ import { FormEvent, MouseEvent, useRef, useState } from "react"
 import { api } from "../../../services/api"
 import { useNomeEstoque } from "../../../services/nomeEstoque"
 import { FormRow, DatePreset } from "../cadastros/catalog/FormBits"
-import { clientIdDoLojista, createCatalog, deleteCatalog, lancamentoDaLoja, lancamentoDoPainel, listCatalog, updateCatalog, type CatalogItem } from "../cadastros/catalog/catalogApi"
+import { aquecerCatalogo, catalogoPronto, clientIdDoLojista, createCatalog, deleteCatalog, lancamentoDaLoja, lancamentoDoPainel, listCatalog, updateCatalog, type CatalogItem } from "../cadastros/catalog/catalogApi"
 import { loadProductCategories, type ProductCategory } from "../cadastros/produtos/categoryModel"
 import { listLojaCaixas } from "../cadastros/financeiro/caixaApi"
 import { parseError } from "../../../services/api"
@@ -22,6 +22,7 @@ import { filterLojaSales, EMPTY_SALE_FILTERS, type SaleFilters } from "./lojaSal
 import { SaleDetailPanel, VendasMovimento, listLojaSales, listVendasGestao, type LojaPdvSale } from "./LojaVendasPainel"
 import NfeListPainel from "../cadastros/fiscal/NfeListPainel"
 import { formatMoneyRs } from "../cadastros/produtos/types"
+import { aquecerTransferencias, pacoteDaLoja } from "./transferenciasCache"
 const VENDA_COLS = [
   "Visualizar",
   "Cod. Vendas",
@@ -1263,10 +1264,17 @@ export function ListarDespesas() {
   const backoffice = pathname.startsWith("/gestao/")
   const nomeEstoque = useNomeEstoque(backoffice ? "backoffice" : "loja")
   const base = backoffice ? "/gestao/movimentacoes/financeiro" : "/client/movimentacoes/financeiro"
-  const [itens, setItens] = useState<CatalogItem[]>([])
-  const [planos, setPlanos] = useState<string[]>([])
+  const despesasSalvas = catalogoPronto("expense")
+  const planosSalvos = catalogoPronto("account_plan", true)
+  const despesasIniciais = despesasSalvas
+    ? (backoffice
+      ? despesasSalvas.filter(lancamentoDoPainel)
+      : despesasSalvas.filter((item) => lancamentoDaLoja(item, clientIdDoLojista(), storeId || lojaAtualId(""))))
+    : null
+  const [itens, setItens] = useState<CatalogItem[]>(despesasIniciais || [])
+  const [planos, setPlanos] = useState<string[]>(planosSalvos ? nomesDePlano(planosSalvos) : [])
   const [busca, setBusca] = useState({ nome: "", plano: "" })
-  const [hint, setHint] = useState("Carregando...")
+  const [hint, setHint] = useState(despesasIniciais ? (despesasIniciais.length ? "" : "Nenhuma despesa ou receita lançada.") : "Carregando...")
   const [marcados, setMarcados] = useState<number[]>([])
   const [pedirExcluir, setPedirExcluir] = useState(false)
   const [excluindo, setExcluindo] = useState(false)
@@ -1274,14 +1282,25 @@ export function ListarDespesas() {
   const [erroArquivo, setErroArquivo] = useState("")
   const [detalhe, setDetalhe] = useState<CatalogItem | null>(null)
   useEffect(() => {
-    listCatalog("account_plan", true)
+    function visiveisDe(items: CatalogItem[]) {
+      return backoffice
+        ? items.filter(lancamentoDoPainel)
+        : items.filter((item) => lancamentoDaLoja(item, clientIdDoLojista(), storeId || lojaAtualId("")))
+    }
+    const despesasProntas = catalogoPronto("expense")
+    if (despesasProntas) {
+      const visiveis = visiveisDe(despesasProntas)
+      setItens(visiveis)
+      setHint(visiveis.length ? "" : "Nenhuma despesa ou receita lançada.")
+    }
+    const planosProntos = catalogoPronto("account_plan", true)
+    if (planosProntos) setPlanos(nomesDePlano(planosProntos))
+    aquecerCatalogo("account_plan", true)
       .then((rows) => setPlanos(nomesDePlano(rows)))
       .catch(() => setPlanos([]))
-    listCatalog("expense")
+    aquecerCatalogo("expense")
       .then((items) => {
-        const visiveis = backoffice
-          ? items.filter(lancamentoDoPainel)
-          : items.filter((item) => lancamentoDaLoja(item, clientIdDoLojista(), storeId || lojaAtualId("")))
+        const visiveis = visiveisDe(items)
         setItens(visiveis)
         setHint(visiveis.length ? "" : "Nenhuma despesa ou receita lançada.")
       })
@@ -1309,7 +1328,7 @@ export function ListarDespesas() {
           String(item.payload?.data || "—"),
           String(item.payload?.caixa || "—"),
     lojaDoLancamento(item, nomeEstoque),
-    formatValorLista(item.payload.total),
+    formatValorLista(item.payload.total, String(item.payload?.tipo || "despesa") !== "receita"),
   ])
   const alvos = filtrados.filter((item) => marcados.includes(item.code))
   const tiposAlvo = new Set(alvos.map((item) => String(item.payload.tipo || "despesa")))
@@ -1390,6 +1409,13 @@ export function ListarDespesas() {
       ]}
       columns={["Código", "Descrição", "Plano de Conta", "Tipo", "Data", "Caixa", "Loja", "Valor"]}
       rows={rows}
+      renderCell={(index, columnIndex) => {
+        if (columnIndex !== 7) return undefined
+        const item = filtrados[index]
+        if (!item) return undefined
+        const receita = String(item.payload?.tipo || "despesa") === "receita"
+        return <span className={receita ? "pdv-valor-pos" : "pdv-valor-neg"}>{rows[index]?.[7]}</span>
+      }}
       extra={erroArquivo ? <p className="pdv-prod-status" role="alert">{erroArquivo}</p> : undefined}
       rowLeadLabel="Comprovante"
       rowLeadCenter
@@ -1415,7 +1441,7 @@ export function ListarDespesas() {
       }}
       hint={rows.length ? undefined : hint || "Nenhuma despesa ou receita lançada."}
       submitLabel="Filtrar"
-      pageClass="pdv-cli-page"
+      pageClass="pdv-cli-page pdv-padrao-lista"
       filtersClass="pdv-cad-filters-linha"
       onSearch={(values) => setBusca({ nome: values.nome || "", plano: values.plano || "" })}
       markAll={(
@@ -1507,6 +1533,14 @@ type LojaDestino = {
   clientName: string
   city: string
   phone: string
+}
+
+const LOJA_MANUTENCAO: LojaDestino = {
+  id: "manutencao",
+  name: "MANUTENÇÃO",
+  clientName: "Manutenção",
+  city: "",
+  phone: "",
 }
 
 type LinhaTransferencia = {
@@ -1681,7 +1715,7 @@ export function TransferenciaLojas() {
         phone: item.phone || anterior?.phone || "",
       })
     }
-    return [...porId.values()]
+    return [...porId.values(), LOJA_MANUTENCAO]
   }, [daSessao, remotas, storeId])
 
   useEffect(() => {
@@ -1733,7 +1767,7 @@ export function TransferenciaLojas() {
 
   return (
     <CadastroFrame>
-      <section className="pdv-cad-page pdv-cli-page pdv-transf-page" aria-labelledby="pdv-transf-lojas">
+      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista pdv-transf-page pdv-transf-lojas" aria-labelledby="pdv-transf-lojas">
         <div className="pdv-cad-sheet pdv-cad-sheet-wide">
           <div className="cli-edit-head">
             <button className="pdv-cad-btn pdv-cad-btn-back pdv-voltar" type="button" onClick={() => navigate(-1)}>
@@ -1745,19 +1779,19 @@ export function TransferenciaLojas() {
             <table className="pdv-cad-table">
               <thead>
                 <tr>
-                  <th className="pdv-col-centro">Transf.</th>
-                  <th>Loja destino</th>
-                  <th>Razão</th>
-                  <th>Cidade</th>
-                  <th>Telefone</th>
+                  <th className="pdv-col-num">Transf.</th>
+                  <th className="pdv-col-texto">Loja destino</th>
+                  <th className="pdv-col-texto">Razão</th>
+                  <th className="pdv-col-texto">Cidade</th>
+                  <th className="pdv-col-texto">Telefone</th>
                 </tr>
               </thead>
               <tbody>
                 {lojas.map((loja) => (
                   <tr key={loja.id} className="pdv-cad-row-link" onClick={() => setDestino(loja)}>
-                    <td className="pdv-col-centro">
+                    <td className="pdv-col-num">
                       <button
-                        className="pdv-transf-mais"
+                        className="pdv-prod-mais"
                         type="button"
                         aria-label={`Abrir transferência para ${loja.name}`}
                         onClick={(event) => {
@@ -1765,13 +1799,13 @@ export function TransferenciaLojas() {
                           setDestino(loja)
                         }}
                       >
-                        +
+                        <Plus size={15} aria-hidden="true" />
                       </button>
                     </td>
-                    <td>{loja.name || "—"}</td>
-                    <td>{loja.clientName || "—"}</td>
-                    <td>{loja.city || "—"}</td>
-                    <td>{loja.phone || "—"}</td>
+                    <td className="pdv-col-texto">{loja.name || "—"}</td>
+                    <td className="pdv-col-texto">{loja.clientName || "—"}</td>
+                    <td className="pdv-col-texto">{loja.city || "—"}</td>
+                    <td className="pdv-col-texto">{loja.phone || "—"}</td>
                   </tr>
                 ))}
                 {lojas.length ? null : (
@@ -1819,19 +1853,25 @@ function AberturaTransferencia({
   const [aviso, setAviso] = useState("")
   const [ocupado, setOcupado] = useState(false)
 
+  const eManutencao = destino.id === LOJA_MANUTENCAO.id
+
   useEffect(() => {
     let ativo = true
-    api
-      .post("/clients/loja-transferencias", { origemId, destinoId: destino.id })
-      .then(({ data }) => {
-        if (!ativo) return
-        setAbertura({ id: String(data.id), code: Number(data.code) || 0, createdAt: String(data.createdAt || "") })
-      })
-      .catch((err) => {
-        if (!ativo) return
-        const parsed = parseError(err)
-        setErro(parsed.friend || parsed.message || "Não foi possível abrir a transferência.")
-      })
+    if (eManutencao) {
+      setAbertura({ id: LOJA_MANUTENCAO.id, code: 0, createdAt: new Date().toISOString() })
+    } else {
+      api
+        .post("/clients/loja-transferencias", { origemId, destinoId: destino.id })
+        .then(({ data }) => {
+          if (!ativo) return
+          setAbertura({ id: String(data.id), code: Number(data.code) || 0, createdAt: String(data.createdAt || "") })
+        })
+        .catch((err) => {
+          if (!ativo) return
+          const parsed = parseError(err)
+          setErro(parsed.friend || parsed.message || "Não foi possível abrir a transferência.")
+        })
+    }
     listCatalog("carrier", true).then((items) => {
       if (ativo) setTransportadoras(items)
     }).catch(() => undefined)
@@ -1841,7 +1881,7 @@ function AberturaTransferencia({
     return () => {
       ativo = false
     }
-  }, [origemId, destino.id])
+  }, [origemId, destino.id, eManutencao])
 
   const qtde = linhas.reduce((sum, line) => sum + line.qty, 0)
   const total = linhas.reduce((sum, line) => sum + line.qty * line.cost, 0)
@@ -2022,18 +2062,25 @@ function AberturaTransferencia({
     }
     setOcupado(true)
     setErro("")
+    const lines = linhas.map((line) => ({
+      productId: line.productId,
+      code: line.code,
+      name: line.name,
+      qty: line.qty,
+      cost: line.cost,
+      imeis: pedeSerial(categorias, line.categoryId, line.category) ? line.imeis.map(imeiLimpo).filter(Boolean) : [],
+    }))
     try {
+      if (eManutencao) {
+        await api.post("/clients/manutencao", { lines })
+        setConfirmar(false)
+        setAviso("Os aparelhos saíram do estoque disponível e estão em manutenção. A coluna Manutenção mostra a quantidade, e o IMEI volta quando o aparelho retornar.")
+        return
+      }
       await api.post(`/clients/loja-transferencias/${abertura.id}/concluir`, {
         obs,
         transportadora,
-        lines: linhas.map((line) => ({
-          productId: line.productId,
-          code: line.code,
-          name: line.name,
-          qty: line.qty,
-          cost: line.cost,
-          imeis: pedeSerial(categorias, line.categoryId, line.category) ? line.imeis.map(imeiLimpo).filter(Boolean) : [],
-        })),
+        lines,
       })
       setConfirmar(false)
       setAviso(`Transferência ${abertura.code} enviada para ${destino.name}. Ela fica em abertas até a loja confirmar o recebimento.`)
@@ -2074,7 +2121,7 @@ function AberturaTransferencia({
             </div>
             <div>
               <span>Número</span>
-              <strong>{abertura ? abertura.code : "..."}</strong>
+              <strong>{eManutencao ? "—" : abertura ? abertura.code : "..."}</strong>
               <em>{dataTexto}</em>
             </div>
           </div>
@@ -2266,7 +2313,7 @@ function AberturaTransferencia({
           {aviso ? (
             <div className="pdv-transf-modal" role="presentation">
               <div className="pdv-transf-dialog" role="dialog" aria-labelledby="pdv-transf-feita">
-                <h2 id="pdv-transf-feita">Transferência enviada</h2>
+                <h2 id="pdv-transf-feita">{eManutencao ? "Enviado para manutenção" : "Transferência enviada"}</h2>
                 <p>{aviso}</p>
                 <div>
                   <button className="pdv-cad-btn pdv-cad-btn-ink" type="button" onClick={onVoltar}>Ok</button>
@@ -2277,9 +2324,11 @@ function AberturaTransferencia({
           {confirmar ? (
             <div className="pdv-transf-modal" role="presentation" onClick={() => setConfirmar(false)}>
               <div className="pdv-transf-dialog" role="dialog" aria-labelledby="pdv-transf-confirma" onClick={(event) => event.stopPropagation()}>
-                <h2 id="pdv-transf-confirma">Confirmar transferência</h2>
+                <h2 id="pdv-transf-confirma">{eManutencao ? "Enviar para manutenção" : "Confirmar transferência"}</h2>
                 <p>
-                  {qtde} {qtde === 1 ? "unidade sai" : "unidades saem"} de {origemNome || "origem"} agora. Em {destino.name} {qtde === 1 ? "ela entra" : "elas entram"} no estoque só depois da confirmação do recebimento, pelo preço de custo.
+                  {eManutencao
+                    ? `${qtde} ${qtde === 1 ? "unidade sai" : "unidades saem"} do estoque disponível e ${qtde === 1 ? "passa" : "passam"} a constar na coluna Manutenção. O IMEI deixa a venda até o aparelho voltar.`
+                    : `${qtde} ${qtde === 1 ? "unidade sai" : "unidades saem"} de ${origemNome || "origem"} agora. Em ${destino.name} ${qtde === 1 ? "ela entra" : "elas entram"} no estoque só depois da confirmação do recebimento, pelo preço de custo.`}
                 </p>
                 <p>Total <strong>{money(total)}</strong></p>
                 <div>
@@ -2362,7 +2411,7 @@ function FichaLancamento({ item, nomeEstoque, onAbrir }: { item: CatalogItem; no
     ["Tipo", tipo === "receita" ? "Receita" : "Despesa"],
     ["Descrição", maiusculo(item.name) || "—"],
     ["Plano de conta", String(item.payload.plano || "—")],
-    ["Valor", formatValorLista(item.payload.total)],
+    ["Valor", formatValorLista(item.payload.total, tipo !== "receita")],
     ["Data", dataLancamento(item.payload.data)],
     ["Caixa", String(item.payload.caixa || "—")],
     ["Loja", loja || "—"],
@@ -2372,7 +2421,7 @@ function FichaLancamento({ item, nomeEstoque, onAbrir }: { item: CatalogItem; no
       {linhas.map(([rotulo, valor]) => (
         <div key={rotulo}>
           <dt>{rotulo}</dt>
-          <dd>{valor}</dd>
+          <dd className={rotulo === "Valor" ? (tipo === "receita" ? "pdv-valor-pos" : "pdv-valor-neg") : undefined}>{valor}</dd>
         </div>
       ))}
       <div>
@@ -2390,10 +2439,11 @@ function FichaLancamento({ item, nomeEstoque, onAbrir }: { item: CatalogItem; no
   )
 }
 
-function formatValorLista(value: unknown) {
+function formatValorLista(value: unknown, negativo = false) {
   const parsed = parseMoney(String(value ?? ""))
   if (parsed == null) return "—"
-  return `R$ ${parsed.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const texto = parsed.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return negativo ? `-R$ ${texto}` : `R$ ${texto}`
 }
 
 function maskUnitPrice(raw: string) {
@@ -2423,9 +2473,11 @@ export function TransferenciasList({ title }: { title: string }) {
       : "abertas"
   const recebidasAbertas = recebidas && faixa === "abertas"
   const recebidasConcluidas = recebidas && faixa === "concluidas"
-  const semLista = pathname.includes("/estornadas") || pathname.includes("/excluidas")
-  const [orders, setOrders] = useState<TransferOrder[]>([])
-  const [grupos, setGrupos] = useState<Record<TransferFaixa, TransferOrder[]>>({
+  const semLista = pathname.includes("/excluidas")
+  const guardado = pacoteDaLoja(storeId)
+  const [lojaDaLista, setLojaDaLista] = useState(storeId)
+  const [orders, setOrders] = useState<TransferOrder[]>(() => (faixa === "concluidas" ? guardado?.enviadasConcluidas : guardado?.enviadasAbertas) as TransferOrder[] || [])
+  const [grupos, setGrupos] = useState<Record<TransferFaixa, TransferOrder[]>>(() => (guardado?.grupos as Record<TransferFaixa, TransferOrder[]>) || {
     abertas: [],
     concluidas: [],
     estornadas: [],
@@ -2434,42 +2486,58 @@ export function TransferenciasList({ title }: { title: string }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const openRef = useRef<number | null>(null)
   const [error, setError] = useState("")
-  const [carregando, setCarregando] = useState(true)
+  const [carregando, setCarregando] = useState(!guardado)
   const confirmingRef = useRef<string | null>(null)
   const [openLines, setOpenLines] = useState<Record<string, boolean>>({})
   const [priceDraft, setPriceDraft] = useState<Record<string, string>>({})
 
-  function pedidosDaLoja(papel: "enviadas" | "recebidas", item: "abertas" | "concluidas") {
-    if (!storeId) return Promise.resolve([] as TransferOrder[])
-    return api.get("/clients/loja-transferencias", { params: { storeId, papel, faixa: item } })
-      .then(({ data }) => (Array.isArray(data?.orders) ? data.orders : []) as TransferOrder[])
-      .catch(() => [] as TransferOrder[])
+  function nomeDaLoja(order: TransferOrder) {
+    if (order.loja) return order.partner || ""
+    return storeName || "Loja"
   }
 
-  function load() {
-    const papel = recebidas ? "recebidas" : "enviadas"
-    if (!storeId || semLista) {
+  function origemRecebida(order: TransferOrder) {
+    const gravada = order.loja ? (order.partner || "").trim() : ""
+    return maiusculo(gravada || "ESTOQUE 1")
+  }
+
+  function aplicarPacote(pacote: NonNullable<ReturnType<typeof pacoteDaLoja>>) {
+    setGrupos(pacote.grupos as Record<TransferFaixa, TransferOrder[]>)
+    setOrders((faixa === "concluidas" ? pacote.enviadasConcluidas : pacote.enviadasAbertas) as TransferOrder[])
+  }
+
+  if (lojaDaLista !== storeId) {
+    const pacote = pacoteDaLoja(storeId)
+    setLojaDaLista(storeId)
+    if (pacote) aplicarPacote(pacote)
+    else {
       setOrders([])
       setGrupos({ abertas: [], concluidas: [], estornadas: [] })
-      setCarregando(false)
-      return
     }
-    setCarregando(true)
-    if (recebidas) {
-      void Promise.all([pedidosDaLoja(papel, "abertas"), pedidosDaLoja(papel, "concluidas")]).then(([abertas, concluidas]) => {
-        setGrupos({ abertas, concluidas, estornadas: [] })
-        setCarregando(false)
-      })
-      return
-    }
-    const item = faixa === "concluidas" ? "concluidas" : "abertas"
-    void pedidosDaLoja(papel, item)
-      .then((lista) => setOrders(lista))
-      .finally(() => setCarregando(false))
+    setCarregando(!pacote)
   }
 
   useEffect(() => {
-    load()
+    if (!storeId || semLista) {
+      setCarregando(false)
+      return
+    }
+    const pronto = pacoteDaLoja(storeId)
+    if (pronto) {
+      aplicarPacote(pronto)
+      setCarregando(false)
+    } else {
+      setCarregando(true)
+    }
+    let ativo = true
+    void aquecerTransferencias(storeId).then((pacote) => {
+      if (!ativo || !pacote) return
+      aplicarPacote(pacote)
+      setCarregando(false)
+    })
+    return () => {
+      ativo = false
+    }
   }, [recebidas, faixa, storeId, semLista])
 
   useEffect(() => {
@@ -2480,12 +2548,13 @@ export function TransferenciasList({ title }: { title: string }) {
   }, [faixa])
 
   function deOutraLoja(order: TransferOrder) {
+    if (!order.loja) return true
     const origem = (order.partner || "").trim()
-    if (!order.loja || !origem) return false
+    if (!origem) return false
     return !storeName || origem.localeCompare(storeName, "pt-BR", { sensitivity: "accent" }) !== 0
   }
 
-  const lista = (recebidas ? grupos[faixa] : orders).filter(deOutraLoja)
+  const lista = recebidas ? grupos[faixa] : orders.filter(deOutraLoja)
 
   function asDetail(order: TransferOrder): TransferDetail {
     return {
@@ -2578,7 +2647,7 @@ export function TransferenciasList({ title }: { title: string }) {
 
   const rows = lista.map((order) => [
     order.code,
-    order.partner,
+    recebidas ? origemRecebida(order) : nomeDaLoja(order),
     new Date(order.date).toLocaleString("pt-BR"),
     Number(order.total || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
   ])
@@ -2588,10 +2657,10 @@ export function TransferenciasList({ title }: { title: string }) {
       <table className="loja-table">
         <thead>
           <tr>
-            <th>Código</th>
-            <th>Produto</th>
-            <th className="pdv-cad-price-head">Valor unit.</th>
-            <th>Qtd</th>
+            <th className="pdv-col-num">Código</th>
+            <th className="pdv-col-texto">Produto</th>
+            <th className="pdv-col-num pdv-cad-price-head">Valor unit.</th>
+            <th className="pdv-col-num">Qtd</th>
           </tr>
         </thead>
         <tbody>
@@ -2601,8 +2670,8 @@ export function TransferenciasList({ title }: { title: string }) {
             const open = !!openLines[key]
             return (
               <tr key={key}>
-                <td>{line.code || "—"}</td>
-                <td>
+                <td className="pdv-col-num">{line.code || "—"}</td>
+                <td className="pdv-col-texto">
                   <div className="loja-prod">
                     {imeis.length ? (
                       <button
@@ -2625,7 +2694,7 @@ export function TransferenciasList({ title }: { title: string }) {
                     </ul>
                   ) : null}
                 </td>
-                <td className="pdv-cad-price-cell">
+                <td className="pdv-col-num pdv-cad-price-cell">
                   {detail.received || detail.loja ? (
                     money(Number(line.price) || 0)
                   ) : (
@@ -2664,7 +2733,7 @@ export function TransferenciasList({ title }: { title: string }) {
                   </label>
                   )}
                 </td>
-                <td>{line.qty}</td>
+                <td className="pdv-col-num">{line.qty}</td>
               </tr>
             )
           })}
@@ -2684,7 +2753,7 @@ export function TransferenciasList({ title }: { title: string }) {
       >
         <Clock size={22} strokeWidth={2.4} aria-hidden="true" />
         <span>Abertas</span>
-        <strong>{grupos.abertas.filter(deOutraLoja).length}</strong>
+        <strong>{grupos.abertas.length}</strong>
       </button>
       <button
         type="button"
@@ -2693,7 +2762,7 @@ export function TransferenciasList({ title }: { title: string }) {
       >
         <CheckCircle2 size={22} strokeWidth={2.4} aria-hidden="true" />
         <span>Concluídas</span>
-        <strong>{grupos.concluidas.filter(deOutraLoja).length}</strong>
+        <strong>{grupos.concluidas.length}</strong>
       </button>
       <button
         type="button"
@@ -2702,7 +2771,7 @@ export function TransferenciasList({ title }: { title: string }) {
       >
         <RotateCcw size={22} strokeWidth={2.4} aria-hidden="true" />
         <span>Estornadas</span>
-        <strong>{grupos.estornadas.filter(deOutraLoja).length}</strong>
+        <strong>{grupos.estornadas.length}</strong>
       </button>
     </div>
   ) : null
@@ -2710,13 +2779,14 @@ export function TransferenciasList({ title }: { title: string }) {
   return (
     <FilterPage
       title={recebidas ? "TRANSFERÊNCIAS RECEBIDAS" : title}
-      pageClass="pdv-cli-page"
+      pageClass="pdv-cli-page pdv-padrao-lista"
       fields={[
         { key: "cod", label: "Código" },
         { key: "loja", label: "Loja" },
       ]}
       lead={cards}
       columns={["Código", recebidas ? "Loja Origem" : "Loja Destino", "Data", "Total"]}
+      closedLabel="Situação"
       rows={rows}
       hint={error || (carregando && !lista.length ? "Carregando..." : !carregando && !lista.length ? "Nenhuma transferência nesta loja." : undefined)}
       premium
@@ -2726,6 +2796,9 @@ export function TransferenciasList({ title }: { title: string }) {
       closedAction={recebidas || recebidasAbertas || recebidasConcluidas ? (index) => {
         const order = lista[index]
         if (!order) return null
+        if (recebidasAbertas && !order.loja && order.state !== "A receber") {
+          return <span className="pdv-cad-kicker">{order.state || "A enviar"}</span>
+        }
         if (!recebidasAbertas) {
           const open = openIndex === index
           return (

@@ -1411,7 +1411,7 @@ export const CaixasTab = () => {
                             {fechado == null ? t.description : "CAIXA FECHADO"}
                           </td>
                           <td
-                            className={`py-2 px-4 border text-right ${fechado == null ? "" : "font-semibold"} ${
+                            className={`py-2 px-4 border text-right whitespace-nowrap ${fechado == null ? "" : "font-semibold"} ${
                               fechado == null
                                 ? t.direction === "OUT"
                                   ? "text-red-600"

@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Check, Eraser, Info } from "lucide-react";
 import { api } from "../../../../services/api";
+import { lojaAberta } from "../../lojaAberta";
 import CadastroShell from "../CadastroShell";
 import type { StoreCustomer } from "../clientes/types";
 import type { PdvSupplier } from "../fornecedores/types";
@@ -40,7 +41,7 @@ export default function RelatorioAtividades() {
         setSuppliers([]);
       });
     api
-      .get("/clients/customers")
+      .get("/clients/customers", { params: { storeId: lojaAberta() } })
       .then(({ data }) => {
         setCustomers((data.customers as StoreCustomer[]) ?? []);
       })

@@ -20,7 +20,6 @@ type TipoRelatorio =
   | "local-resumido"
   | "loja-grade"
   | "kits"
-  | "marketplace"
   | "global"
 
 const TIPOS: { value: TipoRelatorio; label: string }[] = [
@@ -32,7 +31,6 @@ const TIPOS: { value: TipoRelatorio; label: string }[] = [
   { value: "local-resumido", label: "Lucro por Local de Venda Resumido" },
   { value: "loja-grade", label: "Por Loja/Grade" },
   { value: "kits", label: "Separação: Kits e Itens" },
-  { value: "marketplace", label: "Lucro por Local de Venda (Valores Marketplace)" },
   { value: "global", label: "Global de Vendas" },
 ]
 
@@ -47,7 +45,6 @@ const ROTULO: Record<TipoRelatorio, string> = {
   "local-resumido": "Local de Venda",
   "loja-grade": "Loja",
   kits: "Separação",
-  marketplace: "Marketplace",
   global: "Global",
 }
 
@@ -99,8 +96,15 @@ function filtrosDoMes(): Filtros {
     cliente: "",
     vendedor: "Todos",
     caixa: "Todos",
-    tipo: "detalhado",
+    tipo: "local",
   }
+}
+
+const AVISO_FILTRO = "Faça o filtro para buscar."
+
+function percentualLucro(lucro: number, custo: number) {
+  const pct = custo ? (lucro / custo) * 100 : 0
+  return `${pct.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 }
 
 function when(value?: string | null) {
@@ -197,7 +201,7 @@ function fechar(itens: LinhaItem[]) {
 }
 
 function chaveGrupo(item: LinhaItem, tipo: TipoRelatorio) {
-  if (tipo === "local" || tipo === "local-resumido" || tipo === "marketplace" || tipo === "loja-grade") return item.loja || "Sem local"
+  if (tipo === "local" || tipo === "local-resumido" || tipo === "loja-grade") return item.loja || "Sem local"
   if (tipo === "operador") return item.sale.caixaName || "Sem caixa"
   if (tipo === "grade" || tipo === "resumido") return item.codigo ? `${item.codigo} — ${item.produto}` : item.produto
   if (tipo === "kits") return "Itens"
@@ -212,20 +216,23 @@ export function RelatorioItensVenda() {
   const inicial = filtrosDoMes()
   const [sales, setSales] = useState<LojaPdvSale[]>([])
   const [lojaDaLista, setLojaDaLista] = useState(storeId)
-  const [hint, setHint] = useState("Carregando...")
+  const [hint, setHint] = useState(AVISO_FILTRO)
+  const [buscou, setBuscou] = useState(false)
   const [draft, setDraft] = useState<Filtros>(inicial)
   const [filtros, setFiltros] = useState<Filtros>(inicial)
   const [detail, setDetail] = useState<LojaPdvSale | null>(null)
   if (lojaDaLista !== storeId) {
     setLojaDaLista(storeId)
     setSales([])
-    setHint("Carregando...")
+    setBuscou(false)
+    setHint(AVISO_FILTRO)
     setDetail(null)
   }
 
   const carga = useRef(0)
   function carregar() {
     const ticket = ++carga.current
+    setSales([])
     setHint("Carregando...")
     if (!storeId) {
       setSales([])
@@ -242,10 +249,6 @@ export function RelatorioItensVenda() {
         if (carga.current === ticket) setHint(parseError(err).friend || "Não foi possível carregar o relatório.")
       })
   }
-
-  useEffect(() => {
-    carregar()
-  }, [storeId])
 
   useEffect(() => {
     if (!lojaAberta) return
@@ -296,6 +299,7 @@ export function RelatorioItensVenda() {
   function aplicar(event: FormEvent) {
     event.preventDefault()
     setFiltros(draft)
+    setBuscou(true)
     carregar()
   }
 
@@ -312,7 +316,7 @@ export function RelatorioItensVenda() {
     <div className="pdv-venda-round">
       <FilterPage
         title="ITENS DA VENDA"
-        pageClass="pdv-cli-page"
+        pageClass="pdv-cli-page pdv-padrao-lista pdv-itens-page"
         fields={[]}
         lead={(
           <p className="pdv-itens-aviso">
@@ -383,14 +387,16 @@ export function RelatorioItensVenda() {
                 />
               </label>
               <div className="pdv-cad-filters-go">
-                <button className="pdv-cad-btn" type="button" onClick={() => { const limpo = { ...filtrosDoMes(), loja: lojaAberta }; setDraft(limpo); setFiltros(limpo) }}>Limpar</button>
-                <button className="pdv-cad-btn pdv-cad-btn-blue" type="submit">Buscar</button>
+                <button className="pdv-cad-btn" type="button" onClick={() => { const limpo = { ...filtrosDoMes(), loja: lojaAberta }; setDraft(limpo); setFiltros(limpo); setSales([]); setBuscou(false); setHint(AVISO_FILTRO); setDetail(null) }}>Limpar</button>
+                <button className="pdv-cad-btn pdv-cad-btn-ink" type="submit">Filtrar</button>
               </div>
             </form>
-            <div className="pdv-itens-chips">
-              {chips.map((chip) => <span key={chip}>{chip}</span>)}
-            </div>
-            {periodoLongo ? <p className="pdv-prod-status">Esse período passa de 3 meses. Para o consolidado, abra Venda Resumida.</p> : null}
+            {buscou ? (
+              <div className="pdv-itens-chips">
+                {chips.map((chip) => <span key={chip}>{chip}</span>)}
+              </div>
+            ) : null}
+            {buscou && periodoLongo ? <p className="pdv-prod-status">Esse período passa de 3 meses. Para o consolidado, abra Venda Resumida.</p> : null}
             <div className="dre-sheet iv-sheet">
               <table>
                 <thead>
@@ -408,12 +414,13 @@ export function RelatorioItensVenda() {
                     <th className="iv-num">Desconto/Acréscimo</th>
                     {verCusto ? <th className="iv-num">Custo (Valor)</th> : null}
                     {verCusto ? <th className="iv-num">Lucro</th> : null}
+                    {verCusto ? <th className="iv-num">% de Lucro</th> : null}
                   </tr>
                 </thead>
                 <tbody>
                   {grupos.length === 0 ? (
                     <tr>
-                      <td className="iv-vazio" colSpan={verCusto ? 13 : 11}>{hint || "Nenhuma venda para o filtro atual."}</td>
+                      <td className="iv-vazio" colSpan={verCusto ? 14 : 11}>{hint || "Nenhuma venda para o filtro atual."}</td>
                     </tr>
                   ) : grupos.map(([nome, itens], grupo) => {
                     const parcial = fechar(itens)
@@ -422,11 +429,11 @@ export function RelatorioItensVenda() {
                       <Fragment key={nome}>
                         {grupo > 0 ? (
                           <tr className="iv-grupo-espaco" aria-hidden="true">
-                            <td colSpan={verCusto ? 13 : 11}><span className="iv-grupo-faixa" /></td>
+                            <td colSpan={verCusto ? 14 : 11}><span className="iv-grupo-faixa" /></td>
                           </tr>
                         ) : null}
                         <tr className="dre-group">
-                          <th colSpan={verCusto ? 13 : 11}>{ROTULO[filtros.tipo]}: {nome}</th>
+                          <th colSpan={verCusto ? 14 : 11}>{ROTULO[filtros.tipo]}: {nome}</th>
                         </tr>
                         {soTotal ? null : itens.map((item, index) => {
                           const ajuste = -(item.desconto * item.qtd)
@@ -439,7 +446,7 @@ export function RelatorioItensVenda() {
                             <Fragment key={`${nome}-${item.sale.id}-${item.codigo}-${index}`}>
                             {mudaVenda || mudaCliente ? (
                               <tr className="iv-grupo-espaco" aria-hidden="true">
-                                <td colSpan={verCusto ? 13 : 11}><span className="iv-grupo-faixa" /></td>
+                                <td colSpan={verCusto ? 14 : 11}><span className="iv-grupo-faixa" /></td>
                               </tr>
                             ) : null}
                             <tr>
@@ -458,6 +465,7 @@ export function RelatorioItensVenda() {
                               <td className={`iv-num ${ajuste < 0 ? "dre-neg" : ajuste > 0 ? "dre-pos" : ""}`}>{formatMoneyRs(ajuste)}</td>
                               {verCusto ? <td className="iv-num">{formatMoneyRs(custoUnit)}</td> : null}
                               {verCusto ? <td className={`iv-num ${lucro < 0 ? "dre-neg" : "dre-pos"}`}>{formatMoneyRs(lucro)}</td> : null}
+                              {verCusto ? <td className={`iv-num ${lucro < 0 ? "dre-neg" : "dre-pos"}`}>{percentualLucro(lucro, item.custo)}</td> : null}
                             </tr>
                             </Fragment>
                           )
@@ -469,6 +477,7 @@ export function RelatorioItensVenda() {
                           <td className={`iv-num ${ajusteClasse}`}>{formatMoneyRs(parcial.ajuste)}</td>
                           {verCusto ? <td className="iv-num">{formatMoneyRs(parcial.custo)}</td> : null}
                           {verCusto ? <td className={`iv-num ${parcial.lucro < 0 ? "dre-neg" : "dre-pos"}`}>{formatMoneyRs(parcial.lucro)}</td> : null}
+                          {verCusto ? <td className={`iv-num ${parcial.lucro < 0 ? "dre-neg" : "dre-pos"}`}>{percentualLucro(parcial.lucro, parcial.custo)}</td> : null}
                         </tr>
                       </Fragment>
                     )
@@ -476,7 +485,7 @@ export function RelatorioItensVenda() {
                 </tbody>
               </table>
             </div>
-            {grupos.length ? <PainelTotalizadores resumo={resumo} mostrarCusto={verCusto} /> : null}
+            {buscou && grupos.length ? <PainelTotalizadores resumo={resumo} mostrarCusto={verCusto} /> : null}
           </>
         )}
         columns={[]}

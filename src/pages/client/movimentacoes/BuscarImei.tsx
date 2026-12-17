@@ -32,6 +32,9 @@ type VendaEncontrada = {
 }
 
 function kindLabel(kind: string) {
+  if (kind === "saiu_backoffice") return "Saiu do backoffice"
+  if (kind === "transferencia_aberta") return "Em transferência"
+  if (kind === "transferencia") return "Transferência"
   if (kind === "entrada_nota") return "Entrou (nota)"
   if (kind === "entrada_compra") return "Entrou (compra)"
   if (kind === "entrada_troca") return "Entrou (troca)"
@@ -235,7 +238,7 @@ export function BuscarImei({ escopo }: { escopo: Escopo }) {
         <div className="pdv-cad-sheet pdv-cad-sheet-wide">
           <h1 id="pdv-imei-title">BUSCAR IMEI</h1>
           <p className="pdv-compra-aviso">
-            Só o que aconteceu nesta loja. Transferência ainda aberta, outra loja ou nota do backoffice não entram.
+            Mostra de onde veio, a transferência mesmo aberta e a nota quando sai para esta loja. Outro cliente e o fornecedor não entram.
           </p>
           <CampoBusca termo={termo} onTermo={setTermo} onBuscar={buscar} />
           {aviso ? <p className="pdv-compra-aviso">{aviso}</p> : null}

@@ -16,6 +16,8 @@ import MenuOutlinedIcon from "@mui/icons-material/MenuOutlined";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import { useAuthBackoffice } from "../../hooks/authBackoffice";
+import { aquecerCatalogo } from "../client/cadastros/catalog/catalogApi";
+import { aquecerVendasGestao } from "../client/movimentacoes/LojaVendasPainel";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
@@ -51,6 +53,71 @@ interface ItemProps {
   requiresValidation?: boolean; // Nova prop para indicar se o item requer validação
 }
 
+const DESTINOS_MENU = [
+  "/backoffice",
+  "/lojas",
+  "/cadastro-planos",
+  "/estoque-atacado",
+  "/cadastro-lojistas",
+  "/backoffice/avisos",
+  "/lojas/cadastrar",
+  "/operators-management",
+  "/gestao/cadastro?aba=products",
+  "/gestao/cadastro?aba=suppliers",
+  "/gestao/cadastro?aba=carriers",
+  "/gestao/cadastro?aba=others",
+  "/gestao/cadastro/tabelas-preco",
+  "/gestao/compras?aba=invoices",
+  "/gestao/compras?aba=media-dolar",
+  "/gestao/compras?aba=relatorios",
+  "/gestao/compras?aba=melhores-precos",
+  "/gestao/compras?aba=shopping-lists",
+  "/gestao/compras?aba=lost-products",
+  "/gestao/compras?aba=imei-search",
+  "/gestao/movimentacoes/vendas/concluidas",
+  "/gestao/cadastro/financeiro/plano-conta",
+  "/gestao/movimentacoes/financeiro/despesas",
+  "/gestao/caixas?aba=caixas",
+  "/gestao/caixas?aba=caixas-brl",
+  "/gestao/caixas?aba=caixas-lojas",
+  "/gestao/relatorios/dre",
+  "/gestao/relatorios/despesa",
+  "/gestao/relatorios/itens-vendas",
+  "/gestao/relatorios/auditoria/estoque",
+  "/gestao/relatorios/estoque",
+  "/gestao/relatorios/etiquetas",
+  "/gestao/relatorios/imei",
+  "/vendas-concluidas",
+  "/etiquetas-entrada",
+  "/create-form-user",
+  "/team",
+  "/users",
+  "/tokens-management",
+]
+
+function destinoEncaixa(to: string, pathname: string, search: string) {
+  const [caminho, consulta] = to.split("?")
+  if (consulta) {
+    const esperada = new URLSearchParams(consulta)
+    const atual = new URLSearchParams(search)
+    for (const [chave, valor] of esperada) {
+      if (atual.get(chave) !== valor) return false
+    }
+    return pathname === caminho
+  }
+  if (pathname === caminho) return true
+  return pathname.startsWith(`${caminho}/`)
+}
+
+function destinoAberto(pathname: string, search: string) {
+  let melhor = ""
+  for (const to of DESTINOS_MENU) {
+    if (!destinoEncaixa(to, pathname, search)) continue
+    if (to.length > melhor.length) melhor = to
+  }
+  return melhor
+}
+
 const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -81,6 +148,24 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
 
   // Monitor selected state to open modal when "Gerenciar Planilhas" is selected
   const [selected, setSelected] = useState("HOME");
+  const destino = destinoAberto(location.pathname, location.search);
+  const rota = location.pathname;
+  const financeiroAberto = rota.startsWith("/gestao/cadastro/financeiro/plano-conta") || rota.startsWith("/gestao/movimentacoes/financeiro");
+  const movimentacoesAberto = financeiroAberto || rota.startsWith("/gestao/movimentacoes");
+  const cadastroAberto = (rota.startsWith("/gestao/cadastro") && !rota.startsWith("/gestao/cadastro/financeiro"))
+    || rota.startsWith("/cadastro-lojistas")
+    || rota.startsWith("/backoffice/avisos")
+    || rota.startsWith("/lojas/cadastrar")
+    || rota.startsWith("/operators");
+  const comprasAberto = rota.startsWith("/gestao/compras");
+  const caixasAberto = rota.startsWith("/gestao/caixas");
+  const relatoriosAberto = rota.startsWith("/gestao/relatorios");
+
+  useEffect(() => {
+    void aquecerVendasGestao().catch(() => undefined);
+    void aquecerCatalogo("account_plan", true).catch(() => undefined);
+    void aquecerCatalogo("expense").catch(() => undefined);
+  }, []);
 
   // Componente Item modificado para estar dentro do Sidebar e ter acesso ao estado
   const Item: React.FC<ItemProps> = ({ title, to, icon, selected, setSelected, requiresValidation = false }) => {
@@ -95,7 +180,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
 
     return (
       <MenuItem
-        active={selected === title}
+        active={destino ? destino === to : selected === title}
         style={{
           color: colors.grey[100],
         }}
@@ -593,7 +678,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
               </>
             )}
             {(user?.role === "MASTER" || user?.role === "ADMIN" || canShowTab("GERENCIAR_INVOICES")) && (
-              <LegacySubMenu title="Cadastro" icon={<Inventory2OutlinedIcon />} style={{ color: colors.grey[100] }}>
+              <LegacySubMenu title="Cadastro" icon={<Inventory2OutlinedIcon />} style={{ color: colors.grey[100] }} open={cadastroAberto ? true : undefined}>
                 {(user?.role === "MASTER" || user?.role === "ADMIN") && (
                   <>
                     <Item title="Lojistas" to="/cadastro-lojistas" icon={<GroupsOutlinedIcon />} selected={selected} setSelected={setSelected} />
@@ -612,7 +697,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
               </LegacySubMenu>
             )}
             {(user?.role === "MASTER" || user?.role === "ADMIN" || canShowTab("GERENCIAR_INVOICES")) && (
-              <LegacySubMenu title="Compras" icon={<DescriptionOutlinedIcon />} style={{ color: colors.grey[100] }}>
+              <LegacySubMenu title="Compras" icon={<DescriptionOutlinedIcon />} style={{ color: colors.grey[100] }} open={comprasAberto ? true : undefined}>
                 <Item title="Invoices" to="/gestao/compras?aba=invoices" icon={<DescriptionOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="Média dólar" to="/gestao/compras?aba=media-dolar" icon={<DescriptionOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="Relatórios" to="/gestao/compras?aba=relatorios" icon={<DescriptionOutlinedIcon />} selected={selected} setSelected={setSelected} />
@@ -623,23 +708,23 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
               </LegacySubMenu>
             )}
             {(user?.role === "MASTER" || user?.role === "ADMIN" || canShowTab("GERENCIAR_INVOICES")) && (
-              <LegacySubMenu title="Movimentações" icon={<SwapHorizOutlinedIcon />} style={{ color: colors.grey[100] }}>
+              <LegacySubMenu title="Movimentações" icon={<SwapHorizOutlinedIcon />} style={{ color: colors.grey[100] }} open={movimentacoesAberto ? true : undefined}>
                 <Item title="Vendas concluídas" to="/gestao/movimentacoes/vendas/concluidas" icon={<ListIcon />} selected={selected} setSelected={setSelected} />
-                <LegacySubMenu title="Financeiro" icon={<AccountBalanceWalletOutlinedIcon />}>
+                <LegacySubMenu title="Financeiro" icon={<AccountBalanceWalletOutlinedIcon />} open={financeiroAberto ? true : undefined}>
                   <Item title="Plano de Conta" to="/gestao/cadastro/financeiro/plano-conta" icon={<ListIcon />} selected={selected} setSelected={setSelected} />
                   <Item title="Despesas / Receitas" to="/gestao/movimentacoes/financeiro/despesas" icon={<AccountBalanceWalletOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 </LegacySubMenu>
               </LegacySubMenu>
             )}
             {(user?.role === "MASTER" || user?.role === "ADMIN" || canShowTab("GERENCIAR_INVOICES")) && (
-              <LegacySubMenu title="Gestão de caixas" icon={<WarehouseOutlinedIcon />} style={{ color: colors.grey[100] }}>
+              <LegacySubMenu title="Gestão de caixas" icon={<WarehouseOutlinedIcon />} style={{ color: colors.grey[100] }} open={caixasAberto ? true : undefined}>
                 <Item title="Caixas" to="/gestao/caixas?aba=caixas" icon={<WarehouseOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="Caixas BR" to="/gestao/caixas?aba=caixas-brl" icon={<WarehouseOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="Caixas Lojas" to="/gestao/caixas?aba=caixas-lojas" icon={<WarehouseOutlinedIcon />} selected={selected} setSelected={setSelected} />
               </LegacySubMenu>
             )}
             {(user?.role === "MASTER" || user?.role === "ADMIN" || canShowTab("GERENCIAR_INVOICES")) && (
-              <LegacySubMenu title="Relatórios" icon={<AssessmentOutlinedIcon />} style={{ color: colors.grey[100] }}>
+              <LegacySubMenu title="Relatórios" icon={<AssessmentOutlinedIcon />} style={{ color: colors.grey[100] }} open={relatoriosAberto ? true : undefined}>
                 <Item title="DRE GERENCIAL" to="/gestao/relatorios/dre" icon={<AssessmentOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="DESPESA MENSAL" to="/gestao/relatorios/despesa" icon={<AssessmentOutlinedIcon />} selected={selected} setSelected={setSelected} />
                 <Item title="ITENS DAS VENDAS" to="/gestao/relatorios/itens-vendas" icon={<AssessmentOutlinedIcon />} selected={selected} setSelected={setSelected} />

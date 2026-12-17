@@ -7,7 +7,15 @@ import "../backoffice/Avisos/avisos.css"
 const GRAVADO = "gv-notificacao"
 
 function noIphone() {
+  if (typeof navigator === "undefined") return false
   return /iPad|iPhone|iPod/.test(navigator.userAgent)
+}
+
+function noComputador() {
+  if (typeof window === "undefined") return true
+  const largo = window.matchMedia("(min-width: 800px)").matches
+  const mouse = window.matchMedia("(pointer: fine)").matches
+  return largo || mouse || !noIphone()
 }
 
 function naTelaDeInicio() {
@@ -58,15 +66,25 @@ export default function AvisoCelular() {
   const pronto = useRef<Pronto | null>(null)
   const [modo, setModo] = useState<"oculto" | "pedir" | "receber" | "instalar" | "falhou">("oculto")
   const aguardandoLiberacao = clienteSoCompras(client)
+  const iphone = noIphone()
+  const computador = noComputador()
 
   useEffect(() => {
+    if (computador) {
+      setModo("oculto")
+      try {
+        localStorage.setItem(GRAVADO, "ok")
+      } catch {
+        /* computador: aviso não bloqueia a tela */
+      }
+      return
+    }
     if (aguardandoLiberacao) {
       setModo("oculto")
       return
     }
     if (window.self !== window.top) return
-    const iphone = noIphone()
-    if (iphone && !naTelaDeInicio()) {
+    if (!naTelaDeInicio()) {
       setModo("instalar")
       return
     }
@@ -96,7 +114,7 @@ export default function AvisoCelular() {
     return () => {
       vivo = false
     }
-  }, [aguardandoLiberacao])
+  }, [aguardandoLiberacao, computador])
 
   async function concluir(aparelho: PushSubscription) {
     const ok = await guardar(aparelho).catch(() => false)
@@ -109,16 +127,16 @@ export default function AvisoCelular() {
   }
 
   async function permitir() {
+    if (noComputador()) {
+      setModo("oculto")
+      return
+    }
     const perm = await Notification.requestPermission()
     if (perm !== "granted") {
       setModo("pedir")
       return
     }
-    if (noIphone()) {
-      setModo("receber")
-      return
-    }
-    inscrever()
+    setModo("receber")
   }
 
   function inscrever() {
@@ -140,7 +158,7 @@ export default function AvisoCelular() {
       })
   }
 
-  if (aguardandoLiberacao || modo === "oculto") return null
+  if (computador || aguardandoLiberacao || modo === "oculto") return null
 
   const titulo =
     modo === "instalar"

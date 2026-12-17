@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom"
 import { CheckCircle2, Clock, Plus, RotateCcw, Search, UserRound } from "lucide-react"
 import { api, parseError } from "../../../services/api"
 import { CadastroFrame } from "../cadastros/CadastroShell"
+import { lojaAberta } from "../lojaAberta"
 import { AVISO_ESTORNAR_COMPRA } from "../cadastros/usuarios/groupEvents"
 import { usePodeEstornarCompra } from "../cadastros/usuarios/useVerCusto"
 import PdvOverlayModal from "../dashboard/PdvOverlayModal"
@@ -43,9 +44,12 @@ type Compra = {
   meta?: CompraMeta
   total: number
   createdAt: string
+  concluidaAt?: string | null
   estornadaAt?: string | null
 }
 type Fornecedor = { code: number; razao: string; fantasia: string; document?: string }
+type ClienteCompra = { code: number | string; name: string; document?: string }
+type AbaCompra = "fornecedor" | "cliente"
 type Faixa = "abertas" | "concluidas" | "estornadas"
 
 type NotaXml = {
@@ -57,6 +61,16 @@ type NotaXml = {
 
 function reais(value?: number) {
   return (Number(value) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+}
+
+function momento(compra: Compra) {
+  if (compra.status === "estornada") return compra.estornadaAt || compra.createdAt
+  if (compra.status === "concluida") return compra.concluidaAt || compra.createdAt
+  return compra.createdAt
+}
+
+function porRecente(a: Compra, b: Compra) {
+  return new Date(momento(b)).getTime() - new Date(momento(a)).getTime()
 }
 
 function quando(value?: string | null) {
@@ -164,9 +178,9 @@ export function NovasCompras() {
   }, [])
 
   const grupos = useMemo(() => ({
-    abertas: compras.filter((compra) => compra.status === "aberta"),
-    concluidas: compras.filter((compra) => compra.status === "concluida"),
-    estornadas: compras.filter((compra) => compra.status === "estornada"),
+    abertas: compras.filter((compra) => compra.status === "aberta").sort(porRecente),
+    concluidas: compras.filter((compra) => compra.status === "concluida").sort(porRecente),
+    estornadas: compras.filter((compra) => compra.status === "estornada").sort(porRecente),
   }), [compras])
   const visiveis = grupos[faixa]
 
@@ -257,7 +271,7 @@ export function NovasCompras() {
                           <span className="pdv-compra-pedido">{rotuloPedido(compra.code)}</span>
                         </td>
                         <td>{fornecedorTela(compra.supplier)}</td>
-                        <td>{quando(compra.createdAt)}</td>
+                        <td>{quando(momento(compra))}</td>
                         <td>{reais(compra.total)}</td>
                         <td>{statusTexto(compra.status)}</td>
                         <td>
@@ -303,19 +317,27 @@ function FornecedorModal({
   onClose: () => void
   onEscolhido: (id: string) => void
 }) {
+  const [aba, setAba] = useState<AbaCompra>("fornecedor")
   const [lista, setLista] = useState<Fornecedor[]>([])
+  const [clientes, setClientes] = useState<ClienteCompra[]>([])
   const [filtro, setFiltro] = useState("")
   const [aviso, setAviso] = useState("")
   const [cadastro, setCadastro] = useState(false)
+  const [cadastroCliente, setCadastroCliente] = useState(false)
   const [novo, setNovo] = useState<FornecedorPayload>(EMPTY_FORNECEDOR)
+  const [novoCliente, setNovoCliente] = useState({ name: "", phone: "", document: "" })
   const [busy, setBusy] = useState(false)
   const [carregando, setCarregando] = useState(false)
 
   useEffect(() => {
     if (!open) return
+    setAba("fornecedor")
     setFiltro("")
+    setClientes([])
     setCadastro(false)
+    setCadastroCliente(false)
     setNovo(EMPTY_FORNECEDOR)
+    setNovoCliente({ name: "", phone: "", document: "" })
     setAviso("")
     setBusy(false)
     setCarregando(true)
@@ -347,6 +369,68 @@ function FornecedorModal({
     }
   }
 
+  useEffect(() => {
+    if (!open || aba !== "cliente" || cadastroCliente) return
+    const termo = filtro.trim()
+    if (termo.length < 2) {
+      setClientes([])
+      return
+    }
+    let ativo = true
+    const timer = window.setTimeout(() => {
+      setCarregando(true)
+      setAviso("")
+      api
+        .get("/clients/customers", { params: { ativo: "1", search: termo, storeId: lojaAberta() } })
+        .then(({ data }) => {
+          if (!ativo) return
+          setClientes((data?.customers || []) as ClienteCompra[])
+        })
+        .catch(() => {
+          if (!ativo) return
+          setClientes([])
+          setAviso("Não foi possível buscar os clientes.")
+        })
+        .finally(() => {
+          if (ativo) setCarregando(false)
+        })
+    }, 250)
+    return () => {
+      ativo = false
+      window.clearTimeout(timer)
+    }
+  }, [open, aba, cadastroCliente, filtro])
+
+  async function cadastrarCliente(event: FormEvent) {
+    event.preventDefault()
+    const name = novoCliente.name.trim()
+    if (!name) {
+      setAviso("Informe o nome do cliente.")
+      return
+    }
+    setBusy(true)
+    setAviso("")
+    try {
+      const { data } = await api.post("/clients/customers", {
+        name,
+        responsible: name,
+        portfolio: "Compra",
+        phone: novoCliente.phone.trim() || "—",
+        classification: "Consumidor",
+        city: "—",
+        state: "ES",
+        cep: "00000-000",
+        document: novoCliente.document.trim() || "—",
+        financialCode: "0",
+      }, { params: { storeId: lojaAberta() } })
+      const salvo = data?.customer as ClienteCompra | undefined
+      await abrir(salvo?.name || name)
+    } catch (err) {
+      setAviso(parseError(err).friend || "Não foi possível cadastrar o cliente.")
+      setBusy(false)
+    }
+  }
+
   async function cadastrar(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
@@ -361,8 +445,11 @@ function FornecedorModal({
     }
   }
 
+  const titulo = cadastro ? "Cadastrar fornecedor" : cadastroCliente ? "Cadastrar cliente" : "Nova Compra"
+  const clienteCurto = filtro.trim().length < 2
+
   return (
-    <PdvOverlayModal open={open} title={cadastro ? "Cadastrar fornecedor" : "Nova Compra"} size={cadastro ? "wide" : "form"} icon={<UserRound size={18} />} lock onClose={onClose}>
+    <PdvOverlayModal open={open} title={titulo} size={cadastro ? "wide" : "form"} icon={<UserRound size={18} />} lock onClose={onClose}>
       <div className="pdv-forn-modal">
         {cadastro ? (
           <>
@@ -371,50 +458,99 @@ function FornecedorModal({
               <FornecedorFields layout="page" form={novo} onChange={setNovo} saving={busy} submitLabel="Cadastrar e abrir" onSubmit={cadastrar} />
             </div>
           </>
+        ) : cadastroCliente ? (
+          <form className="pdv-forn-novo" onSubmit={cadastrarCliente}>
+            <button className="pdv-cad-btn pdv-forn-voltar" type="button" disabled={busy} onClick={() => setCadastroCliente(false)}>Voltar à busca</button>
+            <label>
+              Nome
+              <input value={novoCliente.name} onChange={(event) => setNovoCliente({ ...novoCliente, name: event.target.value })} autoComplete="off" />
+            </label>
+            <label>
+              Telefone
+              <input value={novoCliente.phone} onChange={(event) => setNovoCliente({ ...novoCliente, phone: event.target.value })} autoComplete="off" />
+            </label>
+            <label>
+              CPF/CNPJ
+              <input value={novoCliente.document} onChange={(event) => setNovoCliente({ ...novoCliente, document: event.target.value })} autoComplete="off" />
+            </label>
+            <button className="pdv-cad-btn pdv-cad-btn-green" type="submit" disabled={busy}>Cadastrar e abrir</button>
+          </form>
         ) : (
           <>
-            <p className="pdv-forn-kicker">Fornecedor</p>
-            <form
-              className="pdv-forn-search"
-              onSubmit={(event) => event.preventDefault()}
-            >
+            <div className="pdv-forn-abas" role="tablist">
+              <button type="button" role="tab" aria-selected={aba === "fornecedor"} className={aba === "fornecedor" ? "is-on" : ""} onClick={() => { setAba("fornecedor"); setFiltro(""); setAviso("") }}>
+                Fornecedor
+              </button>
+              <button type="button" role="tab" aria-selected={aba === "cliente"} className={aba === "cliente" ? "is-on" : ""} onClick={() => { setAba("cliente"); setFiltro(""); setClientes([]); setAviso("") }}>
+                Cliente
+              </button>
+            </div>
+            <form className="pdv-forn-search" onSubmit={(event) => event.preventDefault()}>
               <Search size={16} aria-hidden="true" />
               <input
                 value={filtro}
                 onChange={(event) => setFiltro(event.target.value)}
-                placeholder="Nome, CNPJ ou código"
+                placeholder={aba === "cliente" ? "Nome, CPF ou código" : "Nome, CNPJ ou código"}
                 autoComplete="off"
-                aria-label="Buscar fornecedor"
+                aria-label={aba === "cliente" ? "Buscar cliente" : "Buscar fornecedor"}
               />
               <button className="pdv-cad-btn pdv-cad-btn-green" type="submit">Buscar</button>
             </form>
-            {!filtro.trim() ? (
+            {aba === "fornecedor" ? (
+              !filtro.trim() ? (
+                <p className="pdv-forn-empty">
+                  {aviso || (carregando ? "Carregando fornecedores..." : "Pesquise por nome, CNPJ ou código para listar o fornecedor.")}
+                </p>
+              ) : carregando ? (
+                <p className="pdv-forn-empty">Buscando...</p>
+              ) : visiveis.length === 0 ? (
+                <p className="pdv-forn-empty">{aviso || "Nenhum fornecedor com essa busca."}</p>
+              ) : (
+                <ul className="pdv-forn-lista" aria-label="Fornecedores">
+                  {visiveis.map((item) => (
+                    <li key={item.code}>
+                      <button type="button" disabled={busy} onClick={() => void abrir(nomeFornecedor(item))}>
+                        <strong>{nomeFornecedor(item)}</strong>
+                        <span>{item.document || `Cód. ${item.code}`}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : clienteCurto ? (
               <p className="pdv-forn-empty">
-                {aviso || (carregando ? "Carregando fornecedores..." : "Pesquise por nome, CNPJ ou código para listar o fornecedor.")}
+                {aviso || "Pesquise por nome, CPF ou código para listar o cliente."}
               </p>
             ) : carregando ? (
               <p className="pdv-forn-empty">Buscando...</p>
-            ) : visiveis.length === 0 ? (
-              <p className="pdv-forn-empty">{aviso || "Nenhum fornecedor com essa busca."}</p>
+            ) : clientes.length === 0 ? (
+              <p className="pdv-forn-empty">{aviso || "Nenhum cliente com essa busca."}</p>
             ) : (
-              <ul className="pdv-forn-lista" aria-label="Fornecedores">
-                {visiveis.map((item) => (
+              <ul className="pdv-forn-lista" aria-label="Clientes">
+                {clientes.map((item) => (
                   <li key={item.code}>
-                    <button type="button" disabled={busy} onClick={() => void abrir(nomeFornecedor(item))}>
-                      <strong>{nomeFornecedor(item)}</strong>
-                      <span>{item.document || `Cód. ${item.code}`}</span>
+                    <button type="button" disabled={busy} onClick={() => void abrir(item.name)}>
+                      <strong>{item.name}</strong>
+                      <span>{item.document && item.document !== "—" ? item.document : `Cód. ${item.code}`}</span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
-            <button className="pdv-cad-btn pdv-forn-cad" type="button" onClick={() => setCadastro(true)}>
-              <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
-              Cadastrar fornecedor
-            </button>
+            {aba === "fornecedor" ? (
+              <button className="pdv-cad-btn pdv-forn-cad" type="button" onClick={() => setCadastro(true)}>
+                <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+                Cadastrar fornecedor
+              </button>
+            ) : (
+              <button className="pdv-cad-btn pdv-forn-cad" type="button" onClick={() => { setCadastroCliente(true); setAviso("") }}>
+                <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+                Cadastrar cliente
+              </button>
+            )}
           </>
         )}
-        {aviso && (cadastro || visiveis.length > 0) ? <p className="pdv-forn-aviso">{aviso}</p> : null}
+        {aviso && (cadastro || cadastroCliente || visiveis.length > 0 || clientes.length > 0) ? <p className="pdv-forn-aviso">{aviso}</p> : null}
       </div>
     </PdvOverlayModal>
   )

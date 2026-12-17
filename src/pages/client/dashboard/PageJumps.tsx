@@ -8,13 +8,29 @@ export function scrollPageToTop() {
   window.scrollTo(0, 0);
 }
 
+function canScroll(node: HTMLElement) {
+  if (node === document.scrollingElement) return true;
+  const flow = getComputedStyle(node).overflowY;
+  return flow === "auto" || flow === "scroll" || flow === "overlay";
+}
+
 function scrollBox() {
-  return (
+  const main =
     document.getElementById("pdv-main") ||
     document.querySelector<HTMLElement>(".pdv-chrome-main") ||
     document.querySelector<HTMLElement>(".app .content") ||
-    (document.scrollingElement as HTMLElement | null)
-  );
+    (document.scrollingElement as HTMLElement | null);
+  if (!main) return null;
+  const candidatos = [
+    main.querySelector<HTMLElement>(".pdv-cli-scroll"),
+    main.querySelector<HTMLElement>(".cli-edit-scroll"),
+    main.querySelector<HTMLElement>(".pdv-cli-page"),
+    main,
+  ];
+  for (const node of candidatos) {
+    if (node && canScroll(node) && node.scrollHeight - node.clientHeight > 48) return node;
+  }
+  return main;
 }
 
 function arrowTop(node: HTMLElement) {
@@ -32,33 +48,38 @@ export function PageJumps() {
   const [edge, setEdge] = useState({ spot: "none" as "none" | "top" | "mid" | "bottom", top: 120 });
 
   useEffect(() => {
-    const main = scrollBox();
-    if (!main) return;
+    const root = document.getElementById("pdv-main") || document.querySelector<HTMLElement>(".pdv-chrome-main");
+    if (!root) return;
+    let bound: HTMLElement | null = null;
+    const watch = new ResizeObserver(() => measure());
+    function bind(node: HTMLElement) {
+      if (bound === node) return;
+      if (bound) bound.removeEventListener("scroll", measure);
+      bound = node;
+      node.addEventListener("scroll", measure, { passive: true });
+      watch.observe(node);
+    }
     function measure() {
       const node = scrollBox();
       if (!node) return;
-      const flow = getComputedStyle(node).overflowY;
-      const canScroll = node === document.scrollingElement || flow === "auto" || flow === "scroll" || flow === "overlay";
+      bind(node);
       const room = node.scrollHeight - node.clientHeight;
       const scrolled = node.scrollTop;
       const spot =
-        !canScroll || room <= 48 ? "none" : scrolled <= 48 ? "top" : scrolled >= room - 48 ? "bottom" : "mid";
+        !canScroll(node) || room <= 48 ? "none" : scrolled <= 48 ? "top" : scrolled >= room - 48 ? "bottom" : "mid";
       const top = arrowTop(node);
       setEdge((current) =>
         current.spot === spot && Math.abs(current.top - top) < 1 ? current : { spot, top },
       );
     }
     measure();
-    main.addEventListener("scroll", measure, { passive: true });
-    const watch = new ResizeObserver(measure);
-    watch.observe(main);
-    const page = main.querySelector(".gestao-page") || main.firstElementChild;
+    const page = root.querySelector(".gestao-page") || root.firstElementChild;
     if (page) watch.observe(page);
     const changes = new MutationObserver(measure);
-    changes.observe(main, { childList: true, subtree: true });
+    changes.observe(root, { childList: true, subtree: true });
     window.addEventListener("resize", measure);
     return () => {
-      main.removeEventListener("scroll", measure);
+      if (bound) bound.removeEventListener("scroll", measure);
       watch.disconnect();
       changes.disconnect();
       window.removeEventListener("resize", measure);

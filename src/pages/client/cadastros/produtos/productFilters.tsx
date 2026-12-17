@@ -1,4 +1,4 @@
-import { FormEvent, useId, useRef, useState } from "react";
+import { FormEvent, ReactNode, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Eraser, Filter, LayoutGrid, List, Search, X } from "lucide-react";
 import CategorySelect from "./CategorySelect";
 import SearchableSelect from "./SearchableSelect";
@@ -261,6 +261,7 @@ export function ProductFilterForm({
   exibirPor,
   onExibirPor,
   filtrosCompletos = false,
+  acoes,
 }: {
   draft: ProductFilters;
   onChange: (next: ProductFilters) => void;
@@ -278,6 +279,7 @@ export function ProductFilterForm({
   exibirPor?: "name" | "code";
   onExibirPor?: (ordem: "name" | "code") => void;
   filtrosCompletos?: boolean;
+  acoes?: ReactNode;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
@@ -485,6 +487,7 @@ export function ProductFilterForm({
             </ul>
           ) : null}
         </div> : null}
+        {acoes}
         <button className={`pdv-prod-btn pdv-prod-btn-ink${busy ? " is-busy" : ""}`} type="submit" aria-busy={busy || undefined}>
           {busy ? <span className="pdv-cad-spin" aria-hidden="true" /> : <Search size={15} strokeWidth={2.2} aria-hidden="true" />}
           Buscar

@@ -1,7 +1,9 @@
 import { Component, CSSProperties, FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Ban, ChevronDown, Plus, RefreshCw, X } from "lucide-react";
+import { ChevronDown, Plus, RefreshCw, X } from "lucide-react";
+import Swal from "sweetalert2";
+import "sweetalert2/dist/sweetalert2.min.css";
 import { api, parseError } from "../../../../services/api";
 import { avisarSalvo } from "../../avisoSalvo";
 import { scrollPageToTop } from "../../dashboard/PageJumps";
@@ -112,15 +114,16 @@ function tabelaLojas(table: PriceTable) {
 }
 type CellField = "sale" | "cost" | "stock" | "fixed" | "weight" | `table:${string}`;
 
-type SomaLoja = { estoque: number; fixo: number; venda: number; compra: number; peso: number };
+type SomaLoja = { estoque: number; manutencao: number; fixo: number; venda: number; compra: number; peso: number };
 
 function somaLojaVazia(): SomaLoja {
-  return { estoque: 0, fixo: 0, venda: 0, compra: 0, peso: 0 };
+  return { estoque: 0, manutencao: 0, fixo: 0, venda: 0, compra: 0, peso: 0 };
 }
 
-function somarItemLoja(acc: SomaLoja, item: { lojaStock?: number; fixedStock?: number; lojaSalePrice?: number; lojaCostAverage?: number; weightAverage?: number }) {
+function somarItemLoja(acc: SomaLoja, item: { lojaStock?: number; manutencao?: number; fixedStock?: number; lojaSalePrice?: number; lojaCostAverage?: number; weightAverage?: number }) {
   const qtde = Math.floor(Number(item.lojaStock) || 0);
   acc.estoque += qtde;
+  acc.manutencao += Math.floor(Number(item.manutencao) || 0);
   acc.fixo += Math.floor(Number(item.fixedStock) || 0);
   acc.venda += (Number(item.lojaSalePrice) || 0) * qtde;
   acc.compra += (Number(item.lojaCostAverage) || 0) * qtde;
@@ -216,6 +219,8 @@ function ProdutosBoard() {
   const [menu, setMenu] = useState<{ id: string; top: number; left: number } | null>(null);
   const [outras, setOutras] = useState<{ nome: string; linhas: Array<{ loja: string; qtde: number }> } | null>(null);
   const [sortBy, setSortBy] = useState<"name" | "code">("name");
+  const [marcados, setMarcados] = useState<string[]>([]);
+  const [mediaSalvando, setMediaSalvando] = useState(false);
   const sortRef = useRef(sortBy);
   sortRef.current = sortBy;
   const appliedRef = useRef(applied);
@@ -298,6 +303,7 @@ function ProdutosBoard() {
     if (remember) rememberProductList(filters, nextPage);
     setLoading(true);
     setError("");
+    setMarcados([]);
     setPage(nextPage);
     api
       .get("/clients/products", { params: { ...productFilterParams(filters, nextPage, "loja", { order: sortRef.current }), storeId: lojaId } })
@@ -410,6 +416,7 @@ function ProdutosBoard() {
     (acc, item) => {
       const qtde = Math.floor(Number(item.lojaStock) || 0);
       acc.estoque += qtde;
+      acc.manutencao += Math.floor(Number(item.manutencao) || 0);
       acc.fixo += Math.floor(Number(item.fixedStock) || 0);
       acc.venda += (Number(item.lojaSalePrice) || 0) * qtde;
       acc.compra += (Number(item.lojaCostAverage) || 0) * qtde;
@@ -421,7 +428,7 @@ function ProdutosBoard() {
       }
       return acc;
     },
-    { estoque: 0, fixo: 0, venda: 0, compra: 0, peso: 0, tabelas: {} as Record<string, number> },
+    { estoque: 0, manutencao: 0, fixo: 0, venda: 0, compra: 0, peso: 0, tabelas: {} as Record<string, number> },
   );
   const somaPronta = Boolean(somaLista?.completo);
   const aguardandoTotal = visible.length < total && !somaPronta;
@@ -594,18 +601,6 @@ function ProdutosBoard() {
     );
   }
 
-  async function inactivateProduct(item: PdvProduct) {
-    if (!window.confirm(`Inativar ${item.name}? Ele sai da lista principal.`)) return;
-    try {
-      await api.put(`/clients/products/${item.id}`, { name: item.name, active: false });
-      setRows((current) => current.filter((row) => row.id !== item.id));
-      setError("");
-    } catch (err) {
-      const parsed = parseError(err);
-      setError(parsed.friend || parsed.message || "Não foi possível inativar o produto.");
-    }
-  }
-
   useEffect(() => {
     if (!menu && !outras) return;
     function onKey(event: KeyboardEvent) {
@@ -665,6 +660,80 @@ function ProdutosBoard() {
     setTab("produto");
   }
 
+  const escolhidos = visible.filter((item) => marcados.includes(item.id));
+  const naMedia = escolhidos.filter((item) => (Number(item.lojaCostAverage) || 0) > 0 && (Number(item.lojaStock) || 0) > 0);
+  const foraDaMedia = escolhidos.length - naMedia.length;
+  const qtdeMedia = naMedia.reduce((soma, item) => soma + (Number(item.lojaStock) || 0), 0);
+  const valorMedia = naMedia.reduce((soma, item) => soma + (Number(item.lojaStock) || 0) * (Number(item.lojaCostAverage) || 0), 0);
+  const media = qtdeMedia > 0 ? Math.round((valorMedia / qtdeMedia) * 100) / 100 : 0;
+  const todosMarcados = visible.length > 0 && visible.every((item) => marcados.includes(item.id));
+
+  function marcarPagina() {
+    const ids = visible.map((item) => item.id);
+    setMarcados(todosMarcados ? marcados.filter((id) => !ids.includes(id)) : [...new Set([...marcados, ...ids])]);
+  }
+
+  function marcarUm(id: string) {
+    setMarcados((atual) => (atual.includes(id) ? atual.filter((item) => item !== id) : [...atual, id]));
+  }
+
+  async function confirmarMedia() {
+    if (mediaSalvando || marcados.length < 2) return;
+    const reais = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const nomeDe = (item: PdvProduct) => lojaProductTitle({ name: texto(item.name), lojaName: texto(item.lojaName) }).main
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    const linhas = naMedia
+      .slice(0, 6)
+      .map((item) => `${nomeDe(item)}: ${Math.floor(Number(item.lojaStock) || 0)} un. a ${reais(Number(item.lojaCostAverage) || 0)}`)
+      .join("<br>");
+    const mais = naMedia.length > 6 ? `<br>e mais ${naMedia.length - 6} produto(s)` : "";
+    const junto = naMedia.length > 1
+      ? `<br><br>A média pelo estoque fica ${reais(media)} e entra só nos produtos acima.`
+      : "<br><br>Precisa de pelo menos dois produtos com preço de compra e estoque maiores que zero.";
+    const fora = foraDaMedia
+      ? `<br><br>${foraDaMedia} marcado(s) com preço ou estoque zero ficam de fora e não mudam.`
+      : "";
+    const resultado = await Swal.fire({
+      title: "Calcular custo médio?",
+      html: `${linhas}${mais}${junto}${fora}`,
+      icon: "question",
+      showCancelButton: true,
+      buttonsStyling: false,
+      customClass: {
+        confirmButton: "!bg-blue-600 !text-white hover:!bg-blue-700 px-5 py-2.5 rounded-md font-semibold shadow-sm mr-2",
+        cancelButton: "!bg-gray-500 !text-white hover:!bg-gray-600 px-5 py-2.5 rounded-md font-semibold shadow-sm",
+      },
+      confirmButtonText: "Calcular",
+      cancelButtonText: "Cancelar",
+    });
+    if (!resultado.isConfirmed || naMedia.length < 2 || !(media > 0)) return;
+    setMediaSalvando(true);
+    setError("");
+    try {
+      await Promise.all(naMedia.map((item) => api.put(`/clients/products/${item.id}`, { lojaCostAverage: media })));
+      avisarSalvo("Custo médio salvo.");
+      load(page, applied, false);
+    } catch (err) {
+      const parsed = parseError(err);
+      const textoErro = parsed.friend || parsed.message || "Não foi possível calcular o custo médio.";
+      setError(textoErro);
+      void Swal.fire({
+        icon: "error",
+        title: "Erro!",
+        text: textoErro,
+        confirmButtonText: "OK",
+        buttonsStyling: false,
+        customClass: {
+          confirmButton: "!bg-blue-600 !text-white hover:!bg-blue-700 px-5 py-2.5 rounded-md font-semibold shadow-sm",
+        },
+      });
+    } finally {
+      setMediaSalvando(false);
+    }
+  }
+
   const showForm = tab === "produto" || tab === "grade";
 
   return (
@@ -691,6 +760,16 @@ function ProdutosBoard() {
               busy={loading}
               exibirPor={sortBy}
               onExibirPor={setSortBy}
+              acoes={verCusto && tab === "produto" && marcados.length > 1 ? (
+                <button
+                  className="pdv-prod-btn pdv-prod-btn-ink"
+                  type="button"
+                  disabled={mediaSalvando}
+                  onClick={() => void confirmarMedia()}
+                >
+                  Custo médio
+                </button>
+              ) : null}
             />
           ) : null}
           {error ? <p className="pdv-cad-error">{error}</p> : null}
@@ -713,11 +792,22 @@ function ProdutosBoard() {
                   >
                     <thead>
                       <tr>
+                        {verCusto ? (
+                          <th className="pdv-prod-mark">
+                            <input
+                              type="checkbox"
+                              aria-label="Marcar os produtos desta página"
+                              checked={todosMarcados}
+                              onChange={marcarPagina}
+                            />
+                          </th>
+                        ) : null}
                         <th className="pdv-prod-code">Cód</th>
                         <th className="pdv-prod-cat">Categoria</th>
                         <th className="gestao-prod-photo">Foto</th>
                         <th className="gestao-prod-name">Nome</th>
                         <th className="num">Estoque</th>
+                        <th className="num pdv-prod-manut">Manutenção</th>
                         <th className="num" title="Quantidade que a loja precisa manter">Estoque fixo</th>
                         {verCusto ? (
                           <th className="num gestao-prod-cost">
@@ -754,6 +844,16 @@ function ProdutosBoard() {
                             data-selected={selectedId === item.id ? "true" : undefined}
                             onClick={() => selectProduct(item)}
                           >
+                            {verCusto ? (
+                              <td className="pdv-prod-mark" onClick={(event) => event.stopPropagation()}>
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Marcar ${title.main}`}
+                                  checked={marcados.includes(item.id)}
+                                  onChange={() => marcarUm(item.id)}
+                                />
+                              </td>
+                            ) : null}
                             <td className="pdv-prod-code text-sm">{texto(item.code) || "—"}</td>
                             <td className="pdv-prod-cat text-sm">{texto(item.category).trim() || categoryLabel(texto(item.categoryId), categoryOptions)}</td>
                             <td className="gestao-prod-photo">
@@ -780,15 +880,16 @@ function ProdutosBoard() {
                               {title.linked ? <span className="pdv-prod-linked">Vinculado: {title.linked}</span> : null}
                             </td>
                             <td
-                              className="num text-sm"
+                              className="num text-sm pdv-prod-estoque"
                               title={editarEstoque ? "Clique duas vezes para editar o estoque" : "Estoque"}
                               onClick={(event) => event.stopPropagation()}
                               onDoubleClick={() => startCellEdit(item, "stock")}
                             >
                               {editingCell?.id === item.id && editingCell.field === "stock" ? cellInput(item) : <span className="cursor-text">{String(Number(item.lojaStock) || 0)}</span>}
                             </td>
+                            <td className="num text-sm pdv-prod-manut">{String(Math.floor(Number(item.manutencao) || 0))}</td>
                             <td
-                              className="num text-sm"
+                              className="num text-sm pdv-prod-fixo"
                               title={editarEstoque ? "Clique duas vezes para definir o estoque fixo" : "Estoque fixo"}
                               onClick={(event) => event.stopPropagation()}
                               onDoubleClick={() => startCellEdit(item, "fixed")}
@@ -827,7 +928,7 @@ function ProdutosBoard() {
                               return (
                                 <td
                                   key={table.id}
-                                  className="num text-sm gestao-prod-sale"
+                                  className="num text-sm gestao-prod-sale gestao-prod-table-price"
                                   style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}
                                   title={value == null ? `Usa o preço de venda. Duplo clique para definir ${texto(table?.name) || "a tabela"}.` : `Clique duas vezes para editar ${texto(table?.name) || "a tabela"}`}
                                   onClick={(event) => event.stopPropagation()}
@@ -850,7 +951,7 @@ function ProdutosBoard() {
                               );
                             })}
                             <td
-                              className="num text-sm"
+                              className="num text-sm pdv-prod-peso"
                               title={editarPeso ? "Clique duas vezes para editar o peso" : "Peso"}
                               onClick={(event) => event.stopPropagation()}
                               onDoubleClick={() => startCellEdit(item, "weight")}
@@ -872,18 +973,6 @@ function ProdutosBoard() {
                                   }}
                                 >
                                   <RefreshCw size={15} aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="pdv-prod-off"
-                                  title="Inativar"
-                                  aria-label={`Inativar ${title.main}`}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    void inactivateProduct(item);
-                                  }}
-                                >
-                                  <Ban size={15} aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
@@ -914,12 +1003,14 @@ function ProdutosBoard() {
                     </tbody>
                     <tfoot>
                       <tr className="pdv-prod-total">
+                        {verCusto ? <td className="pdv-prod-mark" /> : null}
                         <td className="pdv-prod-code" />
                         <td />
                         <td className="gestao-prod-photo" />
                         <td className="gestao-prod-name">Total</td>
-                        <td className="num">{aguardandoTotal ? "…" : String(rodape("estoque"))}</td>
-                        <td className="num">{aguardandoTotal ? "…" : String(rodape("fixo"))}</td>
+                        <td className="num pdv-prod-estoque">{aguardandoTotal ? "…" : String(rodape("estoque"))}</td>
+                        <td className="num pdv-prod-manut">{aguardandoTotal ? "…" : String(rodape("manutencao"))}</td>
+                        <td className="num pdv-prod-fixo">{aguardandoTotal ? "…" : String(rodape("fixo"))}</td>
                         {verCusto ? (
                           <td className="num gestao-prod-cost">
                             <span className="gestao-prod-money">
@@ -937,7 +1028,7 @@ function ProdutosBoard() {
                           </td>
                         ) : null}
                         {tabelas.map((table) => (
-                          <td key={table.id} className="num gestao-prod-sale" style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}>
+                          <td key={table.id} className="num gestao-prod-sale gestao-prod-table-price" style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}>
                             {totais.tabelas[table.id] == null ? (
                               <span>—</span>
                             ) : (
@@ -948,7 +1039,7 @@ function ProdutosBoard() {
                             )}
                           </td>
                         ))}
-                        <td className="num">{aguardandoTotal ? "…" : `${money(rodape("peso"))} kg`}</td>
+                        <td className="num pdv-prod-peso">{aguardandoTotal ? "…" : `${money(rodape("peso"))} kg`}</td>
                         <td className="act" />
                       </tr>
                     </tfoot>

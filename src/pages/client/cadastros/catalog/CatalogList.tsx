@@ -6,9 +6,10 @@ import { colunaNumero } from "../../pdv/FilterPage"
 import "../cadastros.css"
 import { AtivoToggle } from "../produtos/QuickCadWindows"
 import {
+  aquecerCatalogo,
+  catalogoPronto,
   deleteCatalog,
   formatCadDate,
-  listCatalog,
   payloadStr,
   updateCatalog,
   type CatalogItem,
@@ -78,8 +79,10 @@ export default function CatalogList({
   const location = useLocation()
   const showAll = new URLSearchParams(location.search).get("todos") === "1"
   const isInactive = !showAll && (inactive || location.pathname === config.inativosPath)
-  const [rows, setRows] = useState<CatalogItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const ativoConsulta = config.listarTodos || showAll ? undefined : isInactive ? false : true
+  const listaPronta = catalogoPronto(config.kind, ativoConsulta)
+  const [rows, setRows] = useState<CatalogItem[]>(listaPronta || [])
+  const [loading, setLoading] = useState(!listaPronta)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [applied, setApplied] = useState<Record<string, string>>({})
   const [error, setError] = useState("")
@@ -89,8 +92,15 @@ export default function CatalogList({
   const [deleting, setDeleting] = useState(false)
 
   function load() {
-    setLoading(true)
-    listCatalog(config.kind, config.listarTodos || showAll ? undefined : isInactive ? false : true)
+    const ativo = config.listarTodos || showAll ? undefined : isInactive ? false : true
+    const pronto = catalogoPronto(config.kind, ativo)
+    if (pronto) {
+      setRows(pronto)
+      setLoading(false)
+    } else {
+      setLoading(true)
+    }
+    aquecerCatalogo(config.kind, ativo)
       .then((items) => {
         setRows(items)
         setError("")

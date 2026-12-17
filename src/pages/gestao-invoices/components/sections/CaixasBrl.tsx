@@ -98,39 +98,70 @@ function rotuloLojaCaixa(loja: LojaCaixa) {
   return String(loja.name || "").trim();
 }
 
+function nomeClienteDe(item: { name?: string; clientName?: string }) {
+  const direto = String(item.clientName || "").trim();
+  if (direto) return direto;
+  const nome = String(item.name || "").trim();
+  return (nome.split(" · ")[0] || nome).trim();
+}
+
+function nomeCaixaDe(item: { name?: string; storeLabel?: string | null }) {
+  const loja = String(item.storeLabel || "").trim();
+  if (loja) return loja;
+  const nome = String(item.name || "").trim();
+  const partes = nome.split(" · ");
+  return (partes.length > 1 ? partes.slice(1).join(" · ") : nome).trim();
+}
+
 function nomeVisivel(grupo: { name?: string; clientName?: string }) {
-  return String(grupo.clientName || grupo.name || "").trim();
+  return nomeClienteDe(grupo);
+}
+
+function contaDeDemonstracao(item?: { name?: string; clientName?: string; lojas?: LojaCaixa[] }) {
+  const nomes = [nomeClienteDe(item || {}), ...(item?.lojas || []).map((loja) => `${loja.name || ""} ${loja.storeLabel || ""}`)];
+  return nomes.some((nome) => {
+    const texto = String(nome || "").toLocaleUpperCase("pt-BR");
+    return texto.includes("SANDBOX") || texto.includes("TESTE");
+  });
 }
 
 function lojasDaPessoa(item?: { lojas?: LojaCaixa[] }) {
   return (item?.lojas || []).filter((loja) => loja.storeId || String(loja.storeLabel || "").trim());
 }
 
+function lojistaApagado(item: { clientId?: string | null; clientName?: string | null }) {
+  return Boolean(item.clientId) && !String(item.clientName || "").trim();
+}
+
 function agruparParceiros(items: any[]) {
   const grupos = new Map<string, any>();
   const avulsos: any[] = [];
   for (const item of items) {
-    if (item.typeInvoice !== "parceiro" || !item.clientId) {
+    if (lojistaApagado(item)) continue;
+    const cliente = nomeClienteDe(item);
+    const chave = item.clientId || (String(item.name || "").includes(" · ") ? `nome:${cliente}` : "");
+    if (item.typeInvoice !== "parceiro" || !chave) {
       avulsos.push(item);
       continue;
     }
-    const atual = grupos.get(item.clientId) || {
-      id: `cliente:${item.clientId}`,
-      name: item.clientName || item.name,
-      clientName: item.clientName || item.name,
+    const atual = grupos.get(chave) || {
+      id: item.clientId ? `cliente:${item.clientId}` : `cliente:${chave}`,
+      name: cliente,
+      clientName: cliente,
       typeInvoice: "parceiro",
-      clientId: item.clientId,
+      clientId: item.clientId || null,
       lojas: [] as LojaCaixa[],
     };
     atual.lojas.push({
       id: item.id,
       name: item.name,
       storeId: item.storeId,
-      storeLabel: item.storeLabel,
+      storeLabel: nomeCaixaDe(item),
       balance: Number(item.balance) || 0,
     });
     if (item.clientName) atual.clientName = item.clientName;
-    grupos.set(item.clientId, atual);
+    atual.name = nomeVisivel(atual);
+    grupos.set(chave, atual);
   }
   for (const grupo of grupos.values()) {
     grupo.lojas.sort((a: LojaCaixa, b: LojaCaixa) => porNome({ name: rotuloLojaCaixa(a) }, { name: rotuloLojaCaixa(b) }));
@@ -462,8 +493,7 @@ export const CaixasTabBrl = () => {
     const nomes = [item?.name, ...(item?.lojas || []).flatMap((loja) => [loja.name, loja.storeLabel])]
       .filter(Boolean)
       .map((nome) => String(nome).toLocaleUpperCase("pt-BR"));
-    if (nomes.some((nome) => allowed.includes(nome))) return true;
-    return Boolean(item?.clientId);
+    return nomes.some((nome) => allowed.includes(nome));
   };
 
   const getFilteredItems = () => {
@@ -472,7 +502,7 @@ export const CaixasTabBrl = () => {
       : !permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS || permissions.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS.length === 0
         ? []
         : combinedItems.filter((item) => caixaLiberada(item));
-    return [...lista].sort(porNome);
+    return lista.filter((item) => !contaDeDemonstracao(item)).sort(porNome);
   };
 
   const saldoDoCard = (item: any) => {
@@ -919,17 +949,9 @@ export const CaixasTabBrl = () => {
                     {p.typeInvoice === "freteiro" && <i className="fas fa-truck mr-2 text-blue-600"></i>}
                     {p.typeInvoice === "fornecedor" && <i className="fas fa-hand-holding-usd mr-2 text-green-600"></i>}
                     {p.typeInvoice === "parceiro" && <i className="fas fa-handshake mr-2 text-red-600"></i>}
-                    {String(p.clientName || p.name || "").toLocaleUpperCase("pt-BR")}
+                    {nomeClienteDe(p).toLocaleUpperCase("pt-BR")}
                     {" "}(
-                    {
-                      (
-                        {
-                          freteiro: "Transportadora",
-                          fornecedor: "Fornecedor",
-                          parceiro: "Parceiro",
-                        } as const
-                      )[p.typeInvoice as "freteiro" | "fornecedor" | "parceiro"]
-                    }
+                    {p.clientId || p.lojas?.length ? "Cliente" : "Parceiro"}
                     )
                   </span>
                 );
@@ -974,14 +996,16 @@ export const CaixasTabBrl = () => {
               )}
               {selectedEntity.typeInvoice === "parceiro" && <i className="fas fa-handshake text-red-600"></i>}
               <span>
-                {selectedEntity.typeInvoice === "freteiro"
+                {selectedEntity.clientId || selectedEntity.lojas?.length
+                  ? "CLIENTE"
+                  : selectedEntity.typeInvoice === "freteiro"
                   ? "TRANSPORTADORA"
                   : selectedEntity.typeInvoice === "fornecedor"
                   ? "FORNECEDOR"
                   : selectedEntity.typeInvoice === "parceiro"
                   ? "PARCEIRO"
                   : ""}{" "}
-                : {String(selectedEntity.name || "").toLocaleUpperCase("pt-BR")}
+                : {nomeClienteDe(selectedEntity).toLocaleUpperCase("pt-BR")}
               </span>
             </h2>
             <div className="text-sm text-right">
@@ -1110,11 +1134,11 @@ export const CaixasTabBrl = () => {
               </h3>
               <div className="space-y-3">
                 {lojasDaPessoa(selectedEntity).length === 1 ? (
-                  <p className="text-sm text-gray-700">Loja: <strong>{rotuloLojaCaixa(lojasDaPessoa(selectedEntity)[0])}</strong></p>
+                  <p className="text-sm text-gray-700">Caixa: <strong>{rotuloLojaCaixa(lojasDaPessoa(selectedEntity)[0])}</strong></p>
                 ) : null}
                 {lojasDaPessoa(selectedEntity).length > 1 ? (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700">LOJA</label>
+                    <label className="block text-sm font-medium text-gray-700">CAIXA</label>
                     <select
                       className="mt-1 block w-full border border-gray-300 rounded-md p-2"
                       value={selectedLojaId}
@@ -1123,12 +1147,12 @@ export const CaixasTabBrl = () => {
                         setCurrentPage(0);
                       }}
                     >
-                      <option value="">Selecione a loja</option>
+                      <option value="">Selecione o caixa</option>
                       {lojasDaPessoa(selectedEntity).map((loja: LojaCaixa) => (
                         <option key={loja.id} value={loja.id}>{rotuloLojaCaixa(loja)}</option>
                       ))}
                     </select>
-                    <p className="mt-1 text-xs text-gray-500">Sem loja, o saldo soma todas. Na loja escolhida, o saldo e o histórico são só dela.</p>
+                    <p className="mt-1 text-xs text-gray-500">Os caixas são deste cliente. Sem caixa, o saldo soma todos. No caixa escolhido, o saldo e o histórico são só dele.</p>
                   </div>
                 ) : null}
                 <div>
@@ -1357,12 +1381,12 @@ export const CaixasTabBrl = () => {
                             )}
                           </td>
                           <td
-                            className={`py-2 px-4 border text-right ${
+                            className={`py-2 px-4 border text-right whitespace-nowrap ${
                               t.direction === "OUT" ? "text-red-600" : "text-green-600"
                             }`}
                           >
                             {t.direction === "OUT" ? "-" : "+"}
-                            {formatBrl(Math.abs(Number(t.value) || 0))}{" "}
+                            {formatBrl(Math.abs(Number(t.value) || 0))}
                           </td>
                           <td className="py-2 px-4 border text-center">
                             {/pedido/i.test(t.description) ? (

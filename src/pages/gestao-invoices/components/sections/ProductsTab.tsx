@@ -1719,8 +1719,7 @@ export function ProductsTab() {
               ) : copyNotice ? (
                 <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">{copyNotice}</p>
               ) : null}
-              {currentProduct.id || currentProduct.photoFileId || draftPhotoUrl ? (
-                <div>
+              <div>
                   <span className="mb-2 block text-sm font-medium text-gray-700">Foto</span>
                   <div className="flex items-center gap-4">
                     <ProductThumb
@@ -1757,7 +1756,6 @@ export function ProductsTab() {
                     </div>
                   </div>
                 </div>
-              ) : null}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Nome</label>
                 <input

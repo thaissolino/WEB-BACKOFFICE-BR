@@ -2,8 +2,11 @@ import { FormEvent, useEffect, useRef, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import CadastroShell from "../CadastroShell"
 import { api, parseError } from "../../../../services/api"
+import { lojaAberta } from "../../lojaAberta"
 import { formatCep, formatCpfCnpj, formatPhoneBr, PHONE_BR_MAX_LENGTH } from "../../../../utils/brMasks"
+import { buscarEnderecoPorCep } from "../../../../utils/buscarCep"
 import { avisarSalvo } from "../../avisoSalvo"
+import { esquecerDestinatario } from "../../pdv/ReciboNota"
 import { UFS } from "./types"
 
 const EMPTY = {
@@ -24,15 +27,6 @@ const EMPTY = {
   financialCode: "",
 }
 
-type ViaCep = {
-  erro?: boolean
-  logradouro?: string
-  bairro?: string
-  localidade?: string
-  uf?: string
-  complemento?: string
-}
-
 export default function ClienteForm({ criar = false }: { criar?: boolean }) {
   const navigate = useNavigate()
   const { code = "" } = useParams()
@@ -49,7 +43,7 @@ export default function ClienteForm({ criar = false }: { criar?: boolean }) {
       return
     }
     api
-      .get(`/clients/customers/${code}`)
+      .get(`/clients/customers/${code}`, { params: { storeId: lojaAberta() } })
       .then(({ data }) => {
         const customer = data.customer as Partial<typeof EMPTY>
         setForm({
@@ -87,27 +81,22 @@ export default function ClienteForm({ criar = false }: { criar?: boolean }) {
     if (digits.length !== 8 || digits === cepBusca.current) return
     cepBusca.current = digits
     setCepMsg("Buscando endereço...")
-    try {
-      const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`)
-      const data = (await response.json()) as ViaCep
-      if (!response.ok || data.erro) {
-        setCepMsg("CEP não encontrado.")
-        return
-      }
-      setForm((current) => ({
-        ...current,
-        cep,
-        address: data.logradouro || current.address,
-        neighborhood: data.bairro || current.neighborhood,
-        city: data.localidade || current.city,
-        state: (data.uf || current.state).toUpperCase(),
-        complement: current.complement || data.complemento || "",
-      }))
-      setCepMsg(data.logradouro ? "Endereço preenchido pelo CEP. Informe o número." : "CEP encontrado. Complete o logradouro e o número.")
-    } catch {
+    const data = await buscarEnderecoPorCep(digits)
+    if (!data) {
       cepBusca.current = ""
-      setCepMsg("Não foi possível consultar o CEP.")
+      setCepMsg("CEP não encontrado.")
+      return
     }
+    setForm((current) => ({
+      ...current,
+      cep,
+      address: data.parcial ? current.address : data.address || current.address,
+      neighborhood: data.parcial ? current.neighborhood || data.neighborhood : data.neighborhood || current.neighborhood,
+      city: data.parcial ? current.city || data.city : data.city || current.city,
+      state: data.state || current.state,
+      complement: current.complement || data.complement,
+    }))
+    setCepMsg(data.address && !data.parcial ? "Endereço preenchido pelo CEP. Informe o número." : "Cidade e UF preenchidas pelo CEP. Informe a rua e o número.")
   }
 
   async function onSubmit(event: FormEvent) {
@@ -133,12 +122,14 @@ export default function ClienteForm({ criar = false }: { criar?: boolean }) {
         financialCode: form.financialCode || "0",
       }
       if (criar) {
-        const { data } = await api.post("/clients/customers", payload)
+        const { data } = await api.post("/clients/customers", payload, { params: { storeId: lojaAberta() } })
         const novo = String((data.customer as { code?: string | number })?.code || "")
+        esquecerDestinatario()
         avisarSalvo("Cliente cadastrado.")
         navigate("/client/clientes", { state: { returnedCustomerCode: novo } })
       } else {
-        await api.put(`/clients/customers/${code}`, payload)
+        await api.put(`/clients/customers/${code}`, payload, { params: { storeId: lojaAberta() } })
+        esquecerDestinatario()
         avisarSalvo("Cliente salvo.")
         navigate("/client/clientes", { state: { returnedCustomerCode: String(code) } })
       }

@@ -29,6 +29,7 @@ export default function CadastrarMinhaLoja() {
   const [email, setEmail] = useState("")
   const [cidade, setCidade] = useState("")
   const [endereco, setEndereco] = useState("")
+  const [responsavel, setResponsavel] = useState("")
   const [status, setStatus] = useState("")
   const [enviada, setEnviada] = useState(false)
   const [confirmada, setConfirmada] = useState(false)
@@ -61,6 +62,7 @@ export default function CadastrarMinhaLoja() {
         email: email.trim() || null,
         city: cidade.trim() || null,
         address: endereco.trim() || null,
+        manager: responsavel.trim() || null,
       })
       setEnviada(true)
       setConfirmada(true)
@@ -102,6 +104,10 @@ export default function CadastrarMinhaLoja() {
             <label className="minha-loja-field">
               Cidade
               <input value={cidade} onChange={(event) => setCidade(event.target.value)} autoComplete="address-level2" />
+            </label>
+            <label className="minha-loja-field">
+              Responsável
+              <input value={responsavel} onChange={(event) => setResponsavel(event.target.value)} autoComplete="name" />
             </label>
             <label className="minha-loja-field">
               Endereço

@@ -99,6 +99,7 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
   }, [all, applied, showInactive]);
 
   const allSelected = rows.length > 0 && rows.every((item) => selected[item.id]);
+  const temMarcadas = rows.some((item) => selected[item.id]);
 
   function onFilter(event: FormEvent) {
     event.preventDefault();
@@ -158,21 +159,11 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
   }
 
   const page = (
-      <section className="pdv-cad-page pdv-cat-page" aria-labelledby="pdv-cat-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-cat-page pdv-padrao-lista" aria-labelledby="pdv-cat-title">
         <div className="pdv-cad-sheet">
           <h1 id="pdv-cat-title">CATEGORIAS</h1>
           {error ? <p className="pdv-cad-error">{error}</p> : null}
           <div className="pdv-cad-actions">
-            <button
-              className="pdv-cad-btn pdv-cad-btn-ghost"
-              type="button"
-              onClick={() => {
-                setShowInactive((current) => !current);
-                setSelected({});
-              }}
-            >
-              {showInactive ? "Mostrar ativas" : "Mostrar inativas"}
-            </button>
             <button
               className="pdv-cad-btn pdv-cad-btn-green"
               type="button"
@@ -182,11 +173,30 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
               Cadastrar Categoria
             </button>
             <button
+              className={showInactive ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
+              type="button"
+              onClick={() => {
+                setShowInactive((current) => !current);
+                setSelected({});
+              }}
+            >
+              {showInactive ? "Mostrar ativas" : "Mostrar inativas"}
+            </button>
+            <button
               className="pdv-cad-btn pdv-cad-btn-blue"
               type="button"
               onClick={() => navigate(paths.adjust)}
             >
               Reajuste
+            </button>
+            <button
+              className={showInactive ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
+              type="button"
+              disabled={!temMarcadas}
+              onClick={() => void toggleSelectedActive()}
+            >
+              <X size={16} strokeWidth={2.4} aria-hidden="true" />
+              {showInactive ? "Ativar" : "Inativar"}
             </button>
           </div>
 
@@ -228,20 +238,22 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
             </div>
           </form>
 
-          <div className="pdv-cad-table-wrap iv-linhas">
+          <div className="pdv-cad-table-wrap">
             <table className="pdv-cad-table">
               <thead>
                 <tr>
-                  <th>Capa</th>
-                  <th>Cod. Categoria</th>
-                  <th>Categoria</th>
-                  <th>Grade</th>
-                  <th>Comissão %</th>
-                  <th>Desconto %</th>
-                  <th>Lucro %</th>
-                  <th>Serial/IMEI</th>
-                  <th>
-                    Todos
+                  <th className="pdv-col-num">Capa</th>
+                  <th className="pdv-col-num">Cod. Categoria</th>
+                  <th className="pdv-col-texto">Categoria</th>
+                  <th className="pdv-col-texto">Grade</th>
+                  <th className="pdv-col-num">Comissão %</th>
+                  <th className="pdv-col-num">Desconto %</th>
+                  <th className="pdv-col-num">Lucro %</th>
+                  <th className="pdv-col-num">Serial/IMEI</th>
+                  <th className="pdv-col-num">Produtos</th>
+                  <th className="pdv-col-num">Atualizar</th>
+                  <th className="pdv-col-num">Subcategoria</th>
+                  <th className="pdv-col-mark">
                     <input
                       type="checkbox"
                       checked={allSelected}
@@ -256,7 +268,7 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
                   const depth = categoryDepth(item, all);
                   return (
                     <tr key={item.id}>
-                      <td>
+                      <td className="pdv-col-num">
                         <label className="pdv-cat-cover">
                           <CategoryCapa
                             code={item.code}
@@ -276,17 +288,17 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
                           />
                         </label>
                       </td>
-                      <td>{item.code}</td>
-                      <td>
+                      <td className="pdv-col-num">{item.code}</td>
+                      <td className="pdv-col-texto">
                         <span className="pdv-cad-tree-name" style={{ paddingLeft: depth * 16 }}>
                           {item.name}
                         </span>
                       </td>
-                      <td>{item.grade}</td>
-                      <td>{item.commission}</td>
-                      <td>{item.discount}</td>
-                      <td>{item.profit}</td>
-                      <td>
+                      <td className="pdv-col-texto">{item.grade}</td>
+                      <td className="pdv-col-num">{item.commission}</td>
+                      <td className="pdv-col-num">{item.discount}</td>
+                      <td className="pdv-col-num">{item.profit}</td>
+                      <td className="pdv-col-num">
                         <button
                           className="pdv-prod-toggle"
                           type="button"
@@ -298,60 +310,54 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
                           {item.requireSerial ? "Obrigatório" : "Não"}
                         </button>
                       </td>
-                      <td>
-                        <div className="pdv-cad-row-actions">
-                          <button
-                            className="pdv-cad-icon-btn"
-                            type="button"
-                            aria-label={`Visualizar Produtos ${item.name}`}
-                            title="Visualizar Produtos"
-                            onClick={() => navigate(paths.products)}
-                          >
-                            <Eye size={16} aria-hidden="true" />
-                          </button>
-                          <button
-                            className="pdv-prod-gear"
-                            type="button"
-                            aria-label={`Atualizar Categoria ${item.name}`}
-                            title="Atualizar Categoria"
-                            onClick={() =>
-                              navigate(`${paths.create}?id=${item.code}`)
-                            }
-                          >
-                            <RefreshCw size={15} aria-hidden="true" />
-                          </button>
-                          <button
-                            className="pdv-cad-icon-btn pdv-cad-icon-add"
-                            type="button"
-                            aria-label={`Adicionar SubCategoria em ${item.name}`}
-                            title="+ Adicionar SubCategoria"
-                            onClick={() =>
-                              navigate(`${paths.create}?pai=${item.code}`)
-                            }
-                          >
-                            <FolderPlus size={16} aria-hidden="true" />
-                          </button>
-                          <input
-                            type="checkbox"
-                            checked={Boolean(selected[item.id])}
-                            onChange={(event) =>
-                              setSelected({ ...selected, [item.id]: event.target.checked })
-                            }
-                            aria-label={`Selecionar ${item.name}`}
-                          />
-                        </div>
+                      <td className="pdv-col-num">
+                        <button
+                          className="pdv-prod-senha"
+                          type="button"
+                          aria-label={`Visualizar Produtos ${item.name}`}
+                          title="Visualizar Produtos"
+                          onClick={() => navigate(paths.products)}
+                        >
+                          <Eye size={15} aria-hidden="true" />
+                        </button>
+                      </td>
+                      <td className="pdv-col-num">
+                        <button
+                          className="pdv-prod-gear"
+                          type="button"
+                          aria-label={`Atualizar Categoria ${item.name}`}
+                          title="Atualizar Categoria"
+                          onClick={() => navigate(`${paths.create}?id=${item.code}`)}
+                        >
+                          <RefreshCw size={15} aria-hidden="true" />
+                        </button>
+                      </td>
+                      <td className="pdv-col-num">
+                        <button
+                          className="pdv-prod-mais"
+                          type="button"
+                          aria-label={`Adicionar SubCategoria em ${item.name}`}
+                          title="Adicionar subcategoria"
+                          onClick={() => navigate(`${paths.create}?pai=${item.code}`)}
+                        >
+                          <FolderPlus size={15} aria-hidden="true" />
+                        </button>
+                      </td>
+                      <td className="pdv-col-mark">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(selected[item.id])}
+                          onChange={(event) =>
+                            setSelected({ ...selected, [item.id]: event.target.checked })
+                          }
+                          aria-label={`Selecionar ${item.name}`}
+                        />
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </div>
-          <div className="pdv-cad-toolbar">
-            <button className="pdv-cad-btn pdv-cad-btn-red" type="button" onClick={() => void toggleSelectedActive()}>
-              <X size={16} strokeWidth={2.4} aria-hidden="true" />
-              {showInactive ? "Ativar" : "Inativar"}
-            </button>
           </div>
           <p className="pdv-sr" aria-live="polite">
             {toast}

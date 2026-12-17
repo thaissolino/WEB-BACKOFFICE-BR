@@ -1,4 +1,5 @@
 import { Component, createContext, FormEvent, ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ChevronDown,
@@ -14,7 +15,7 @@ import {
 } from "lucide-react";
 import { clienteSoCompras, useClientAuth } from "../../../hooks/clientAuth";
 import { PageJumps } from "./PageJumps";
-import { api } from "../../../services/api";
+import { api, parseError } from "../../../services/api";
 import { usePdvLayoutMode } from "../../../store/pdvLayoutMode";
 import { NENHUM_CAIXA, STORE_STORAGE_KEY, chaveDoCaixa, toStoreOption, type StoreOption } from "./mockData";
 import MenuBar from "./MenuBar";
@@ -33,8 +34,7 @@ import { observarLiberacaoLoja, openMenuHref, pedirLiberacaoLoja, searchMenus } 
 import { arquivoDaMarca, chaveDaMarca, logoDaMarca } from "./logos";
 import { aquecerCatalogoPedido } from "../vendas/pedidoCatalogo";
 import { aquecerTransferencias } from "../movimentacoes/transferenciasCache";
-import { aquecerVendasLoja } from "../movimentacoes/LojaVendasPainel";
-import { acessoDaSessao, aguardandoEvento, bloqueioDaRota, carregarEventos, observarEventos, publicarSessao } from "../cadastros/usuarios/acessoEvento";
+import { acessoDaSessao, bloqueioDaRota, carregarEventos, observarEventos, publicarSessao, sessaoDoCache, sessaoProntaPara } from "../cadastros/usuarios/acessoEvento";
 import "./dashboard.css";
 import "./dashboard-classic.css";
 import "./pdv-modals.css";
@@ -109,6 +109,120 @@ function guardarLojas(clientId: string, lista: StoreOption[]) {
   }
 }
 
+function documentoLoja(value: string) {
+  const d = value.replace(/\D/g, "").slice(0, 14);
+  if (d.length <= 11) {
+    return d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  }
+  return d.replace(/(\d{2})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1/$2").replace(/(\d{4})(\d{1,2})$/, "$1-$2");
+}
+
+function telefoneLoja(value: string) {
+  const d = value.replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 10) return d.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{4})(\d{1,4})$/, "$1-$2");
+  return d.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d{1,4})$/, "$1-$2");
+}
+
+function NovaLojaDialog({ onClose }: { onClose: () => void }) {
+  const [nome, setNome] = useState("");
+  const [documento, setDocumento] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [email, setEmail] = useState("");
+  const [cidade, setCidade] = useState("");
+  const [responsavel, setResponsavel] = useState("");
+  const [endereco, setEndereco] = useState("");
+  const [aguardando, setAguardando] = useState("");
+  const [status, setStatus] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [pronto, setPronto] = useState(false);
+
+  useEffect(() => {
+    api.get("/clients/minha-loja")
+      .then(({ data }) => {
+        if (data?.aguardando) setAguardando(String(data.loja?.nome || "Nova loja"));
+      })
+      .catch(() => undefined)
+      .finally(() => setPronto(true));
+  }, []);
+
+  async function enviar(event: FormEvent) {
+    event.preventDefault();
+    if (nome.trim().length < 2) {
+      setStatus("Informe o nome da loja.");
+      return;
+    }
+    setSalvando(true);
+    setStatus("");
+    try {
+      const { data } = await api.post("/clients/minha-loja", {
+        name: nome.trim(),
+        document: documento.replace(/\D/g, "") || null,
+        phone: telefone.trim() || null,
+        email: email.trim() || null,
+        city: cidade.trim() || null,
+        manager: responsavel.trim() || null,
+        address: endereco.trim() || null,
+      });
+      setAguardando(String(data?.loja?.nome || nome.trim()));
+    } catch (err) {
+      setStatus(parseError(err).friend || "Não foi possível enviar a loja.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return createPortal(
+    <div className="pdv-confirm-scrim pdv-liberacao-scrim" onClick={onClose}>
+      <div className="pdv-confirm-card pdv-loja-nova" role="dialog" aria-modal="true" aria-label={aguardando ? "Aguardando a central" : "Criar outra loja"} onClick={(event) => event.stopPropagation()}>
+        {aguardando ? <p>{aguardando} fica no mesmo acesso. Ela entra nesta lista quando a central liberar no backoffice.</p> : null}
+        {status ? <p className="pdv-prod-status" role="status">{status}</p> : null}
+        {aguardando || !pronto ? null : (
+          <form className="pdv-loja-nova-form" onSubmit={(event) => void enviar(event)}>
+            <label>
+              Nome da loja *
+              <input value={nome} onChange={(event) => setNome(event.target.value)} autoComplete="organization" required />
+            </label>
+            <label>
+              CNPJ / CPF
+              <input value={documento} onChange={(event) => setDocumento(documentoLoja(event.target.value))} inputMode="numeric" autoComplete="off" />
+            </label>
+            <label>
+              Telefone
+              <input value={telefone} onChange={(event) => setTelefone(telefoneLoja(event.target.value))} inputMode="tel" autoComplete="tel" />
+            </label>
+            <label>
+              E-mail
+              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />
+            </label>
+            <label>
+              Cidade
+              <input value={cidade} onChange={(event) => setCidade(event.target.value)} autoComplete="address-level2" />
+            </label>
+            <label>
+              Responsável
+              <input value={responsavel} onChange={(event) => setResponsavel(event.target.value)} autoComplete="name" />
+            </label>
+            <label className="pdv-loja-nova-largo">
+              Endereço
+              <input value={endereco} onChange={(event) => setEndereco(event.target.value)} autoComplete="street-address" />
+            </label>
+            <div className="pdv-confirm-actions">
+              <button className="pdv-loja-nova-cancel" type="button" onClick={onClose}>Cancelar</button>
+              <button className="pdv-loja-nova-go" type="submit" disabled={salvando}>{salvando ? "Enviando..." : "Pedir loja"}</button>
+            </div>
+          </form>
+        )}
+        {aguardando ? (
+          <div className="pdv-confirm-actions">
+            <button className="pdv-loja-nova-go" type="button" onClick={onClose}>Entendi</button>
+          </div>
+        ) : null}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 function StoreCluster({
   stores,
   value,
@@ -123,6 +237,7 @@ function StoreCluster({
   home?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [novaLoja, setNovaLoja] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const selected = stores.find((item) => item.id === value) ?? stores[0];
   const podeAbrir = stores.length > 1;
@@ -132,7 +247,10 @@ function StoreCluster({
       if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        setNovaLoja(false);
+      }
     }
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKey);
@@ -171,6 +289,20 @@ function StoreCluster({
             {podeAbrir ? <ChevronDown className="pdv-shop-caret" size={16} strokeWidth={2} aria-hidden="true" /> : null}
           </button>
         </PdvTip>
+        <PdvTip label="Nova loja" title="Nova loja" text="Peça outra loja no mesmo acesso. A central libera no backoffice.">
+          <button
+            className="pdv-shop-gear"
+            type="button"
+            aria-label="Criar outra loja"
+            onClick={(event) => {
+              event.stopPropagation();
+              setOpen(false);
+              setNovaLoja(true);
+            }}
+          >
+            <Settings size={15} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        </PdvTip>
       </div>
       {open && podeAbrir ? (
         <ul className="pdv-shop-list" role="listbox" aria-label="Lista de lojas">
@@ -192,6 +324,7 @@ function StoreCluster({
           ))}
         </ul>
       ) : null}
+      {novaLoja ? <NovaLojaDialog onClose={() => setNovaLoja(false)} /> : null}
     </div>
   );
 }
@@ -402,7 +535,6 @@ function PdvShellView({
   useEffect(() => {
     if (storeId) {
       void aquecerTransferencias(storeId);
-      void aquecerVendasLoja(storeId);
     }
   }, [storeId]);
 
@@ -413,7 +545,11 @@ function PdvShellView({
       publicarSessao({ pronto: true, catalogo: false, eventos: null, nome: "" });
       return;
     }
-    publicarSessao({ pronto: false, catalogo: false, eventos: null, nome: "" });
+    const cache = sessaoDoCache(client.email, client.username);
+    if (cache) publicarSessao(cache);
+    else if (!sessaoProntaPara(client.email, client.username)) {
+      publicarSessao({ pronto: false, catalogo: false, eventos: null, nome: "" });
+    }
     carregarEventos(client.email, client.username)
       .then((proxima) => {
         if (!ativo) return;
@@ -621,7 +757,7 @@ function PdvShellView({
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.key === "F1") {
-        if (chromeModal || location.pathname === "/client/pdv") return;
+        if (chromeModal || location.pathname === "/client/pdv" || location.pathname === "/client/movimentacoes/vendas/pdv") return;
         event.preventDefault();
         document.getElementById("pdv-q")?.focus();
       }
@@ -763,7 +899,7 @@ function PdvShellView({
   const logoVisivel = marca || logoSrc;
   const mostrarVazio = !logoVisivel && lojasProntas && logoConsulta === "fim";
   const onDashboard = location.pathname === "/client/dashboard";
-  const onSale = location.pathname === "/client/pdv" || location.pathname.startsWith("/client/movimentacoes/compras/nova");
+  const onSale = location.pathname === "/client/pdv" || location.pathname === "/client/movimentacoes/vendas/pdv" || location.pathname.startsWith("/client/movimentacoes/compras/nova");
   const showMenu = showStrip && !isClassic && !onSale;
 
   // Fechar demonstrativo e o filtro de período ficam fora da tela por enquanto.
@@ -996,7 +1132,6 @@ function PdvShellView({
         >
           {(() => {
             const aqui = `${location.pathname}${location.search}`;
-            if (aguardandoEvento(aqui)) return null;
             const trava = eventoTick >= 0 ? bloqueioDaRota(aqui) : "";
             if (trava) return <p className="pdv-evento-aviso">{trava}</p>;
             return <TelaSegura resetKey={aqui}>{children}</TelaSegura>;

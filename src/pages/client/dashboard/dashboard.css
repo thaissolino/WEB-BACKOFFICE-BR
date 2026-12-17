@@ -303,12 +303,14 @@
 }
 
 .pdv-header-side .pdv-shop {
-  width: 100%;
-  align-self: stretch;
+  width: max-content;
+  max-width: 100%;
+  align-self: flex-start;
   box-sizing: border-box;
 }
 
 .pdv-header-side .pdv-shop-trigger {
+  width: auto;
   min-width: 0;
 }
 
@@ -1455,15 +1457,17 @@
 .pdv-shop-pick {
   position: relative;
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+  align-items: center;
   min-width: 0;
   height: 100%;
 }
 
 .pdv-shop-pick .pdv-tip {
   display: flex;
-  width: 100%;
+  width: auto;
   height: 100%;
+  flex: 0 0 auto;
 }
 
 .pdv-shop-trigger[data-locked="true"] {
@@ -1471,12 +1475,12 @@
 }
 
 .pdv-shop-trigger {
-  justify-content: space-between;
-  width: 100%;
-  min-width: 15.5rem;
+  justify-content: flex-start;
+  width: auto;
+  min-width: 0;
   height: 100%;
   min-height: 0;
-  padding: 0 10px 0 12px;
+  padding: 0 6px 0 12px;
   border: 0;
   border-radius: 0 var(--field-r) var(--field-r) 0;
   background: transparent;
@@ -1490,6 +1494,96 @@
 .pdv-shop-caret {
   flex: 0 0 auto;
   color: var(--ink-soft);
+}
+
+.pdv-root .pdv-shop button.pdv-shop-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  margin: 0 4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #f4f1ea;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-root .pdv-shop button.pdv-shop-gear:hover {
+  background: #1a1511;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-loja-nova-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.pdv-loja-nova-form label:first-child,
+.pdv-loja-nova-form .pdv-loja-nova-largo,
+.pdv-loja-nova-form .pdv-confirm-actions {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .pdv-loja-nova-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pdv-loja-nova-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1a1511;
+}
+
+.pdv-loja-nova-form input {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #cfc6b8;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: #1a1511;
+  font: inherit;
+  font-weight: 600;
+}
+
+.pdv-loja-nova {
+  width: min(24rem, 100%);
+  padding: 18px 18px 14px;
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(26, 21, 17, 0.18);
+  color: #1a1511;
+}
+
+.pdv-loja-nova p {
+  margin: 0 0 10px;
+  color: #1a1511;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.pdv-loja-nova .pdv-liberacao-kicker {
+  margin: 0 0 6px;
+  color: #8a7358;
+}
+
+.pdv-loja-nova #loja-nova-titulo {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
 }
 
 .pdv-shop-trigger:focus,
@@ -3031,6 +3125,162 @@
   font-weight: 600;
 }
 
+.pdv-caixa-abrir-head {
+  margin: 4px 0 18px;
+  text-align: center;
+}
+
+.pdv-caixa-abrir-head h1 {
+  margin: 0;
+  color: #1a1511;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.pdv-caixa-abrir-head p {
+  margin: 6px 0 0;
+  color: #6f675e;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.pdv-caixa-vazio {
+  margin: 0 0 16px;
+  padding: 22px 16px;
+  border: 1px dashed #cfc6b8;
+  border-radius: 18px;
+  background: #f4f1ea;
+  color: #6f675e;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pdv-caixa-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.pdv-caixa-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 132px;
+  padding: 18px 16px;
+  border: 2px solid #e6ddd3;
+  border-radius: 18px;
+  background: #fffdf8;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.pdv-caixa-tile:hover,
+.pdv-caixa-tile:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(26, 21, 17, 0.12);
+  outline: none;
+}
+
+.pdv-caixa-tile.is-on {
+  box-shadow: 0 0 0 3px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-caixa-tile span {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pdv-caixa-tile strong {
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.pdv-caixa-tile em {
+  font-style: normal;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-caixa-tile-amarelo {
+  background: #fef3c7;
+  border-color: #f5d48a;
+  color: #92400e;
+}
+
+.pdv-caixa-tile-verde {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.pdv-caixa-tile-azul {
+  background: #dbeafe;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+}
+
+.pdv-caixa-tile-rosa {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-caixa-tile-amarelo {
+  background: #fef3c7 !important;
+  background-color: #fef3c7 !important;
+  border-color: #f5d48a !important;
+  color: #92400e !important;
+  -webkit-text-fill-color: #92400e !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-caixa-tile-verde {
+  background: #dcfce7 !important;
+  background-color: #dcfce7 !important;
+  border-color: #86efac !important;
+  color: #166534 !important;
+  -webkit-text-fill-color: #166534 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-caixa-tile-azul {
+  background: #dbeafe !important;
+  background-color: #dbeafe !important;
+  border-color: #93c5fd !important;
+  color: #1e3a8a !important;
+  -webkit-text-fill-color: #1e3a8a !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-caixa-tile-rosa {
+  background: #fee2e2 !important;
+  background-color: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #991b1b !important;
+  -webkit-text-fill-color: #991b1b !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-caixa-page button.pdv-caixa-criar[type="submit"] {
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  border-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-caixa-page button.pdv-caixa-criar[type="submit"]:disabled {
+  background: #f4f1ea !important;
+  background-color: #f4f1ea !important;
+  border-color: #e0d6c8 !important;
+  color: #b3a89c !important;
+  -webkit-text-fill-color: #b3a89c !important;
+}
+
 .pdv-caixa-foot {
   align-self: flex-start;
   margin: 0;
@@ -3187,6 +3437,56 @@
 
 .pdv-liberacao-card .pdv-confirm-actions button {
   border-radius: 999px !important;
+}
+
+.pdv-confirm-card.pdv-loja-nova {
+  width: min(32rem, 100%);
+  max-height: min(90vh, 40rem);
+  overflow: auto;
+  padding: 18px 18px 14px;
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(26, 21, 17, 0.18);
+  color: #1a1511;
+}
+
+.pdv-loja-nova .pdv-confirm-actions {
+  margin-top: 4px;
+}
+
+.pdv-loja-nova .pdv-confirm-actions button {
+  height: 32px;
+  min-height: 32px;
+  min-width: 0;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #f4f1ea !important;
+  background-color: #f4f1ea !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pdv-loja-nova .pdv-confirm-actions button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+  background: #f4f1ea !important;
+}
+
+.pdv-loja-nova .pdv-confirm-actions button.pdv-loja-nova-go {
+  border-color: #9a4e24;
+  background: #9a4e24 !important;
+  background-color: #9a4e24 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+.pdv-loja-nova .pdv-confirm-actions button.pdv-loja-nova-go:hover {
+  background: #7d3e1c !important;
+  background-color: #7d3e1c !important;
 }
 
 @media (max-width: 719px) {
@@ -3589,6 +3889,13 @@
   min-width: 11rem;
 }
 
+.pdv-root[data-layout="premium"] .pdv-header .pdv-shop-trigger,
+.pdv-root[data-layout="premium"] .pdv-header-side .pdv-shop-trigger {
+  width: auto;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
 .pdv-root[data-layout="premium"] .pdv-search-input,
 .pdv-root[data-layout="premium"] .pdv-catalog,
 .pdv-root[data-layout="premium"] .pdv-shop,
@@ -3828,19 +4135,20 @@
 
   .pdv-root .pdv-header .pdv-shop-pick,
   .pdv-root .pdv-header .pdv-shop-pick .pdv-tip {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    inset: auto;
     display: flex;
-    width: 100%;
+    width: auto;
     height: 100%;
+    flex: 0 0 auto;
   }
 
   .pdv-root .pdv-header .pdv-shop-trigger {
-    width: 100%;
+    width: auto;
     min-width: 0;
-    justify-content: center;
-    padding: 0 40px;
-    text-align: center;
+    justify-content: flex-start;
+    padding: 0 6px 0 12px;
+    text-align: left;
   }
 
   .pdv-root .pdv-header .pdv-shop-trigger span {
@@ -3904,16 +4212,17 @@
   .pdv-root[data-layout="premium"] .pdv-header .pdv-shop,
   .pdv-root[data-layout="premium"] .pdv-shop {
     grid-area: loja;
-    width: 100%;
+    width: max-content;
+    max-width: 100%;
     min-width: 0;
-    align-self: stretch;
+    align-self: start;
   }
 
   .pdv-root .pdv-header-side .pdv-shop-trigger,
   .pdv-root[data-layout="premium"] .pdv-shop-trigger {
-    width: 100%;
+    width: auto;
     min-width: 0;
-    justify-content: center;
+    justify-content: flex-start;
   }
 
   .pdv-root .pdv-main,
@@ -5063,4 +5372,180 @@
   max-height: 100% !important;
   object-fit: cover !important;
   object-position: center center !important;
+}
+
+.pdv-precos {
+  flex: 0 0 auto;
+  gap: 14px;
+}
+
+.pdv-precos button.pdv-up-seguir:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-precos .pdv-cad-table-wrap {
+  border-color: #cfc6b8;
+  background: #fffdf8;
+}
+
+.pdv-precos .pdv-cad-table td.pdv-col-texto input,
+.pdv-precos .pdv-cad-table td.pdv-col-num input,
+.pdv-precos .pdv-up-regras input {
+  min-height: 32px;
+  border: 1px solid #cfc6b8;
+  border-radius: 10px;
+  background: #fffdf8;
+  color: #1a1511;
+  font: inherit;
+  font-weight: 700;
+}
+
+.pdv-precos .pdv-cad-table td.pdv-col-texto input {
+  width: 100%;
+  padding: 0 10px;
+}
+
+.pdv-precos .pdv-cad-table td.pdv-col-num input {
+  display: block;
+  width: 110px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.pdv-precos .pdv-up-regras span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pdv-precos .pdv-up-regras input {
+  width: 88px;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.pdv-precos .pdv-up-regras b {
+  font-weight: 700;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-precos button.pdv-up-seguir[type="button"] {
+  background: #9a4e24 !important;
+  background-color: #9a4e24 !important;
+  border-color: #9a4e24 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-precos button.pdv-cad-btn[type="button"] {
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  border: 1px solid #cfc6b8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-upgrade {
+  flex: 0 0 auto;
+  gap: 14px;
+}
+
+.pdv-upgrade .pdv-cad-table-wrap {
+  border-color: #cfc6b8;
+  background: #fffdf8;
+}
+
+.pdv-upgrade .pdv-cad-table td.pdv-col-texto small {
+  display: block;
+  color: #4a433c;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.pdv-upgrade .pdv-up-campo input {
+  min-height: 32px;
+  border: 1px solid #cfc6b8;
+  border-radius: 10px;
+  background: #fffdf8;
+  color: #1a1511;
+  padding: 0 10px;
+}
+
+.pdv-upgrade .pdv-cad-actions a.pdv-cad-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #cfc6b8;
+  background: #fffdf8;
+  color: #1a1511;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade button.pdv-up-seguir[type="button"] {
+  height: 32px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  background: #9a4e24 !important;
+  background-color: #9a4e24 !important;
+  border-color: #9a4e24 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-cad-actions button.pdv-cad-btn[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-bi-chips button[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-up-tipos:not(.pdv-up-tipos-aparelho) button[type="button"] {
+  height: auto !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid #cfc6b8 !important;
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-up-tipos-aparelho button[type="button"] {
+  height: auto !important;
+  min-height: 92px !important;
+  padding: 14px !important;
+  border-radius: 16px !important;
+  border: 1px solid #cfc6b8 !important;
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  text-align: left;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-cad-actions button.pdv-cad-btn.on[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-bi-chips button.on[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-up-tipos button.on[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-bi-chips button.on small,
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-up-tipos button.on small {
+  background: #f3e6d0 !important;
+  background-color: #f3e6d0 !important;
+  border-color: #c4a574 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-upgrade .pdv-cad-actions button.pdv-cad-btn:hover,
+.pdv-upgrade .pdv-cad-actions a.pdv-cad-btn:hover,
+.pdv-upgrade button.pdv-up-seguir:hover,
+.pdv-upgrade .pdv-bi-chips button:hover,
+.pdv-upgrade .pdv-up-tipos button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
 }

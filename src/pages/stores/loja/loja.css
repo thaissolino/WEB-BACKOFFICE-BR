@@ -185,12 +185,43 @@
 }
 
 .loja-field > span,
-.loja-field > label {
+.loja-field > label,
+.loja-field-top > label:first-child,
+.loja-field-top > span:first-child {
   font-weight: 700;
   text-align: left;
 }
 
-.loja-page .loja-field input,
+.loja-field-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.loja-recibo-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: #9a4e24;
+  font-size: 0.68rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.loja-page .loja-field .loja-recibo-flag input {
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  accent-color: #9a4e24;
+}
+
+.loja-page .loja-field input:not([type="checkbox"]),
 .loja-page .loja-field select,
 .loja-page .loja-field textarea {
   width: 100%;
@@ -629,7 +660,7 @@
   margin: 0;
 }
 
-.loja-page.pdv-padrao-lista .loja-field input,
+.loja-page.pdv-padrao-lista .loja-field input:not([type="checkbox"]),
 .loja-page.pdv-padrao-lista .loja-field select {
   min-height: 40px;
   padding: 0 14px;

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
 import CadastroShell from "../CadastroShell"
 import { api, parseError } from "../../../../services/api"
+import { lojaAberta } from "../../lojaAberta"
 import { formatCpfCnpj } from "../../../../utils/brMasks"
 import type { StoreCustomer } from "./types"
 
@@ -74,7 +75,7 @@ function gravarPacote(code: string, pacote: Pacote) {
 export function aquecerHistorico(code: string) {
   if (!code || lerPacote(code)) return
   api
-    .get(`/clients/customers/${code}/historico`)
+    .get(`/clients/customers/${code}/historico`, { params: { storeId: lojaAberta() } })
     .then(({ data }) => {
       const customer = data.customer as StoreCustomer
       if (!customer) return
@@ -114,8 +115,8 @@ export default function ClienteArea() {
     if (!lerPacote(id)) setCarregando(true)
     setErro("")
     const pedido = historico
-      ? api.get(`/clients/customers/${id}/historico`)
-      : api.get(`/clients/customers/${id}`)
+      ? api.get(`/clients/customers/${id}/historico`, { params: { storeId: lojaAberta() } })
+      : api.get(`/clients/customers/${id}`, { params: { storeId: lojaAberta() } })
     pedido
       .then(({ data }) => {
         if (!ativo) return

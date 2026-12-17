@@ -6,6 +6,7 @@ import { avisarSalvo } from "../../avisoSalvo";
 import { formatCep, formatCpfCnpj, formatPhoneBr, PHONE_BR_MAX_LENGTH } from "../../../../utils/brMasks";
 import CadastroShell from "../CadastroShell";
 import GerenciarClienteModal from "./GerenciarClienteModal";
+import { aquecerHistorico } from "./ClienteArea";
 import MultiSelectClassificacao from "./MultiSelectClassificacao";
 import {
   CITIES_BY_UF,
@@ -57,18 +58,13 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
   const [acting, setActing] = useState(false);
+  const [buscou, setBuscou] = useState(false);
+  const [buscando, setBuscando] = useState(false);
 
   useEffect(() => {
-    api
-      .get("/clients/customers", { params: { ativo: isInactive ? "0" : "1" } })
-      .then(({ data }) => {
-        setCustomers((data.customers as StoreCustomer[]) ?? []);
-        setError("");
-      })
-      .catch((err) => {
-        const parsed = parseError(err);
-        setError(parsed.friend || parsed.message || "Não foi possível carregar os clientes.");
-      });
+    setCustomers([]);
+    setSelected({});
+    setBuscou(false);
   }, [isInactive]);
 
   useEffect(() => {
@@ -128,11 +124,24 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
   const allSelected = rows.length > 0 && rows.every((item) => selected[item.id]);
   const cities = draft.state ? CITIES_BY_UF[draft.state] ?? [] : [];
 
-  function onFilter(event: FormEvent) {
+  async function onFilter(event: FormEvent) {
     event.preventDefault();
     setOnlyCode("");
     setApplied(draft);
     setClassApplied(classDraft);
+    setBuscando(true);
+    setError("");
+    try {
+      const storeId = sessionStorage.getItem("pdv-store-id") || "";
+      const { data } = await api.get("/clients/customers", { params: { ativo: isInactive ? "0" : "1", storeId } });
+      setCustomers((data.customers as StoreCustomer[]) ?? []);
+      setBuscou(true);
+    } catch (err) {
+      const parsed = parseError(err);
+      setError(parsed.friend || parsed.message || "Não foi possível carregar os clientes.");
+    } finally {
+      setBuscando(false);
+    }
   }
 
   function toggleAll(checked: boolean) {
@@ -154,8 +163,8 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
     try {
       await Promise.all(picked.map((item) => (
         action === "excluir"
-          ? api.delete(`/clients/customers/${item.code}`)
-          : api.put(`/clients/customers/${item.code}`, { active: action === "reativar" })
+          ? api.delete(`/clients/customers/${item.code}`, { params: { storeId: sessionStorage.getItem("pdv-store-id") || "" } })
+          : api.put(`/clients/customers/${item.code}`, { active: action === "reativar" }, { params: { storeId: sessionStorage.getItem("pdv-store-id") || "" } })
       )));
       const gone = new Set(picked.map((item) => item.id));
       setCustomers((current) => current.filter((item) => !gone.has(item.id)));
@@ -174,6 +183,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
       <section className="pdv-cad-page pdv-cli-page pdv-cli-list pdv-padrao-lista" aria-labelledby="pdv-cad-clientes-title">
         <div className="pdv-cad-sheet">
           <h1 id="pdv-cad-clientes-title">CLIENTES</h1>
+          {buscou ? <p className="pdv-cad-hint">Total de clientes: <b>{customers.length}</b></p> : null}
           <div className="pdv-cad-actions">
             <button
               className="pdv-cad-btn pdv-cad-btn-green"
@@ -341,9 +351,9 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
               />
             </label>
             <div className="pdv-cad-filters-go">
-              <button className="pdv-cad-btn pdv-cad-btn-blue" type="submit">
+              <button className="pdv-cad-btn pdv-cad-btn-blue" type="submit" disabled={buscando}>
                 <Search size={16} strokeWidth={2.2} aria-hidden="true" />
-                Filtrar
+                {buscando ? "Buscando..." : "Buscar"}
               </button>
             </div>
           </form>
@@ -354,7 +364,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
             </p>
           ) : null}
 
-          <div className="pdv-cad-table-wrap pdv-cli-scroll">
+          {buscou ? <div className="pdv-cad-table-wrap pdv-cli-scroll">
             <table className="pdv-cad-table">
               <thead>
                 <tr>
@@ -378,6 +388,13 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
                 </tr>
               </thead>
               <tbody>
+                {!rows.length ? (
+                  <tr>
+                    <td className="pdv-cad-vazio" colSpan={10}>
+                      {buscando ? "Buscando..." : "Nenhum cliente encontrado."}
+                    </td>
+                  </tr>
+                ) : null}
                 {rows.map((item) => (
                   <tr
                     key={item.id}
@@ -390,7 +407,10 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
                         type="button"
                         title="Gerenciar"
                         aria-label={`Gerenciar ${item.name}`}
-                        onClick={() => setManage(item)}
+                        onClick={() => {
+                          aquecerHistorico(item.code);
+                          setManage(item);
+                        }}
                       >
                         <Plus size={15} aria-hidden="true" />
                       </button>
@@ -435,7 +455,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
                 ))}
               </tbody>
             </table>
-          </div>
+          </div> : null}
           <p className="pdv-sr" aria-live="polite">
             {toast}
           </p>
@@ -446,14 +466,22 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
           name={manage.name}
           onClose={() => setManage(null)}
           onPick={(actionId, label) => {
-            const id = manage.id;
             const code = manage.code;
             setManage(null);
             if (actionId === "agendar") {
               navigate(`/client/atividades?cliente=${code}`);
               return;
             }
-            navigate(`/client/clientes/${id}/${actionId}`, { state: { title: label, name: manage.name } });
+            navigate(`/client/clientes/${code}/${actionId}`, {
+              state: {
+                title: label,
+                name: manage.name,
+                phone: manage.phone,
+                document: manage.document,
+                email: manage.email,
+                lastProduct: manage.lastProduct,
+              },
+            });
           }}
         />
       ) : null}

@@ -18,8 +18,8 @@ export async function listLojaCaixas(ativo?: boolean, storeId?: string) {
   return (data.items as LojaCaixa[]) ?? []
 }
 
-export async function createLojaCaixa(name: string, storeId: string) {
-  const { data } = await api.post("/clients/caixas", { name, storeId })
+export async function createLojaCaixa(name: string, storeId: string, payload?: Record<string, unknown>) {
+  const { data } = await api.post("/clients/caixas", { name, storeId, ...(payload ? { payload } : {}) })
   return data.item as LojaCaixa
 }
 

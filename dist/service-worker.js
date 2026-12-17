@@ -1,56 +1,50 @@
-// 📦 Nome do cache com base no timestamp do build
-const CACHE_NAME = `pet-store-cache-${Date.now()}`;
-
-// 📥 Instalação do SW
-self.addEventListener('install', () => {
-  console.log('🛠️ Service Worker: Instalado');
-  self.skipWaiting(); // Ativa imediatamente
+self.addEventListener("install", () => {
+  self.skipWaiting();
 });
 
-// 🚀 Ativação e limpeza de caches antigos
-self.addEventListener('activate', (event) => {
-  console.log('⚙️ Service Worker: Ativado');
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "Aviso", body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "Aviso";
+  const body = data.body && data.body !== title ? data.body : "";
+  const aviso = {
+    icon: "/logo192.png",
+    badge: "/logo192.png",
+    tag: data.tag || "aviso-cliente",
+    renotify: true,
+    data: { url: (data.data && data.data.url) || "/client/dashboard" },
+  };
+  if (body) aviso.body = body;
+  event.waitUntil(self.registration.showNotification(title, aviso));
+});
 
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/client/dashboard";
   event.waitUntil(
-    (async () => {
-      const cacheNames = await caches.keys();
-      await Promise.all(
-        cacheNames.map((name) => {
-          if (!name.startsWith('pet-store-cache-')) {
-            console.log(`🧹 Deletando cache antigo: ${name}`);
-            return caches.delete(name);
-          }
-        })
-      );
-
-      await self.clients.claim();
-    })()
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((abas) => {
+      for (const aba of abas) {
+        if (aba.url.indexOf(self.location.origin) === 0 && "focus" in aba) return aba.focus();
+      }
+      return self.clients.openWindow(url);
+    }),
   );
 });
 
-// 🌐 Intercepta apenas requisições same-origin (navegação)
-// Requisições cross-origin (API calls) são ignoradas para não interferir com CORS
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-
-  // Deixa o browser lidar com tudo que não é same-origin
-  // (chamadas de API, CDN, etc.) — não chamar respondWith = comportamento padrão
-  if (url.origin !== self.location.origin) {
-    return;
-  }
-
-  // Para same-origin, passa direto pela rede sem cache
-  event.respondWith(fetch(event.request));
-});
-
-// 📩 Listener de mensagens do Service Worker
-self.addEventListener('message', (event) => {
-  if (event.data?.type === 'RELOAD_PAGE') {
-    console.log('🟢 Atualização detectada. Recarregando...');
-    self.clients.matchAll().then((clients) => {
-      clients.forEach((client) => {
-        client.postMessage({ type: 'RELOAD_PAGE' });
-      });
-    });
-  }
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((key) => caches.delete(key)));
+      } catch {
+        /* segue */
+      }
+      await self.clients.claim();
+    })(),
+  );
 });

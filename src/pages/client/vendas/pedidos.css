@@ -2422,6 +2422,88 @@
   font-variant-numeric: tabular-nums;
 }
 
+.loja-fin .pdv-cad-sheet {
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  color: #1a1511;
+}
+
+.loja-fin .pdv-cad-page h1,
+.loja-fin h1 {
+  color: #1a1511;
+}
+
+.loja-fin-dia {
+  margin: 0;
+  padding: 10px 12px;
+  background: #f4f1ea;
+  border-bottom: 1px solid #cfc6b8;
+  color: #1a1511;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.loja-fin .pdv-cad-table-wrap {
+  margin-top: 14px;
+  border-color: #cfc6b8;
+  border-radius: 16px;
+}
+
+.loja-fin .pdv-cad-table td.pdv-col-texto button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1a1511;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.loja-fin .pdv-cad-table td.pdv-col-texto button:hover {
+  text-decoration: underline;
+}
+
+.loja-fin-saldo,
+.loja-fin-final {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 0;
+  color: #1a1511;
+  font-weight: 700;
+}
+
+.loja-fin-saldo strong,
+.loja-fin-final strong,
+.loja-fin .pdv-col-num .pdv-valor-neg,
+.loja-fin .pdv-col-num .pdv-valor-pos {
+  white-space: nowrap;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-fin button.pdv-cad-btn-ink[type="button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 14px !important;
+  border: 1px solid #1a1511 !important;
+  border-radius: 999px !important;
+  background: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .loja-fin button.pdv-cad-btn-ink[type="button"]:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
 @media (max-width: 720px) {
   .loja-ledger-head {
     display: none;

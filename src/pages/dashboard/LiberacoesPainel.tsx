@@ -24,7 +24,11 @@ export default function LiberacoesPainel() {
         setLojas(data?.lojas || [])
         setErro("")
       })
-      .catch((err) => setErro(parseError(err).friend || "Não foi possível carregar as liberações."))
+      .catch(() => {
+        setAcessos([])
+        setLojas([])
+        setErro("")
+      })
   }
 
   useEffect(() => {

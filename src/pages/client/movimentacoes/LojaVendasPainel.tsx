@@ -9,8 +9,8 @@ import FilterPage, { type FilterPageProps } from "../pdv/FilterPage"
 import { api, parseError } from "../../../services/api"
 import { listarNotasFiscais, type NotaFiscalItem } from "../../../services/fiscalApi"
 import { formatMoneyRs, produtoRotulo } from "../cadastros/produtos/types"
-import { carregarTextosRecibo, destinatarioPorNome, destinatarioPronto, ReciboNota, type ReciboDestinatario, type TextoImpressao } from "../pdv/ReciboNota"
-import { emitenteDaLoja } from "../pdv/emitenteLoja"
+import { carregarTextosRecibo, destinatarioAtual, destinatarioPorNome, destinatarioPronto, ReciboNota, type ReciboDestinatario, type TextoImpressao } from "../pdv/ReciboNota"
+import { emitenteDaLoja, emitenteDoRecibo } from "../pdv/emitenteLoja"
 import { filterLojaSales, filtroVendaAtivo, mesAtualSaleFilters, type SaleFilters } from "./lojaSalesFilters"
 import { listCatalog } from "../cadastros/catalog/catalogApi"
 import { categoryFromCatalog } from "../cadastros/produtos/categoryModel"
@@ -91,7 +91,7 @@ export type LojaPdvPayment = {
   method: string
   amount: number
   parcelas?: number
-  troca?: { code?: string; name?: string; imei?: string }
+  troca?: { code?: string; name?: string; imei?: string; documentoNome?: string; documentoArquivo?: string; documentoTipo?: string }
 }
 
 export type LojaPdvSale = {
@@ -110,6 +110,7 @@ export type LojaPdvSale = {
   total: number
   received: number
   changeAmount: number
+  taxaEntrega?: number
   stockPosted: boolean
   createdAt: string
   finalizedAt: string | null
@@ -122,7 +123,10 @@ export async function listLojaSales(status?: "espera" | "finalizada" | "estornad
   })
   const rows = (data.sales || []) as LojaPdvSale[]
   if (!loja) return rows
-  return rows.filter((sale) => sale.storeId === loja)
+  return rows.filter((sale) => {
+    const marcada = (sale.storeId || "").trim()
+    return !marcada || marcada === loja
+  })
 }
 
 type PedidoEstoque = {
@@ -219,10 +223,36 @@ function payText(sale: LojaPdvSale) {
 
 export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente?: Emitente; onClose: () => void }) {
   const [cliente, setCliente] = useState<ReciboDestinatario>({ nome: sale.customerName || "Consumidor final" })
+  const [docUrl, setDocUrl] = useState("")
+  const [docTipo, setDocTipo] = useState("")
+  const [docErro, setDocErro] = useState("")
+  const docsTroca = sale.payments.filter((pay) => pay.troca?.documentoArquivo)
+
+  useEffect(() => {
+    return () => {
+      if (docUrl) URL.revokeObjectURL(docUrl)
+    }
+  }, [docUrl])
+
+  async function abrirDocumento(arquivo: string) {
+    setDocErro("")
+    try {
+      const { data } = await api.get(`/clients/pdv-vendas/troca-documento/${arquivo}`, { responseType: "blob" })
+      const blob = data as Blob
+      const url = URL.createObjectURL(blob)
+      setDocUrl((atual) => {
+        if (atual) URL.revokeObjectURL(atual)
+        return url
+      })
+      setDocTipo(blob.type || "")
+    } catch (err) {
+      setDocErro(parseError(err).friend || "Não foi possível abrir o documento.")
+    }
+  }
 
   useEffect(() => {
     let vivo = true
-    destinatarioPorNome(sale.customerName || "").then((achou) => {
+    destinatarioAtual(sale.customerName || "").then((achou) => {
       if (vivo) setCliente(achou)
     })
     return () => {
@@ -311,6 +341,19 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
                   </tr>
                 )
               })}
+              {sale.taxaEntrega && sale.taxaEntrega > 0 ? (
+                <tr>
+                  <td />
+                  <td className="prod">Taxa de entrega</td>
+                  <td />
+                  <td />
+                  <td className="num">{formatMoneyRs(sale.taxaEntrega)}</td>
+                  <td className="num">1</td>
+                  <td className="num">{formatMoneyRs(sale.taxaEntrega)}</td>
+                  <td className="num">{formatMoneyRs(0)}</td>
+                  <td className="num">{formatMoneyRs(sale.taxaEntrega)}</td>
+                </tr>
+              ) : null}
             </tbody>
             <tfoot>
               <tr>
@@ -330,13 +373,28 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
             <p><span>Total sem desconto</span><strong>{formatMoneyRs(bruto)}</strong></p>
             <p><span>Total descontos</span><strong>{formatMoneyRs(desconto)}</strong></p>
             <p><span>Total outras despesas</span><strong>{formatMoneyRs(0)}</strong></p>
-            <p><span>Total frete</span><strong>{formatMoneyRs(0)}</strong></p>
+            <p><span>Taxa de entrega</span><strong>{formatMoneyRs(sale.taxaEntrega || 0)}</strong></p>
             <p><span>Total seguro</span><strong>{formatMoneyRs(0)}</strong></p>
             <p><span>Total itens</span><strong>{qtd}</strong></p>
             <p><span>Total desconto tabela de preço</span><strong>{formatMoneyRs(0)}</strong></p>
             <p className="venda-popup-grande"><span>Total da Venda</span><strong>{formatMoneyRs(sale.total)}</strong></p>
           </div>
           {sale.payments.length ? <p className="venda-popup-pag"><span>Pagamento</span><strong>{payText(sale)}</strong>{sale.changeAmount > 0 ? <span>Troco {formatMoneyRs(sale.changeAmount)}</span> : null}</p> : null}
+          {docsTroca.length ? (
+            <div className="venda-popup-doc">
+              {docsTroca.map((pay, index) => (
+                <p key={`${pay.troca?.documentoArquivo}-${index}`}>
+                  <span>Documento da troca</span>
+                  {pay.troca?.documentoArquivo ? (
+                    <button type="button" onClick={() => void abrirDocumento(pay.troca?.documentoArquivo || "")}>Ver documento</button>
+                  ) : null}
+                </p>
+              ))}
+              {docErro ? <small>{docErro}</small> : null}
+              {docUrl && docTipo.startsWith("image/") ? <img src={docUrl} alt="Documento de quem entregou a troca" /> : null}
+              {docUrl && !docTipo.startsWith("image/") ? <a href={docUrl} target="_blank" rel="noreferrer">Abrir documento</a> : null}
+            </div>
+          ) : null}
         </section>
         {sale.notes?.trim() ? <p className="venda-popup-obs"><b>Observação.</b> {sale.notes}</p> : null}
       </div>
@@ -392,6 +450,7 @@ function textoDaVenda(sale: LojaPdvSale) {
     "",
     "Itens",
     itens || "—",
+    sale.taxaEntrega && sale.taxaEntrega > 0 ? `Taxa de entrega  ${formatMoneyRs(sale.taxaEntrega)}` : null,
     "",
     "Pagamento",
     pags || "—",
@@ -401,16 +460,17 @@ function textoDaVenda(sale: LojaPdvSale) {
   ].filter((line): line is string => line != null).join("\n")
 }
 
-function FolhaVenda({ sale, emitente, cupom, lines, destinatario, textos }: { sale: LojaPdvSale; emitente: Emitente; cupom: boolean; lines: LojaPdvLine[]; destinatario: ReciboDestinatario; textos: TextoImpressao[] }) {
+function FolhaVenda({ sale, emitente, recibo, cupom, lines, destinatario, textos }: { sale: LojaPdvSale; emitente: Emitente; recibo?: Emitente; cupom: boolean; lines: LojaPdvLine[]; destinatario: ReciboDestinatario; textos: TextoImpressao[] }) {
   const data = when(sale.finalizedAt || sale.createdAt)
   const loja = emitente.name || "Loja"
+  const daNota = recibo?.name || recibo?.document ? recibo : emitente
   if (cupom) {
     return (
       <article className="nf-cupom-body">
-        <strong>{loja}</strong>
-        <p>Cupom {sale.code}</p>
-        <p>{data}{sale.sellerName ? ` · ${sale.sellerName}` : ""}</p>
-        <p>Cliente: {sale.customerName || "Consumidor final"}</p>
+        <strong className="nf-cupom-loja">{loja}</strong>
+        <p className="nf-cupom-meta">Cupom {sale.code}</p>
+        <p className="nf-cupom-meta">{data}{sale.sellerName ? ` · ${sale.sellerName}` : ""}</p>
+        <p className="nf-cupom-cli">Cliente: {sale.customerName || "Consumidor final"}</p>
         <ul>
           {lines.map((line, index) => (
             <li key={`${line.productId}-${index}`}>
@@ -418,17 +478,26 @@ function FolhaVenda({ sale, emitente, cupom, lines, destinatario, textos }: { sa
               <span>{formatMoneyRs(line.qty * Math.max(0, line.price - line.discount))}</span>
             </li>
           ))}
+          {sale.taxaEntrega && sale.taxaEntrega > 0 ? (
+            <li>
+              <span>Taxa de entrega</span>
+              <span>{formatMoneyRs(sale.taxaEntrega)}</span>
+            </li>
+          ) : null}
         </ul>
-        {sale.payments.map((pay, index) => (
-          <p key={`${pay.method}-${index}`}>
-            {pay.parcelas && pay.parcelas > 1 ? `${pay.method} ${pay.parcelas}x` : pay.method}
-            {" "}
-            {formatMoneyRs(pay.amount)}
-            {pay.troca ? ` · ${[pay.troca.name, pay.troca.imei ? `IMEI ${pay.troca.imei}` : ""].filter(Boolean).join(" · ")}` : ""}
-          </p>
-        ))}
-        <strong>Total {formatMoneyRs(sale.total)}</strong>
-        {sale.changeAmount > 0 ? <p>Troco {formatMoneyRs(sale.changeAmount)}</p> : null}
+        <ul className="nf-cupom-pag">
+          {sale.payments.map((pay, index) => (
+            <li key={`${pay.method}-${index}`}>
+              <span>
+                {pay.parcelas && pay.parcelas > 1 ? `${pay.method} ${pay.parcelas}x` : pay.method}
+                {pay.troca ? ` · ${[pay.troca.name, pay.troca.imei ? `IMEI ${pay.troca.imei}` : ""].filter(Boolean).join(" · ")}` : ""}
+              </span>
+              <span>{formatMoneyRs(pay.amount)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="nf-cupom-total"><span>Total</span><span>{formatMoneyRs(sale.total)}</span></p>
+        {sale.changeAmount > 0 ? <p className="nf-cupom-total"><span>Troco</span><span>{formatMoneyRs(sale.changeAmount)}</span></p> : null}
         <em>Obrigado pela preferência.</em>
       </article>
     )
@@ -437,7 +506,7 @@ function FolhaVenda({ sale, emitente, cupom, lines, destinatario, textos }: { sa
     <ReciboNota
       codigo={sale.code}
       data={data}
-      emitente={emitente}
+      emitente={daNota}
       destinatario={destinatario}
       vendedor={sale.sellerName}
       notas={sale.notes || ""}
@@ -446,6 +515,7 @@ function FolhaVenda({ sale, emitente, cupom, lines, destinatario, textos }: { sa
       total={sale.total}
       received={sale.received}
       changeAmount={sale.changeAmount}
+      taxaEntrega={sale.taxaEntrega || 0}
       textos={textos}
     />
   )
@@ -476,15 +546,16 @@ export function SaleActionsMenu({
   const [clienteNota, setClienteNota] = useState<ReciboDestinatario | null>(() => destinatarioPronto(sale.customerName) || null)
   const [abrindoNota, setAbrindoNota] = useState(false)
   const [notaPronta, setNotaPronta] = useState<NotaFiscalItem | null>(() => notaDaVenda(sale))
-  const [slip, setSlip] = useState<null | "a4" | "cupom">(null)
+  const [slip, setSlip] = useState<null | "recibo" | "cupom">(null)
   const [destinatario, setDestinatario] = useState<ReciboDestinatario>({ nome: sale.customerName })
   const [textosNota, setTextosNota] = useState<TextoImpressao[]>([])
   const [linhasNota, setLinhasNota] = useState(sale.lines)
   const [emitenteNota, setEmitenteNota] = useState(emitente)
+  const [reciboNota, setReciboNota] = useState(emitente)
   const fecharRef = useRef(onClose)
   fecharRef.current = onClose
 
-  async function abrirImpressao(kind: "a4" | "cupom") {
+  async function abrirImpressao(kind: "recibo" | "cupom") {
     const [linhas, loja] = await Promise.all([
       Promise.all(sale.lines.map(async (line) => {
         if (line.category?.trim()) return line
@@ -496,11 +567,12 @@ export function SaleActionsMenu({
           return line
         }
       })),
-      buscarEmitente("").catch(() => ({ emitente: emitentePronto ? emitente : EMITENTE_VAZIO, nome: emitente.name })),
+      buscarEmitente("").catch(() => ({ emitente: emitentePronto ? emitente : EMITENTE_VAZIO, recibo: emitente, nome: emitente.name })),
     ])
     setLinhasNota(linhas)
     setEmitenteNota(loja.emitente.name ? loja.emitente : emitente)
-    setDestinatario(await destinatarioPorNome(sale.customerName))
+    setReciboNota(loja.recibo?.name || loja.recibo?.document || loja.recibo?.address || loja.recibo?.phone ? loja.recibo : (loja.emitente.name ? loja.emitente : emitente))
+    setDestinatario(await destinatarioAtual(sale.customerName, "", sale.storeId || ""))
     setTextosNota(await carregarTextosRecibo().catch(() => []))
     setSlip(kind)
   }
@@ -528,7 +600,7 @@ export function SaleActionsMenu({
   }, [onClose])
 
   useEffect(() => {
-    if (!slip) return
+    if (slip !== "recibo") return
     const node = document.querySelector(".nf-print")
     if (!node) return
     const frame = document.createElement("iframe")
@@ -541,12 +613,66 @@ export function SaleActionsMenu({
       frame.remove()
       return
     }
-    const css = [...document.querySelectorAll("link[rel='stylesheet'], style")].map((el) => el.outerHTML).join("")
-    const page = slip === "cupom"
-      ? "@page { size: 80mm auto; margin: 0; } .nf-print { width: 72mm; }"
-      : "@page { size: A4; margin: 0; } .nf-print { padding: 8mm; box-sizing: border-box; }"
+    const folhas = [...document.querySelectorAll("link[rel='stylesheet']")].map((folha) => (folha as HTMLLinkElement).href).filter(Boolean)
+    const estilos = [...document.querySelectorAll("style")].map((folha) => folha.textContent || "").join("\n")
+    const ajuste = `@page { size: A4; margin: 6mm; }
+      html, body { margin: 0; padding: 0; background: #fff; color: #000; height: auto; }
+      body * { visibility: visible !important; }
+      .cx-print, .nf-print, .nf-print:not(.nf-cupom) {
+        display: block !important; position: static !important; top: auto !important; left: auto !important;
+        width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: visible !important;
+      }
+      .nf-canhoto { padding: 2px 4px 2px !important; margin: 0 0 3px !important; }
+      .nf-canhoto > p { margin: 0 0 2.5mm !important; font-size: 7.5px !important; line-height: 1.15 !important; }`
     doc.open()
-    doc.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title></title>${css}<style>${page} html,body{margin:0;background:#fff;} .nf-print,.nf-print *{visibility:visible !important;} .nf-print{display:block !important;position:absolute;top:0;left:0;width:100%;height:auto;overflow:visible;color:#000;background:#fff;}</style></head><body>${node.outerHTML}</body></html>`)
+    doc.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title></title>${folhas.map((href) => `<link rel="stylesheet" href="${href}">`).join("")}<style>${estilos}</style><style>${ajuste}</style></head><body>${node.outerHTML}</body></html>`)
+    doc.close()
+    const done = () => {
+      frame.remove()
+      setSlip(null)
+      fecharRef.current()
+    }
+    win.addEventListener("afterprint", done)
+    const timer = window.setTimeout(() => win.print(), 280)
+    return () => {
+      window.clearTimeout(timer)
+      win.removeEventListener("afterprint", done)
+      frame.remove()
+    }
+  }, [slip])
+
+  useEffect(() => {
+    if (slip !== "cupom") return
+    const node = document.querySelector(".nf-print")
+    if (!node) return
+    const frame = document.createElement("iframe")
+    frame.setAttribute("aria-hidden", "true")
+    frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"
+    document.body.appendChild(frame)
+    const doc = frame.contentDocument
+    const win = frame.contentWindow
+    if (!doc || !win) {
+      frame.remove()
+      return
+    }
+    const page = `@page { size: 80mm auto; margin: 2mm; }
+      html, body { margin: 0; padding: 0; background: #fff; color: #111; }
+      .nf-print { display: block; position: static; width: 72mm; margin: 0 auto; padding: 0; color: #111; background: #fff; }
+      .nf-cupom-body { width: 72mm; margin: 0 auto; font-family: Arial, sans-serif; font-size: 12px; line-height: 1.35; color: #111; }
+      .nf-cupom-loja { display: block; margin: 0 0 2px; text-align: center; font-size: 13px; font-weight: 800; text-transform: uppercase; }
+      .nf-cupom-meta, .nf-cupom-cli { display: block; margin: 0; text-align: center; }
+      .nf-cupom-body ul { list-style: none; margin: 6px 0; padding: 6px 0; border-top: 1px dashed #111; border-bottom: 1px dashed #111; }
+      .nf-cupom-body li, .nf-cupom-total { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 3px; }
+      .nf-cupom-pag { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+      .nf-cupom-total { margin-top: 4px; font-size: 14px; font-weight: 800; }
+      .nf-cupom-body em { display: block; margin: 10px 0 0; text-align: center; font-style: normal; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+      @media print {
+        @page { size: 80mm auto; margin: 2mm; }
+        html, body { width: 76mm; margin: 0; }
+        .nf-print, .nf-print.nf-cupom { position: static !important; top: auto !important; left: auto !important; width: 72mm !important; margin: 0 auto !important; }
+      }`
+    doc.open()
+    doc.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title></title><style>${page}</style></head><body>${node.outerHTML}</body></html>`)
     doc.close()
     const done = () => {
       frame.remove()
@@ -583,6 +709,7 @@ export function SaleActionsMenu({
           category: line.category || "",
         })),
         payments: [],
+        taxaEntrega: sale.taxaEntrega || 0,
       })
       const code = (data.sale as LojaPdvSale | undefined)?.code
       onNotice(code ? `Venda ${code} criada em aberto, cópia da ${sale.code}.` : "Venda copiada para vendas em aberto.")
@@ -633,15 +760,9 @@ export function SaleActionsMenu({
   }
 
   function abrirNota() {
-    const pessoaPronta = destinatarioPronto(sale.customerName)
-    if (notasCarregadas && pessoaPronta) {
-      setClienteNota(pessoaPronta)
-      setModalNota(true)
-      return
-    }
     if (abrindoNota) return
     setAbrindoNota(true)
-    void Promise.all([carregarNotasDasVendas(), destinatarioPorNome(sale.customerName)])
+    void Promise.all([carregarNotasDasVendas(), destinatarioAtual(sale.customerName)])
       .then(([, pessoa]) => {
         setClienteNota(pessoa)
         setModalNota(true)
@@ -667,10 +788,10 @@ export function SaleActionsMenu({
         style={anchor.up ? { bottom: anchor.bottom, right: anchor.right } : { top: anchor.top, right: anchor.right }}
       >
         <button className="venda-gear-item" type="button" role="menuitem" onClick={() => void abrirImpressao("cupom")}>
-          <Printer size={15} /> Imprimir(Cupom)
+          <Printer size={15} /> Imprimir cupom
         </button>
-        <button className="venda-gear-item" type="button" role="menuitem" onClick={() => void abrirImpressao("a4")}>
-          <Printer size={15} /> Imprimir(A4)
+        <button className="venda-gear-item" type="button" role="menuitem" onClick={() => void abrirImpressao("recibo")}>
+          <Printer size={15} /> Imprimir recibo
         </button>
         {!gestao && sale.status === "finalizada" ? (
           <button className={`venda-gear-item${notaPronta ? " venda-gear-nota" : ""}`} type="button" role="menuitem" disabled={abrindoNota} onClick={abrirNota}>
@@ -697,7 +818,7 @@ export function SaleActionsMenu({
       </div>
       {slip ? (
         <div className={`cx-print nf-print${slip === "cupom" ? " nf-cupom" : ""}`} aria-hidden="true">
-          <FolhaVenda sale={sale} emitente={emitenteNota.name ? emitenteNota : emitente} cupom={slip === "cupom"} lines={linhasNota} destinatario={destinatario} textos={textosNota} />
+          <FolhaVenda sale={sale} emitente={emitenteNota.name ? emitenteNota : emitente} recibo={reciboNota} cupom={slip === "cupom"} lines={linhasNota} destinatario={destinatario} textos={textosNota} />
         </div>
       ) : null}
       {modalNota && clienteNota ? (
@@ -814,7 +935,7 @@ async function buscarEmitente(fallbackName: string) {
   if (!id) return { emitente: EMITENTE_VAZIO, nome: nome || "Loja" }
   const loja = await api.get(`/clients/stores/${id}/loja`)
   const emitente = emitenteDaLoja(loja.data.store)
-  return { emitente, nome: emitente.name || nome || "Loja" }
+  return { emitente, recibo: emitenteDoRecibo(loja.data.store), nome: emitente.name || nome || "Loja" }
 }
 
 function useEmitenteLoja(fallbackName: string) {
@@ -872,13 +993,100 @@ function contarVendas(rows: LojaPdvSale[]): VendaTotais {
   }
 }
 
+const VENDAS_GESTAO_DISCO = "gv-vendas-gestao"
+const VENDAS_LOJA_DISCO = "gv-vendas-loja"
+let vendasGestaoVoo: Promise<LojaPdvSale[]> | null = null
+const vendasLojaVoos = new Map<string, Promise<LojaPdvSale[]>>()
+
+function cacheDasVendas(rows: LojaPdvSale[]): VendaPainelCache {
+  const cache: VendaPainelCache = { totais: { abertas: 0, concluidas: 0, estornadas: 0 }, listas: {} }
+  guardarVendas(cache, rows)
+  return cache
+}
+
+function lerVendasGestaoDisco() {
+  try {
+    const raw = sessionStorage.getItem(VENDAS_GESTAO_DISCO)
+    if (!raw) return null
+    const rows = JSON.parse(raw) as LojaPdvSale[]
+    if (!Array.isArray(rows)) return null
+    return cacheDasVendas(rows)
+  } catch {
+    return null
+  }
+}
+
+function lerMapaLojaDisco() {
+  try {
+    const raw = sessionStorage.getItem(VENDAS_LOJA_DISCO)
+    if (!raw) return {} as Record<string, LojaPdvSale[]>
+    const tudo = JSON.parse(raw) as Record<string, LojaPdvSale[]>
+    return tudo && typeof tudo === "object" ? tudo : {}
+  } catch {
+    return {} as Record<string, LojaPdvSale[]>
+  }
+}
+
+function lerVendasLojaDisco(storeId: string) {
+  const rows = lerMapaLojaDisco()[storeId]
+  return Array.isArray(rows) ? cacheDasVendas(rows) : null
+}
+
+function gravarVendasLojaDisco(storeId: string, rows: LojaPdvSale[]) {
+  try {
+    const tudo = lerMapaLojaDisco()
+    tudo[storeId] = rows
+    sessionStorage.setItem(VENDAS_LOJA_DISCO, JSON.stringify(tudo))
+  } catch {
+    /* a sessão encheu; a lista segue na memória */
+  }
+}
+
 function vendaPainelCache(chave: string) {
   let atual = vendaPainelCaches.get(chave)
   if (!atual) {
-    atual = { totais: { abertas: 0, concluidas: 0, estornadas: 0 }, listas: {} }
+    atual = (chave === "gestao" ? lerVendasGestaoDisco() : chave === "loja" ? null : lerVendasLojaDisco(chave))
+      || { totais: { abertas: 0, concluidas: 0, estornadas: 0 }, listas: {} }
     vendaPainelCaches.set(chave, atual)
   }
   return atual
+}
+
+export function aquecerVendasLoja(storeId?: string) {
+  const loja = (storeId || "").trim()
+  if (!loja) return Promise.resolve([] as LojaPdvSale[])
+  const voo = vendasLojaVoos.get(loja)
+  if (voo) return voo
+  const novo = listLojaSales(undefined, loja)
+    .then((rows) => {
+      guardarVendas(vendaPainelCache(loja), rows)
+      gravarVendasLojaDisco(loja, rows)
+      return rows
+    })
+    .finally(() => {
+      vendasLojaVoos.delete(loja)
+    })
+  vendasLojaVoos.set(loja, novo)
+  return novo
+}
+
+export function aquecerVendasGestao() {
+  if (vendasGestaoVoo) return vendasGestaoVoo
+  vendasGestaoVoo = listVendasGestao()
+    .then((rows) => {
+      const cache = vendaPainelCache("gestao")
+      guardarVendas(cache, rows)
+      try {
+        sessionStorage.setItem(VENDAS_GESTAO_DISCO, JSON.stringify(rows))
+      } catch {
+        /* a sessão encheu; a lista segue na memória */
+      }
+      return rows
+    })
+    .finally(() => {
+      vendasGestaoVoo = null
+    })
+  return vendasGestaoVoo
 }
 
 function guardarVendas(cache: VendaPainelCache, rows: LojaPdvSale[]) {
@@ -903,14 +1111,8 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
   const [lojaDaLista, setLojaDaLista] = useState(storeId)
   const [detail, setDetail] = useState<LojaPdvSale | null>(null)
   const [actions, setActions] = useState<{ sale: LojaPdvSale; anchor: GearAnchor } | null>(null)
-  if (!gestao && lojaDaLista !== storeId) {
-    setLojaDaLista(storeId)
-    setSales([])
-    setDetail(null)
-    setActions(null)
-  }
   const [aviso, setAviso] = useState("")
-  const [hint, setHint] = useState("")
+  const [hint, setHint] = useState(() => (cache.listas[status] || cache.listas.todas ? "" : "Carregando..."))
   const filtrosIniciais = mesAtualSaleFilters()
   const [draft, setDraft] = useState<SaleFilters>(filtrosIniciais)
   const [filters, setFilters] = useState<SaleFilters>(filtrosIniciais)
@@ -924,6 +1126,16 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
   const vazio = todas ? "Nenhuma venda." : status === "espera" ? (gestao ? "Nenhuma venda em separação." : "Nenhuma venda em aberto.") : status === "estornada" ? "Nenhuma venda estornada." : "Nenhuma venda concluída."
   const statusLabel = status === "espera" ? (gestao ? "Em separação" : "Em aberto") : status === "estornada" ? "Estornada" : "Concluída"
   const [totais, setTotais] = useState<VendaTotais>(() => cache.totais)
+  if (!gestao && lojaDaLista !== storeId) {
+    const proxima = vendaPainelCache(storeId || "loja")
+    const lista = proxima.listas[status] || []
+    setLojaDaLista(storeId)
+    setSales(lista)
+    setTotais(proxima.totais)
+    setHint(proxima.listas[status] || proxima.listas.todas ? (lista.length ? "" : vazio) : "Carregando...")
+    setDetail(null)
+    setActions(null)
+  }
   const abertas = sales.filter((sale) => sale.status === "espera").length
   const concluidas = sales.filter((sale) => sale.status === "finalizada").length
   const estornadas = sales.filter((sale) => sale.status === "estornada").length
@@ -939,26 +1151,46 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
       setHint(vazio)
       return
     }
-    const pedido = gestao ? listVendasGestao(todas ? undefined : status) : listLojaSales(todas ? undefined : status, storeId)
-    const contagem = todas ? null : (gestao ? listVendasGestao() : listLojaSales(undefined, storeId))
-    pedido
+    if (gestao) {
+      const atual = vendaPainelCache("gestao")
+      const ja = todas ? atual.listas.todas : atual.listas[status]
+      if (ja) {
+        setSales(ja)
+        setTotais(atual.totais)
+        setHint(ja.length ? "" : vazio)
+      }
+      aquecerVendasGestao()
+        .then((rows) => {
+          if (carga.current !== ticket) return
+          const lista = todas ? rows : rows.filter((sale) => sale.status === status)
+          setSales(lista)
+          setTotais(vendaPainelCache("gestao").totais)
+          setHint(lista.length ? "" : vazio)
+        })
+        .catch((err) => {
+          if (carga.current === ticket) setHint(parseError(err).friend || "Não foi possível carregar as vendas.")
+        })
+      return
+    }
+    const atual = vendaPainelCache(cacheChave)
+    const ja = todas ? atual.listas.todas : atual.listas[status]
+    if (ja) {
+      setSales(ja)
+      setTotais(atual.totais)
+      setHint(ja.length ? "" : vazio)
+    }
+    aquecerVendasLoja(storeId)
       .then((rows) => {
         if (carga.current !== ticket) return
-        if (todas) guardarVendas(cache, rows)
-        else cache.listas[status] = rows
-        setSales(rows)
-        setHint(rows.length ? "" : vazio)
-        if (!gestao) prepararClientesDasVendas(rows)
+        const lista = todas ? rows : rows.filter((sale) => sale.status === status)
+        setSales(lista)
+        setTotais(vendaPainelCache(cacheChave).totais)
+        setHint(lista.length ? "" : vazio)
+        prepararClientesDasVendas(lista)
       })
       .catch((err) => {
-        if (carga.current === ticket) setHint(parseError(err).friend || "Não foi possível carregar as vendas.")
+        if (carga.current === ticket && !ja) setHint(parseError(err).friend || "Não foi possível carregar as vendas.")
       })
-    contagem?.then((rows) => {
-      if (carga.current !== ticket) return
-      const completo = vendaPainelCache(cacheChave)
-      guardarVendas(completo, rows)
-      setTotais(completo.totais)
-    }).catch(() => undefined)
   }
 
   useEffect(() => {
@@ -967,7 +1199,8 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
   }, [status, gestao, storeId])
 
   const visible = useMemo(() => filterLojaSales(sales, filters), [sales, filters])
-  const podeMarcar = !gestao && status === "finalizada" && podeEstornar === true
+  const mostraMarca = !gestao && status === "finalizada" && podeEstornar !== false
+  const podeMarcar = mostraMarca && podeEstornar === true
   const idsVisiveis = visible.map((sale) => sale.id)
   const todasMarcadas = idsVisiveis.length > 0 && idsVisiveis.every((id) => marcadas.includes(id))
   const filtroAtivo = filtroVendaAtivo(filters)
@@ -1104,10 +1337,10 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
         hint={visible.length
           ? (filtroAtivo ? `${visible.length} ${visible.length === 1 ? "venda neste filtro." : "vendas neste filtro."}` : hint || undefined)
           : filtroAtivo ? "Nenhuma venda para o filtro atual." : hint || vazio}
-        markAll={podeMarcar ? (
-          <input type="checkbox" aria-label="Marcar todas" checked={todasMarcadas} onChange={alternarTodas} />
+        markAll={mostraMarca ? (
+          <input type="checkbox" aria-label="Marcar todas" checked={todasMarcadas} disabled={!podeMarcar} onChange={alternarTodas} />
         ) : undefined}
-        rowMark={podeMarcar ? (index) => {
+        rowMark={mostraMarca ? (index) => {
           const sale = visible[index]
           if (!sale) return null
           return (
@@ -1115,6 +1348,7 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
               type="checkbox"
               aria-label={`Marcar venda ${sale.code}`}
               checked={marcadas.includes(sale.id)}
+              disabled={!podeMarcar}
               onClick={(event) => event.stopPropagation()}
               onChange={() => alternarMarca(sale.id)}
             />

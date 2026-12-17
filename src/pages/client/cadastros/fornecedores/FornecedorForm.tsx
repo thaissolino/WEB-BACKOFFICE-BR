@@ -1,6 +1,7 @@
 import { FormEvent, useRef, useState } from "react"
 import { Info } from "lucide-react"
 import { formatCep, formatCnpj, formatCpf, formatPhoneBr, PHONE_BR_MAX_LENGTH } from "../../../../utils/brMasks"
+import { buscarEnderecoPorCep } from "../../../../utils/buscarCep"
 import { UFS } from "../clientes/types"
 import type { PersonType, PdvSupplier, SupplierKind } from "./types"
 
@@ -24,14 +25,6 @@ export type FornecedorPayload = {
   supplierKind: SupplierKind
   internal: boolean
   notes: string
-}
-
-type ViaCep = {
-  erro?: boolean
-  logradouro?: string
-  bairro?: string
-  localidade?: string
-  uf?: string
 }
 
 export const EMPTY_FORNECEDOR: FornecedorPayload = {
@@ -124,26 +117,21 @@ export function FornecedorFields({
     if (digits.length !== 8 || digits === cepBusca.current) return
     cepBusca.current = digits
     setCepMsg("Buscando endereço...")
-    try {
-      const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`)
-      const data = (await response.json()) as ViaCep
-      if (!response.ok || data.erro) {
-        setCepMsg("CEP não encontrado.")
-        return
-      }
-      onChange({
-        ...form,
-        cep,
-        address: data.logradouro || form.address,
-        neighborhood: data.bairro || form.neighborhood,
-        city: data.localidade || form.city,
-        uf: (data.uf || form.uf).toUpperCase(),
-      })
-      setCepMsg(data.logradouro ? "Endereço preenchido pelo CEP." : "CEP encontrado.")
-    } catch {
+    const data = await buscarEnderecoPorCep(digits)
+    if (!data) {
       cepBusca.current = ""
-      setCepMsg("Não foi possível consultar o CEP.")
+      setCepMsg("CEP não encontrado.")
+      return
     }
+    onChange({
+      ...form,
+      cep,
+      address: data.parcial ? form.address : data.address || form.address,
+      neighborhood: data.parcial ? form.neighborhood || data.neighborhood : data.neighborhood || form.neighborhood,
+      city: data.parcial ? form.city || data.city : data.city || form.city,
+      uf: data.state || form.uf,
+    })
+    setCepMsg(data.address && !data.parcial ? "Endereço preenchido pelo CEP." : "Cidade e UF preenchidas pelo CEP. Informe a rua e o número.")
   }
 
   if (layout === "page") {

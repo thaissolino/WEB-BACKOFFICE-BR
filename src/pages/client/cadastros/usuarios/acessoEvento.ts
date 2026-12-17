@@ -1,5 +1,5 @@
-import { listCatalog } from "../catalog/catalogApi"
-import { GROUP_EVENTS, eventoPermitido, type GroupEvent } from "./groupEvents"
+import { catalogoPronto, listCatalog } from "../catalog/catalogApi"
+import { EVENTO_ALTERAR_LOJA, GROUP_EVENTS, eventoPermitido, type GroupEvent } from "./groupEvents"
 
 /** Caminho da tela que já existe, do mais específico para o geral. */
 const ROTAS: Array<[prefix: string, key: string]> = [
@@ -139,6 +139,10 @@ type Sessao = {
   catalogo: boolean
   eventos: unknown
   nome: string
+  email?: string
+  login?: string
+  loja?: string
+  storeId?: string
 }
 
 let sessao: Sessao = { pronto: false, catalogo: false, eventos: null, nome: "" }
@@ -189,8 +193,30 @@ export function bloqueioDaRota(href: string) {
   return avisoDoEvento(event)
 }
 
-export async function carregarEventos(email: string, username: string): Promise<Sessao> {
-  const [users, groups] = await Promise.all([listCatalog("user", true), listCatalog("group", true)])
+/** Evento 65. Sem catálogo (dono da conta fora da lista), a troca continua liberada. */
+export function acessoDaSessao(email: string, username: string) {
+  const mail = email.trim().toLowerCase()
+  const login = username.trim().toLowerCase()
+  const mesma = Boolean(
+    sessao.pronto && ((mail && sessao.email === mail) || (login && sessao.login === login)),
+  )
+  if (!mesma) return { pronto: false, catalogo: false, pode: false, loja: "", storeId: "" }
+  const pode = !sessao.catalogo || eventoPermitido(sessao.eventos, EVENTO_ALTERAR_LOJA)
+  return {
+    pronto: true,
+    catalogo: sessao.catalogo,
+    pode,
+    loja: sessao.loja || "",
+    storeId: sessao.storeId || "",
+  }
+}
+
+function montarSessao(
+  users: Awaited<ReturnType<typeof listCatalog>>,
+  groups: Awaited<ReturnType<typeof listCatalog>>,
+  email: string,
+  username: string,
+): Sessao {
   const mail = email.trim().toLowerCase()
   const login = username.trim().toLowerCase()
   const user = users.find((item) => {
@@ -198,12 +224,35 @@ export async function carregarEventos(email: string, username: string): Promise<
     const itemLogin = String(item.payload.usuario || "").trim().toLowerCase()
     return (mail && itemMail === mail) || (login && itemLogin === login)
   })
-  if (!user) return { pronto: true, catalogo: false, eventos: null, nome: "" }
+  if (!user) return { pronto: true, catalogo: false, eventos: null, nome: "", email: mail, login, loja: "", storeId: "" }
   const group = groups.find((item) => item.name === String(user.payload.grupo || ""))
   return {
     pronto: true,
     catalogo: true,
     eventos: group?.payload.eventos ?? null,
     nome: String(user.name || "").trim(),
+    email: mail,
+    login,
+    loja: String(user.payload.loja || "").trim(),
+    storeId: String(user.payload.storeId || "").trim(),
   }
+}
+
+export function sessaoProntaPara(email: string, username: string) {
+  const mail = email.trim().toLowerCase()
+  const login = username.trim().toLowerCase()
+  return Boolean(sessao.pronto && ((mail && sessao.email === mail) || (login && sessao.login === login)))
+}
+
+/** Permissão já guardada nesta sessão, sem esperar a rede. */
+export function sessaoDoCache(email: string, username: string): Sessao | null {
+  const users = catalogoPronto("user", true)
+  const groups = catalogoPronto("group", true)
+  if (!users || !groups) return null
+  return montarSessao(users, groups, email, username)
+}
+
+export async function carregarEventos(email: string, username: string): Promise<Sessao> {
+  const [users, groups] = await Promise.all([listCatalog("user", true), listCatalog("group", true)])
+  return montarSessao(users, groups, email, username)
 }

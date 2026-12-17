@@ -489,7 +489,7 @@ export function ParametrosFiscais() {
                 </div>
               </fieldset>
 
-              {error ? (
+              {typeof error === "string" && error ? (
                 <div style={{ padding: "10px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: 13 }}>
                   {error}
                 </div>
@@ -778,7 +778,7 @@ export function CertificadoDigital() {
                   </div>
                 </div>
 
-                {error ? (
+                {typeof error === "string" && error ? (
                   <div style={{ padding: "10px 12px", borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: 13 }}>
                     {error}
                   </div>

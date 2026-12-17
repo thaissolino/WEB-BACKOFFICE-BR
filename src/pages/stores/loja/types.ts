@@ -26,6 +26,10 @@ export type StoreDados = {
     emailContato: string
     emailCobranca: string
     nomeMatriz: string
+    ocultarRecibo?: Partial<Record<
+      "razao" | "fantasia" | "cnpj" | "ie" | "im" | "telefone" | "fax" | "celular" | "inauguracao" | "cep" | "endereco" | "numero" | "bairro" | "uf" | "cidade" | "emailContato" | "emailCobranca" | "nomeMatriz",
+      boolean
+    >>
   }
   responsavel: {
     nome: string

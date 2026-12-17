@@ -26,6 +26,7 @@ const LISTAS_SP = [
   { nome: "Ny-cell", chave: "ny-cell" },
   { nome: "HD Eletrônicos", chave: "hd eletron" },
   { nome: "Tm Natach 2", chave: "tm natach" },
+  { nome: "Apple Dani", chave: "apple dani" },
 ] as const;
 
 /** As cinco lojas do Paraguai, na ordem pedida. A chave casa com o nome no site. */
@@ -427,18 +428,6 @@ function diaDeHoje() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
 
-function minutoEmSaoPaulo() {
-  const partes = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "America/Sao_Paulo",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date());
-  const hora = Number(partes.find((parte) => parte.type === "hour")?.value || 0);
-  const minuto = Number(partes.find((parte) => parte.type === "minute")?.value || 0);
-  return hora * 60 + minuto;
-}
-
 function listasDoDiaProntas(listas: ListaFornecedorDados[], hoje: string) {
   const nomes = new Set(listas.filter((lista) => diaDe(lista.quando) === hoje).map((lista) => listaDoLugar(lista.lugar)).filter(Boolean));
   return LISTAS_SP.every((lista) => nomes.has(lista.nome));
@@ -488,9 +477,7 @@ type Catalogo = {
 function custoDaLinha(produto: { stockQuantity?: number | null; emTransito?: number | null; custoMedio?: number | null }) {
   const custo = produto.custoMedio == null ? null : Number(produto.custoMedio);
   if (!(custo > 0)) return null;
-  if (Number(produto.stockQuantity) > 0) return custo;
-  if (Number(produto.emTransito) > 0) return custo;
-  return null;
+  return custo;
 }
 
 type Cotacao = {
@@ -712,7 +699,10 @@ async function carregarPainel() {
     const paraguai = Array.isArray(paraguaiApi?.modelos)
       ? paraguaiApi
       : (await arquivoJson("/paraguai-precos.json")) || { modelos: [] };
-    if (Array.isArray(melhores?.cotacoes) || Array.isArray(listas?.listas) || Array.isArray(paraguai?.modelos)) {
+    const temLista = Array.isArray(listas?.listas) && listas.listas.length > 0;
+    const temCotacao = Array.isArray(melhores?.cotacoes) && melhores.cotacoes.length > 0;
+    const temParaguai = Array.isArray(paraguai?.modelos) && paraguai.modelos.length > 0;
+    if (temLista || temCotacao || temParaguai) {
       return {
         melhores: melhores || { cotacoes: [] },
         listas: listas || { listas: [] },
@@ -791,6 +781,37 @@ function extrairPainel(painel: PainelCarregado) {
     atualizadoEm: typeof listasRes?.atualizadoEm === "string" ? listasRes.atualizadoEm : typeof precosRes?.atualizadoEm === "string" ? precosRes.atualizadoEm : "",
     precosEm: typeof precosRes?.atualizadoEm === "string" ? precosRes.atualizadoEm : "",
   };
+}
+
+function assinaturaPainel(extraido: ReturnType<typeof extrairPainel>) {
+  let precos = 0;
+  let soma = 0;
+  for (const item of extraido.brutas) {
+    precos += 1;
+    soma += Number(item.preco) || 0;
+  }
+  const listas = extraido.listas.map((lista) => {
+    let itens = 0;
+    let total = 0;
+    for (const bloco of lista.blocos || []) {
+      for (const item of bloco.itens || []) {
+        if (item.preco == null) continue;
+        itens += 1;
+        total += Number(item.preco) || 0;
+      }
+    }
+    return `${lista.lugar}|${lista.quando}|${itens}|${Math.round(total * 100)}`;
+  });
+  return [
+    extraido.atualizadoEm,
+    extraido.precosEm,
+    extraido.paraguaiEm,
+    extraido.listasFechadas ? "1" : "0",
+    String(precos),
+    String(Math.round(soma * 100)),
+    String(extraido.paraguai.modelos?.length || 0),
+    ...listas,
+  ].join(";");
 }
 
 function mesmoCatalogo(atual: Catalogo[], lista: Catalogo[]) {
@@ -988,7 +1009,7 @@ function MenuLista({
 
 export function MelhoresPrecos() {
   const [, setSearchParams] = useSearchParams();
-  const [cacheInicial] = useState<CachePainel | null>(null);
+  const [cacheInicial] = useState<CachePainel | null>(() => lerCachePainel());
   const [produtos, setProdutos] = useState<Catalogo[]>(cacheInicial?.produtos || []);
   const [ordemCategorias, setOrdemCategorias] = useState<string[]>([]);
   const [brutas, setBrutas] = useState<CotacaoBruta[]>(cacheInicial?.brutas || []);
@@ -1018,15 +1039,18 @@ export function MelhoresPrecos() {
     const extraido = extrairPainel(painel);
     const atual = pacoteRef.current;
     setPainelLido(true);
-    if (
-      atual &&
-      atual.atualizadoEm === extraido.atualizadoEm &&
-      atual.precosEm === extraido.precosEm &&
-      atual.paraguaiEm === extraido.paraguaiEm &&
-      atual.listasFechadas === extraido.listasFechadas
-    ) {
-      return;
-    }
+    const marcaAtual = atual
+      ? assinaturaPainel({
+          brutas: atual.brutas,
+          listas: atual.listas,
+          paraguai: atual.paraguai,
+          paraguaiEm: atual.paraguaiEm,
+          listasFechadas: atual.listasFechadas,
+          atualizadoEm: atual.atualizadoEm,
+          precosEm: atual.precosEm,
+        })
+      : "";
+    if (marcaAtual && marcaAtual === assinaturaPainel(extraido)) return;
     const proximo: CachePainel = {
       produtos: atual?.produtos || [],
       ...extraido,
@@ -1109,15 +1133,18 @@ export function MelhoresPrecos() {
   }, []);
 
   const hoje = diaDeHoje();
-  const listasProntas = minutoEmSaoPaulo() >= 12 * 60 && (listasFechadas || listasDoDiaProntas(listas, hoje));
+  const listasProntas = listasFechadas || listasDoDiaProntas(listas, hoje);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
+    function atualizarPainel() {
       if (document.hidden) return;
       carregarPainel()
         .then((painel) => receberPainel.current(painel))
         .catch(() => undefined);
-    }, 60_000);
+    }
+    const timer = window.setInterval(atualizarPainel, 20_000);
+    document.addEventListener("visibilitychange", atualizarPainel);
+    window.addEventListener("focus", atualizarPainel);
     const estoque = window.setInterval(() => {
       if (document.hidden) return;
       api
@@ -1133,6 +1160,8 @@ export function MelhoresPrecos() {
     return () => {
       window.clearInterval(timer);
       window.clearInterval(estoque);
+      document.removeEventListener("visibilitychange", atualizarPainel);
+      window.removeEventListener("focus", atualizarPainel);
     };
   }, []);
 
@@ -1640,7 +1669,7 @@ export function MelhoresPrecos() {
           ? `Nenhuma lista de hoje. A última leitura foi ${atualizadoEm ? new Date(atualizadoEm).toLocaleString("pt-BR") : "de outro dia"}, e esse preço não entra.`
           : listasProntas
             ? "Listas de hoje já estão gravadas."
-            : "Entram só as listas de hoje. Ainda falta lista de algum fornecedor."}
+            : `Já entrou ${LISTAS_SP.filter((lista) => listasHoje.some((item) => listaDoLugar(item.lugar) === lista.nome)).map((lista) => lista.nome).join(", ") || "lista de hoje"}. Ainda falta ${LISTAS_SP.filter((lista) => !listasHoje.some((item) => listaDoLugar(item.lugar) === lista.nome)).map((lista) => lista.nome).join(", ")}.`}
         {listasHoje.length && linhas.length ? ` ${linhas.length} produtos, ${semPreco} sem preço.` : ""}
         {listasHoje.length && atualizadoEm ? ` Lido em ${new Date(atualizadoEm).toLocaleString("pt-BR")}.` : ""}
       </p>
@@ -1703,7 +1732,10 @@ export function MelhoresPrecos() {
                     <td className="num">
                       {produto.stockQuantity == null ? "—" : String(Math.max(0, Math.floor(Number(produto.stockQuantity) || 0)))}
                     </td>
-                    <td className="num gestao-prod-sale" title={custoDaLinha(produto) != null && !(Number(produto.stockQuantity) > 0) ? "Custo do que está em trânsito" : undefined}>
+                    <td
+                      className={`num gestao-prod-sale${custoDaLinha(produto) != null && !(Number(produto.stockQuantity) > 0) ? " melhores-custo-ultimo" : ""}`}
+                      title={custoDaLinha(produto) != null && !(Number(produto.stockQuantity) > 0) ? "Último custo médio, sem estoque agora" : undefined}
+                    >
                       <CelulaDinheiro valor={custoDaLinha(produto)} cifra="R$" largura={larguraSp.custo} />
                     </td>
                     {LISTAS_SP.map((lista, indice) => {

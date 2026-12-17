@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Tag } from "lucide-react";
 import { formatCnpj, formatCpf } from "../../../../utils/brMasks";
 import { api, parseError } from "../../../../services/api";
+import { lojaAberta } from "../../lojaAberta";
 import CadastroShell from "../CadastroShell";
 
 type ClienteTipo = "fisica" | "juridica" | "estrangeiro";
@@ -66,7 +67,7 @@ export default function ChecarCliente({
     const digits = documento.replace(/\D/g, "");
     if (!isFornecedor && !isEstrangeiro && (digits.length === 11 || digits.length === 14)) {
       try {
-        const { data } = await api.get("/clients/customers", { params: { document: digits } });
+        const { data } = await api.get("/clients/customers", { params: { document: digits, storeId: lojaAberta() } });
         const found = (data.customers as Array<{ name?: string }> | undefined) ?? [];
         if (found.length) {
           const rotulo = digits.length === 14 ? "CNPJ" : "CPF";

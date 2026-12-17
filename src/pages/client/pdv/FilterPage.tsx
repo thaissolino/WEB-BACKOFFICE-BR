@@ -125,7 +125,7 @@ export default function FilterPage({
     if (!padrao) return classeDaColuna(titulo)
     const texto = titulo.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
     if (texto.includes("data")) return "pdv-col-texto"
-    if (texto === "frete" || colunaNumero(titulo)) return "pdv-col-num"
+    if (texto === "caixa" || texto === "valor" || texto.startsWith("valor ") || texto === "frete" || colunaNumero(titulo)) return "pdv-col-num"
     return "pdv-col-texto"
   }
   const classeLead = padrao ? "pdv-col-num" : rowLeadCenter ? "pdv-col-centro" : undefined
