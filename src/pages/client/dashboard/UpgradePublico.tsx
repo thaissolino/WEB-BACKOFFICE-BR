@@ -17,7 +17,7 @@ import "./upgrade-publico.css"
  * pode ver: margem e valores de desconto nunca aparecem aqui.
  */
 
-const ETAPAS = ["tipo", "modelo", "capacidade", "imei", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "cliente", "resultado"] as const
+const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "cliente", "resultado"] as const
 
 type Publico = {
   lojaNome: string
@@ -41,7 +41,6 @@ export default function UpgradePublico() {
   const [gb, setGb] = useState(0)
   const [respostas, setRespostas] = useState<Record<string, number>>({})
   const [bateriaPct, setBateriaPct] = useState("")
-  const [imei, setImei] = useState("")
   const [bloqueado, setBloqueado] = useState<boolean | null>(null)
   const [faceId, setFaceId] = useState<boolean | null>(null)
   const [comCaixa, setComCaixa] = useState<boolean | null>(null)
@@ -174,7 +173,6 @@ export default function UpgradePublico() {
     setGb(0)
     setRespostas({})
     setBateriaPct("")
-    setImei("")
     setBloqueado(null)
     setFaceId(null)
     setComCaixa(null)
@@ -265,16 +263,6 @@ export default function UpgradePublico() {
                   )
                 })}
               </div>
-            </>
-          ) : null}
-
-          {ETAPAS[etapa] === "imei" ? (
-            <>
-              <h2>Qual o IMEI / número de série?</h2>
-              <label className="up-publico-campo">
-                IMEI / número de série
-                <input value={imei} inputMode="numeric" onChange={(event) => setImei(event.target.value)} placeholder="Confira no aparelho" />
-              </label>
             </>
           ) : null}
 

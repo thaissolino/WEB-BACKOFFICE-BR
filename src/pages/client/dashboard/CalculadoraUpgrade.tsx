@@ -26,7 +26,7 @@ import {
 import { baixarPdfProposta } from "./upgrade/pdf"
 import "./upgrade-publico.css"
 
-const ETAPAS = ["tipo", "modelo", "capacidade", "imei", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "cliente", "resultado"] as const
+const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "cliente", "resultado"] as const
 
 function telefoneValido(valor: string) {
   return valor.replace(/\D/g, "").length >= 10
@@ -53,7 +53,6 @@ export default function CalculadoraUpgrade() {
   const [idxCarcaca, setIdxCarcaca] = useState(-1)
   const [idxFunc, setIdxFunc] = useState(-1)
   const [idxPeca, setIdxPeca] = useState(-1)
-  const [imei, setImei] = useState("")
   const [bloqueado, setBloqueado] = useState<boolean | null>(null)
   const [faceId, setFaceId] = useState<boolean | null>(null)
   const [comCaixa, setComCaixa] = useState<boolean | null>(null)
@@ -221,7 +220,6 @@ export default function CalculadoraUpgrade() {
     setIdxCarcaca(-1)
     setIdxFunc(-1)
     setIdxPeca(-1)
-    setImei("")
     setBloqueado(null)
     setFaceId(null)
     setComCaixa(null)
@@ -407,16 +405,6 @@ export default function CalculadoraUpgrade() {
                       )
                     })}
                   </div>
-                </>
-              ) : null}
-
-              {ETAPAS[etapa] === "imei" ? (
-                <>
-                  <h2>Qual o IMEI / número de série?</h2>
-                  <label className="up-publico-campo">
-                    IMEI / número de série
-                    <input value={imei} inputMode="numeric" onChange={(event) => setImei(event.target.value)} placeholder="Confira no aparelho" />
-                  </label>
                 </>
               ) : null}
 
