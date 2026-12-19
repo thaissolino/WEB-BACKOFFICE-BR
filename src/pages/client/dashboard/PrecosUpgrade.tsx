@@ -205,6 +205,43 @@ export default function PrecosUpgrade() {
       </section>
 
       <section className="pdv-bi-card">
+        <h2>Validade da avaliação</h2>
+        <p className="pdv-bi-nota">
+          Tempo que a proposta vale para o cliente, no sistema, no link público e no PDF. O padrão é 1 semana (7 dias).
+        </p>
+        <div className="pdv-bi-chips">
+          {[3, 7, 15, 30].map((dias) => (
+            <button
+              key={dias}
+              type="button"
+              disabled={!podeEditar}
+              className={config.validadeDias === dias ? "on" : ""}
+              onClick={() => setConfig({ ...config, validadeDias: dias })}
+            >
+              {dias === 7 ? "1 semana (7 dias)" : `${dias} dias`}
+            </button>
+          ))}
+        </div>
+        <div className="pdv-up-regras">
+          <label>
+            Outro prazo (dias)
+            <span>
+              <input
+                value={config.validadeDias}
+                disabled={!podeEditar}
+                inputMode="numeric"
+                min={1}
+                max={90}
+                onChange={(event) =>
+                  setConfig({ ...config, validadeDias: Math.min(90, Math.max(1, Number(event.target.value) || 7)) })
+                }
+              />
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section className="pdv-bi-card">
         <h2>Como a loja trabalha</h2>
         <p className="pdv-bi-nota">Desconto por defeito sempre em R$ por peça/reparo, nunca em %.</p>
         <div className="pdv-up-estado">
@@ -219,12 +256,6 @@ export default function PrecosUpgrade() {
           <Regra rotulo="Bônus com caixa" valor={config.bonusAcessorios} disabled={!podeEditar} onChange={(valor) => setConfig({ ...config, bonusAcessorios: valor })} />
           <Regra rotulo="Desconto máximo" valor={config.descontoMaximo} disabled={!podeEditar} onChange={(valor) => setConfig({ ...config, descontoMaximo: valor })} />
           <Regra rotulo="Margem de negociação" valor={config.margemNegociacao} disabled={!podeEditar} onChange={(valor) => setConfig({ ...config, margemNegociacao: valor })} />
-          <label>
-            Validade da proposta (dias)
-            <span>
-              <input value={config.validadeDias} disabled={!podeEditar} inputMode="numeric" onChange={(event) => setConfig({ ...config, validadeDias: Math.max(1, Number(event.target.value) || 1) })} />
-            </span>
-          </label>
         </div>
         <p className="pdv-bi-nota">O valor final sempre arredonda para múltiplo de R$ 5.</p>
       </section>
