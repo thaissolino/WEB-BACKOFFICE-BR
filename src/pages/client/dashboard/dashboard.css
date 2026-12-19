@@ -6082,3 +6082,50 @@
   transform: translateY(-1px);
   box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
 }
+
+/* Fallback dos cards de atalho: se a foto falhar, título/ícone/texto voltam
+   a aparecer escuros sobre fundo claro (nunca branco sobre branco). */
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 0.35rem !important;
+  padding: 1rem !important;
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte .pdv-home-shortcut-photo {
+  display: none !important;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte .pdv-home-atalho-marca,
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte .pdv-home-shortcut-label,
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte .pdv-home-shortcut-copy {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  clip: auto !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte .pdv-home-shortcut-label {
+  font-weight: 700 !important;
+}
+
+/* Logo: nunca invisível. Enquanto busca/sem loja, mostra o nome da loja
+   (ou GestorVix) em texto escuro sobre fundo claro. */
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-aguardando="true"],
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-aguardando="true"]:not([data-has-logo]) {
+  visibility: visible !important;
+  border: 1px dashed #c4a574 !important;
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  box-shadow: none !important;
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-aguardando="true"] .pdv-store-logo-text {
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
