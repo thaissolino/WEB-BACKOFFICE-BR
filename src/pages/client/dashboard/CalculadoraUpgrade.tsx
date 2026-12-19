@@ -9,6 +9,8 @@ import {
   parcelaComTaxa,
   precoDoModelo,
   rotuloGb,
+  rotuloVariante,
+  TIPOS_TROCA,
   type OpcaoEstado,
   type TipoTroca,
 } from "./upgrade/calculo"
@@ -93,6 +95,13 @@ export default function CalculadoraUpgrade() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!config.tiposAtivos[modo]) {
+      const primeiro = TIPOS_TROCA.find((item) => config.tiposAtivos[item.id])
+      if (primeiro) setModo(primeiro.id)
+    }
+  }, [config.tiposAtivos, modo])
+
   const catalogo = catalogoDaTroca(modo)
   const modelo = catalogo.flatMap((grupo) => grupo.modelos).find((item) => item.chave === chave) || null
   const cadastrado = modelo && gb ? precoDoModelo(precos, modelo.chave, gb) : null
@@ -100,7 +109,7 @@ export default function CalculadoraUpgrade() {
   const aparelho = useMemo(() => {
     if (!modelo || !gb) return null
     const base = cadastrado ? cadastrado.precoBase : numeroBR(precoManual)
-    return { nome: `${modelo.nome} ${rotuloGb(gb)}`, precoBase: base }
+    return { nome: `${modelo.nome} ${rotuloVariante(modelo.chave, gb)}`, precoBase: base }
   }, [modelo, gb, cadastrado, precoManual])
 
   const calculo =
@@ -118,6 +127,7 @@ export default function CalculadoraUpgrade() {
           modoDesconto: "valor",
           bloqueado: bloqueado === true,
           aparelho: aparelho.nome,
+        tipo: modo,
           bateriaPct: bateriaPct ? Number(bateriaPct) : undefined,
         })
       : null
@@ -171,6 +181,7 @@ export default function CalculadoraUpgrade() {
     try {
       const salvo = await salvarAvaliacao({
         aparelho: aparelho.nome,
+        tipo: modo,
         precoBase: cadastrado ? undefined : aparelho.precoBase,
         tela: idxTela,
         bateria: idxBateria,
@@ -242,7 +253,7 @@ export default function CalculadoraUpgrade() {
   )
   const numeroWhats = telefone.replace(/\D/g, "")
 
-  const tipos: Array<[TipoTroca, string, string]> = [["iphone", "iPhone", "Só os da tabela de troca"]]
+  const tipos = TIPOS_TROCA.filter((item) => config.tiposAtivos[item.id])
 
   return (
     <div className="pdv-up pdv-upgrade pdv-cad-page pdv-cli-page pdv-padrao-lista up-interna">
@@ -331,9 +342,9 @@ export default function CalculadoraUpgrade() {
               {ETAPAS[etapa] === "tipo" ? (
                 <>
                   <h2>O que o cliente trouxe?</h2>
-                  <p className="pdv-bi-nota">Na troca a loja pega só os iPhones da tabela. Modelo fora da tabela não pegamos.</p>
+                  <p className="pdv-bi-nota">Escolha o tipo que o cliente trouxe. Modelo sem preço na tabela não pegamos.</p>
                   <div className="up-publico-chips up-interna-tipos">
-                    {tipos.map(([id, nome, texto]) => (
+                    {tipos.map(({ id, nome, texto }) => (
                       <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setErro(""); setEtapa(1) }}>
                         {nome}
                         <small>{texto}</small>
@@ -345,7 +356,7 @@ export default function CalculadoraUpgrade() {
 
               {ETAPAS[etapa] === "modelo" ? (
                 <>
-                  <h2>{modo === "macbook" ? "Qual MacBook?" : modo === "ipad" ? "Qual iPad?" : modo === "android" ? "Qual Android?" : "Qual iPhone?"}</h2>
+                  <h2>{modo === "macbook" ? "Qual MacBook?" : modo === "ipad" ? "Qual iPad?" : modo === "watch" ? "Qual Apple Watch?" : modo === "android" ? "Qual Android?" : "Qual iPhone?"}</h2>
                   {catalogo.map((grupo) => (
                     <div key={grupo.geracao}>
                       <p className="up-publico-grupo">{grupo.geracao}</p>
@@ -368,7 +379,7 @@ export default function CalculadoraUpgrade() {
 
               {ETAPAS[etapa] === "capacidade" ? (
                 <>
-                  <h2>Qual a capacidade do {modelo?.nome || "aparelho"}?</h2>
+                  <h2>{modo === "watch" ? "Qual o tamanho" : "Qual a capacidade"} do {modelo?.nome || "aparelho"}?</h2>
                   <div className="up-publico-chips up-interna-tipos">
                     {(modelo?.gbs || []).map((capacidade) => {
                       const preco = modelo ? precoDoModelo(precos, modelo.chave, capacidade) : null
@@ -385,7 +396,7 @@ export default function CalculadoraUpgrade() {
                             if (preco) setEtapa(3)
                           }}
                         >
-                          {rotuloGb(capacidade)}
+                          {modelo ? rotuloVariante(modelo.chave, capacidade) : rotuloGb(capacidade)}
                           <small>{preco?.precoBase ? brl(preco.precoBase) : "não pegamos"}</small>
                         </button>
                       )
@@ -422,12 +433,12 @@ export default function CalculadoraUpgrade() {
                 <>
                   <h2>Defeitos: tela e bateria</h2>
                   <p className="pdv-bi-nota">Três perguntas nesta tela — todas obrigatórias.</p>
-                  <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} modo={config.modoDesconto} onEscolher={setIdxTela} />
+                  <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} onEscolher={setIdxTela} />
                   <label className="up-publico-campo">
                     Saúde da bateria (% exata)
                     <input value={bateriaPct} inputMode="numeric" onChange={(event) => setBateriaPct(event.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="Ex.: 87" />
                   </label>
-                  <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} modo={config.modoDesconto} onEscolher={setIdxBateria} />
+                  <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} onEscolher={setIdxBateria} />
                 </>
               ) : null}
 
@@ -435,9 +446,9 @@ export default function CalculadoraUpgrade() {
                 <>
                   <h2>Defeitos: carcaça e funcionamento</h2>
                   <p className="pdv-bi-nota">Três perguntas nesta tela — todas obrigatórias.</p>
-                  <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} modo={config.modoDesconto} onEscolher={setIdxCarcaca} />
-                  <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} modo={config.modoDesconto} onEscolher={setIdxFunc} />
-                  <Estado titulo="Peça não genuína" opcoes={config.opcoesPecaTrocada} indice={idxPeca} modo={config.modoDesconto} onEscolher={setIdxPeca} />
+                  <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} onEscolher={setIdxCarcaca} />
+                  <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} onEscolher={setIdxFunc} />
+                  <Estado titulo="Peça não genuína" opcoes={config.opcoesPecaTrocada} indice={idxPeca} onEscolher={setIdxPeca} />
                 </>
               ) : null}
 
@@ -564,13 +575,11 @@ function Estado({
   titulo,
   opcoes,
   indice,
-  modo,
   onEscolher,
 }: {
   titulo: string
   opcoes: OpcaoEstado[]
   indice: number
-  modo: "percentual" | "valor"
   onEscolher: (indice: number) => void
 }) {
   return (
@@ -580,13 +589,6 @@ function Estado({
         {opcoes.map((opcao, item) => (
           <button key={opcao.label} type="button" className={indice === item ? "on" : ""} onClick={() => onEscolher(item)}>
             {opcao.label}
-            {modo === "valor"
-              ? (opcao.valor || 0) > 0
-                ? <small>−{brl(opcao.valor || 0)}</small>
-                : null
-              : opcao.desconto > 0
-                ? <small>−{Math.round(opcao.desconto * 100)}%</small>
-                : null}
           </button>
         ))}
       </div>

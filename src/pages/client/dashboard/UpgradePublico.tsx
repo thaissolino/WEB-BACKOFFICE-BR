@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { useParams } from "react-router-dom"
 import { api } from "../../../services/api"
-import { brl, catalogoDaTroca, rotuloGb, type TipoTroca } from "./upgrade/calculo"
+import { brl, catalogoDaTroca, rotuloVariante, TIPOS_TROCA, type TipoTroca } from "./upgrade/calculo"
 import { baixarPdfProposta } from "./upgrade/pdf"
 import { arquivoDaMarca, logoDaMarca } from "./logos"
 import "./upgrade-publico.css"
@@ -16,6 +16,7 @@ type Publico = {
   lojaNome: string
   lojaLogoChave?: string
   androidAtivo: boolean
+  tiposAtivos?: Partial<Record<TipoTroca, boolean>>
   validadeDias: number
   modelos: Array<{ nome: string; tipo: string }>
   perguntas: Record<"tela" | "bateria" | "carcaca" | "funcionamento" | "peca", Array<{ label: string }>>
@@ -56,6 +57,13 @@ export default function UpgradePublico() {
     }
   }, [token])
 
+  useEffect(() => {
+    if (dados && dados.tiposAtivos?.[modo] === false) {
+      const primeiro = TIPOS_TROCA.find((item) => dados.tiposAtivos?.[item.id] !== false)
+      if (primeiro) setModo(primeiro.id)
+    }
+  }, [dados, modo])
+
   if (erro && !dados) {
     return (
       <main className="up-publico">
@@ -77,7 +85,7 @@ export default function UpgradePublico() {
     )
   }
 
-  const tipos: Array<[TipoTroca, string]> = [["iphone", "iPhone"]]
+  const tipos = TIPOS_TROCA.filter((item) => dados.tiposAtivos?.[item.id] !== false)
   const catalogo = catalogoDaTroca(modo)
   const normalizar = (valor: string) =>
     valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")
@@ -94,6 +102,7 @@ export default function UpgradePublico() {
     try {
       const { data } = await api.post(`/clients/upgrade/publico/${token}/simular${lojaPedida ? `?loja=${encodeURIComponent(lojaPedida)}` : ""}`, {
         aparelho,
+        tipo: modo,
         tela: respostas.tela,
         bateria: respostas.bateria,
         bateriaPct: Math.min(100, Math.max(0, Math.round(Number(bateriaPct) || 0))),
@@ -161,6 +170,7 @@ export default function UpgradePublico() {
                     lojaNome: resultado.lojaNome,
                     clienteNome: nome,
                     aparelho,
+        tipo: modo,
                     valorTroca: resultado.valorTroca,
                     validoAte: resultado.validoAte,
                     criterios: perguntas.map(([chave, titulo]) => ({
@@ -179,7 +189,7 @@ export default function UpgradePublico() {
           <>
             <h2>O que você tem para trocar?</h2>
             <div className="up-publico-chips">
-              {tipos.map(([id, nomeTipo]) => (
+              {tipos.map(({ id, nome: nomeTipo }) => (
                 <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setAparelho("") }}>
                   {nomeTipo}
                 </button>
@@ -193,7 +203,7 @@ export default function UpgradePublico() {
                 <div className="up-publico-chips">
                   {grupo.modelos.flatMap((modelo) =>
                     modelo.gbs.map((gb) => {
-                      const nomeCompleto = `${modelo.nome} ${rotuloGb(gb)}`
+                      const nomeCompleto = `${modelo.nome} ${rotuloVariante(modelo.chave, gb)}`
                       const temPreco = nomesDaTabela.has(normalizar(nomeCompleto))
                       return (
                         <button
@@ -203,7 +213,7 @@ export default function UpgradePublico() {
                           className={aparelho === nomeCompleto ? "on" : ""}
                           onClick={() => setAparelho(nomeCompleto)}
                         >
-                          {modelo.nome.replace(/^iPhone /, "")} {rotuloGb(gb)}
+                          {modelo.nome.replace(/^iPhone /, "")} {rotuloVariante(modelo.chave, gb)}
                           {!temPreco ? <small>não pegamos</small> : null}
                         </button>
                       )

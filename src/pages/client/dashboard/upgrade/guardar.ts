@@ -5,6 +5,7 @@ import {
   mesclarConfig,
   type AvaliacaoConfig,
   type ModeloPreco,
+  type TipoTroca,
 } from "./calculo"
 
 /**
@@ -107,6 +108,7 @@ export function linkPublico(token: string) {
 
 export type RespostasAvaliacao = {
   aparelho: string
+  tipo?: TipoTroca
   precoBase?: number
   tela: number
   bateria: number

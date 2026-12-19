@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Ban } from "lucide-react"
-import { CONFIG_PADRAO, type AvaliacaoConfig, type ModeloPreco, type OpcaoEstado } from "./upgrade/calculo"
+import { CONFIG_PADRAO, TIPOS_TROCA, type AvaliacaoConfig, type ModeloPreco, type OpcaoEstado } from "./upgrade/calculo"
 import { lerUpgrade, linkPublico, salvarUpgrade, upgradeEmCache } from "./upgrade/guardar"
 
 /**
@@ -98,7 +98,7 @@ export default function PrecosUpgrade() {
 
       <section className="pdv-bi-card">
         <h2>Preços de troca</h2>
-        <p className="pdv-bi-nota">Teto da tabela de troca seminovos: valor no aparelho perfeito, defeito desconta em R$. Só os iPhones da tabela; modelo fora dela não pegamos. Tabela única para todas as lojas.</p>
+        <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Modelo sem preço na tabela não pegamos. Tabela única para todas as lojas.</p>
         <div className="pdv-cad-actions">
           <button type="button" className="pdv-cad-btn" disabled={!podeEditar} onClick={() => setLista((atual) => [...atual, { nome: "", precoBase: 0, tipo: "iphone" }])}>Adicionar modelo</button>
         </div>
@@ -133,6 +133,7 @@ export default function PrecosUpgrade() {
                       <option value="iphone">iPhone</option>
                       <option value="macbook">MacBook</option>
                       <option value="ipad">iPad</option>
+                      <option value="watch">Apple Watch</option>
                       <option value="android">Android</option>
                     </select>
                   </td>
@@ -154,6 +155,29 @@ export default function PrecosUpgrade() {
               ))}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section className="pdv-bi-card">
+        <h2>O que a loja pega na troca</h2>
+        <p className="pdv-bi-nota">Por padrão vem tudo ligado. Tire o que a loja não pega: vale igual na calculadora interna e no link do cliente.</p>
+        <div className="pdv-bi-chips">
+          {TIPOS_TROCA.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={!podeEditar}
+              className={config.tiposAtivos[item.id] ? "on" : ""}
+              aria-pressed={config.tiposAtivos[item.id]}
+              onClick={() => setConfig({
+                ...config,
+                tiposAtivos: { ...config.tiposAtivos, [item.id]: !config.tiposAtivos[item.id] },
+                androidAtivo: item.id === "android" ? !config.tiposAtivos.android : config.androidAtivo,
+              })}
+            >
+              {item.nome}
+            </button>
+          ))}
         </div>
       </section>
 

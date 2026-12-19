@@ -55,6 +55,9 @@ export type AvaliacaoConfig = {
   modoDesconto: "percentual" | "valor"
   mostrarMargem: boolean
   androidAtivo: boolean
+  /** O que a loja pega na troca; por padrão vem tudo ligado. */
+  tiposAtivos: Record<TipoTroca, boolean>
+  tiposRestaurados?: boolean
   taxas: { parcelas: number; taxa: number }[]
   validadeDias: number
   editores: string[]
@@ -76,7 +79,9 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   categoriasAndroid: CATEGORIAS_ANDROID,
   modoDesconto: "valor",
   mostrarMargem: true,
-  androidAtivo: false,
+  androidAtivo: true,
+  tiposAtivos: { iphone: true, macbook: true, ipad: true, watch: true, android: true },
+  tiposRestaurados: true,
   taxas: [
     { parcelas: 3, taxa: 4.9 },
     { parcelas: 6, taxa: 7.9 },
@@ -120,6 +125,66 @@ export const PRECOS_INICIAIS: ModeloPreco[] = [
   { nome: "iPhone 17 256 GB", precoBase: 4250, tipo: "iphone" },
   { nome: "iPhone 17 Pro 256 GB", precoBase: 5700, tipo: "iphone" },
   { nome: "iPhone 17 Pro Max 256 GB", precoBase: 5900, tipo: "iphone" },
+  { nome: "MacBook Air M1 256 GB", precoBase: 3200, tipo: "macbook" },
+  { nome: "MacBook Air M2 256 GB", precoBase: 4200, tipo: "macbook" },
+  { nome: "MacBook Air M3 256 GB", precoBase: 5200, tipo: "macbook" },
+  { nome: "iPad 10ª geração 64 GB", precoBase: 1400, tipo: "ipad" },
+  { nome: "iPad Air M2 128 GB", precoBase: 3200, tipo: "ipad" },
+  { nome: "iPad Pro 11 M4 256 GB", precoBase: 5500, tipo: "ipad" },
+  { nome: "MacBook Air M1 512 GB", precoBase: 3600, tipo: "macbook" },
+  { nome: "MacBook Air M2 512 GB", precoBase: 4700, tipo: "macbook" },
+  { nome: "MacBook Air M2 1 TB", precoBase: 5300, tipo: "macbook" },
+  { nome: "MacBook Air M3 512 GB", precoBase: 5800, tipo: "macbook" },
+  { nome: "MacBook Air M3 1 TB", precoBase: 6450, tipo: "macbook" },
+  { nome: "MacBook Air M4 256 GB", precoBase: 6200, tipo: "macbook" },
+  { nome: "MacBook Air M4 512 GB", precoBase: 6900, tipo: "macbook" },
+  { nome: "MacBook Air M4 1 TB", precoBase: 7600, tipo: "macbook" },
+  { nome: "MacBook Pro 14 M3 512 GB", precoBase: 6800, tipo: "macbook" },
+  { nome: "MacBook Pro 14 M3 1 TB", precoBase: 7600, tipo: "macbook" },
+  { nome: "MacBook Pro 14 M4 512 GB", precoBase: 7900, tipo: "macbook" },
+  { nome: "MacBook Pro 14 M4 1 TB", precoBase: 8800, tipo: "macbook" },
+  { nome: "MacBook Pro 16 M3 512 GB", precoBase: 8200, tipo: "macbook" },
+  { nome: "MacBook Pro 16 M3 1 TB", precoBase: 9200, tipo: "macbook" },
+  { nome: "iPad 9ª geração 64 GB", precoBase: 900, tipo: "ipad" },
+  { nome: "iPad 9ª geração 256 GB", precoBase: 1200, tipo: "ipad" },
+  { nome: "iPad 10ª geração 256 GB", precoBase: 1750, tipo: "ipad" },
+  { nome: "iPad 11ª geração 128 GB", precoBase: 1750, tipo: "ipad" },
+  { nome: "iPad 11ª geração 256 GB", precoBase: 2100, tipo: "ipad" },
+  { nome: "iPad 11ª geração 512 GB", precoBase: 2550, tipo: "ipad" },
+  { nome: "iPad Air 5 64 GB", precoBase: 1900, tipo: "ipad" },
+  { nome: "iPad Air 5 256 GB", precoBase: 2400, tipo: "ipad" },
+  { nome: "iPad Air M2 256 GB", precoBase: 3700, tipo: "ipad" },
+  { nome: "iPad Air M2 512 GB", precoBase: 4300, tipo: "ipad" },
+  { nome: "iPad mini 6 64 GB", precoBase: 2100, tipo: "ipad" },
+  { nome: "iPad mini 6 256 GB", precoBase: 2600, tipo: "ipad" },
+  { nome: "iPad Pro 11 M4 512 GB", precoBase: 6400, tipo: "ipad" },
+  { nome: "iPad Pro 11 M4 1 TB", precoBase: 7400, tipo: "ipad" },
+  { nome: "Galaxy S 128 GB", precoBase: 1800, tipo: "android" },
+  { nome: "Galaxy S 256 GB", precoBase: 2200, tipo: "android" },
+  { nome: "Galaxy S 512 GB", precoBase: 2700, tipo: "android" },
+  { nome: "Galaxy A 64 GB", precoBase: 600, tipo: "android" },
+  { nome: "Galaxy A 128 GB", precoBase: 800, tipo: "android" },
+  { nome: "Galaxy A 256 GB", precoBase: 1050, tipo: "android" },
+  { nome: "Galaxy Z Flip/Fold 256 GB", precoBase: 2600, tipo: "android" },
+  { nome: "Galaxy Z Flip/Fold 512 GB", precoBase: 3200, tipo: "android" },
+  { nome: "Redmi 64 GB", precoBase: 500, tipo: "android" },
+  { nome: "Redmi 128 GB", precoBase: 700, tipo: "android" },
+  { nome: "Redmi 256 GB", precoBase: 950, tipo: "android" },
+  { nome: "Poco 128 GB", precoBase: 900, tipo: "android" },
+  { nome: "Poco 256 GB", precoBase: 1200, tipo: "android" },
+  { nome: "Poco 512 GB", precoBase: 1550, tipo: "android" },
+  { nome: "Xiaomi 128 GB", precoBase: 1300, tipo: "android" },
+  { nome: "Xiaomi 256 GB", precoBase: 1700, tipo: "android" },
+  { nome: "Xiaomi 512 GB", precoBase: 2200, tipo: "android" },
+  { nome: "Moto 64 GB", precoBase: 500, tipo: "android" },
+  { nome: "Moto 128 GB", precoBase: 700, tipo: "android" },
+  { nome: "Moto 256 GB", precoBase: 950, tipo: "android" },
+  { nome: "Outro Android 64 GB", precoBase: 400, tipo: "android" },
+  { nome: "Outro Android 128 GB", precoBase: 600, tipo: "android" },
+  { nome: "Outro Android 256 GB", precoBase: 850, tipo: "android" },
+  { nome: "Apple Watch S11 42mm", precoBase: 1400, tipo: "watch" },
+  { nome: "Apple Watch S11 46mm", precoBase: 1600, tipo: "watch" },
+  { nome: "Apple Watch Ultra 3 49mm", precoBase: 2250, tipo: "watch" },
 ]
 
 type ModeloCatalogo = { chave: string; nome: string; gbs: number[] }
@@ -208,13 +273,33 @@ export const CATALOGO_ANDROID: { geracao: string; modelos: ModeloCatalogo[] }[] 
   ] },
 ]
 
-export type TipoTroca = "iphone" | "macbook" | "ipad" | "android"
+export const CATALOGO_WATCH: { geracao: string; modelos: ModeloCatalogo[] }[] = [
+  { geracao: "Apple Watch", modelos: [
+    { chave: "watch-s11", nome: "Apple Watch S11", gbs: [42, 46] },
+    { chave: "watch-ultra-3", nome: "Apple Watch Ultra 3", gbs: [49] },
+  ] },
+]
+
+export type TipoTroca = "iphone" | "macbook" | "ipad" | "watch" | "android"
+
+export const TIPOS_TROCA: Array<{ id: TipoTroca; nome: string; texto: string }> = [
+  { id: "iphone", nome: "iPhone", texto: "Modelos da tabela de troca" },
+  { id: "macbook", nome: "MacBook", texto: "Air e Pro" },
+  { id: "ipad", nome: "iPad", texto: "iPad, Air, Pro e mini" },
+  { id: "watch", nome: "Apple Watch", texto: "S11 e Ultra" },
+  { id: "android", nome: "Android", texto: "Samsung, Xiaomi e Motorola" },
+]
 
 export function catalogoDaTroca(tipo: TipoTroca) {
   if (tipo === "macbook") return CATALOGO_MACBOOK
   if (tipo === "ipad") return CATALOGO_IPAD
+  if (tipo === "watch") return CATALOGO_WATCH
   if (tipo === "android") return CATALOGO_ANDROID
   return CATALOGO_IPHONE
+}
+
+export function rotuloVariante(chave: string, gb: number) {
+  return chave.startsWith("watch-") ? `${gb}mm` : rotuloGb(gb)
 }
 
 export function rotuloGb(gb: number) {
@@ -238,7 +323,15 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     categoriasAndroid: salvo.categoriasAndroid?.length ? salvo.categoriasAndroid : CONFIG_PADRAO.categoriasAndroid,
     modoDesconto: "valor",
     mostrarMargem: salvo.mostrarMargem !== false,
-    androidAtivo: salvo.androidAtivo === true,
+    tiposAtivos: {
+      iphone: salvo.tiposAtivos?.iphone !== false,
+      macbook: salvo.tiposAtivos?.macbook !== false,
+      ipad: salvo.tiposAtivos?.ipad !== false,
+      watch: salvo.tiposAtivos?.watch !== false,
+      android: salvo.tiposAtivos?.android !== false,
+    },
+    androidAtivo: salvo.tiposAtivos?.android !== false,
+    tiposRestaurados: salvo.tiposRestaurados === true,
     taxas: salvo.taxas?.length ? [...salvo.taxas].sort((a, b) => a.parcelas - b.parcelas) : CONFIG_PADRAO.taxas,
     validadeDias: Math.min(90, Math.max(1, Math.round(Number(salvo.validadeDias) || CONFIG_PADRAO.validadeDias))),
     editores: Array.isArray(salvo.editores) ? salvo.editores : [],
@@ -269,12 +362,12 @@ export function reconhecerIphone(nome: string) {
   return { chave: modelo.chave, gb }
 }
 
-const MODELOS_TROCA = [...CATALOGO_IPHONE, ...CATALOGO_MACBOOK, ...CATALOGO_IPAD, ...CATALOGO_ANDROID].flatMap((grupo) => grupo.modelos)
+const MODELOS_TROCA = [...CATALOGO_IPHONE, ...CATALOGO_MACBOOK, ...CATALOGO_IPAD, ...CATALOGO_WATCH, ...CATALOGO_ANDROID].flatMap((grupo) => grupo.modelos)
 
 export function precoDoModelo(lista: ModeloPreco[], chave: string, gb: number) {
   const modelo = MODELOS_TROCA.find((item) => item.chave === chave)
   if (modelo) {
-    const alvo = normalizar(`${modelo.nome} ${rotuloGb(gb)}`)
+    const alvo = normalizar(`${modelo.nome} ${rotuloVariante(modelo.chave, gb)}`)
     const direto = lista.find((item) => normalizar(item.nome) === alvo)
     if (direto) return direto
   }
