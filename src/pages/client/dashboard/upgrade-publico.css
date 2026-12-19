@@ -129,3 +129,91 @@
   .up-interna .up-publico-chips button { flex: 1 1 calc(50% - 8px); }
   .up-interna .up-interna-tipos button { flex: 1 1 calc(50% - 8px); }
 }
+
+/* Tela principal limpa: dois caminhos grandes. */
+.up-interna-caminhos { display: grid; gap: 12px; margin: 18px 0; }
+.up-interna-caminho {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76px;
+  padding: 16px 20px;
+  border-radius: 18px;
+  border: 1px solid #241d12;
+  background: #241d12;
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.up-interna-caminho small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #e7dcc8 !important;
+  -webkit-text-fill-color: #e7dcc8 !important;
+}
+.up-interna-caminho + .up-interna-caminho {
+  background: #fff;
+  color: #241d12 !important;
+  -webkit-text-fill-color: #241d12 !important;
+  border-color: #d8c9a8;
+}
+.up-interna-caminho + .up-interna-caminho small {
+  color: #8a7a5c !important;
+  -webkit-text-fill-color: #8a7a5c !important;
+}
+.up-interna-link { margin-top: 6px; }
+
+/* Popup passo a passo dentro do sistema: fluido, sem corte lateral nem no topo. */
+.up-popup-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 12px) clamp(8px, 3vw, 24px)
+    calc(env(safe-area-inset-bottom) + 12px);
+  background: rgba(36, 29, 18, 0.55);
+}
+.up-popup {
+  box-sizing: border-box;
+  width: min(720px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #fffdf8;
+  color: #241d12;
+  border: 1px solid #e7dcc8;
+  border-radius: 20px;
+  padding: clamp(16px, 4vw, 28px);
+  box-shadow: 0 18px 50px rgba(36, 29, 18, 0.3);
+  overflow: hidden;
+}
+.up-popup-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.up-popup-topo .pdv-up-passo { margin: 0; }
+.up-popup-fechar {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid #d8c9a8;
+  background: #fff;
+  color: #241d12;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.up-popup-corpo { overflow-y: auto; overflow-x: hidden; min-height: 0; padding-bottom: 6px; }
+.up-popup-corpo h2 { margin-top: 14px; }
+.up-popup-rodape { flex: 0 0 auto; padding-top: 10px; border-top: 1px solid #e7dcc8; }
+.up-popup-rodape .pdv-cad-actions { justify-content: space-between; }
+@media (min-width: 721px) {
+  .up-popup-fundo { align-items: center; }
+}

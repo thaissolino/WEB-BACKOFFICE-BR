@@ -23,7 +23,7 @@ import {
 import { baixarPdfProposta } from "./upgrade/pdf"
 import "./upgrade-publico.css"
 
-const ETAPAS = ["tipo", "modelo", "estado", "caixa", "cliente", "resultado"] as const
+const ETAPAS = ["tipo", "modelo", "capacidade", "estado", "caixa", "cliente", "resultado"] as const
 
 function telefoneValido(valor: string) {
   return valor.replace(/\D/g, "").length >= 10
@@ -64,6 +64,8 @@ export default function CalculadoraUpgrade() {
   const [laudos, setLaudos] = useState<LaudoUpgrade[]>([])
   const [resultado, setResultado] = useState<ResultadoAvaliacao | null>(null)
   const [copiado, setCopiado] = useState(false)
+  const [popupAberto, setPopupAberto] = useState(false)
+  const [mostrarLink, setMostrarLink] = useState(false)
 
   const config = servidor.config
   const precos = servidor.precos
@@ -131,8 +133,12 @@ export default function CalculadoraUpgrade() {
 
   function seguir() {
     setErro("")
-    if (ETAPAS[etapa] === "modelo" && !aparelho?.precoBase) {
-      setErro("Escolha o aparelho e um valor base.")
+    if (ETAPAS[etapa] === "modelo" && !modelo) {
+      setErro("Escolha o modelo.")
+      return
+    }
+    if (ETAPAS[etapa] === "capacidade" && !aparelho?.precoBase) {
+      setErro("Escolha a capacidade e um valor base.")
       return
     }
     if (ETAPAS[etapa] === "estado" && !estadoCompleto) {
@@ -231,29 +237,6 @@ export default function CalculadoraUpgrade() {
         <button type="button" className="pdv-cad-btn" onClick={() => navigate("/client/ferramentas/precos")}>Preços</button>
       </div>
 
-      {link ? (
-        <section className="pdv-bi-card">
-          <h2>Link para o cliente simular sozinho</h2>
-          <p className="pdv-bi-nota">Envie para o cliente: ele recebe com o nome e a foto da marca escolhida em Preços, responde as perguntas e vê quanto a loja paga no aparelho dele, sem ver a tabela nem a margem. Nada é enviado automaticamente.</p>
-          <div className="pdv-cad-actions">
-            <button
-              type="button"
-              className="pdv-cad-btn"
-              onClick={() => {
-                navigator.clipboard?.writeText(link).catch(() => undefined)
-                setCopiado(true)
-              }}
-            >
-              {copiado ? "Link copiado" : "Copiar link"}
-            </button>
-            <a className="pdv-cad-btn" href={`https://wa.me/?text=${encodeURIComponent(`Simule quanto pagamos no seu aparelho na troca: ${link}`)}`} target="_blank" rel="noreferrer">
-              Enviar no WhatsApp
-            </a>
-          </div>
-          <p className="pdv-bi-nota" style={{ wordBreak: "break-all" }}>{link}</p>
-        </section>
-      ) : null}
-
       {aba === "laudos" ? (
         <section className="pdv-bi-card">
           <h2>Avaliações dos últimos 30 dias</h2>
@@ -283,174 +266,247 @@ export default function CalculadoraUpgrade() {
           )}
         </section>
       ) : (
-        <section className="pdv-bi-card">
-          <p className="pdv-up-passo">Passo {etapa + 1} de {ETAPAS.length}{carregando ? " · carregando tabela…" : ""}</p>
-          <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / ETAPAS.length) * 100}%` }} /></div>
-
-          {ETAPAS[etapa] === "tipo" ? (
-            <>
-              <h1>Quanto pagamos no aparelho do cliente na troca?</h1>
-              <h2>O que o cliente trouxe?</h2>
-              <p className="pdv-bi-nota">Na troca a loja pega iPhone, MacBook e iPad{config.androidAtivo ? " e Android" : ""}.</p>
-              <div className="up-publico-chips up-interna-tipos">
-                {tipos.map(([id, nome, texto]) => (
-                  <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setEtapa(1) }}>
-                    {nome}
-                    <small>{texto}</small>
-                  </button>
-                ))}
+        <section className="pdv-bi-card up-interna-inicio">
+          <h1>Quanto pagamos no aparelho do cliente na troca?</h1>
+          <p className="pdv-bi-nota">Escolha um caminho{carregando ? " · carregando tabela…" : ""}.</p>
+          <div className="up-interna-caminhos">
+            <button type="button" className="up-interna-caminho" onClick={() => { novo(); setPopupAberto(true) }}>
+              Avaliar aparelho agora
+              <small>O cliente está na loja: passo a passo na tela</small>
+            </button>
+            <button type="button" className="up-interna-caminho" onClick={() => setMostrarLink((atual) => !atual)}>
+              Enviar link ao cliente
+              <small>Ele simula sozinho pelo celular dele</small>
+            </button>
+          </div>
+          {mostrarLink && link ? (
+            <div className="up-interna-link">
+              <p className="pdv-bi-nota">Envie para o cliente: ele recebe com o nome e a foto da marca escolhida em Preços, responde as perguntas e vê quanto a loja paga no aparelho dele, sem ver a tabela nem a margem. Nada é enviado automaticamente.</p>
+              <div className="pdv-cad-actions">
+                <button
+                  type="button"
+                  className="pdv-cad-btn"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(link).catch(() => undefined)
+                    setCopiado(true)
+                  }}
+                >
+                  {copiado ? "Link copiado" : "Copiar link"}
+                </button>
+                <a className="pdv-cad-btn" href={`https://wa.me/?text=${encodeURIComponent(`Simule quanto pagamos no seu aparelho na troca: ${link}`)}`} target="_blank" rel="noreferrer">
+                  Enviar no WhatsApp
+                </a>
               </div>
-            </>
+              <p className="pdv-bi-nota" style={{ wordBreak: "break-all" }}>{link}</p>
+            </div>
           ) : null}
+          <p className="pdv-bi-nota">Tabela única de todas as lojas, guardada no servidor. A avaliação fica salva por 30 dias e a proposta vale {config.validadeDias} dias.</p>
+        </section>
+      )}
 
-          {ETAPAS[etapa] === "modelo" ? (
-            <>
-              <h2>{modo === "macbook" ? "Qual MacBook?" : modo === "ipad" ? "Qual iPad?" : modo === "android" ? "Qual Android?" : "Qual iPhone?"}</h2>
-              {catalogo.map((grupo) => (
-                <div key={grupo.geracao}>
-                  <p className="up-publico-grupo">{grupo.geracao}</p>
-                  <div className="up-publico-chips">
-                    {grupo.modelos
-                      .flatMap((item) => item.gbs.map((capacidade) => ({ item, capacidade, preco: precoDoModelo(precos, item.chave, capacidade) })))
-                      .sort((a, b) => Number(Boolean(b.preco)) - Number(Boolean(a.preco)))
-                      .map(({ item, capacidade, preco }) => (
-                        <button
-                          key={`${item.chave}-${capacidade}`}
-                          type="button"
-                          className={chave === item.chave && gb === capacidade ? "on" : ""}
-                          onClick={() => { setChave(item.chave); setGb(capacidade); setPrecoManual("") }}
-                        >
-                          {item.nome.replace(/^iPhone /, "")} {rotuloGb(capacidade)}
-                          <small>{preco ? brl(preco.precoBase) : "sem preço"}</small>
-                        </button>
-                      ))}
-                  </div>
-                </div>
-              ))}
-              {modelo && gb && !cadastrado ? (
-                <label className="up-publico-campo">
-                  Valor base deste laudo
-                  <input value={precoManual} inputMode="decimal" onChange={(event) => setPrecoManual(event.target.value)} placeholder="0,00" />
-                </label>
-              ) : null}
-            </>
-          ) : null}
-
-          {ETAPAS[etapa] === "estado" ? (
-            <>
-              <h2>Como está o aparelho?</h2>
-              <p className="pdv-bi-nota">Todas as perguntas são obrigatórias — é com elas que sai o resultado.</p>
-              <label className="up-publico-campo">
-                IMEI / número de série
-                <input value={imei} inputMode="numeric" onChange={(event) => setImei(event.target.value)} placeholder="Confira no aparelho" />
-              </label>
-              <SimNao titulo="Está bloqueado (iCloud / operadora)?" valor={bloqueado} onEscolher={setBloqueado} />
-              <SimNao titulo="Face ID / biometria funciona?" valor={faceId} onEscolher={setFaceId} />
-              <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} modo={config.modoDesconto} onEscolher={setIdxTela} />
-              <label className="up-publico-campo">
-                Saúde da bateria (% exata)
-                <input value={bateriaPct} inputMode="numeric" onChange={(event) => setBateriaPct(event.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="Ex.: 87" />
-              </label>
-              <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} modo={config.modoDesconto} onEscolher={setIdxBateria} />
-              <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} modo={config.modoDesconto} onEscolher={setIdxCarcaca} />
-              <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} modo={config.modoDesconto} onEscolher={setIdxFunc} />
-              <Estado titulo="Peça trocada" opcoes={config.opcoesPecaTrocada} indice={idxPeca} modo={config.modoDesconto} onEscolher={setIdxPeca} />
-            </>
-          ) : null}
-
-          {ETAPAS[etapa] === "caixa" ? (
-            <>
-              <h2>Acompanha caixa, nota e acessórios originais?</h2>
-              <div className="up-publico-chips up-interna-tipos">
-                <button type="button" className={comCaixa === true ? "on" : ""} onClick={() => setComCaixa(true)}>Sim</button>
-                <button type="button" className={comCaixa === false ? "on" : ""} onClick={() => setComCaixa(false)}>Não</button>
-              </div>
-              <p className="pdv-bi-nota">Com caixa e acessórios soma {Math.round(config.bonusAcessorios * 100)}%.</p>
-            </>
-          ) : null}
-
-          {ETAPAS[etapa] === "cliente" ? (
-            <>
-              <h2>Para quem é a avaliação?</h2>
-              <label className="up-publico-campo">Nome<input value={cliente} onChange={(event) => setCliente(event.target.value)} /></label>
-              <label className="up-publico-campo">Telefone<input value={telefone} inputMode="tel" onChange={(event) => setTelefone(event.target.value)} placeholder="(27) 99999-9999" /></label>
-              <label className="pdv-up-check">
-                <input type="checkbox" checked={querNovo} onChange={(event) => setQuerNovo(event.target.checked)} />
-                Cliente já quer trocar por um aparelho específico
-              </label>
-              {querNovo ? (
+      {popupAberto ? (
+        <div className="up-popup-fundo" role="dialog" aria-modal="true" aria-label="Avaliar aparelho na troca" onClick={() => setPopupAberto(false)}>
+          <section className="up-popup" onClick={(event) => event.stopPropagation()}>
+            <div className="up-popup-topo">
+              <p className="pdv-up-passo">Passo {etapa + 1} de {ETAPAS.length}</p>
+              <button type="button" className="up-popup-fechar" aria-label="Fechar" onClick={() => setPopupAberto(false)}>×</button>
+            </div>
+            <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / ETAPAS.length) * 100}%` }} /></div>
+            <div className="up-popup-corpo">
+              {ETAPAS[etapa] === "tipo" ? (
                 <>
-                  <label className="up-publico-campo">Aparelho desejado<input value={nomeNovo} onChange={(event) => setNomeNovo(event.target.value)} /></label>
-                  <label className="up-publico-campo">Preço do desejado<input value={precoNovo} inputMode="decimal" onChange={(event) => setPrecoNovo(event.target.value)} /></label>
-                  <div className="up-publico-chips">
-                    {config.taxas.map((item) => (
-                      <button key={item.parcelas} type="button" className={parcelas === item.parcelas ? "on" : ""} onClick={() => setParcelas(item.parcelas)}>
-                        {item.parcelas}x
-                        <small>taxa {String(item.taxa).replace(".", ",")}%</small>
+                  <h2>O que o cliente trouxe?</h2>
+                  <p className="pdv-bi-nota">Na troca a loja pega iPhone, MacBook e iPad{config.androidAtivo ? " e Android" : ""}.</p>
+                  <div className="up-publico-chips up-interna-tipos">
+                    {tipos.map(([id, nome, texto]) => (
+                      <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setErro(""); setEtapa(1) }}>
+                        {nome}
+                        <small>{texto}</small>
                       </button>
                     ))}
                   </div>
                 </>
               ) : null}
-            </>
-          ) : null}
 
-          {ETAPAS[etapa] === "resultado" ? (
-            <div className="up-publico-resultado">
-              <p>{aparelho?.nome || "Aparelho"}</p>
-              {bloqueado ? (
-                <strong>Aparelho bloqueado — a loja não pega na troca.</strong>
-              ) : (
-                <strong>{brl(valor)}</strong>
-              )}
-              {!bloqueado && (config.mostrarMargem || servidor.podeEditar) ? (
-                <span>Margem de negociação: {brl(minimo)} a {brl(maximo)}</span>
+              {ETAPAS[etapa] === "modelo" ? (
+                <>
+                  <h2>{modo === "macbook" ? "Qual MacBook?" : modo === "ipad" ? "Qual iPad?" : modo === "android" ? "Qual Android?" : "Qual iPhone?"}</h2>
+                  {catalogo.map((grupo) => (
+                    <div key={grupo.geracao}>
+                      <p className="up-publico-grupo">{grupo.geracao}</p>
+                      <div className="up-publico-chips up-interna-tipos">
+                        {grupo.modelos.map((item) => (
+                          <button
+                            key={item.chave}
+                            type="button"
+                            className={chave === item.chave ? "on" : ""}
+                            onClick={() => { setChave(item.chave); setGb(0); setPrecoManual(""); setErro(""); setEtapa(2) }}
+                          >
+                            {item.nome.replace(/^iPhone /, "")}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </>
               ) : null}
-              <span>Proposta válida até {validadeTexto}, sujeita à conferência na loja.</span>
-              {querNovo && precoDesejado > 0 && !bloqueado ? (
-                <span>{nomeNovo || "Aparelho desejado"}: {diferenca >= 0 ? `diferença ${brl(diferenca)}` : `crédito ${brl(Math.abs(diferenca))}`}{parcela ? ` · ${parcela.parcelas}x de ${brl(parcela.valorParcela)}` : ""}</span>
+
+              {ETAPAS[etapa] === "capacidade" ? (
+                <>
+                  <h2>Qual a capacidade do {modelo?.nome || "aparelho"}?</h2>
+                  <div className="up-publico-chips up-interna-tipos">
+                    {(modelo?.gbs || []).map((capacidade) => {
+                      const preco = modelo ? precoDoModelo(precos, modelo.chave, capacidade) : null
+                      return (
+                        <button
+                          key={capacidade}
+                          type="button"
+                          className={gb === capacidade ? "on" : ""}
+                          onClick={() => {
+                            setGb(capacidade)
+                            setPrecoManual("")
+                            setErro("")
+                            if (preco) setEtapa(3)
+                          }}
+                        >
+                          {rotuloGb(capacidade)}
+                          <small>{preco ? brl(preco.precoBase) : "sem preço"}</small>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {modelo && gb && !cadastrado ? (
+                    <label className="up-publico-campo">
+                      Valor base deste laudo
+                      <input value={precoManual} inputMode="decimal" onChange={(event) => setPrecoManual(event.target.value)} placeholder="0,00" />
+                    </label>
+                  ) : null}
+                </>
               ) : null}
-              {calculo?.descontos.map((item) => (
-                <small key={item.criterio}>
-                  {item.criterio}: {item.item.label} (−{config.modoDesconto === "valor" ? brl(item.item.valor || 0) : `${Math.round(item.item.desconto * 100)}%`})
-                </small>
-              ))}
+
+              {ETAPAS[etapa] === "estado" ? (
+                <>
+                  <h2>Como está o aparelho?</h2>
+                  <p className="pdv-bi-nota">Todas as perguntas são obrigatórias — é com elas que sai o resultado.</p>
+                  <label className="up-publico-campo">
+                    IMEI / número de série
+                    <input value={imei} inputMode="numeric" onChange={(event) => setImei(event.target.value)} placeholder="Confira no aparelho" />
+                  </label>
+                  <SimNao titulo="Está bloqueado (iCloud / operadora)?" valor={bloqueado} onEscolher={setBloqueado} />
+                  <SimNao titulo="Face ID / biometria funciona?" valor={faceId} onEscolher={setFaceId} />
+                  <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} modo={config.modoDesconto} onEscolher={setIdxTela} />
+                  <label className="up-publico-campo">
+                    Saúde da bateria (% exata)
+                    <input value={bateriaPct} inputMode="numeric" onChange={(event) => setBateriaPct(event.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="Ex.: 87" />
+                  </label>
+                  <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} modo={config.modoDesconto} onEscolher={setIdxBateria} />
+                  <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} modo={config.modoDesconto} onEscolher={setIdxCarcaca} />
+                  <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} modo={config.modoDesconto} onEscolher={setIdxFunc} />
+                  <Estado titulo="Peça trocada" opcoes={config.opcoesPecaTrocada} indice={idxPeca} modo={config.modoDesconto} onEscolher={setIdxPeca} />
+                </>
+              ) : null}
+
+              {ETAPAS[etapa] === "caixa" ? (
+                <>
+                  <h2>Acompanha caixa, nota e acessórios originais?</h2>
+                  <div className="up-publico-chips up-interna-tipos">
+                    <button type="button" className={comCaixa === true ? "on" : ""} onClick={() => { setComCaixa(true); setErro(""); setEtapa(5) }}>Sim</button>
+                    <button type="button" className={comCaixa === false ? "on" : ""} onClick={() => { setComCaixa(false); setErro(""); setEtapa(5) }}>Não</button>
+                  </div>
+                  <p className="pdv-bi-nota">Com caixa e acessórios soma {Math.round(config.bonusAcessorios * 100)}%.</p>
+                </>
+              ) : null}
+
+              {ETAPAS[etapa] === "cliente" ? (
+                <>
+                  <h2>Para quem é a avaliação?</h2>
+                  <label className="up-publico-campo">Nome<input value={cliente} onChange={(event) => setCliente(event.target.value)} /></label>
+                  <label className="up-publico-campo">Telefone<input value={telefone} inputMode="tel" onChange={(event) => setTelefone(event.target.value)} placeholder="(27) 99999-9999" /></label>
+                  <label className="pdv-up-check">
+                    <input type="checkbox" checked={querNovo} onChange={(event) => setQuerNovo(event.target.checked)} />
+                    Cliente já quer trocar por um aparelho específico
+                  </label>
+                  {querNovo ? (
+                    <>
+                      <label className="up-publico-campo">Aparelho desejado<input value={nomeNovo} onChange={(event) => setNomeNovo(event.target.value)} /></label>
+                      <label className="up-publico-campo">Preço do desejado<input value={precoNovo} inputMode="decimal" onChange={(event) => setPrecoNovo(event.target.value)} /></label>
+                      <div className="up-publico-chips">
+                        {config.taxas.map((item) => (
+                          <button key={item.parcelas} type="button" className={parcelas === item.parcelas ? "on" : ""} onClick={() => setParcelas(item.parcelas)}>
+                            {item.parcelas}x
+                            <small>taxa {String(item.taxa).replace(".", ",")}%</small>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+                </>
+              ) : null}
+
+              {ETAPAS[etapa] === "resultado" ? (
+                <div className="up-publico-resultado">
+                  <p>{aparelho?.nome || "Aparelho"}</p>
+                  {bloqueado ? (
+                    <strong>Aparelho bloqueado — a loja não pega na troca.</strong>
+                  ) : (
+                    <strong>{brl(valor)}</strong>
+                  )}
+                  {!bloqueado && (config.mostrarMargem || servidor.podeEditar) ? (
+                    <span>Margem de negociação: {brl(minimo)} a {brl(maximo)}</span>
+                  ) : null}
+                  <span>Proposta válida até {validadeTexto}, sujeita à conferência na loja.</span>
+                  {querNovo && precoDesejado > 0 && !bloqueado ? (
+                    <span>{nomeNovo || "Aparelho desejado"}: {diferenca >= 0 ? `diferença ${brl(diferenca)}` : `crédito ${brl(Math.abs(diferenca))}`}{parcela ? ` · ${parcela.parcelas}x de ${brl(parcela.valorParcela)}` : ""}</span>
+                  ) : null}
+                  {calculo?.descontos.map((item) => (
+                    <small key={item.criterio}>
+                      {item.criterio}: {item.item.label} (−{config.modoDesconto === "valor" ? brl(item.item.valor || 0) : `${Math.round(item.item.desconto * 100)}%`})
+                    </small>
+                  ))}
+                  <div className="pdv-cad-actions">
+                    <a className="pdv-cad-btn" href={`https://wa.me/${numeroWhats ? `55${numeroWhats}` : ""}?text=${textoWhats}`} target="_blank" rel="noreferrer">WhatsApp</a>
+                    <button
+                      type="button"
+                      className="pdv-cad-btn"
+                      onClick={() =>
+                        baixarPdfProposta({
+                          lojaNome: servidor.lojaNome,
+                          clienteNome: cliente,
+                          aparelho: aparelho?.nome || "",
+                          valorTroca: valor,
+                          validoAte: resultado?.validoAte || new Date(Date.now() + config.validadeDias * 86400000).toISOString(),
+                          criterios: (calculo?.descontos || []).map((item) => ({ criterio: item.criterio, label: item.item.label })),
+                          desejado: querNovo ? nomeNovo : undefined,
+                          diferenca: querNovo ? diferenca : undefined,
+                          parcela: parcela ? `Parcela: ${parcela.parcelas}x de ${brl(parcela.valorParcela)}` : undefined,
+                        })
+                      }
+                    >
+                      Baixar PDF da proposta
+                    </button>
+                    <button type="button" className="pdv-cad-btn" onClick={novo}>Nova avaliação</button>
+                    <button type="button" className="pdv-cad-btn" onClick={() => setPopupAberto(false)}>Concluir</button>
+                  </div>
+                </div>
+              ) : null}
+
+              {erro ? <p className="pdv-up-erro">{erro}</p> : null}
+            </div>
+            <div className="up-popup-rodape">
+              {aparelho && ETAPAS[etapa] !== "resultado" ? <p className="pdv-up-agora">{aparelho.nome} · {brl(valor || aparelho.precoBase)}</p> : null}
               <div className="pdv-cad-actions">
-                <a className="pdv-cad-btn" href={`https://wa.me/${numeroWhats ? `55${numeroWhats}` : ""}?text=${textoWhats}`} target="_blank" rel="noreferrer">WhatsApp</a>
-                <button
-                  type="button"
-                  className="pdv-cad-btn"
-                  onClick={() =>
-                    baixarPdfProposta({
-                      lojaNome: servidor.lojaNome,
-                      clienteNome: cliente,
-                      aparelho: aparelho?.nome || "",
-                      valorTroca: valor,
-                      validoAte: resultado?.validoAte || new Date(Date.now() + config.validadeDias * 86400000).toISOString(),
-                      criterios: (calculo?.descontos || []).map((item) => ({ criterio: item.criterio, label: item.item.label })),
-                      desejado: querNovo ? nomeNovo : undefined,
-                      diferenca: querNovo ? diferenca : undefined,
-                      parcela: parcela ? `Parcela: ${parcela.parcelas}x de ${brl(parcela.valorParcela)}` : undefined,
-                    })
-                  }
-                >
-                  Baixar PDF da proposta
-                </button>
-                <button type="button" className="pdv-cad-btn" onClick={novo}>Nova avaliação</button>
+                {etapa > 0 && ETAPAS[etapa] !== "resultado" ? (
+                  <button type="button" className="pdv-cad-btn" onClick={() => { setErro(""); setEtapa((atual) => Math.max(0, atual - 1)) }}>Voltar</button>
+                ) : null}
+                {ETAPAS[etapa] === "cliente" ? (
+                  <button type="button" className="pdv-up-seguir" onClick={gravar}>Salvar e ver resultado</button>
+                ) : ETAPAS[etapa] !== "tipo" && ETAPAS[etapa] !== "resultado" ? (
+                  <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar</button>
+                ) : null}
               </div>
             </div>
-          ) : null}
-
-          {erro ? <p className="pdv-up-erro">{erro}</p> : null}
-          {ETAPAS[etapa] !== "tipo" && ETAPAS[etapa] !== "resultado" ? (
-            <div className="pdv-cad-actions">
-              <button type="button" className="pdv-cad-btn" onClick={() => setEtapa((atual) => Math.max(0, atual - 1))}>Voltar</button>
-              {ETAPAS[etapa] === "cliente" ? <button type="button" className="pdv-up-seguir" onClick={gravar}>Salvar e ver resultado</button> : <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar</button>}
-            </div>
-          ) : null}
-          {aparelho && ETAPAS[etapa] !== "resultado" ? <p className="pdv-up-agora">{aparelho.nome} · {brl(valor || aparelho.precoBase)}</p> : null}
-          <p className="pdv-bi-nota">Tabela única de todas as lojas, guardada no servidor. A avaliação fica salva por 30 dias e a proposta vale {config.validadeDias} dias.</p>
-        </section>
+          </section>
+        </div>
       )}
     </div>
   )
