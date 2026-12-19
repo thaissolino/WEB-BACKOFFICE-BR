@@ -66,7 +66,6 @@ export default function CalculadoraUpgrade() {
   const [resultado, setResultado] = useState<ResultadoAvaliacao | null>(null)
   const [copiado, setCopiado] = useState(false)
   const [popupAberto, setPopupAberto] = useState(false)
-  const [mostrarLink, setMostrarLink] = useState(false)
 
   const config = servidor.config
   const precos = servidor.precos
@@ -235,6 +234,32 @@ export default function CalculadoraUpgrade() {
     }
   })()
   const link = linkPublico(servidor.publicToken) + (lojaAtual ? `?loja=${encodeURIComponent(lojaAtual)}` : "")
+
+  async function copiarLink() {
+    if (!link) {
+      setErro("O link ainda está carregando. Tente de novo em instantes.")
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(link)
+    } catch {
+      const campo = document.createElement("textarea")
+      campo.value = link
+      campo.style.position = "fixed"
+      campo.style.opacity = "0"
+      document.body.appendChild(campo)
+      campo.select()
+      const copiou = document.execCommand("copy")
+      campo.remove()
+      if (!copiou) {
+        setErro("Não consegui copiar o link neste aparelho.")
+        return
+      }
+    }
+    setErro("")
+    setCopiado(true)
+    window.setTimeout(() => setCopiado(false), 3000)
+  }
   const validadeTexto = resultado
     ? new Date(resultado.validoAte).toLocaleDateString("pt-BR")
     : new Date(Date.now() + config.validadeDias * 86400000).toLocaleDateString("pt-BR")
@@ -258,78 +283,63 @@ export default function CalculadoraUpgrade() {
 
   return (
     <div className="pdv-up pdv-upgrade pdv-cad-page pdv-cli-page pdv-padrao-lista up-interna">
-      <div className="pdv-cad-actions">
-        <button type="button" className={aba === "calculadora" ? "pdv-cad-btn on" : "pdv-cad-btn"} onClick={() => setAba("calculadora")}>Calculadora</button>
-        <button type="button" className={aba === "laudos" ? "pdv-cad-btn on" : "pdv-cad-btn"} onClick={() => setAba("laudos")}>Avaliações realizadas</button>
-        <button type="button" className="pdv-cad-btn" onClick={() => navigate("/client/ferramentas/precos")}>Preços</button>
-      </div>
+      <section className="pdv-cad-sheet up-interna-folha">
+        <div className="pdv-cad-head">
+          <h1>Calculadora de upgrade</h1>
+        </div>
+        <div className="pdv-cad-actions">
+          <button type="button" className={aba === "calculadora" ? "pdv-cad-btn on" : "pdv-cad-btn"} onClick={() => setAba("calculadora")}>Calculadora</button>
+          <button type="button" className={aba === "laudos" ? "pdv-cad-btn on" : "pdv-cad-btn"} onClick={() => setAba("laudos")}>Avaliações realizadas</button>
+          <button type="button" className="pdv-cad-btn" onClick={() => navigate("/client/ferramentas/precos")}>Preços</button>
+        </div>
 
-      {aba === "laudos" ? (
-        <section className="pdv-bi-card">
-          <h2>Avaliações dos últimos 30 dias</h2>
-          {laudos.length === 0 ? <p className="pdv-bi-vazio">Nenhuma avaliação salva no servidor ainda.</p> : (
-            <div className="pdv-cad-table-wrap">
-              <table className="pdv-cad-table">
-                <thead>
-                  <tr>
-                    <th className="pdv-col-texto">Cliente</th>
-                    <th className="pdv-col-texto">Aparelho</th>
-                    <th className="pdv-col-num">Valor</th>
-                    <th className="pdv-col-num">Data</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {laudos.map((item) => (
-                    <tr key={item.id}>
-                      <td className="pdv-col-texto">{item.clienteNome || "—"}<small>{item.clienteTelefone}{item.origem === "publico" ? " · pelo link" : ""}</small></td>
-                      <td className="pdv-col-texto">{item.aparelho}</td>
-                      <td className="pdv-col-num">{brl(item.valorTroca)}</td>
-                      <td className="pdv-col-num">{new Date(item.criadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+        {aba === "laudos" ? (
+          <>
+            <h2>Avaliações dos últimos 30 dias</h2>
+            {laudos.length === 0 ? <p className="pdv-bi-vazio">Nenhuma avaliação salva no servidor ainda.</p> : (
+              <div className="pdv-cad-table-wrap">
+                <table className="pdv-cad-table">
+                  <thead>
+                    <tr>
+                      <th className="pdv-col-texto">Cliente</th>
+                      <th className="pdv-col-texto">Aparelho</th>
+                      <th className="pdv-col-num">Valor</th>
+                      <th className="pdv-col-num">Data</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      ) : (
-        <section className="pdv-bi-card up-interna-inicio">
-          <h1>Quanto pagamos no aparelho do cliente na troca?</h1>
-          <p className="pdv-bi-nota">Escolha um caminho{carregando ? " · carregando tabela…" : ""}.</p>
-          <div className="up-interna-caminhos">
-            <button type="button" className="up-interna-caminho" onClick={() => { novo(); setPopupAberto(true) }}>
-              Avaliar aparelho agora
-              <small>O cliente está na loja: passo a passo na tela</small>
-            </button>
-            <button type="button" className="up-interna-caminho" onClick={() => setMostrarLink((atual) => !atual)}>
-              Enviar link ao cliente
-              <small>Ele simula sozinho pelo celular dele</small>
-            </button>
-          </div>
-          {mostrarLink && link ? (
-            <div className="up-interna-link">
-              <p className="pdv-bi-nota">Envie para o cliente: ele recebe com o nome e a foto da marca escolhida em Preços, responde as perguntas e vê quanto a loja paga no aparelho dele, sem ver a tabela nem a margem. Nada é enviado automaticamente.</p>
-              <div className="pdv-cad-actions">
-                <button
-                  type="button"
-                  className="pdv-cad-btn"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(link).catch(() => undefined)
-                    setCopiado(true)
-                  }}
-                >
-                  {copiado ? "Link copiado" : "Copiar link"}
-                </button>
-                <a className="pdv-cad-btn" href={`https://wa.me/?text=${encodeURIComponent(`Simule quanto pagamos no seu aparelho na troca: ${link}`)}`} target="_blank" rel="noreferrer">
-                  Enviar no WhatsApp
-                </a>
+                  </thead>
+                  <tbody>
+                    {laudos.map((item) => (
+                      <tr key={item.id}>
+                        <td className="pdv-col-texto">{item.clienteNome || "—"}<small>{item.clienteTelefone}{item.origem === "publico" ? " · pelo link" : ""}</small></td>
+                        <td className="pdv-col-texto">{item.aparelho}</td>
+                        <td className="pdv-col-num">{brl(item.valorTroca)}</td>
+                        <td className="pdv-col-num">{new Date(item.criadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <p className="pdv-bi-nota" style={{ wordBreak: "break-all" }}>{link}</p>
+            )}
+          </>
+        ) : (
+          <>
+            <h2>Quanto pagamos no aparelho do cliente na troca?</h2>
+            <p className="pdv-bi-nota">Escolha um caminho{carregando ? " · carregando tabela…" : ""}.</p>
+            <div className="up-interna-caminhos">
+              <button type="button" className="up-interna-caminho" onClick={() => { novo(); setPopupAberto(true) }}>
+                Avaliar aparelho agora
+                <small>O cliente está na loja: passo a passo na tela</small>
+              </button>
+              <button type="button" className="up-interna-caminho" onClick={() => void copiarLink()}>
+                {copiado ? "Link copiado ✓" : "Enviar link ao cliente"}
+                <small>{copiado ? "Cole onde quiser para enviar" : "Copia o link: ele simula sozinho pelo celular dele"}</small>
+              </button>
             </div>
-          ) : null}
-          <p className="pdv-bi-nota">Tabela única de todas as lojas, guardada no servidor. A avaliação fica salva por 30 dias e a proposta vale {config.validadeDias} dias.</p>
-        </section>
-      )}
+            {copiado ? <p className="pdv-bi-nota" role="status">Link copiado. Cole onde quiser — nada é enviado automaticamente.</p> : null}
+            {erro && !popupAberto ? <p className="pdv-up-erro" role="alert">{erro}</p> : null}
+          </>
+        )}
+      </section>
 
       {popupAberto ? createPortal(
         <div className="up-popup-fundo up-interna" role="dialog" aria-modal="true" aria-label="Avaliar aparelho na troca" onClick={() => setPopupAberto(false)}>

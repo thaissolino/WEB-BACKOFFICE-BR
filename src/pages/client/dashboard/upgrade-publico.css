@@ -102,9 +102,15 @@
 .up-publico-acoes button + button { background: #fff; color: #241d12; }
 
 /* Calculadora interna com a mesma cara do link público: botões grandes e fluidos. */
-.up-interna { box-sizing: border-box; width: 100%; max-width: 100%; overflow-x: hidden; padding-top: calc(env(safe-area-inset-top) + clamp(12px, 3vw, 24px)); }
+.up-interna { box-sizing: border-box; width: 100%; max-width: 100%; overflow-x: hidden; }
 .up-interna *, .up-interna *::before, .up-interna *::after { box-sizing: border-box; }
-.up-interna .pdv-bi-card { width: min(720px, 100%); margin-inline: auto; }
+.up-interna .pdv-bi-card { width: 100%; max-width: 100%; margin-inline: 0; box-sizing: border-box; }
+/* Padrão do GestorVix: folha larga ocupando a tela, igual às outras telas. */
+.up-interna .up-interna-folha { width: 100%; max-width: 100%; box-sizing: border-box; }
+.up-interna .up-interna-folha > .pdv-cad-head { margin-bottom: 10px; }
+.up-interna .up-interna-folha > .pdv-cad-head h1 { font-size: 1.28rem; line-height: 1.2; margin: 0; }
+.up-interna .up-interna-folha > h2 { font-size: clamp(17px, 2.5vw, 21px); margin: 6px 0 8px; }
+.up-interna .up-interna-folha .pdv-cad-table-wrap { max-width: 100%; overflow-x: auto; }
 .up-interna h1 { font-size: clamp(24px, 6vw, 36px); line-height: 1.15; margin: 8px 0; overflow-wrap: anywhere; }
 .up-interna h2 { font-size: clamp(17px, 4.5vw, 21px); margin: 26px 0 10px; overflow-wrap: anywhere; }
 .up-interna .up-publico-chips button { min-height: 56px; padding: 12px 18px; font-size: 17px; }
@@ -140,7 +146,7 @@
 }
 
 /* Tela principal limpa: dois caminhos grandes. */
-.up-interna-caminhos { display: grid; gap: 12px; margin: 18px 0; }
+.up-interna-caminhos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin: 18px 0; }
 .pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho {
   box-sizing: border-box;
   width: 100%;

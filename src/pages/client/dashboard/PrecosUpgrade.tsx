@@ -79,6 +79,8 @@ export default function PrecosUpgrade() {
   return (
     <div className="pdv-up pdv-precos pdv-cad-page pdv-cli-page pdv-padrao-lista">
       <style>{`
+        .pdv-precos { width: 100%; max-width: 100%; box-sizing: border-box; }
+        .pdv-precos .pdv-bi-card, .pdv-precos .pdv-cad-sheet { width: 100%; max-width: 100%; box-sizing: border-box; }
         .pdv-precos-modelos { max-width: 100%; }
         @media (max-width: 720px) {
           .pdv-precos-modelos { overflow: visible; }
@@ -112,8 +114,10 @@ export default function PrecosUpgrade() {
         </section>
       ) : null}
 
-      <section className="pdv-bi-card">
-        <h2>Preços de troca</h2>
+      <section className="pdv-cad-sheet">
+        <div className="pdv-cad-head">
+          <h1>Preços</h1>
+        </div>
         <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Só aparece na simulação o modelo com preço configurado aqui. Tabela única para todas as lojas.</p>
       </section>
 
