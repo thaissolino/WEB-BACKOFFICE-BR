@@ -108,6 +108,19 @@
 .up-interna h1 { font-size: clamp(24px, 6vw, 36px); line-height: 1.15; margin: 8px 0; overflow-wrap: anywhere; }
 .up-interna h2 { font-size: clamp(17px, 4.5vw, 21px); margin: 26px 0 10px; overflow-wrap: anywhere; }
 .up-interna .up-publico-chips button { min-height: 56px; padding: 12px 18px; font-size: 17px; }
+/* Selecionado: texto claro sobre fundo escuro, igual à página pública.
+   O !important vence a regra global do painel que força texto escuro
+   em todo botão (.pdv-root[data-surface="cream"] .pdv-main button). */
+.up-interna .up-publico-chips button.on {
+  background: #241d12;
+  border-color: #241d12;
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.up-interna .up-publico-chips button.on small {
+  color: #e7dcc8 !important;
+  -webkit-text-fill-color: #e7dcc8 !important;
+}
 .up-interna .up-interna-tipos button { min-height: 64px; padding: 14px 22px; font-size: 18px; font-weight: 700; }
 .up-interna .pdv-cad-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .up-interna .pdv-cad-btn, .up-interna .pdv-up-seguir { min-height: 52px; padding: 12px 18px; font-size: 16px; max-width: 100%; }
