@@ -98,7 +98,7 @@ export default function PrecosUpgrade() {
 
       <section className="pdv-bi-card">
         <h2>Preços de troca</h2>
-        <p className="pdv-bi-nota">O valor base é o aparelho 100% conservado. Tabela única para todas as lojas, guardada no servidor.</p>
+        <p className="pdv-bi-nota">Teto da tabela de troca seminovos: valor no aparelho perfeito, defeito desconta em R$. Só os iPhones da tabela; modelo fora dela não pegamos. Tabela única para todas as lojas.</p>
         <div className="pdv-cad-actions">
           <button type="button" className="pdv-cad-btn" disabled={!podeEditar} onClick={() => setLista((atual) => [...atual, { nome: "", precoBase: 0, tipo: "iphone" }])}>Adicionar modelo</button>
         </div>
@@ -182,25 +182,12 @@ export default function PrecosUpgrade() {
 
       <section className="pdv-bi-card">
         <h2>Como a loja trabalha</h2>
-        <div className="pdv-up-estado">
-          <b>Desconto por defeito</b>
-          <div className="pdv-bi-chips">
-            <button type="button" disabled={!podeEditar} className={config.modoDesconto === "percentual" ? "on" : ""} onClick={() => setConfig({ ...config, modoDesconto: "percentual" })}>Em % do valor</button>
-            <button type="button" disabled={!podeEditar} className={config.modoDesconto === "valor" ? "on" : ""} onClick={() => setConfig({ ...config, modoDesconto: "valor" })}>Em R$ por reparo</button>
-          </div>
-        </div>
+        <p className="pdv-bi-nota">Desconto por defeito sempre em R$ por peça/reparo, nunca em %.</p>
         <div className="pdv-up-estado">
           <b>Margem de negociação</b>
           <div className="pdv-bi-chips">
             <button type="button" disabled={!podeEditar} className={config.mostrarMargem ? "on" : ""} onClick={() => setConfig({ ...config, mostrarMargem: true })}>Vendedor vê a margem</button>
             <button type="button" disabled={!podeEditar} className={!config.mostrarMargem ? "on" : ""} onClick={() => setConfig({ ...config, mostrarMargem: false })}>Esconder do vendedor</button>
-          </div>
-        </div>
-        <div className="pdv-up-estado">
-          <b>Pega Android na troca?</b>
-          <div className="pdv-bi-chips">
-            <button type="button" disabled={!podeEditar} className={config.androidAtivo ? "on" : ""} onClick={() => setConfig({ ...config, androidAtivo: true })}>Sim, depois dos Apple</button>
-            <button type="button" disabled={!podeEditar} className={!config.androidAtivo ? "on" : ""} onClick={() => setConfig({ ...config, androidAtivo: false })}>Não, só Apple</button>
           </div>
         </div>
         <div className="pdv-up-regras">
@@ -219,12 +206,12 @@ export default function PrecosUpgrade() {
 
       <section className="pdv-bi-card">
         <h2>Descontos por defeito</h2>
-        <p className="pdv-bi-nota">Os dois modos ficam prontos e equivalentes: ajuste o % e o R$ de cada defeito, e a loja usa o modo escolhido acima.</p>
+        <p className="pdv-bi-nota">Lista das peças e defeitos: coloque o valor em R$ que desconta de cada um. Bateria abaixo de 85% desconta o valor da lista; 16 Pro Max e 17 Pro Max abaixo de 90% descontam o mesmo valor. Peça não genuína desconta o valor da peça.</p>
         <Opcoes titulo="Tela" opcoes={config.opcoesTela} disabled={!podeEditar} onChange={(opcoesTela) => setConfig({ ...config, opcoesTela })} />
         <Opcoes titulo="Bateria" opcoes={config.opcoesBateria} disabled={!podeEditar} onChange={(opcoesBateria) => setConfig({ ...config, opcoesBateria })} />
         <Opcoes titulo="Carcaça" opcoes={config.opcoesCarcaca} disabled={!podeEditar} onChange={(opcoesCarcaca) => setConfig({ ...config, opcoesCarcaca })} />
         <Opcoes titulo="Funcionamento" opcoes={config.opcoesFuncionamento} disabled={!podeEditar} onChange={(opcoesFuncionamento) => setConfig({ ...config, opcoesFuncionamento })} />
-        <Opcoes titulo="Peça trocada" opcoes={config.opcoesPecaTrocada} disabled={!podeEditar} onChange={(opcoesPecaTrocada) => setConfig({ ...config, opcoesPecaTrocada })} />
+        <Opcoes titulo="Peça não genuína" opcoes={config.opcoesPecaTrocada} disabled={!podeEditar} onChange={(opcoesPecaTrocada) => setConfig({ ...config, opcoesPecaTrocada })} />
       </section>
 
       <section className="pdv-bi-card">
@@ -314,19 +301,7 @@ function Opcoes({
         <div key={opcao.label} className="pdv-up-regras">
           <span>{opcao.label}</span>
           <label>
-            %
-            <span>
-              <input
-                value={Math.round(opcao.desconto * 1000) / 10}
-                disabled={disabled}
-                inputMode="decimal"
-                aria-label={`${titulo} ${opcao.label} em %`}
-                onChange={(event) => onChange(opcoes.map((linha, i) => i === indice ? { ...linha, desconto: (Number(event.target.value.replace(",", ".")) || 0) / 100 } : linha))}
-              />
-            </span>
-          </label>
-          <label>
-            R$
+            Desconto R$
             <span>
               <input
                 value={opcao.valor || 0}

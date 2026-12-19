@@ -115,8 +115,10 @@ export default function CalculadoraUpgrade() {
           comAcessorios: comCaixa === true,
           bonusAcessorios: config.bonusAcessorios,
           descontoMaximo: config.descontoMaximo,
-          modoDesconto: config.modoDesconto,
+          modoDesconto: "valor",
           bloqueado: bloqueado === true,
+          aparelho: aparelho.nome,
+          bateriaPct: bateriaPct ? Number(bateriaPct) : undefined,
         })
       : null
   const valor = resultado?.valorTroca ?? calculo?.valorTroca ?? 0
@@ -147,7 +149,7 @@ export default function CalculadoraUpgrade() {
       return
     }
     if (ETAPAS[etapa] === "estado3" && (idxCarcaca < 0 || idxFunc < 0 || idxPeca < 0)) {
-      setErro("Responda carcaça, funcionamento e peça trocada — é com elas que sai o resultado.")
+      setErro("Responda carcaça, funcionamento e peça não genuína — é com elas que sai o resultado.")
       return
     }
     if (ETAPAS[etapa] === "caixa" && comCaixa === null) {
@@ -227,12 +229,7 @@ export default function CalculadoraUpgrade() {
   )
   const numeroWhats = telefone.replace(/\D/g, "")
 
-  const tipos: Array<[TipoTroca, string, string]> = [
-    ["iphone", "iPhone", "Do 11 ao 17"],
-    ["macbook", "MacBook", "Air e Pro"],
-    ["ipad", "iPad", "iPad, Air, Pro e mini"],
-    ...(config.androidAtivo ? [["android", "Android", "Samsung, Xiaomi, Motorola"] as [TipoTroca, string, string]] : []),
-  ]
+  const tipos: Array<[TipoTroca, string, string]> = [["iphone", "iPhone", "Só os da tabela de troca"]]
 
   return (
     <div className="pdv-up pdv-upgrade pdv-cad-page pdv-cli-page pdv-padrao-lista up-interna">
@@ -321,7 +318,7 @@ export default function CalculadoraUpgrade() {
               {ETAPAS[etapa] === "tipo" ? (
                 <>
                   <h2>O que o cliente trouxe?</h2>
-                  <p className="pdv-bi-nota">Na troca a loja pega iPhone, MacBook e iPad{config.androidAtivo ? " e Android" : ""}.</p>
+                  <p className="pdv-bi-nota">Na troca a loja pega só os iPhones da tabela. Modelo fora da tabela não pegamos.</p>
                   <div className="up-publico-chips up-interna-tipos">
                     {tipos.map(([id, nome, texto]) => (
                       <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setErro(""); setEtapa(1) }}>
@@ -367,6 +364,7 @@ export default function CalculadoraUpgrade() {
                           key={capacidade}
                           type="button"
                           className={gb === capacidade ? "on" : ""}
+                          disabled={!preco?.precoBase}
                           onClick={() => {
                             setGb(capacidade)
                             setPrecoManual("")
@@ -375,17 +373,11 @@ export default function CalculadoraUpgrade() {
                           }}
                         >
                           {rotuloGb(capacidade)}
-                          <small>{preco ? brl(preco.precoBase) : "sem preço"}</small>
+                          <small>{preco?.precoBase ? brl(preco.precoBase) : "não pegamos"}</small>
                         </button>
                       )
                     })}
                   </div>
-                  {modelo && gb && !cadastrado ? (
-                    <label className="up-publico-campo">
-                      Valor base deste laudo
-                      <input value={precoManual} inputMode="decimal" onChange={(event) => setPrecoManual(event.target.value)} placeholder="0,00" />
-                    </label>
-                  ) : null}
                 </>
               ) : null}
 
@@ -419,7 +411,7 @@ export default function CalculadoraUpgrade() {
                   <h2>Carcaça e funcionamento</h2>
                   <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} modo={config.modoDesconto} onEscolher={setIdxCarcaca} />
                   <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} modo={config.modoDesconto} onEscolher={setIdxFunc} />
-                  <Estado titulo="Peça trocada" opcoes={config.opcoesPecaTrocada} indice={idxPeca} modo={config.modoDesconto} onEscolher={setIdxPeca} />
+                  <Estado titulo="Peça não genuína" opcoes={config.opcoesPecaTrocada} indice={idxPeca} modo={config.modoDesconto} onEscolher={setIdxPeca} />
                 </>
               ) : null}
 
@@ -477,7 +469,7 @@ export default function CalculadoraUpgrade() {
                   ) : null}
                   {calculo?.descontos.map((item) => (
                     <small key={item.criterio}>
-                      {item.criterio}: {item.item.label} (−{config.modoDesconto === "valor" ? brl(item.item.valor || 0) : `${Math.round(item.item.desconto * 100)}%`})
+                      {item.criterio}: {item.item.label} (−{brl(item.item.valor || 0)})
                     </small>
                   ))}
                   <div className="pdv-cad-actions">

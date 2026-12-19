@@ -76,12 +76,7 @@ export default function UpgradePublico() {
     )
   }
 
-  const tipos: Array<[TipoTroca, string]> = [
-    ["iphone", "iPhone"],
-    ["macbook", "MacBook"],
-    ["ipad", "iPad"],
-    ...(dados.androidAtivo ? [["android", "Android"] as [TipoTroca, string]] : []),
-  ]
+  const tipos: Array<[TipoTroca, string]> = [["iphone", "iPhone"]]
   const catalogo = catalogoDaTroca(modo)
   const normalizar = (valor: string) =>
     valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")
@@ -126,7 +121,7 @@ export default function UpgradePublico() {
     ["bateria", "Como está a bateria?"],
     ["carcaca", "Como está a carcaça?"],
     ["funcionamento", "Está tudo funcionando?"],
-    ["peca", "Já trocou alguma peça?"],
+    ["peca", "Tem peça não genuína?"],
   ]
 
   return (
@@ -208,7 +203,7 @@ export default function UpgradePublico() {
                           onClick={() => setAparelho(nomeCompleto)}
                         >
                           {modelo.nome.replace(/^iPhone /, "")} {rotuloGb(gb)}
-                          {!temPreco ? <small>consultar na loja</small> : null}
+                          {!temPreco ? <small>não pegamos</small> : null}
                         </button>
                       )
                     }),

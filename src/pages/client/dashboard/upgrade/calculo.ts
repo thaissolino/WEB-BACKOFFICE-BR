@@ -1,35 +1,34 @@
 export const OPCOES_TELA = [
   { label: "Perfeita, sem riscos", desconto: 0, valor: 0 },
-  { label: "Micro-riscos (só com luz)", desconto: 0.05, valor: 80 },
-  { label: "Riscada (visível a olho nu)", desconto: 0.12, valor: 200 },
-  { label: "Trincada ou quebrada", desconto: 0.3, valor: 600 },
+  { label: "Micro-riscos (só com luz)", desconto: 0, valor: 80 },
+  { label: "Riscada (visível a olho nu)", desconto: 0, valor: 200 },
+  { label: "Trincada ou quebrada", desconto: 0, valor: 600 },
 ]
 
 export const OPCOES_BATERIA = [
   { label: "90% a 100%", desconto: 0, valor: 0 },
-  { label: "85% a 89%", desconto: 0.05, valor: 100 },
-  { label: "80% a 84%", desconto: 0.1, valor: 200 },
-  { label: "Abaixo de 80%", desconto: 0.18, valor: 350 },
+  { label: "85% a 89%", desconto: 0, valor: 350 },
+  { label: "Abaixo de 85%", desconto: 0, valor: 350 },
 ]
 
 export const OPCOES_CARCACA = [
   { label: "Perfeita", desconto: 0, valor: 0 },
-  { label: "Riscos leves", desconto: 0.04, valor: 60 },
-  { label: "Amassados ou riscos profundos", desconto: 0.1, valor: 180 },
-  { label: "Trincada / rachada", desconto: 0.2, valor: 400 },
+  { label: "Riscos leves", desconto: 0, valor: 60 },
+  { label: "Amassados ou riscos profundos", desconto: 0, valor: 180 },
+  { label: "Trincada / rachada", desconto: 0, valor: 400 },
 ]
 
 export const OPCOES_FUNCIONAMENTO = [
   { label: "Tudo funcionando perfeitamente", desconto: 0, valor: 0 },
-  { label: "Defeito leve (câmera, Face ID, botão, alto-falante)", desconto: 0.3, valor: 500 },
-  { label: "Não liga ou defeito grave", desconto: 0.7, valor: 1200 },
+  { label: "Defeito leve (câmera, Face ID, botão, alto-falante)", desconto: 0, valor: 500 },
+  { label: "Não liga ou defeito grave", desconto: 0, valor: 1200 },
 ]
 
 export const OPCOES_PECA = [
-  { label: "Nenhuma peça trocada (original)", desconto: 0, valor: 0 },
-  { label: "1 peça trocada", desconto: 0.05, valor: 100 },
-  { label: "2 peças trocadas", desconto: 0.08, valor: 160 },
-  { label: "3 peças trocadas ou mais", desconto: 0.1, valor: 220 },
+  { label: "Nenhuma peça não genuína (original)", desconto: 0, valor: 0 },
+  { label: "1 peça não genuína", desconto: 0, valor: 100 },
+  { label: "2 peças não genuínas", desconto: 0, valor: 160 },
+  { label: "3 peças não genuínas ou mais", desconto: 0, valor: 220 },
 ]
 
 export const CATEGORIAS_ANDROID = [
@@ -75,7 +74,7 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   descontoSemCaixaAndroid: 0.5,
   descontoInicialAndroid: 0.3,
   categoriasAndroid: CATEGORIAS_ANDROID,
-  modoDesconto: "percentual",
+  modoDesconto: "valor",
   mostrarMargem: true,
   androidAtivo: false,
   taxas: [
@@ -96,23 +95,31 @@ export const TAXAS_CARTAO = [
 export type ModeloPreco = { nome: string; precoBase: number; tipo?: string }
 
 export const PRECOS_INICIAIS: ModeloPreco[] = [
-  { nome: "iPhone 11 64GB", precoBase: 700 },
-  { nome: "iPhone 11 128GB", precoBase: 800 },
-  { nome: "iPhone 12 128GB", precoBase: 1200 },
-  { nome: "iPhone 13 128GB", precoBase: 1600 },
-  { nome: "iPhone 13 256GB", precoBase: 1850 },
-  { nome: "iPhone 14 128GB", precoBase: 2100 },
-  { nome: "iPhone 14 Pro 128GB", precoBase: 2600 },
-  { nome: "iPhone 15 128GB", precoBase: 2900 },
-  { nome: "iPhone 15 Pro 128GB", precoBase: 3600 },
-  { nome: "iPhone 16 128GB", precoBase: 4200 },
-  { nome: "iPhone 16 Pro 256GB", precoBase: 5600 },
-  { nome: "MacBook Air M1 256 GB", precoBase: 3200 },
-  { nome: "MacBook Air M2 256 GB", precoBase: 4200 },
-  { nome: "MacBook Air M3 256 GB", precoBase: 5200 },
-  { nome: "iPad 10ª geração 64 GB", precoBase: 1400 },
-  { nome: "iPad Air M2 128 GB", precoBase: 3200 },
-  { nome: "iPad Pro 11 M4 256 GB", precoBase: 5500 },
+  { nome: "iPhone 13 128 GB", precoBase: 1350, tipo: "iphone" },
+  { nome: "iPhone 13 256 GB", precoBase: 1550, tipo: "iphone" },
+  { nome: "iPhone 13 Pro 128 GB", precoBase: 1700, tipo: "iphone" },
+  { nome: "iPhone 13 Pro 256 GB", precoBase: 2050, tipo: "iphone" },
+  { nome: "iPhone 13 Pro Max 128 GB", precoBase: 2100, tipo: "iphone" },
+  { nome: "iPhone 13 Pro Max 256 GB", precoBase: 2400, tipo: "iphone" },
+  { nome: "iPhone 14 128 GB", precoBase: 1600, tipo: "iphone" },
+  { nome: "iPhone 14 Pro 128 GB", precoBase: 2250, tipo: "iphone" },
+  { nome: "iPhone 14 Pro 256 GB", precoBase: 2450, tipo: "iphone" },
+  { nome: "iPhone 14 Pro Max 128 GB", precoBase: 2650, tipo: "iphone" },
+  { nome: "iPhone 14 Pro Max 256 GB", precoBase: 3000, tipo: "iphone" },
+  { nome: "iPhone 15 128 GB", precoBase: 2200, tipo: "iphone" },
+  { nome: "iPhone 15 256 GB", precoBase: 2450, tipo: "iphone" },
+  { nome: "iPhone 15 Pro 128 GB", precoBase: 2850, tipo: "iphone" },
+  { nome: "iPhone 15 Pro 256 GB", precoBase: 3100, tipo: "iphone" },
+  { nome: "iPhone 15 Pro Max 256 GB", precoBase: 3450, tipo: "iphone" },
+  { nome: "iPhone 15 Pro Max 512 GB", precoBase: 3850, tipo: "iphone" },
+  { nome: "iPhone 16 128 GB", precoBase: 3300, tipo: "iphone" },
+  { nome: "iPhone 16 Pro 128 GB", precoBase: 3400, tipo: "iphone" },
+  { nome: "iPhone 16 Pro 256 GB", precoBase: 3850, tipo: "iphone" },
+  { nome: "iPhone 16 Pro Max 256 GB", precoBase: 4400, tipo: "iphone" },
+  { nome: "iPhone 16 Pro Max 512 GB", precoBase: 4600, tipo: "iphone" },
+  { nome: "iPhone 17 256 GB", precoBase: 4250, tipo: "iphone" },
+  { nome: "iPhone 17 Pro 256 GB", precoBase: 5700, tipo: "iphone" },
+  { nome: "iPhone 17 Pro Max 256 GB", precoBase: 5900, tipo: "iphone" },
 ]
 
 type ModeloCatalogo = { chave: string; nome: string; gbs: number[] }
@@ -224,12 +231,12 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     ...CONFIG_PADRAO,
     ...salvo,
     opcoesTela: salvo.opcoesTela?.length ? salvo.opcoesTela : CONFIG_PADRAO.opcoesTela,
-    opcoesBateria: salvo.opcoesBateria?.length ? salvo.opcoesBateria : CONFIG_PADRAO.opcoesBateria,
+    opcoesBateria: salvo.opcoesBateria?.length === 3 ? salvo.opcoesBateria : CONFIG_PADRAO.opcoesBateria,
     opcoesCarcaca: salvo.opcoesCarcaca?.length ? salvo.opcoesCarcaca : CONFIG_PADRAO.opcoesCarcaca,
     opcoesFuncionamento: salvo.opcoesFuncionamento?.length ? salvo.opcoesFuncionamento : CONFIG_PADRAO.opcoesFuncionamento,
     opcoesPecaTrocada: salvo.opcoesPecaTrocada?.length ? salvo.opcoesPecaTrocada : CONFIG_PADRAO.opcoesPecaTrocada,
     categoriasAndroid: salvo.categoriasAndroid?.length ? salvo.categoriasAndroid : CONFIG_PADRAO.categoriasAndroid,
-    modoDesconto: salvo.modoDesconto === "valor" ? "valor" : "percentual",
+    modoDesconto: "valor",
     mostrarMargem: salvo.mostrarMargem !== false,
     androidAtivo: salvo.androidAtivo === true,
     taxas: salvo.taxas?.length ? [...salvo.taxas].sort((a, b) => a.parcelas - b.parcelas) : CONFIG_PADRAO.taxas,
@@ -291,27 +298,23 @@ export function calcularTroca(entrada: {
   descontoMaximo: number
   modoDesconto?: "percentual" | "valor"
   bloqueado?: boolean
+  aparelho?: string
+  bateriaPct?: number
 }) {
   if (entrada.bloqueado) return { valorTroca: 0, bonus: 0, descontos: [] }
-  const descontos = [
+  const pct = entrada.bateriaPct
+  const proMaxNovo = /iphone1[67]promax/.test(normalizar(entrada.aparelho || ""))
+  const bateria = { ...entrada.bateria, valor: pct !== undefined && (pct < 85 || (proMaxNovo && pct < 90)) ? (entrada.bateria.valor || 350) : 0 }
+  const criterios = [
     { criterio: "Tela", item: entrada.tela },
-    { criterio: "Bateria", item: entrada.bateria },
+    { criterio: "Bateria", item: bateria },
     { criterio: "Carcaça", item: entrada.carcaca },
     { criterio: "Funcionamento", item: entrada.funcionamento },
-    { criterio: "Peça trocada", item: entrada.peca },
-  ].filter((item) => item.item.desconto > 0)
-  let valor: number
-  if (entrada.modoDesconto === "valor") {
-    const somaValor = [entrada.tela, entrada.bateria, entrada.carcaca, entrada.funcionamento, entrada.peca]
-      .reduce((total, item) => total + (item.valor || 0), 0)
-    valor = entrada.precoBase - Math.min(somaValor, entrada.precoBase * entrada.descontoMaximo)
-  } else {
-    const soma = Math.min(
-      entrada.tela.desconto + entrada.bateria.desconto + entrada.carcaca.desconto + entrada.funcionamento.desconto + entrada.peca.desconto,
-      entrada.descontoMaximo,
-    )
-    valor = entrada.precoBase * (1 - soma)
-  }
+    { criterio: "Peça não genuína", item: entrada.peca },
+  ]
+  const descontos = criterios.filter((item) => (item.item.valor || 0) > 0)
+  const somaValor = criterios.reduce((total, item) => total + (item.item.valor || 0), 0)
+  let valor = entrada.precoBase - Math.min(somaValor, entrada.precoBase * entrada.descontoMaximo)
   let bonus = 0
   if (entrada.comAcessorios) {
     bonus = entrada.precoBase * entrada.bonusAcessorios
