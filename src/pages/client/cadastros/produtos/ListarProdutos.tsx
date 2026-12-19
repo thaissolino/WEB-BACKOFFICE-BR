@@ -654,6 +654,49 @@ function ProdutosBoard() {
     }
   }
 
+
+  async function cadastrarImei(item: PdvProduct) {
+    const nome = lojaProductTitle(item).main;
+    const resultado = await Swal.fire({
+      title: "Cadastrar IMEI",
+      html: `<p style="margin:0 0 8px">${nome.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p><p style="margin:0">Loja atual: <strong>${(storeName || "loja da sessão").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</strong></p>`,
+      input: "text",
+      inputLabel: "IMEI do aparelho",
+      inputPlaceholder: "Digite ou cole o IMEI",
+      inputAttributes: { inputmode: "numeric", autocomplete: "off", "aria-label": "IMEI do aparelho" },
+      showCancelButton: true,
+      confirmButtonText: "Cadastrar IMEI",
+      cancelButtonText: "Cancelar",
+      buttonsStyling: false,
+      customClass: {
+        confirmButton: "!bg-blue-600 !text-white hover:!bg-blue-700 px-5 py-2.5 rounded-md font-semibold shadow-sm mr-2",
+        cancelButton: "!bg-gray-500 !text-white hover:!bg-gray-600 px-5 py-2.5 rounded-md font-semibold shadow-sm",
+      },
+      preConfirm: (value) => {
+        const imei = String(value || "").replace(/\D/g, "");
+        if (imei.length < 14 || imei.length > 17) {
+          Swal.showValidationMessage("Confira o IMEI: ele deve ter de 14 a 17 números.");
+          return false;
+        }
+        return imei;
+      },
+    });
+    if (!resultado.isConfirmed || !resultado.value) return;
+    setError("");
+    try {
+      const { data } = await api.post(`/clients/products/${item.id}/imeis`, { imei: resultado.value, storeId });
+      const mensagem = data?.jaEstava ? "Esse IMEI já estava cadastrado neste produto." : "IMEI cadastrado no estoque da loja atual.";
+      avisarSalvo(mensagem);
+      await Swal.fire({ icon: "success", title: "Pronto!", text: mensagem, confirmButtonText: "OK", buttonsStyling: false, customClass: { confirmButton: "!bg-blue-600 !text-white hover:!bg-blue-700 px-5 py-2.5 rounded-md font-semibold shadow-sm" } });
+      load(page, applied, false);
+    } catch (err) {
+      const parsed = parseError(err);
+      const textoErro = parsed.friend || parsed.message || "Não foi possível cadastrar o IMEI. Confira o número e tente de novo.";
+      setError(textoErro);
+      await Swal.fire({ icon: "error", title: "Não cadastrou", text: textoErro, confirmButtonText: "OK", buttonsStyling: false, customClass: { confirmButton: "!bg-blue-600 !text-white hover:!bg-blue-700 px-5 py-2.5 rounded-md font-semibold shadow-sm" } });
+    }
+  }
+
   function openProduct(item: PdvProduct) {
     heldReturn = null;
     heldReturnReady = false;
@@ -877,7 +920,7 @@ function ProdutosBoard() {
                           </th>
                         ))}
                         <th className="num">Peso</th>
-                        {verOutras ? <th className="act">Ações</th> : null}
+                        <th className="act">Ações</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1016,9 +1059,22 @@ function ProdutosBoard() {
                                 ? cellInput(item)
                                 : <span className="cursor-text">{`${money(Number(item.weightAverage) || 0)} kg`}</span>}
                             </td>
-                            {verOutras ? (
                             <td className="act pdv-prod-actions-cell">
-                              <div className="pdv-prod-row-actions">
+                              <div className="pdv-prod-row-actions" style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "flex-end" }}>
+                                  <button
+                                    type="button"
+                                    className="pdv-prod-mais"
+                                    style={{ width: "auto", minWidth: 52, minHeight: 36, padding: "0 10px", fontSize: 13, fontWeight: 700 }}
+                                    title="Cadastrar IMEI neste produto"
+                                    aria-label={`Cadastrar IMEI em ${title.main}`}
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      void cadastrarImei(item);
+                                    }}
+                                  >
+                                    IMEI
+                                  </button>
+                                  {verOutras ? (
                                   <button
                                     type="button"
                                     className="pdv-prod-mais"
@@ -1031,9 +1087,9 @@ function ProdutosBoard() {
                                   >
                                     <Plus size={15} aria-hidden="true" />
                                   </button>
+                                  ) : null}
                               </div>
                             </td>
-                            ) : null}
                           </tr>
                         );
                       })}
@@ -1077,7 +1133,7 @@ function ProdutosBoard() {
                           </td>
                         ))}
                         <td className="num pdv-prod-peso">{aguardandoTotal ? "…" : `${money(rodape("peso"))} kg`}</td>
-                        {verOutras ? <td className="act" /> : null}
+                        <td className="act" />
                       </tr>
                     </tfoot>
                   </table>
