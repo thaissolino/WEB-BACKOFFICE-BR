@@ -75,7 +75,7 @@ const ARTES: Record<string, string> = {
   "cadastro-clientes": "/atalhos/clientes.jpg?v=3",
   vendas: "/atalhos/vendas.jpg?v=3",
   "cadastro-fornecedores": "/atalhos/fornecedores.jpg?v=3",
-  compras: "/atalhos/compras.jpg?v=2",
+  compras: "/atalhos/compras.jpg?v=3",
   financeiro: "/atalhos/financeiro.jpg?v=3",
   imei: "/atalhos/imei.jpg?v=3",
   upgrade: "/atalhos/upgrade.jpg?v=3",
@@ -111,6 +111,14 @@ function PopupTaxas({ onFechar }: { onFechar: () => void }) {
   )
 }
 
+// Se a foto do atalho falhar (asset fora do deploy, cache de 404 etc.), o card
+// volta ao modo só-ícone com título legível em vez de ficar em branco.
+function arteQuebrou(event: { currentTarget: HTMLImageElement }) {
+  const img = event.currentTarget;
+  img.style.display = "none";
+  img.closest("button")?.classList.add("sem-arte");
+}
+
 function FerramentasHome({ onIr, onTaxas }: { onIr: (href: string) => void; onTaxas: () => void }) {
   return (
     <nav className="pdv-home-ferramentas" aria-label="Ferramentas da loja">
@@ -134,7 +142,7 @@ function FerramentasHome({ onIr, onTaxas }: { onIr: (href: string) => void; onTa
               else onIr(item.href);
             }}
           >
-            <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" />
+            <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" onError={arteQuebrou} />
             <span className="pdv-home-atalho-marca">{SHORTCUT_ICONS[item.id]}</span>
             <span className="pdv-home-shortcut-label">{item.titulo}</span>
             <span className="pdv-home-shortcut-copy">{item.texto}</span>
@@ -522,7 +530,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
                     navigate(item.href);
                   }}
                 >
-                  {ARTES[item.id] ? <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" /> : null}
+                  {ARTES[item.id] ? <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" onError={arteQuebrou} /> : null}
                   <span className="pdv-home-atalho-marca" aria-hidden="true">
                     {SHORTCUT_ICONS[item.id]}
                   </span>
