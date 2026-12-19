@@ -211,7 +211,16 @@ export default function CalculadoraUpgrade() {
     setErro("")
   }
 
-  const link = linkPublico(servidor.publicToken)
+  const lojaAtual = (() => {
+    try {
+      const id = sessionStorage.getItem("pdv-store-id") || ""
+      const cru = JSON.parse(sessionStorage.getItem("gv-lojas-painel") || "") as { stores?: Array<{ id: string; name: string }> }
+      return cru.stores?.find((loja) => loja.id === id)?.name || servidor.lojaNome || ""
+    } catch {
+      return servidor.lojaNome || ""
+    }
+  })()
+  const link = linkPublico(servidor.publicToken) + (lojaAtual ? `?loja=${encodeURIComponent(lojaAtual)}` : "")
   const validadeTexto = resultado
     ? new Date(resultado.validoAte).toLocaleDateString("pt-BR")
     : new Date(Date.now() + config.validadeDias * 86400000).toLocaleDateString("pt-BR")

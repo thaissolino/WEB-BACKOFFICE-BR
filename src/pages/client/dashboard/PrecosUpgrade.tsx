@@ -58,7 +58,7 @@ export default function PrecosUpgrade() {
     }
   }
 
-  const link = linkPublico(token)
+  const link = linkPublico(token) + (config.marcaPublicaNome ? `?loja=${encodeURIComponent(config.marcaPublicaNome)}` : "")
 
   return (
     <div className="pdv-up pdv-precos pdv-cad-page pdv-cli-page pdv-padrao-lista">

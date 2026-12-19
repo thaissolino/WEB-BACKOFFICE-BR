@@ -40,10 +40,11 @@ export default function UpgradePublico() {
   const [enviando, setEnviando] = useState(false)
   const [resultado, setResultado] = useState<Resultado | null>(null)
 
+  const lojaPedida = new URLSearchParams(window.location.search).get("loja") || ""
   useEffect(() => {
     let vivo = true
     api
-      .get(`/clients/upgrade/publico/${token}`)
+      .get(`/clients/upgrade/publico/${token}`, { params: lojaPedida ? { loja: lojaPedida } : undefined })
       .then(({ data }) => {
         if (vivo) setDados(data as Publico)
       })
@@ -91,7 +92,7 @@ export default function UpgradePublico() {
     }
     setEnviando(true)
     try {
-      const { data } = await api.post(`/clients/upgrade/publico/${token}/simular`, {
+      const { data } = await api.post(`/clients/upgrade/publico/${token}/simular${lojaPedida ? `?loja=${encodeURIComponent(lojaPedida)}` : ""}`, {
         aparelho,
         tela: respostas.tela,
         bateria: respostas.bateria,
