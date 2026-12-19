@@ -75,6 +75,7 @@ export type AvaliacaoConfig = {
   /** O que a loja pega na troca; por padrão vem tudo ligado. */
   tiposAtivos: Record<TipoTroca, boolean>
   tiposRestaurados?: boolean
+  tiposRestauradosV2?: boolean
   taxas: { parcelas: number; taxa: number }[]
   validadeDias: number
   editores: string[]
@@ -104,6 +105,7 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   androidAtivo: true,
   tiposAtivos: { iphone: true, macbook: true, ipad: true, watch: true, android: true },
   tiposRestaurados: true,
+  tiposRestauradosV2: true,
   taxas: [
     { parcelas: 3, taxa: 4.9 },
     { parcelas: 6, taxa: 7.9 },
@@ -356,6 +358,7 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     },
     androidAtivo: salvo.tiposAtivos?.android !== false,
     tiposRestaurados: salvo.tiposRestaurados === true,
+    tiposRestauradosV2: salvo.tiposRestauradosV2 === true,
     taxas: salvo.taxas?.length ? [...salvo.taxas].sort((a, b) => a.parcelas - b.parcelas) : CONFIG_PADRAO.taxas,
     validadeDias: Math.min(90, Math.max(1, Math.round(Number(salvo.validadeDias) || CONFIG_PADRAO.validadeDias))),
     editores: Array.isArray(salvo.editores) ? salvo.editores : [],
