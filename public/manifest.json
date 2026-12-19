@@ -1,6 +1,7 @@
 {
-  "short_name": "Pet Store",
-  "name": "Pet Store",
+  "short_name": "GestorVix",
+  "name": "GestorVix",
+  "description": "GestorVix no computador e no celular",
   "icons": [
     {
       "src": "favicon.ico",
@@ -8,18 +9,15 @@
       "type": "image/x-icon"
     },
     {
-      "src": "favicon.ico",
+      "src": "icon.png",
       "type": "image/png",
-      "sizes": "192x192"
-    },
-    {
-      "src": "favicon.ico",
-      "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any"
     }
   ],
-  "start_url": ".",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "theme_color": "#000000",
-  "background_color": "#ffffff"
+  "theme_color": "#1a1511",
+  "background_color": "#f4f1ea"
 }

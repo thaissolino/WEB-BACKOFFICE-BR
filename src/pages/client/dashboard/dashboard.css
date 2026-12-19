@@ -6129,3 +6129,24 @@
   color: #1a1511 !important;
   -webkit-text-fill-color: #1a1511 !important;
 }
+
+/* Logo da marca: contêiner nunca colapsa em faixa estreita, mesmo se a
+   imagem atrasar/falhar; e fica acima dos elementos vizinhos do topo. */
+.pdv-root .pdv-header .pdv-logo-wrap {
+  position: relative !important;
+  z-index: 5 !important;
+  flex: 0 0 auto !important;
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+  min-width: 10rem !important;
+  min-height: 7.25rem !important;
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"] {
+  min-width: 7.5rem !important;
+  min-height: 3.75rem !important;
+  position: relative !important;
+  z-index: 5 !important;
+}
+.pdv-root .pdv-header button.pdv-logo-edit[type="button"] {
+  z-index: 6 !important;
+}
