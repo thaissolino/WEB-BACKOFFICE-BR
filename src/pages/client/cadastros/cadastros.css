@@ -16307,3 +16307,40 @@ body > .nf-emitir-veil .nf-emitir button.nf-emitir-ok {
     flex-wrap: wrap;
   }
 }
+
+/* ===== "Vendas em aberto" visível no topo do PDV mobile (19/12/2026) =====
+   Na tela de venda o cabeçalho do painel some (onSale) e o PDV vira o
+   primeiro elemento da página. O respiro do topo era só o safe-area,
+   sem margem: o botão encostava na barra de status do iPhone e ficava
+   borrado/intocável atrás dela. Agora há respiro abaixo da área segura
+   e o botão desce para junto dos outros botões do PDV (abaixo do
+   título, acima de Voltar/Trocar caixa/Nova venda/Cancelar Venda).
+   Desktop não muda. */
+@media (max-width: 720px) {
+  .cx-pdv {
+    padding-top: calc(env(safe-area-inset-top, 0px) + clamp(12px, 3.5vw, 18px));
+  }
+  .cx-brand .cx-brand-ico,
+  .cx-brand > div {
+    order: 1;
+  }
+  .cx-brand .cx-open-sales {
+    order: 2;
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: 48px;
+    height: auto;
+    padding: 12px 14px;
+    white-space: normal;
+    line-height: 1.15;
+    position: relative;
+    z-index: 1;
+  }
+}
+/* App instalado (standalone): a barra de status é translúcida sobre a
+   página; garante o mesmo piso de 59px já usado no cabeçalho do painel. */
+@media (max-width: 720px) and (display-mode: standalone) {
+  .cx-pdv {
+    padding-top: calc(max(59px, env(safe-area-inset-top, 0px)) + clamp(12px, 3.5vw, 18px));
+  }
+}
