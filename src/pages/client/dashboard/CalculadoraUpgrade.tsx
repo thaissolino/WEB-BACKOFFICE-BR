@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { createPortal } from "react-dom"
 import {
   arredondar5,
   brl,
@@ -308,8 +309,8 @@ export default function CalculadoraUpgrade() {
         </section>
       )}
 
-      {popupAberto ? (
-        <div className="up-popup-fundo" role="dialog" aria-modal="true" aria-label="Avaliar aparelho na troca" onClick={() => setPopupAberto(false)}>
+      {popupAberto ? createPortal(
+        <div className="up-popup-fundo up-interna" role="dialog" aria-modal="true" aria-label="Avaliar aparelho na troca" onClick={() => setPopupAberto(false)}>
           <section className="up-popup" onClick={(event) => event.stopPropagation()}>
             <div className="up-popup-topo">
               <p className="pdv-up-passo">Passo {etapa + 1} de {ETAPAS.length}</p>
@@ -522,7 +523,8 @@ export default function CalculadoraUpgrade() {
               </div>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   )

@@ -181,7 +181,7 @@
 .up-popup-fundo {
   position: fixed;
   inset: 0;
-  z-index: 999;
+  z-index: 2147483647;
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;
@@ -225,4 +225,53 @@
 .up-popup-rodape .pdv-cad-actions { justify-content: space-between; }
 @media (min-width: 721px) {
   .up-popup-fundo { align-items: center; }
+}
+
+/* Popup renderizado no corpo da pagina (portal): fica por cima do
+   cabecalho e dos menus do sistema, sem nada atravessando a tela.
+   Fora do painel, os estilos abaixo garantem botoes e selecionado. */
+.up-popup-fundo .up-publico-chips button.on {
+  background: #241d12 !important;
+  border-color: #241d12 !important;
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.up-popup-fundo .up-publico-chips button.on * {
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.up-popup-fundo .up-publico-chips button.on small {
+  color: #e7dcc8 !important;
+  -webkit-text-fill-color: #e7dcc8 !important;
+}
+.up-popup .pdv-up-passo { font-weight: 700; color: #6b5d45; }
+.up-popup .pdv-bi-trilho { height: 6px; border-radius: 999px; background: #efe6d2; overflow: hidden; margin: 10px 0 4px; }
+.up-popup .pdv-bi-trilho i { display: block; height: 100%; background: #8a6d3b; border-radius: 999px; }
+.up-popup .pdv-bi-nota { color: #6b5d45; }
+.up-popup .pdv-up-erro { color: #a33; font-weight: 600; }
+.up-popup .pdv-up-agora { font-weight: 700; margin: 0 0 10px; overflow-wrap: anywhere; }
+.up-popup .pdv-up-check { display: flex; gap: 10px; align-items: center; min-height: 48px; font-size: 16px; }
+.up-popup .pdv-cad-btn, .up-popup .pdv-up-seguir {
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1px solid #d8c9a8;
+  background: #fff;
+  color: #241d12;
+  -webkit-text-fill-color: #241d12;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  max-width: 100%;
+}
+.up-popup .pdv-up-seguir {
+  background: #241d12;
+  border-color: #241d12;
+  color: #fff7e8;
+  -webkit-text-fill-color: #fff7e8;
 }
