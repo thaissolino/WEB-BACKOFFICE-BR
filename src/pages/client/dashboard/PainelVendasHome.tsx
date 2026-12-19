@@ -442,7 +442,7 @@ export default function PainelVendasHome() {
                       <b>{item.nome}</b>
                       <small>{item.qtd} aparelho(s)</small>
                       <strong>{brl(item.total)}</strong>
-                      <i style={{ height: `${36 + ((item.qtd || item.total) / maiorRank) * 52}px` }} />
+                      <i style={{ height: pos === 1 ? 88 : pos === 2 ? 64 : 44 }} />
                     </div>
                   )
                 })}
