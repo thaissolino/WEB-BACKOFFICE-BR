@@ -116,6 +116,42 @@ export default function PrecosUpgrade() {
     )
   }
 
+  /** Colunas de desconto ao lado do preço: um valor para cada estado. */
+  const colunasDesconto: Array<{
+    titulo: string
+    campo: "tela" | "bateria" | "carcaca" | "funcionamento" | "peca" | "faceId" | "semCaixa"
+    rotulos: string[]
+  }> = [
+    { titulo: "Bateria", campo: "bateria", rotulos: config.opcoesBateria.map((opcao) => opcao.label) },
+    { titulo: "Tela", campo: "tela", rotulos: config.opcoesTela.map((opcao) => opcao.label) },
+    { titulo: "Face ID", campo: "faceId", rotulos: ["Não funciona"] },
+    { titulo: "Carcaça", campo: "carcaca", rotulos: config.opcoesCarcaca.map((opcao) => opcao.label) },
+    { titulo: "Funcionamento", campo: "funcionamento", rotulos: config.opcoesFuncionamento.map((opcao) => opcao.label) },
+    { titulo: "Peça não genuína", campo: "peca", rotulos: config.opcoesPecaTrocada.map((opcao) => opcao.label) },
+    { titulo: "Caixa", campo: "semCaixa", rotulos: ["Sem caixa/acessórios"] },
+  ]
+
+  function atualizarDesconto(
+    chave: string,
+    campo: (typeof colunasDesconto)[number]["campo"],
+    indice: number,
+    rotulos: string[],
+    valor: number,
+  ) {
+    const atuais = config.descontosPorLinha[chave] ?? descontosPadraoLinha(config)
+    const valores: DescontosLinha =
+      campo === "faceId" || campo === "semCaixa"
+        ? { ...atuais, [campo]: valor }
+        : {
+            ...atuais,
+            [campo]: rotulos.map((_, i) => (i === indice ? valor : atuais[campo][i] ?? 0)),
+          }
+    setConfig({
+      ...config,
+      descontosPorLinha: { ...config.descontosPorLinha, [chave]: valores },
+    })
+  }
+
   const secoes = [
     { tipo: "iphone", titulo: "iPhones" },
     { tipo: "ipad", titulo: "iPads" },
@@ -152,18 +188,25 @@ export default function PrecosUpgrade() {
         .pdv-precos-secao-cabeca h2 { margin: 0; }
         .pdv-precos-secao-cabeca small { font-weight: 600; opacity: .65; white-space: nowrap; }
         .pdv-precos-grupo-corpo { padding: 0 12px 12px; box-sizing: border-box; max-width: 100%; }
-        .pdv-precos-descontos {
-          display: grid; gap: 14px 18px; margin-top: 14px;
-          grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+        .pdv-precos-modelos { overflow-x: auto; max-width: 100%; }
+        .pdv-precos-modelos table { min-width: 1960px; }
+        .pdv-precos-modelos th.pdv-precos-grupo-col { text-align: center; }
+        .pdv-precos-modelos th.pdv-precos-estado-col {
+          font-size: 11px; line-height: 1.25; white-space: normal;
+          min-width: 82px; max-width: 104px; vertical-align: bottom;
         }
-        .pdv-precos-descontos .pdv-up-regras { min-width: 0; }
-        .pdv-precos-descontos input { min-height: 44px; box-sizing: border-box; }
+        .pdv-precos-modelos td.pdv-precos-desconto input {
+          width: 76px; min-height: 44px; box-sizing: border-box;
+        }
+        .pdv-precos-modelos td.pdv-precos-modelo input { min-width: 190px; }
+        .pdv-precos-modelos td.pdv-precos-tipo select { min-width: 116px; }
+        .pdv-precos-modelos td.pdv-precos-preco input { width: 92px; }
         @media (max-width: 720px) {
           .pdv-precos-modelos { overflow: visible; }
           .pdv-precos-modelos table, .pdv-precos-modelos tbody { display: block; width: 100%; }
           .pdv-precos-modelos thead { display: none; }
           .pdv-precos-modelos tbody tr {
-            display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+            display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
             gap: 8px; align-items: end; width: 100%; box-sizing: border-box;
             padding: 10px; margin: 0 0 8px; border: 1px solid rgba(0,0,0,.08);
             border-radius: 14px;
@@ -179,9 +222,13 @@ export default function PrecosUpgrade() {
             width: 100% !important; min-width: 0; box-sizing: border-box;
           }
           .pdv-precos-modelos .pdv-precos-modelo input { font-weight: 700; }
+          .pdv-precos-modelos .pdv-precos-remover { grid-column: 1 / -1; justify-self: end; }
           .pdv-precos-modelos .pdv-precos-remover button {
             width: 44px; height: 44px; min-height: 44px;
           }
+          .pdv-precos-modelos table { min-width: 0; }
+          .pdv-precos-modelos td.pdv-precos-desconto input,
+          .pdv-precos-modelos td.pdv-precos-preco input { width: 100%; }
         }
       `}</style>
       {!podeEditar ? (
@@ -194,7 +241,7 @@ export default function PrecosUpgrade() {
         <div className="pdv-cad-head">
           <h1>Preços</h1>
         </div>
-        <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Toque numa linha (ex.: iPhone 13) para abrir: dentro ficam os preços dos aparelhos e os descontos de cada peça/pergunta daquela linha. Só aparece na simulação o modelo com preço configurado aqui. Tabela única para todas as lojas.</p>
+        <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Toque numa linha (ex.: iPhone 13) para abrir: dentro, ao lado do preço de cada aparelho, ficam as colunas de desconto de cada peça/estado daquela linha (editar numa linha vale para a linha inteira). Só aparece na simulação o modelo com preço configurado aqui. Tabela única para todas as lojas.</p>
       </section>
 
       {secoes.map((secao) => {
@@ -242,10 +289,24 @@ export default function PrecosUpgrade() {
                       <table className="pdv-cad-table">
                         <thead>
                           <tr>
-                            <th className="pdv-col-texto">Modelo</th>
-                            <th className="pdv-col-texto">Tipo</th>
-                            <th className="pdv-col-num">Preço</th>
-                            <th className="pdv-col-num">Remover</th>
+                            <th className="pdv-col-texto" rowSpan={2}>Modelo</th>
+                            <th className="pdv-col-texto" rowSpan={2}>Tipo</th>
+                            <th className="pdv-col-num" rowSpan={2}>Preço</th>
+                            {colunasDesconto.map((coluna) => (
+                              <th key={coluna.campo} className="pdv-col-num pdv-precos-grupo-col" colSpan={coluna.rotulos.length}>
+                                {coluna.titulo}
+                              </th>
+                            ))}
+                            <th className="pdv-col-num" rowSpan={2}>Remover</th>
+                          </tr>
+                          <tr>
+                            {colunasDesconto.flatMap((coluna) =>
+                              coluna.rotulos.map((rotulo) => (
+                                <th key={`${coluna.campo}-${rotulo}`} className="pdv-col-num pdv-precos-estado-col" title={`${coluna.titulo}: ${rotulo} (desconto R$)`}>
+                                  {rotulo}
+                                </th>
+                              )),
+                            )}
                           </tr>
                         </thead>
                         <tbody>
@@ -302,6 +363,40 @@ export default function PrecosUpgrade() {
                                   onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, precoBase: Number(event.target.value.replace(",", ".")) || 0 } : linha))}
                                 />
                               </td>
+                              {colunasDesconto.flatMap((coluna) => {
+                                const valoresLinha =
+                                  config.descontosPorLinha[linhaDesconto.chave] ?? descontosPadraoLinha(config)
+                                return coluna.rotulos.map((rotulo, indiceEstado) => {
+                                  const valor =
+                                    coluna.campo === "faceId" || coluna.campo === "semCaixa"
+                                      ? valoresLinha[coluna.campo]
+                                      : valoresLinha[coluna.campo][indiceEstado] ?? 0
+                                  return (
+                                    <td
+                                      key={`${coluna.campo}-${rotulo}`}
+                                      className="pdv-col-num pdv-precos-desconto"
+                                      data-rotulo={`${coluna.titulo}: ${rotulo} (R$)`}
+                                    >
+                                      <input
+                                        value={valor || 0}
+                                        disabled={!podeEditar || (ehNovo && !nomeNovo)}
+                                        inputMode="decimal"
+                                        aria-label={`Desconto ${coluna.titulo} ${rotulo} da linha ${linhaDesconto.nome} em reais`}
+                                        title="Desconto da linha inteira"
+                                        onChange={(event) =>
+                                          atualizarDesconto(
+                                            linhaDesconto.chave,
+                                            coluna.campo,
+                                            indiceEstado,
+                                            coluna.rotulos,
+                                            Number(event.target.value.replace(",", ".")) || 0,
+                                          )
+                                        }
+                                      />
+                                    </td>
+                                  )
+                                })
+                              })}
                               <td className="pdv-col-num pdv-precos-remover">
                                 <button type="button" className="pdv-prod-off" disabled={!podeEditar} aria-label="Remover" onClick={() => removerModelo(indice)}>
                                   <Ban size={15} aria-hidden="true" />
@@ -313,20 +408,13 @@ export default function PrecosUpgrade() {
                       </table>
                     </div>
                     {ehNovo && !nomeNovo ? (
-                      <p className="pdv-bi-nota">Digite o nome do modelo: os descontos da linha dele aparecem aqui.</p>
+                      <p className="pdv-bi-nota">Digite o nome do modelo para liberar as colunas de desconto da linha dele.</p>
                     ) : (
-                      <DescontosDaLinha
-                        config={config}
-                        nomeLinha={linhaDesconto.nome}
-                        valores={config.descontosPorLinha[linhaDesconto.chave] ?? descontosPadraoLinha(config)}
-                        disabled={!podeEditar}
-                        onChange={(valores) =>
-                          setConfig({
-                            ...config,
-                            descontosPorLinha: { ...config.descontosPorLinha, [linhaDesconto.chave]: valores },
-                          })
-                        }
-                      />
+                      <p className="pdv-bi-nota">
+                        Descontos em R$ da linha {linhaDesconto.nome}, nas colunas ao lado do preço: editar em
+                        qualquer modelo vale para a linha inteira. Bateria abaixo de 85% desconta o valor da faixa;
+                        16 Pro Max e 17 Pro Max também descontam na faixa de 85% a 89%.
+                      </p>
                     )}
                   </div>
                 ) : null}
@@ -506,114 +594,6 @@ export default function PrecosUpgrade() {
         </div>
         {aviso ? <p className="pdv-bi-nota">{aviso}</p> : null}
       </section>
-    </div>
-  )
-}
-
-/** Descontos em R$ da linha, um valor para cada estado de cada pergunta. */
-function DescontosDaLinha({
-  config,
-  nomeLinha,
-  valores,
-  disabled,
-  onChange,
-}: {
-  config: AvaliacaoConfig
-  nomeLinha: string
-  valores: DescontosLinha
-  disabled: boolean
-  onChange: (valores: DescontosLinha) => void
-}) {
-  const perguntas: Array<{
-    titulo: string
-    rotulos: string[]
-    campo: "tela" | "bateria" | "carcaca" | "funcionamento" | "peca"
-  }> = [
-    { titulo: "Tela", rotulos: config.opcoesTela.map((opcao) => opcao.label), campo: "tela" },
-    { titulo: "Bateria", rotulos: config.opcoesBateria.map((opcao) => opcao.label), campo: "bateria" },
-    { titulo: "Carcaça", rotulos: config.opcoesCarcaca.map((opcao) => opcao.label), campo: "carcaca" },
-    { titulo: "Funcionamento", rotulos: config.opcoesFuncionamento.map((opcao) => opcao.label), campo: "funcionamento" },
-    { titulo: "Peça não genuína", rotulos: config.opcoesPecaTrocada.map((opcao) => opcao.label), campo: "peca" },
-  ]
-  return (
-    <>
-      <h3>Descontos da linha {nomeLinha}</h3>
-      <p className="pdv-bi-nota">
-        Valor em R$ que desconta de cada estado, só nesta linha. Bateria abaixo de 85% desconta o valor da faixa;
-        16 Pro Max e 17 Pro Max também descontam na faixa de 85% a 89%. Sem caixa em R$ acima de zero troca o
-        bônus com caixa pelo desconto sem caixa.
-      </p>
-      <div className="pdv-precos-descontos">
-        {perguntas.map((pergunta) => (
-          <div key={pergunta.campo} className="pdv-up-estado">
-            <b>{pergunta.titulo}</b>
-            {pergunta.rotulos.map((rotulo, indice) => (
-              <CampoDesconto
-                key={rotulo}
-                rotulo={rotulo}
-                valor={valores[pergunta.campo][indice] ?? 0}
-                disabled={disabled}
-                onChange={(valor) =>
-                  onChange({
-                    ...valores,
-                    [pergunta.campo]: pergunta.rotulos.map((_, i) =>
-                      i === indice ? valor : valores[pergunta.campo][i] ?? 0,
-                    ),
-                  })
-                }
-              />
-            ))}
-          </div>
-        ))}
-        <div className="pdv-up-estado">
-          <b>Face ID / biometria</b>
-          <CampoDesconto
-            rotulo="Não funciona"
-            valor={valores.faceId}
-            disabled={disabled}
-            onChange={(faceId) => onChange({ ...valores, faceId })}
-          />
-        </div>
-        <div className="pdv-up-estado">
-          <b>Caixa e acessórios</b>
-          <CampoDesconto
-            rotulo="Sem caixa/acessórios"
-            valor={valores.semCaixa}
-            disabled={disabled}
-            onChange={(semCaixa) => onChange({ ...valores, semCaixa })}
-          />
-        </div>
-      </div>
-    </>
-  )
-}
-
-function CampoDesconto({
-  rotulo,
-  valor,
-  disabled,
-  onChange,
-}: {
-  rotulo: string
-  valor: number
-  disabled: boolean
-  onChange: (valor: number) => void
-}) {
-  return (
-    <div className="pdv-up-regras">
-      <span>{rotulo}</span>
-      <label>
-        Desconto R$
-        <span>
-          <input
-            value={valor || 0}
-            disabled={disabled}
-            inputMode="decimal"
-            aria-label={`${rotulo} em reais`}
-            onChange={(event) => onChange(Number(event.target.value.replace(",", ".")) || 0)}
-          />
-        </span>
-      </label>
     </div>
   )
 }
