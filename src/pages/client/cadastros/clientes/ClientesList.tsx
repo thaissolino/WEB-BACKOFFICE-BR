@@ -250,11 +250,13 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
     setImportErro("");
     setImportRelatorio(null);
     try {
+      // storeId igual ao da listagem: sem ele a API não sabe de qual
+      // lojista é a base e os importados somem da tela.
       const { data } = await api.post("/clients/customers/import", {
         batchId,
         dryRun: importDryRun,
         customers: importPayload.customers,
-      });
+      }, { params: { storeId: sessionStorage.getItem("pdv-store-id") || "" } });
       setImportRelatorio(data as Record<string, unknown>);
       if (!importDryRun) avisarSalvo("Importação de clientes concluída.");
     } catch (err) {
