@@ -9,7 +9,7 @@ import FilterPage, { type FilterPageProps } from "../pdv/FilterPage"
 import { api, parseError } from "../../../services/api"
 import { listarNotasFiscais, type NotaFiscalItem } from "../../../services/fiscalApi"
 import { formatMoneyRs, produtoRotulo } from "../cadastros/produtos/types"
-import { carregarTextosRecibo, destinatarioAtual, destinatarioPorNome, destinatarioPronto, ReciboNota, type ReciboDestinatario, type TextoImpressao } from "../pdv/ReciboNota"
+import { carregarTextosRecibo, destinatarioAtual, destinatarioPronto, ReciboNota, type ReciboDestinatario, type TextoImpressao } from "../pdv/ReciboNota"
 import { arquivoDoRecibo, baixarRecibo, pdfDoRecibo } from "../pdv/pdfRecibo"
 import { emitenteDaLoja, emitenteDoRecibo } from "../pdv/emitenteLoja"
 import { filterLojaSales, filtroVendaAtivo, mesAtualSaleFilters, type SaleFilters } from "./lojaSalesFilters"
@@ -51,13 +51,6 @@ function guardarNota(nota: NotaFiscalItem) {
   if (nota.saleCode) notasPorCodigo.set(nota.saleCode, colocar(notasPorCodigo.get(nota.saleCode)))
 }
 
-function prepararClientesDasVendas(rows: Array<{ customerName?: string }>) {
-  for (const sale of rows) {
-    const nome = (sale.customerName || "").trim()
-    if (nome) void destinatarioPorNome(nome)
-  }
-}
-
 function avisarNotas() {
   ouvintesNota.forEach((ouvir) => ouvir())
 }
@@ -75,6 +68,13 @@ function carregarNotasDasVendas() {
       notasEmCurso = null
     })
   return notasEmCurso
+}
+
+// Notas fiscais não seguram a lista nem o menu: carrega quando a tela respira.
+function carregarNotasDepois() {
+  const rodar = () => void carregarNotasDasVendas()
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(rodar, { timeout: 2000 })
+  else window.setTimeout(rodar, 800)
 }
 
 export type LojaPdvLine = {
@@ -692,8 +692,9 @@ export function SaleActionsMenu({
   fecharRef.current = onClose
 
   async function abrirImpressao(kind: "recibo" | "cupom") {
+    const venda = sale.lines.length ? sale : await api.get(`/clients/pdv-vendas/${sale.id}`).then(({ data }) => (data?.sale || sale) as LojaPdvSale).catch(() => sale)
     const [linhas, loja] = await Promise.all([
-      Promise.all(sale.lines.map(async (line) => {
+      Promise.all(venda.lines.map(async (line) => {
         if (line.category?.trim()) return line
         try {
           const { data } = await api.get(`/clients/products/${line.productId}`)
@@ -721,7 +722,7 @@ export function SaleActionsMenu({
     const aplicar = () => setNotaPronta(notaDaVenda(sale))
     aplicar()
     ouvintesNota.add(aplicar)
-    void carregarNotasDasVendas()
+    carregarNotasDepois()
     return () => {
       ouvintesNota.delete(aplicar)
     }
@@ -761,19 +762,25 @@ export function SaleActionsMenu({
       setReciboMontado(true)
     })
     return () => { vivo = false }
-  }, [sale.id, sale.code, sale.customerName, sale.storeId, emitente, emitentePronto])
+  }, [sale.id, sale.code, sale.customerName, sale.storeId, sale.lines, emitente, emitentePronto])
 
   useEffect(() => {
-    if (!reciboMontado || slip) return
+    if (!reciboMontado || slip || !linhasNota.length) return
     let vivo = true
-    const espera = pdfDoRecibo().then((blob) => {
-      if (!vivo || !blob) return reciboArquivo.current
-      const file = arquivoDoRecibo(blob, sale.code)
-      reciboArquivo.current = file
-      return file
-    }).catch(() => reciboArquivo.current)
-    reciboEspera.current = espera
-    return () => { vivo = false }
+    let espera: Promise<File | null> | null = null
+    const gerar = () => {
+      if (!vivo) return
+      espera = pdfDoRecibo().then((blob) => {
+        if (!vivo || !blob) return reciboArquivo.current
+        const file = arquivoDoRecibo(blob, sale.code)
+        reciboArquivo.current = file
+        return file
+      }).catch(() => reciboArquivo.current)
+      reciboEspera.current = espera
+    }
+    // O menu abre primeiro; o PDF do recibo gera depois, sem travar a tela.
+    const timer = window.setTimeout(gerar, 350)
+    return () => { vivo = false; window.clearTimeout(timer) }
   }, [reciboMontado, slip, sale.code, destinatario, linhasNota, emitenteNota, textosNota])
 
   useEffect(() => {
@@ -1310,6 +1317,25 @@ function guardarVendas(cache: VendaPainelCache, rows: LojaPdvSale[]) {
   cache.totais = contarVendas(rows)
 }
 
+const vendasCheias = new Map<string, LojaPdvSale>()
+const vendasCheiasEmCurso = new Map<string, Promise<LojaPdvSale>>()
+
+function buscarVendaCheia(sale: LojaPdvSale) {
+  const pronta = vendasCheias.get(sale.id)
+  if (pronta) return Promise.resolve(pronta)
+  const emCurso = vendasCheiasEmCurso.get(sale.id)
+  if (emCurso) return emCurso
+  const pedido = api.get(`/clients/pdv-vendas/${sale.id}`)
+    .then(({ data }) => {
+      const cheia = (data?.sale || sale) as LojaPdvSale
+      vendasCheias.set(sale.id, cheia)
+      return cheia
+    })
+    .finally(() => vendasCheiasEmCurso.delete(sale.id))
+  vendasCheiasEmCurso.set(sale.id, pedido)
+  return pedido
+}
+
 export function VendasMovimento({ status }: { status: "espera" | "finalizada" | "estornada" | "todas" }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -1358,8 +1384,7 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
 
   const carga = useRef(0)
   async function vendaCheia(sale: LojaPdvSale) {
-    const { data } = await api.get(`/clients/pdv-vendas/${sale.id}`)
-    return (data?.sale || sale) as LojaPdvSale
+    return buscarVendaCheia(sale)
   }
   function recarregar() {
     const ticket = ++carga.current
@@ -1403,7 +1428,6 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
         setSales(lista)
         setTotais(vendaPainelCache(cacheChave).totais)
         setHint(lista.length ? "" : vazio)
-        prepararClientesDasVendas(lista)
       })
       .catch((err) => {
         if (carga.current === ticket && !ja) setHint(parseError(err).friend || "Não foi possível carregar as vendas.")
@@ -1412,7 +1436,7 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
 
   useEffect(() => {
     recarregar()
-    if (!gestao) void carregarNotasDasVendas()
+    if (!gestao) carregarNotasDepois()
   }, [status, gestao, storeId])
 
   const visible = useMemo(() => filterLojaSales(sales, filters), [sales, filters])
@@ -1595,6 +1619,8 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
             className="pdv-cad-icon-btn"
             type="button"
             aria-label={`Ações da venda ${visible[index]?.code || ""}`}
+            onPointerEnter={() => { const sale = visible[index]; if (sale) void buscarVendaCheia(sale).catch(() => undefined) }}
+            onFocus={() => { const sale = visible[index]; if (sale) void buscarVendaCheia(sale).catch(() => undefined) }}
             onClick={(event) => {
               event.stopPropagation()
               const sale = visible[index]
@@ -1604,9 +1630,11 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
                 setActions(null)
                 return
               }
+              // Menu abre na hora com o resumo; a venda cheia troca atrás.
+              setActions({ sale: vendasCheias.get(sale.id) || sale, anchor })
               void vendaCheia(sale)
-                .then((cheia) => setActions({ sale: cheia, anchor }))
-                .catch((err) => setHint(parseError(err).friend || "Não foi possível abrir a venda."))
+                .then((cheia) => setActions((atual) => (atual?.sale.id === sale.id ? { sale: cheia, anchor: atual.anchor } : atual)))
+                .catch(() => undefined)
             }}
           >
             <Settings size={16} aria-hidden="true" />
@@ -1818,7 +1846,6 @@ export function VendasRelatorio({ def }: { def: FilterPageProps & { path: string
       .then((list) => {
         if (cargaRelatorio.current !== ticket) return
         setSales(gestao ? list.filter((sale) => sale.status !== "estornada") : list)
-        if (!gestao) prepararClientesDasVendas(list)
         setErro("")
         setPronto(true)
       })
@@ -1831,7 +1858,7 @@ export function VendasRelatorio({ def }: { def: FilterPageProps & { path: string
 
   useEffect(() => {
     carregar()
-    if (!gestao) void carregarNotasDasVendas()
+    if (!gestao) carregarNotasDepois()
   }, [def.path, gestao, storeId])
 
   useEffect(() => {
