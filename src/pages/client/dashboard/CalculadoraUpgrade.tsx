@@ -397,7 +397,7 @@ export default function CalculadoraUpgrade() {
                           }}
                         >
                           {modelo ? rotuloVariante(modelo.chave, capacidade) : rotuloGb(capacidade)}
-                          <small>{preco?.precoBase ? brl(preco.precoBase) : "não pegamos"}</small>
+                          {preco?.precoBase ? null : <small>não pegamos</small>}
                         </button>
                       )
                     })}
@@ -539,7 +539,7 @@ export default function CalculadoraUpgrade() {
               {erro ? <p className="pdv-up-erro">{erro}</p> : null}
             </div>
             <div className="up-popup-rodape">
-              {aparelho && ETAPAS[etapa] !== "resultado" ? <p className="pdv-up-agora">{aparelho.nome} · {brl(valor || aparelho.precoBase)}</p> : null}
+              {aparelho && ETAPAS[etapa] !== "resultado" ? <p className="pdv-up-agora">{aparelho.nome}</p> : null}
               <div className="pdv-cad-actions">
                 {etapa > 0 && ETAPAS[etapa] !== "resultado" ? (
                   <button type="button" className="pdv-cad-btn" onClick={() => { setErro(""); setEtapa((atual) => Math.max(0, atual - 1)) }}>Voltar</button>
