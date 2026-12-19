@@ -141,7 +141,7 @@
 
 /* Tela principal limpa: dois caminhos grandes. */
 .up-interna-caminhos { display: grid; gap: 12px; margin: 18px 0; }
-.up-interna-caminho {
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho {
   box-sizing: border-box;
   width: 100%;
   min-height: 76px;
@@ -157,7 +157,7 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.up-interna-caminho small {
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho small {
   display: block;
   margin-top: 4px;
   font-size: 14px;
@@ -165,13 +165,29 @@
   color: #e7dcc8 !important;
   -webkit-text-fill-color: #e7dcc8 !important;
 }
-.up-interna-caminho + .up-interna-caminho {
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho + button.up-interna-caminho {
   background: #fff !important;
   color: #241d12 !important;
   -webkit-text-fill-color: #241d12 !important;
   border-color: #d8c9a8;
 }
-.up-interna-caminho + .up-interna-caminho small {
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho + button.up-interna-caminho small {
+  color: #6b5d45 !important;
+  -webkit-text-fill-color: #6b5d45 !important;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho * {
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho small {
+  color: #e7dcc8 !important;
+  -webkit-text-fill-color: #e7dcc8 !important;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho + button.up-interna-caminho * {
+  color: #241d12 !important;
+  -webkit-text-fill-color: #241d12 !important;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho + button.up-interna-caminho small {
   color: #6b5d45 !important;
   -webkit-text-fill-color: #6b5d45 !important;
 }
@@ -184,7 +200,7 @@
   z-index: 2147483647;
   box-sizing: border-box;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   padding: calc(env(safe-area-inset-top) + 12px) clamp(8px, 3vw, 24px)
     calc(env(safe-area-inset-bottom) + 12px);
@@ -193,7 +209,8 @@
 .up-popup {
   box-sizing: border-box;
   width: min(720px, 100%);
-  max-height: 100%;
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: #fffdf8;
@@ -223,9 +240,6 @@
 .up-popup-corpo h2 { margin-top: 14px; }
 .up-popup-rodape { flex: 0 0 auto; padding-top: 10px; border-top: 1px solid #e7dcc8; }
 .up-popup-rodape .pdv-cad-actions { justify-content: space-between; }
-@media (min-width: 721px) {
-  .up-popup-fundo { align-items: center; }
-}
 
 /* Popup renderizado no corpo da pagina (portal): fica por cima do
    cabecalho e dos menus do sistema, sem nada atravessando a tela.
