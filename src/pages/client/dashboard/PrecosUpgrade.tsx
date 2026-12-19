@@ -32,6 +32,8 @@ export default function PrecosUpgrade() {
   const [novoIndice, setNovoIndice] = useState(-1)
   // Grupos por linha vêm fechados; clicar abre.
   const [gruposAbertos, setGruposAbertos] = useState<string[]>([])
+  // Seções por tipo (iPhones, iPads...) também vêm fechadas; clicar abre.
+  const [secoesAbertas, setSecoesAbertas] = useState<string[]>([])
 
   useEffect(() => {
     let vivo = true
@@ -79,8 +81,13 @@ export default function PrecosUpgrade() {
     // parecia que nada acontecia.
     setIndiceNovoModelo(0)
     setNovoIndice(0)
+    setSecoesAbertas((atual) => (atual.includes(tipo) ? atual : [...atual, tipo]))
     setGruposAbertos((atual) => (atual.includes(`${tipo}:__novo`) ? atual : [...atual, `${tipo}:__novo`]))
     setLista((atual) => [{ nome: "", precoBase: 0, tipo }, ...atual])
+  }
+
+  function alternarSecao(tipo: string) {
+    setSecoesAbertas((atual) => (atual.includes(tipo) ? atual.filter((item) => item !== tipo) : [...atual, tipo]))
   }
 
   function alternarGrupo(chave: string) {
@@ -136,6 +143,14 @@ export default function PrecosUpgrade() {
           text-align: left; cursor: pointer; box-sizing: border-box;
         }
         .pdv-precos-grupo-cabeca small { font-weight: 600; opacity: .65; white-space: nowrap; }
+        .pdv-precos-secao-cabeca {
+          width: 100%; min-height: 52px; display: flex; align-items: center;
+          justify-content: space-between; gap: 12px; padding: 0;
+          background: transparent; border: 0; font: inherit; text-align: left;
+          cursor: pointer; box-sizing: border-box;
+        }
+        .pdv-precos-secao-cabeca h2 { margin: 0; }
+        .pdv-precos-secao-cabeca small { font-weight: 600; opacity: .65; white-space: nowrap; }
         .pdv-precos-grupo-corpo { padding: 0 12px 12px; box-sizing: border-box; max-width: 100%; }
         .pdv-precos-descontos {
           display: grid; gap: 14px 18px; margin-top: 14px;
@@ -182,9 +197,24 @@ export default function PrecosUpgrade() {
         <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Toque numa linha (ex.: iPhone 13) para abrir: dentro ficam os preços dos aparelhos e os descontos de cada peça/pergunta daquela linha. Só aparece na simulação o modelo com preço configurado aqui. Tabela única para todas as lojas.</p>
       </section>
 
-      {secoes.map((secao) => (
+      {secoes.map((secao) => {
+        const secaoAberta = secoesAbertas.includes(secao.tipo)
+        const totalSecao = lista.filter((item) => (item.tipo || "iphone") === secao.tipo).length
+        return (
         <section key={secao.tipo} className="pdv-bi-card">
-          <h2>{secao.titulo}</h2>
+          <button
+            type="button"
+            className="pdv-precos-secao-cabeca"
+            aria-expanded={secaoAberta}
+            onClick={() => alternarSecao(secao.tipo)}
+          >
+            <h2>{secao.titulo}</h2>
+            <small>
+              {totalSecao} {totalSecao === 1 ? "modelo" : "modelos"} {secaoAberta ? "▾" : "▸"}
+            </small>
+          </button>
+          {secaoAberta ? (
+          <>
           <div className="pdv-cad-actions">
             <button type="button" className="pdv-cad-btn" disabled={!podeEditar} onClick={() => adicionarModelo(secao.tipo)}>Adicionar modelo</button>
           </div>
@@ -245,6 +275,9 @@ export default function PrecosUpgrade() {
                                   onChange={(event) => {
                                     setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, tipo: event.target.value } : linha))
                                     if (indice === novoIndice) {
+                                      setSecoesAbertas((atual) =>
+                                        atual.includes(event.target.value) ? atual : [...atual, event.target.value],
+                                      )
                                       setGruposAbertos((atual) =>
                                         atual.includes(`${event.target.value}:__novo`)
                                           ? atual
@@ -300,8 +333,11 @@ export default function PrecosUpgrade() {
               </div>
             )
           })}
+          </>
+          ) : null}
         </section>
-      ))}
+        )
+      })}
 
       <section className="pdv-bi-card">
         <h2>O que a loja pega na troca</h2>
