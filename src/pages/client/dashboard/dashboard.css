@@ -6576,3 +6576,71 @@
     padding-top: calc(max(59px, env(safe-area-inset-top, 0px)) + clamp(20px, 5.5vw, 28px));
   }
 }
+
+/* ===== Cards de atalho corretos no primeiro render (19/12/2026) =====
+   Antes, o tamanho certo dos cards com arte só valia depois que o painel
+   de vendas (.pdv-bi) entrava na tela: ao abrir, valia a altura fixa do
+   celular com a foto em "contain", gerando imagem pequena no meio e
+   faixas brancas em cima/embaixo, e o card pulava quando o painel
+   carregava. As regras finais passam a valer desde o início, com ou sem
+   o painel: card na proporção da arte e foto preenchendo o card inteiro
+   (cover), sem faixa branca e sem ajuste depois. */
+.pdv-main .pdv-home-shortcuts,
+.pdv-main .pdv-home-ferramentas {
+  flex: 0 0 auto;
+  min-height: auto;
+  height: auto;
+  overflow: visible;
+}
+.pdv-main .pdv-home-shortcuts-grid,
+.pdv-main .pdv-home-ferramentas-grid {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte {
+  overflow: hidden !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  height: auto !important;
+  align-self: start;
+  aspect-ratio: 1380 / 600;
+  background: #fffdf8 !important;
+  border: 1px solid #cfc6b8 !important;
+  color: #1a1511 !important;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte.pdv-home-lado-esq,
+.pdv-main button.pdv-home-shortcut.tem-arte.pdv-home-lado-dir {
+  aspect-ratio: 1200 / 1000 !important;
+}
+.pdv-main .pdv-home-ferramentas button.pdv-home-shortcut.tem-arte {
+  aspect-ratio: 1500 / 600 !important;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte .pdv-home-shortcut-photo {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+}
+@media (min-width: 900px) {
+  .pdv-main .pdv-home-shortcuts-grid > .pdv-home-shortcut-arte,
+  .pdv-main .pdv-home-shortcuts-grid > .pdv-home-atalho-icone {
+    aspect-ratio: 1440 / 600;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .pdv-main button.pdv-home-shortcut.tem-arte.pdv-home-lado-esq,
+  .pdv-main button.pdv-home-shortcut.tem-arte.pdv-home-lado-dir {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+  }
+}
