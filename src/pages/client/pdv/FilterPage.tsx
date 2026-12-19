@@ -69,6 +69,8 @@ export type FilterPageProps = {
   foot?: ReactNode
   busy?: boolean
   onSearch?: (values: Record<string, string>) => void
+  // Tela ainda sem dados reais ligados: mostra aviso honesto, sem filtro/botão que finge buscar.
+  emConstrucao?: boolean
 }
 
 function valoresDoFiltro(fields: FilterField[], initial?: Record<string, string>) {
@@ -117,6 +119,7 @@ export default function FilterPage({
   foot,
   busy = false,
   onSearch,
+  emConstrucao = false,
 }: FilterPageProps) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -133,6 +136,24 @@ export default function FilterPage({
   const classeLead = padrao ? "pdv-col-num" : rowLeadCenter ? "pdv-col-centro" : undefined
   const classeAcao = padrao ? "pdv-col-num" : closedCenter ? "pdv-col-centro" : closedMark ? "pdv-col-mark" : undefined
   const [values, setValues] = useState<Record<string, string>>(() => valoresDoFiltro(fields, initialValues))
+
+  if (emConstrucao) {
+    return (
+      <CadastroFrame>
+        <section className="pdv-cad-page" aria-labelledby="pdv-filter-title">
+          <div className="pdv-cad-sheet pdv-cad-sheet-wide">
+            <h1 id="pdv-filter-title">{title}</h1>
+            <p className="pdv-cad-kicker" role="status">
+              Em construção: esta função ainda não está ligada aos dados da loja.
+              Por isso não há filtro nem botão de buscar aqui — quando estiver
+              pronta, os registros reais vão aparecer nesta tela.
+            </p>
+            {hint ? <p className="pdv-cad-kicker">{hint}</p> : null}
+          </div>
+        </section>
+      </CadastroFrame>
+    )
+  }
 
   function setValue(key: string, value: string) {
     setValues((current) => ({ ...current, [key]: value }))

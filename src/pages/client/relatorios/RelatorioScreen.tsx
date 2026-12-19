@@ -953,5 +953,6 @@ export function RelatorioScreen({ def }: { def: FilterPageProps & { path?: strin
   if (def.path === "auditoria/estoque") return <AuditoriaEstoque />
   if (def.path === "estoque") return <RelatorioEstoque />
   if (def.path === "etiquetas/produtos") return <RelatorioEtiquetas />
-  return <FilterPage {...semPrecoCusto(def, verCusto)} />
+  // Sem tela real ligada ainda: aviso honesto em vez de filtro com Buscar inerte.
+  return <FilterPage {...semPrecoCusto(def, verCusto)} emConstrucao />
 }
