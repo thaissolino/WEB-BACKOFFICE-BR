@@ -18,6 +18,7 @@ export default function PrecosUpgrade() {
   const [editoresTexto, setEditoresTexto] = useState(inicial.config.editores.join("\n"))
   const [aviso, setAviso] = useState("")
   const [salvando, setSalvando] = useState(false)
+  const [focoNovoModelo, setFocoNovoModelo] = useState(false)
 
   useEffect(() => {
     let vivo = true
@@ -56,6 +57,13 @@ export default function PrecosUpgrade() {
     } finally {
       setSalvando(false)
     }
+  }
+
+  function adicionarModelo() {
+    // A linha nova nasce no topo da lista, logo abaixo do botão: antes ela
+    // entrava no fim de uma tabela enorme e parecia que nada acontecia.
+    setLista((atual) => [{ nome: "", precoBase: 0, tipo: "iphone" }, ...atual])
+    setFocoNovoModelo(true)
   }
 
   const link = linkPublico(token) + (config.marcaPublicaNome ? `?loja=${encodeURIComponent(config.marcaPublicaNome)}` : "")
@@ -100,7 +108,7 @@ export default function PrecosUpgrade() {
         <h2>Preços de troca</h2>
         <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Modelo sem preço na tabela não pegamos. Tabela única para todas as lojas.</p>
         <div className="pdv-cad-actions">
-          <button type="button" className="pdv-cad-btn" disabled={!podeEditar} onClick={() => setLista((atual) => [...atual, { nome: "", precoBase: 0, tipo: "iphone" }])}>Adicionar modelo</button>
+          <button type="button" className="pdv-cad-btn" disabled={!podeEditar} onClick={adicionarModelo}>Adicionar modelo</button>
         </div>
         <div className="pdv-cad-table-wrap pdv-precos-modelos">
           <table className="pdv-cad-table">
@@ -114,11 +122,19 @@ export default function PrecosUpgrade() {
             </thead>
             <tbody>
               {lista.map((item, indice) => (
-                <tr key={`${item.nome}-${indice}`}>
+                <tr key={indice}>
                   <td className="pdv-col-texto pdv-precos-modelo" data-rotulo="Modelo">
                     <input
+                      ref={(elemento) => {
+                        if (elemento && focoNovoModelo && indice === 0) {
+                          elemento.scrollIntoView({ behavior: "smooth", block: "center" })
+                          elemento.focus({ preventScroll: true })
+                          setFocoNovoModelo(false)
+                        }
+                      }}
                       value={item.nome}
                       disabled={!podeEditar}
+                      placeholder="Nome do novo modelo"
                       aria-label="Modelo"
                       onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, nome: event.target.value } : linha))}
                     />
