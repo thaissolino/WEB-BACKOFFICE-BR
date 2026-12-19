@@ -45,7 +45,7 @@ import {
   VendasEstornadas,
   VendasTodas,
 } from "./movimentacoes/MovPages"
-import { EmManutencao } from "./movimentacoes/EmManutencao"
+import { EmManutencao } from "./relatorios/EmManutencao"
 import { RELATORIOS, RelatorioScreen } from "./relatorios/relatorios"
 import { TrocasRecolher } from "./relatorios/TrocasRecolher"
 import ClientPdv from "./Pdv"
@@ -156,6 +156,7 @@ export function PdvModuleRoutes() {
 
       <Route path="client/relatorios/imei" element={<BuscarImei escopo="tudo" />} />
       <Route path="client/relatorios/trocas-pendentes" element={<TrocasRecolher />} />
+      <Route path="client/relatorios/manutencao" element={<EmManutencao />} />
       {RELATORIOS.map((def) => (
         <Route
           key={def.path}

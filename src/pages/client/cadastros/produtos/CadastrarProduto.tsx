@@ -311,7 +311,7 @@ function categorySeed(product: PdvProduct | null): FlatOption[] {
 
 export default function CadastrarProduto() {
   const verCusto = useVerCusto();
-  const { verVenda, editarVenda, editarEstoque, editarPeso } = usePermissoesProduto();
+  const { verVenda, editarVenda, editarEstoque, editarPeso, editarProduto } = usePermissoesProduto();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const editingId = params.get("id") || "";
@@ -443,6 +443,7 @@ export default function CadastrarProduto() {
   }
 
   async function saveIfDirty() {
+    if (!editarProduto) return;
     if (!editingId || !savedKey.current) return;
     const current = formRef.current;
     if (current.categorias.length === 0) {
@@ -467,7 +468,7 @@ export default function CadastrarProduto() {
     mostrarAviso(code ? `Salvando o produto ${code}...` : "Salvando...", false);
     try {
       if (key !== savedKey.current) {
-        await api.put(`/clients/products/${editingId}`, body);
+        await api.put(`/clients/products/${editingId}`, { ...body, storeId: sessionStorage.getItem("pdv-store-id") || "" });
         savedKey.current = key;
       }
       if (photo && photo !== sentPhoto.current) {
@@ -575,6 +576,7 @@ export default function CadastrarProduto() {
           <form
             id="pdv-prod-cad-form"
             className="pdv-prod-cad-form"
+            data-leitura={editarProduto ? undefined : "1"}
             onSubmit={onSubmit}
             onFocus={onFormFocus}
             onBlur={onFormBlur}

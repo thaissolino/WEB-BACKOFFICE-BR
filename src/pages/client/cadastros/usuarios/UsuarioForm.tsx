@@ -1,13 +1,30 @@
-import { FormEvent, useEffect, useState } from "react"
+import { FormEvent, useEffect, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { Plus } from "lucide-react"
 import CadastroShell from "../CadastroShell"
 import { RadioSimNao } from "../catalog/FormBits"
-import { createCatalog, getCatalog, listCatalog, updateCatalog } from "../catalog/catalogApi"
+import { UFS } from "../clientes/types"
+import { catalogoPronto, createCatalog, getCatalog, listCatalog, updateCatalog } from "../catalog/catalogApi"
+import { listLojaCaixas } from "../financeiro/caixaApi"
 import { api, parseError } from "../../../../services/api"
 import { avisarSalvo } from "../../avisoSalvo"
-import { formatPhoneBr } from "../../../../utils/brMasks"
+import { formatCep, formatPhoneBr } from "../../../../utils/brMasks"
+import { buscarEnderecoPorCep } from "../../../../utils/buscarCep"
 import { usePdvSession } from "../../dashboard/PdvShell"
+
+function grupoVendedor(nome: string) {
+  return nome.trim().toLocaleLowerCase("pt-BR").includes("vendedor")
+}
+
+function tomDoGrupo(nome: string) {
+  const texto = nome.trim().toLocaleUpperCase("pt-BR")
+  if (texto === "DIRETOR") return "diretor"
+  if (texto === "SUPERVISOR") return "supervisor"
+  if (texto.includes("GERENTE")) return "gerente"
+  if (texto === "ADMINISTRATIVO") return "admin"
+  if (texto === "CAIXA") return "caixa"
+  if (texto.includes("VENDEDOR")) return "vendedor"
+  return "outro"
+}
 
 const EMPTY = {
   nome: "",
@@ -38,18 +55,57 @@ export default function UsuarioForm() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const editId = Number(params.get("id") || 0)
-  const { stores, storeName } = usePdvSession()
+  const { stores, storeName, storeId } = usePdvSession()
   const [form, setForm] = useState({ ...EMPTY, loja: storeName })
-  const [groups, setGroups] = useState<{ code: number; name: string }[]>([])
-  const [caixas, setCaixas] = useState<{ code: number; name: string }[]>([])
+  const cadastroLoja = useRef({ storeId: "", loja: "" })
+  const [groups, setGroups] = useState<{ code: number; name: string }[]>(() =>
+    (catalogoPronto("group", true) || []).map((item) => ({ code: item.code, name: item.name })),
+  )
+  const [caixas, setCaixas] = useState<{ code: number; name: string }[]>(() =>
+    (catalogoPronto("cash_register", true) || []).map((item) => ({ code: item.code, name: item.name })),
+  )
   const [status, setStatus] = useState("")
   const [saving, setSaving] = useState(false)
   const [enviarSenha, setEnviarSenha] = useState(false)
+  const [loginAberto, setLoginAberto] = useState(false)
+  const [cepMsg, setCepMsg] = useState("")
+  const cepBusca = useRef("")
+  const usuarioRef = useRef<HTMLInputElement>(null)
+  const vendedor = grupoVendedor(form.grupo)
+  const acessoLiberado = Boolean(form.grupo) && (!vendedor || loginAberto)
+
+  async function aoDigitarCep(value: string) {
+    const cep = formatCep(value)
+    setForm((current) => ({ ...current, cep }))
+    const digits = cep.replace(/\D/g, "")
+    if (digits.length !== 8 || digits === cepBusca.current) return
+    cepBusca.current = digits
+    setCepMsg("Buscando endereço...")
+    const achou = await buscarEnderecoPorCep(digits)
+    if (!achou) {
+      cepBusca.current = ""
+      setCepMsg("CEP não encontrado.")
+      return
+    }
+    setForm((current) => ({
+      ...current,
+      cep,
+      endereco: achou.parcial ? current.endereco : achou.address || current.endereco,
+      bairro: achou.parcial ? current.bairro || achou.neighborhood : achou.neighborhood || current.bairro,
+      cidade: achou.parcial ? current.cidade || achou.city : achou.city || current.cidade,
+      uf: achou.state || current.uf,
+    }))
+    setCepMsg(achou.address && !achou.parcial ? "Endereço preenchido pelo CEP. Informe o número." : "Cidade e UF preenchidas pelo CEP. Informe a rua e o número.")
+  }
 
   useEffect(() => {
-    listCatalog("group", true).then((rows) => setGroups(rows.map((item) => ({ code: item.code, name: item.name })))).catch(() => setGroups([]))
-    listCatalog("cash_register", true).then((rows) => setCaixas(rows.map((item) => ({ code: item.code, name: item.name })))).catch(() => setCaixas([]))
-  }, [])
+    listCatalog("group", true).then((rows) => setGroups(rows.map((item) => ({ code: item.code, name: item.name })))).catch(() => undefined)
+    const catalogo = listCatalog("cash_register", true).then((rows) => rows.map((item) => ({ code: item.code, name: item.name })))
+    const loja = listLojaCaixas(true, storeId || undefined).then((rows) => rows.map((item) => ({ code: item.code, name: item.name })))
+    Promise.all([catalogo, loja])
+      .then(([doCatalogo, daLoja]) => setCaixas(daLoja.length ? daLoja : doCatalogo))
+      .catch(() => undefined)
+  }, [storeId])
 
   useEffect(() => {
     if (editId || !stores.length) return
@@ -64,6 +120,14 @@ export default function UsuarioForm() {
     if (!editId) return
     getCatalog("user", editId)
       .then((item) => {
+        const lojaId = String(item.payload.storeId ?? "")
+        const lojaNome = stores.find((store) => store.id === lojaId)?.name
+          || String(item.payload.loja ?? storeName).split(",")[0].trim()
+          || storeName
+        cadastroLoja.current = {
+          storeId: lojaId,
+          loja: lojaNome,
+        }
         setForm({
           ...EMPTY,
           nome: item.name,
@@ -73,7 +137,7 @@ export default function UsuarioForm() {
           email: String(item.payload.email ?? ""),
           celular: String(item.payload.celular ?? ""),
           telefone: String(item.payload.telefone ?? ""),
-          loja: String(item.payload.loja ?? storeName),
+          loja: lojaNome,
           grupo: String(item.payload.grupo ?? ""),
           cep: String(item.payload.cep ?? ""),
           endereco: String(item.payload.endereco ?? ""),
@@ -89,9 +153,12 @@ export default function UsuarioForm() {
           notificaEmail: Boolean(item.payload.notificaEmail),
           inativarSemLogar: Boolean(item.payload.inativarSemLogar),
         })
+        const grupo = String(item.payload.grupo ?? "")
+        const usuario = String(item.payload.usuario ?? "")
+        setLoginAberto(!grupoVendedor(grupo) || Boolean(usuario.trim()))
       })
       .catch(() => setStatus("Não foi possível carregar o usuário."))
-  }, [editId, storeName])
+  }, [editId, storeName, stores])
 
   function toggleList(key: "operadorCaixa" | "vendedorCaixa" | "filiais", value: string) {
     setForm((current) => {
@@ -100,13 +167,27 @@ export default function UsuarioForm() {
     })
   }
 
+  function escolherGrupo(nome: string) {
+    setForm((current) => ({ ...current, grupo: nome }))
+    setLoginAberto(grupoVendedor(nome) ? Boolean(form.usuario.trim()) : true)
+    setStatus("")
+  }
+
+  function liberarAcesso() {
+    setLoginAberto(true)
+    window.setTimeout(() => usuarioRef.current?.focus(), 0)
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
+    const querLogin = acessoLiberado && (!vendedor || Boolean(form.usuario.trim() || form.senha.trim() || enviarSenha))
     const faltando = [
-      !form.usuario.trim() ? "usuário" : "",
-      !editId && !enviarSenha && form.senha.trim().length < 6 ? "senha com 6 caracteres ou mais" : "",
-      !form.loja ? "loja" : "",
       !form.grupo ? "grupo de acesso" : "",
+      !form.loja ? "loja" : "",
+      vendedor && !form.nome.trim() ? "nome" : "",
+      querLogin && !form.usuario.trim() ? "usuário" : "",
+      querLogin && !editId && !enviarSenha && form.senha.trim().length < 6 ? "senha com 6 caracteres ou mais" : "",
+      querLogin && vendedor && !form.email.trim() ? "e-mail para o acesso" : "",
       enviarSenha && !form.email.trim() ? "e-mail para enviar a senha" : "",
     ].filter(Boolean)
     if (faltando.length) {
@@ -115,17 +196,27 @@ export default function UsuarioForm() {
     }
     setSaving(true)
     setStatus("")
-    const nome = form.nome.trim() || form.usuario.trim()
+    const semLogin = vendedor && !querLogin
+    const nome = form.nome.trim() || (semLogin ? "" : form.usuario.trim())
     const { senha, ...rest } = form
-    const payload: Record<string, unknown> = { ...rest, nome }
-    const store = stores.find((item) => item.name === form.loja)
-    if (store?.id) payload.storeId = store.id
-    if (senha.trim()) payload.senha = senha.trim()
+    const payload: Record<string, unknown> = {
+      ...rest,
+      nome,
+      usuario: semLogin ? "" : form.usuario.trim(),
+    }
+    if (editId && cadastroLoja.current.storeId) {
+      payload.storeId = cadastroLoja.current.storeId
+      payload.loja = cadastroLoja.current.loja || form.loja
+    } else {
+      const store = stores.find((item) => item.name === form.loja)
+      if (store?.id) payload.storeId = store.id
+    }
+    if (!semLogin && senha.trim()) payload.senha = senha.trim()
     try {
       const saved = editId
         ? await updateCatalog("user", editId, { name: nome, payload, active: true })
         : await createCatalog("user", { name: nome, payload, active: true })
-      if (enviarSenha) {
+      if (!semLogin && enviarSenha) {
         try {
           await api.post(`/clients/catalog/user/${saved.code}/senha`)
         } catch (err) {
@@ -148,7 +239,7 @@ export default function UsuarioForm() {
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista" aria-labelledby="pdv-user-form">
+      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista cli-user-page" aria-labelledby="pdv-user-form">
         <div className="pdv-cad-sheet cli-edit">
           <div className="cli-edit-head">
             <button className="pdv-cad-btn pdv-cad-btn-back pdv-voltar" type="button" onClick={() => navigate("/client/usuarios")}>
@@ -158,52 +249,86 @@ export default function UsuarioForm() {
           </div>
           {status ? <p className="pdv-cad-error" role="status">{status}</p> : null}
           <form className="cli-edit-scroll" onSubmit={onSubmit}>
-            <fieldset>
+            <fieldset className="cli-bloco-grupo">
+              <legend>Grupo de acesso</legend>
+              <p className="cli-user-dica">Escolha o grupo desta pessoa. No vendedor, o acesso começa fechado.</p>
+              <div className="cli-user-grupos" role="radiogroup" aria-label="Grupo de acesso">
+                {groups.map((group) => {
+                  const marcado = form.grupo === group.name
+                  return (
+                    <button
+                      key={group.code}
+                      className={`cli-user-grupo-btn ${tomDoGrupo(group.name)}${marcado ? " is-on" : ""}`}
+                      type="button"
+                      role="radio"
+                      aria-checked={marcado}
+                      onClick={() => escolherGrupo(group.name)}
+                    >
+                      {group.name.toLocaleUpperCase("pt-BR")}
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+
+            <fieldset className="cli-bloco-acesso">
               <legend>Acesso</legend>
-              <div className="cli-edit-grid">
-                <label>
-                  Usuário *
-                  <input value={form.usuario} onChange={(event) => setForm((current) => ({ ...current, usuario: event.target.value }))} autoComplete="off" autoFocus={!editId} />
-                </label>
-                <label>
-                  Senha{editId || enviarSenha ? "" : " *"}
-                  <input type="password" value={form.senha} onChange={(event) => setForm((current) => ({ ...current, senha: event.target.value }))} autoComplete="new-password" placeholder={editId ? "Em branco mantém a atual" : undefined} />
-                </label>
-                <label>
-                  Grupo de acesso *
-                  <select value={form.grupo} onChange={(event) => setForm((current) => ({ ...current, grupo: event.target.value }))}>
-                    <option value="">Selecione</option>
-                    {groups.map((group) => (
-                      <option key={group.code} value={group.name}>{group.name.toLocaleUpperCase("pt-BR")}</option>
-                    ))}
-                  </select>
-                </label>
+              {vendedor && !loginAberto ? (
+                <button className="cli-user-lock" type="button" onDoubleClick={liberarAcesso}>
+                  <strong>Acesso fechado</strong>
+                  <span>Este vendedor entra na venda pelo nome. Usuário e senha não são obrigatórios.</span>
+                  <em>Dois cliques para liberar o acesso.</em>
+                </button>
+              ) : (
+                <div className="cli-edit-grid">
+                  {vendedor ? <p className="cli-edit-span cli-user-dica">Acesso liberado. Preencha só se esta pessoa for entrar no sistema.</p> : null}
+                  <label>
+                    Usuário{vendedor ? "" : " *"}
+                    <input ref={usuarioRef} value={form.usuario} onChange={(event) => setForm((current) => ({ ...current, usuario: event.target.value }))} autoComplete="off" />
+                  </label>
+                  <label>
+                    Senha{vendedor || editId || enviarSenha ? "" : " *"}
+                    <input type="password" value={form.senha} onChange={(event) => setForm((current) => ({ ...current, senha: event.target.value }))} autoComplete="new-password" placeholder={editId ? "Em branco mantém a atual" : vendedor ? "Opcional" : undefined} />
+                  </label>
+                  <div className="cli-edit-span">
+                    <span className="cli-edit-label">Loja *</span>
+                    <fieldset className="cli-edit-radios">
+                      <legend className="pdv-sr">Loja</legend>
+                      {stores.map((store) => (
+                        <label key={store.id} className={form.loja === store.name ? "is-on" : ""}>
+                          <input type="radio" name="loja" checked={form.loja === store.name} disabled={Boolean(editId)} onChange={() => setForm((current) => ({ ...current, loja: store.name }))} />
+                          {store.name}
+                        </label>
+                      ))}
+                    </fieldset>
+                  </div>
+                  <label className="cli-edit-check cli-edit-span">
+                    <input type="checkbox" checked={enviarSenha} onChange={(event) => setEnviarSenha(event.target.checked)} />
+                    Enviar senha para o e-mail e pedir troca no primeiro acesso
+                  </label>
+                </div>
+              )}
+              {vendedor && !loginAberto ? (
                 <div className="cli-edit-span">
                   <span className="cli-edit-label">Loja *</span>
                   <fieldset className="cli-edit-radios">
                     <legend className="pdv-sr">Loja</legend>
                     {stores.map((store) => (
-                      <label key={store.id}>
-                        <input type="radio" name="loja" checked={form.loja === store.name} onChange={() => setForm((current) => ({ ...current, loja: store.name }))} />
+                      <label key={store.id} className={form.loja === store.name ? "is-on" : ""}>
+                        <input type="radio" name="loja" checked={form.loja === store.name} disabled={Boolean(editId)} onChange={() => setForm((current) => ({ ...current, loja: store.name }))} />
                         {store.name}
                       </label>
                     ))}
                   </fieldset>
                 </div>
-                <label className="cli-edit-span">
-                  <span className="cli-edit-check">
-                    <input type="checkbox" checked={enviarSenha} onChange={(event) => setEnviarSenha(event.target.checked)} />
-                    Enviar senha para o e-mail e pedir troca no primeiro acesso
-                  </span>
-                </label>
-              </div>
+              ) : null}
             </fieldset>
 
-            <fieldset>
+            <fieldset className="cli-bloco-dados">
               <legend>Dados</legend>
               <div className="cli-edit-grid">
                 <label className="cli-edit-span">
-                  Nome
+                  Nome{vendedor ? " *" : ""}
                   <input value={form.nome} onChange={(event) => setForm((current) => ({ ...current, nome: event.target.value.toLocaleUpperCase("pt-BR") }))} autoComplete="off" />
                 </label>
                 <label>
@@ -233,12 +358,13 @@ export default function UsuarioForm() {
               </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset className="cli-bloco-end">
               <legend>Endereço</legend>
               <div className="cli-edit-grid">
                 <label>
                   CEP
-                  <input value={form.cep} onChange={(event) => setForm({ ...form, cep: event.target.value })} autoComplete="off" />
+                  <input value={form.cep} onChange={(event) => void aoDigitarCep(event.target.value)} inputMode="numeric" placeholder="00000-000" autoComplete="postal-code" />
+                  <span className="cli-cep-note">{cepMsg || "Digite o CEP para preencher o endereço."}</span>
                 </label>
                 <label className="cli-edit-span">
                   Endereço
@@ -258,30 +384,41 @@ export default function UsuarioForm() {
                 </label>
                 <label>
                   UF
-                  <input value={form.uf} onChange={(event) => setForm({ ...form, uf: event.target.value.toLocaleUpperCase("pt-BR").slice(0, 2) })} autoComplete="off" />
+                  <select value={form.uf} onChange={(event) => setForm({ ...form, uf: event.target.value })}>
+                    <option value="">Selecione...</option>
+                    {UFS.map((uf) => (
+                      <option key={uf} value={uf}>{uf}</option>
+                    ))}
+                  </select>
                 </label>
               </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset className="cli-bloco-caixa">
               <legend>Caixa</legend>
               <div className="cli-edit-grid">
-                <label>
-                  Operador de caixa
-                  <select multiple value={form.operadorCaixa} onChange={(event) => setForm({ ...form, operadorCaixa: Array.from(event.target.selectedOptions).map((opt) => opt.value) })}>
+                <div>
+                  <span className="cli-edit-label">Operador de caixa</span>
+                  <div className="pdv-cad-check-grid">
                     {caixas.map((caixa) => (
-                      <option key={caixa.code} value={caixa.name}>{caixa.name}</option>
+                      <label key={caixa.code}>
+                        <input type="checkbox" checked={form.operadorCaixa.includes(caixa.name)} onChange={() => toggleList("operadorCaixa", caixa.name)} />
+                        {caixa.name}
+                      </label>
                     ))}
-                  </select>
-                </label>
-                <label>
-                  Vendedor no caixa
-                  <select multiple value={form.vendedorCaixa} onChange={(event) => setForm({ ...form, vendedorCaixa: Array.from(event.target.selectedOptions).map((opt) => opt.value) })}>
+                  </div>
+                </div>
+                <div>
+                  <span className="cli-edit-label">Vendedor no caixa</span>
+                  <div className="pdv-cad-check-grid">
                     {caixas.map((caixa) => (
-                      <option key={`v-${caixa.code}`} value={caixa.name}>{caixa.name}</option>
+                      <label key={`v-${caixa.code}`}>
+                        <input type="checkbox" checked={form.vendedorCaixa.includes(caixa.name)} onChange={() => toggleList("vendedorCaixa", caixa.name)} />
+                        {caixa.name}
+                      </label>
                     ))}
-                  </select>
-                </label>
+                  </div>
+                </div>
                 <div className="cli-edit-span">
                   <span className="cli-edit-label">Filiais</span>
                   <div className="pdv-cad-check-grid">
@@ -306,7 +443,6 @@ export default function UsuarioForm() {
 
             <div className="cli-edit-save">
               <button className="pdv-cad-btn pdv-cad-btn-green" type="submit" disabled={saving}>
-                <Plus size={16} strokeWidth={2.6} aria-hidden="true" />
                 {saving ? "Salvando..." : editId ? "Atualizar" : "Cadastrar"}
               </button>
             </div>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Ban, Battery, FileUp, Info, Plus, Search } from "lucide-react"
 import { api, parseError } from "../../../services/api"
+import { avisarSalvo } from "../avisoSalvo"
 import { useClientAuth } from "../../../hooks/clientAuth"
 import { CadastroFrame } from "../cadastros/CadastroShell"
 import CategorySelect from "../cadastros/produtos/CategorySelect"
@@ -62,6 +63,62 @@ type Compra = {
 
 function hojeIso() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })
+}
+
+const comprasProntas = new Map<string, Compra>()
+const comprasEmCurso = new Map<string, Promise<Compra>>()
+
+function linhasDa(compra: Compra): Linha[] {
+  return (compra.lines || []).map((linha) => ({
+    productId: String(linha.productId || ""),
+    code: linha.code || "",
+    name: linha.name || "",
+    qty: Number(linha.qty) || 1,
+    price: Number(linha.price) || 0,
+    discount: Number(linha.discount) || 0,
+    surcharge: Number(linha.surcharge) || 0,
+    saleSuggest: Number(linha.saleSuggest) || 0,
+    saleCurrent: Number(linha.saleCurrent) || 0,
+    stock: Number(linha.stock) || 0,
+    serials: Array.isArray(linha.serials) ? linha.serials.map((item) => String(item || "")) : [],
+    baterias: Array.isArray(linha.baterias) ? linha.baterias.map((item) => (item == null ? null : Number(item))) : [],
+    categoryId: linha.categoryId || "",
+    category: linha.category || "",
+  }))
+}
+
+function metaDa(compra: Compra, usuario: string, caixa: string): Meta {
+  return {
+    ...META_VAZIA,
+    ...compra.meta,
+    invoiceDate: compra.meta?.invoiceDate || hojeIso(),
+    userName: compra.meta?.userName || usuario,
+    caixa: compra.meta?.caixa || caixa,
+    accessory: compra.meta?.accessory === true,
+    accessoryValue: Number(compra.meta?.accessoryValue) || 0,
+  }
+}
+
+export function compraGuardada(id: string) {
+  return comprasProntas.get(id) || null
+}
+
+export function garantirCompra(id: string) {
+  const pronta = comprasProntas.get(id)
+  if (pronta) return Promise.resolve(pronta)
+  const emCurso = comprasEmCurso.get(id)
+  if (emCurso) return emCurso
+  const pedido = api.get(`/clients/compras/${id}`).then(({ data }) => {
+    const compra = data?.compra as Compra
+    if (compra?.id) comprasProntas.set(compra.id, compra)
+    comprasEmCurso.delete(id)
+    return compra
+  }).catch((err) => {
+    comprasEmCurso.delete(id)
+    throw err
+  })
+  comprasEmCurso.set(id, pedido)
+  return pedido
 }
 
 const META_VAZIA: Meta = {
@@ -143,6 +200,12 @@ function CaixaMoeda({
       />
     </span>
   )
+}
+
+function unidades(qty: number) {
+  const n = Math.round(Number(qty) || 0)
+  if (n < 1) return 1
+  return Math.min(n, 40)
 }
 
 function subtotal(linha: Linha) {
@@ -237,9 +300,11 @@ export function NovaCompra() {
   const id = params.get("id") || ""
   const { client } = useClientAuth()
   const { storeId } = usePdvSession()
-  const [compra, setCompra] = useState<Compra | null>(null)
-  const [linhas, setLinhas] = useState<Linha[]>([])
-  const [meta, setMeta] = useState<Meta>(META_VAZIA)
+  const salva = compraGuardada(id)
+  const caixaSalva = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || ""
+  const [compra, setCompra] = useState<Compra | null>(salva)
+  const [linhas, setLinhas] = useState<Linha[]>(() => salva ? linhasDa(salva) : [])
+  const [meta, setMeta] = useState<Meta>(() => salva ? metaDa(salva, client?.name || "", caixaSalva) : META_VAZIA)
   const [nome, setNome] = useState("")
   const [categoria, setCategoria] = useState("")
   const [categorias, setCategorias] = useState<Array<{ id: string; name: string }>>([])
@@ -254,6 +319,15 @@ export function NovaCompra() {
   const [imeiAlvo, setImeiAlvo] = useState("")
   const [imeiErro, setImeiErro] = useState("")
   const [busy, setBusy] = useState(false)
+  const [bateriaPedido, setBateriaPedido] = useState<{
+    productId: string
+    index: number
+    imei: string
+    antigo: number | null
+    novo: number
+  } | null>(null)
+  const obsRef = useRef<HTMLTextAreaElement>(null)
+  const bateriasSalvas = useRef<Record<string, Array<number | null>>>({})
   const xmlRef = useRef<HTMLInputElement>(null)
   const buscaRef = useRef<HTMLInputElement>(null)
   const buscaGeracao = useRef(0)
@@ -266,7 +340,7 @@ export function NovaCompra() {
     () => [
       { id: "__uncategorized__", label: "Sem categoria", depth: 0 },
       ...categorias
-        .filter((item) => !/sem\s*categoria/i.test(item.name.normalize("NFD").replace(/\p{M}/gu, "")))
+        .filter((item) => item.name && !/sem\s*categoria/i.test(item.name.normalize("NFD").replace(/\p{M}/gu, "")))
         .map((item) => ({ id: item.id, label: item.name, depth: 0 })),
     ],
     [categorias],
@@ -281,45 +355,32 @@ export function NovaCompra() {
   }
 
   useEffect(() => {
+    const campo = obsRef.current
+    if (!campo) return
+    campo.style.height = "auto"
+    const bordas = campo.offsetHeight - campo.clientHeight
+    campo.style.height = `${Math.max(campo.scrollHeight + bordas, 88)}px`
+    campo.scrollTop = 0
+  }, [meta.notes, compra?.id])
+
+  useEffect(() => {
     if (!id) {
       navigate("/client/movimentacoes/compras", { replace: true })
       return
     }
     let vivo = true
-    pronto.current = false
-    api
-      .get(`/clients/compras/${id}`)
-      .then(({ data }) => {
-        if (!vivo) return
-        const atual = data?.compra as Compra
-        const caixaSalva = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || ""
+    pronto.current = compraGuardada(id)?.status === "aberta"
+    void garantirCompra(id)
+      .then((atual) => {
+        if (!vivo || !atual) return
+        const caixa = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || ""
+        if (atual.id) comprasProntas.set(atual.id, atual)
         setAviso("")
         setCompra(atual)
-        setLinhas((atual.lines || []).map((linha) => ({
-          productId: String(linha.productId || ""),
-          code: linha.code || "",
-          name: linha.name || "",
-          qty: Number(linha.qty) || 1,
-          price: Number(linha.price) || 0,
-          discount: Number(linha.discount) || 0,
-          surcharge: Number(linha.surcharge) || 0,
-          saleSuggest: Number(linha.saleSuggest) || 0,
-          saleCurrent: Number(linha.saleCurrent) || 0,
-          stock: Number(linha.stock) || 0,
-          serials: Array.isArray(linha.serials) ? linha.serials.map((item) => String(item || "")) : [],
-          baterias: Array.isArray(linha.baterias) ? linha.baterias.map((item) => (item == null ? null : Number(item))) : [],
-          categoryId: linha.categoryId || "",
-          category: linha.category || "",
-        })))
-        setMeta({
-          ...META_VAZIA,
-          ...atual.meta,
-          invoiceDate: atual.meta?.invoiceDate || hojeIso(),
-          userName: atual.meta?.userName || nomeRef.current,
-          caixa: atual.meta?.caixa || caixaSalva,
-          accessory: atual.meta?.accessory === true,
-          accessoryValue: Number(atual.meta?.accessoryValue) || 0,
-        })
+        const proximas = linhasDa(atual)
+        setLinhas(proximas)
+        bateriasSalvas.current = Object.fromEntries(proximas.map((linha) => [linha.productId, linha.baterias.slice()]))
+        setMeta(metaDa(atual, nomeRef.current, caixa))
         pronto.current = atual.status === "aberta"
       })
       .catch(() => {
@@ -362,6 +423,11 @@ export function NovaCompra() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!imeiErro) return
+    document.querySelector<HTMLInputElement>(".pdv-imei-pop-campo.is-bad")?.focus()
+  }, [imeiErro])
+
   function mudarLinha(productId: string, patch: Partial<Linha>) {
     setLinhas((atual) => atual.map((item) => item.productId === productId ? { ...item, ...patch } : item))
   }
@@ -383,6 +449,78 @@ export function NovaCompra() {
       baterias[index] = lerBateria(valor)
       return { ...item, baterias }
     }))
+  }
+
+  function bateriaDaLinha(productId: string, index: number) {
+    const salvas = bateriasSalvas.current[productId]
+    if (salvas && index < salvas.length) return salvas[index] ?? null
+    const linha = (compra?.lines || []).find((item) => item.productId === productId)
+    const valor = linha?.baterias?.[index]
+    return valor == null ? null : Number(valor)
+  }
+
+  function podeEditarBateria(linha: Linha, index: number) {
+    if (!compra) return false
+    if (compra.status === "aberta") return true
+    if (compra.status !== "concluida") return false
+    return imeiLimpo(linha.serials[index] || "").length >= 8
+  }
+
+  function pedirBateria(linha: Linha, index: number, valorTexto?: string) {
+    if (compra?.status !== "concluida") return
+    const imei = imeiLimpo(linha.serials[index] || "")
+    if (imei.length < 8) {
+      mudarBateria(linha.productId, index, textoBateria(bateriaDaLinha(linha.productId, index)))
+      return
+    }
+    const novo = valorTexto === undefined ? (linha.baterias[index] ?? null) : lerBateria(valorTexto)
+    const antigo = bateriaDaLinha(linha.productId, index)
+    if (novo == null) {
+      mudarBateria(linha.productId, index, textoBateria(antigo))
+      return
+    }
+    if (novo === antigo) return
+    setBateriaPedido({ productId: linha.productId, index, imei, antigo, novo })
+  }
+
+  function cancelarBateria() {
+    if (!bateriaPedido) return
+    mudarBateria(bateriaPedido.productId, bateriaPedido.index, textoBateria(bateriaPedido.antigo))
+    setBateriaPedido(null)
+  }
+
+  async function confirmarBateria() {
+    if (!bateriaPedido || !id) return
+    setBusy(true)
+    try {
+      const { data } = await api.put(`/clients/compras/${id}/bateria`, {
+        productId: bateriaPedido.productId,
+        index: bateriaPedido.index,
+        imei: bateriaPedido.imei,
+        bateria: bateriaPedido.novo,
+      })
+      const atual = data?.compra as Compra | undefined
+      if (atual?.id) {
+        comprasProntas.set(atual.id, atual)
+        const proximas = linhasDa(atual)
+        setCompra(atual)
+        setLinhas(proximas)
+        bateriasSalvas.current = Object.fromEntries(proximas.map((linha) => [linha.productId, linha.baterias.slice()]))
+      } else {
+        mudarBateria(bateriaPedido.productId, bateriaPedido.index, String(bateriaPedido.novo))
+        const salvas = (bateriasSalvas.current[bateriaPedido.productId] || []).slice()
+        salvas[bateriaPedido.index] = bateriaPedido.novo
+        bateriasSalvas.current[bateriaPedido.productId] = salvas
+      }
+      setBateriaPedido(null)
+      avisarSalvo("Bateria salva.")
+    } catch (err) {
+      mudarBateria(bateriaPedido.productId, bateriaPedido.index, textoBateria(bateriaPedido.antigo))
+      setBateriaPedido(null)
+      setAviso(parseError(err).friend || "Não foi possível salvar a bateria.")
+    } finally {
+      setBusy(false)
+    }
   }
 
   function produtoPendente(produto: PdvProduct): Pendente {
@@ -600,11 +738,6 @@ export function NovaCompra() {
   const travada = compra?.status !== "aberta"
   const linhaImei = linhas.find((linha) => linha.productId === imeiAlvo) || null
 
-  useEffect(() => {
-    if (!imeiErro) return
-    document.querySelector<HTMLInputElement>(".pdv-imei-pop-campo.is-bad")?.focus()
-  }, [imeiErro])
-
   function fecharImei() {
     setImeiAlvo("")
     setImeiErro("")
@@ -641,7 +774,7 @@ export function NovaCompra() {
             </button>
             <div className="pdv-compra-titles">
               <h1 id="pdv-nova-compra-title">CÓDIGO DA COMPRA: {compra?.code || "—"}</h1>
-              <p>FORNECEDOR: {compra?.supplier ? compra.supplier.trim().toLocaleUpperCase("pt-BR") : "—"}</p>
+              <p>FORNECEDOR: {typeof compra?.supplier === "string" && compra.supplier.trim() ? compra.supplier.trim().toLocaleUpperCase("pt-BR") : "—"}</p>
             </div>
             <div className="pdv-compra-head-actions">
               <button type="button" className="pdv-cad-btn" disabled={travada} onClick={() => xmlRef.current?.click()}>
@@ -799,7 +932,7 @@ export function NovaCompra() {
                     <col className="pdv-col-money" />
                     <col className="pdv-col-ml pdv-col-sugerido" />
                     <col className="pdv-col-money" />
-                    <col className="pdv-col-acao" />
+                    {travada ? null : <col className="pdv-col-acao" />}
                   </colgroup>
                   <thead>
                     <tr>
@@ -812,7 +945,7 @@ export function NovaCompra() {
                       <th className="pdv-col-num pdv-compra-mid">Acréscimo</th>
                       <th className="pdv-col-num pdv-compra-mid pdv-col-sugerido">Valor de venda sugerido</th>
                       <th className="pdv-col-num pdv-compra-mid">Subtotal</th>
-                      <th className="pdv-col-num pdv-compra-mid">Excluir</th>
+                      {travada ? null : <th className="pdv-col-num pdv-compra-mid pdv-col-acao">Excluir</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -826,7 +959,7 @@ export function NovaCompra() {
                             <span>{linha.name}</span>
                             {serialObrigatorio(flagsSerial, linha.categoryId, linha.category) ? (
                               <div className="pdv-compra-imeis">
-                                {Array.from({ length: linha.qty }, (_, index) => (
+                                {Array.from({ length: unidades(linha.qty) }, (_, index) => (
                                   <div className="pdv-compra-imei-par" key={`${linha.productId}-${index}`}>
                                     <input
                                       className="pdv-compra-imei"
@@ -848,8 +981,14 @@ export function NovaCompra() {
                                           maxLength={3}
                                           placeholder=""
                                           aria-label={`Bateria de ${linha.name}`}
-                                          disabled={travada}
+                                          disabled={!podeEditarBateria(linha, index)}
                                           onChange={(event) => mudarBateria(linha.productId, index, event.target.value)}
+                                          onBlur={(event) => pedirBateria(linha, index, event.currentTarget.value)}
+                                          onKeyDown={(event) => {
+                                            if (event.key !== "Enter") return
+                                            event.preventDefault()
+                                            event.currentTarget.blur()
+                                          }}
                                         />
                                         <span>%</span>
                                       </label>
@@ -917,17 +1056,18 @@ export function NovaCompra() {
                               <b>{formatarMoeda(subtotal(linha))}</b>
                             </span>
                           </td>
-                          <td className="pdv-col-num pdv-compra-mid">
-                            <button
-                              type="button"
-                              className="pdv-prod-off"
-                              disabled={travada}
-                              aria-label={`Excluir ${linha.name}`}
-                              onClick={() => setLinhas((atual) => atual.filter((item) => item.productId !== linha.productId))}
-                            >
-                              <Ban size={15} aria-hidden="true" />
-                            </button>
-                          </td>
+                          {travada ? null : (
+                            <td className="pdv-col-num pdv-compra-mid pdv-col-acao">
+                              <button
+                                type="button"
+                                className="pdv-prod-off"
+                                aria-label={`Excluir ${linha.name}`}
+                                onClick={() => setLinhas((atual) => atual.filter((item) => item.productId !== linha.productId))}
+                              >
+                                <Ban size={15} aria-hidden="true" />
+                              </button>
+                            </td>
+                          )}
                         </tr>
                       )
                     })}
@@ -935,6 +1075,30 @@ export function NovaCompra() {
                 </table>
               </div>
             </div>
+
+            <PdvOverlayModal
+              open={Boolean(bateriaPedido)}
+              title="Bateria"
+              size="support"
+              icon={<Battery size={18} />}
+              onClose={cancelarBateria}
+              footer={
+                <div className="pdv-modal-actions">
+                  <button className="pdv-cad-btn" type="button" disabled={busy} onClick={cancelarBateria}>
+                    Cancelar
+                  </button>
+                  <button className="pdv-cad-btn pdv-cad-btn-green" type="button" disabled={busy} onClick={() => void confirmarBateria()}>
+                    {busy ? "Salvando..." : "Confirmar"}
+                  </button>
+                </div>
+              }
+            >
+              <p className="pdv-logo-hint">
+                {bateriaPedido
+                  ? `Alterar a bateria do IMEI ${bateriaPedido.imei} para ${bateriaPedido.novo}%?`
+                  : ""}
+              </p>
+            </PdvOverlayModal>
 
             <PdvOverlayModal
               open={Boolean(aviso)}
@@ -973,7 +1137,7 @@ export function NovaCompra() {
                     {linhaImei.qty > 1 ? "Preencha um IMEI/serial para cada unidade." : "Preencha o IMEI/serial desta unidade."}
                   </p>
                   <div className="pdv-imei-pop-campos">
-                    {Array.from({ length: linhaImei.qty }, (_, index) => {
+                    {Array.from({ length: unidades(linhaImei.qty) }, (_, index) => {
                       const vazio = imeiLimpo(linhaImei.serials[index] || "").length < 8
                       const primeiro = linhaImei.serials.findIndex((valor) => imeiLimpo(valor || "").length < 8)
                       return (
@@ -1024,7 +1188,13 @@ export function NovaCompra() {
 
             <label className="pdv-compra-obs">
               Observação
-              <textarea value={meta.notes} disabled={travada} onChange={(event) => setMeta({ ...meta, notes: event.target.value })} rows={2} />
+              <textarea
+                ref={obsRef}
+                value={meta.notes}
+                disabled={travada}
+                onChange={(event) => setMeta({ ...meta, notes: event.target.value })}
+                rows={3}
+              />
             </label>
           </div>
 

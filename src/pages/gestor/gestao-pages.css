@@ -63,7 +63,7 @@
 
 .gestao-page .melhores-grade {
   max-height: calc(100dvh - 230px);
-  overflow-x: hidden;
+  overflow-x: auto;
   overflow-y: auto;
   background: #fffdf8;
   border: 1px solid #cfc6b8;
@@ -71,10 +71,11 @@
 }
 
 .gestao-page .melhores-grade col.melhores-cod { width: 5%; }
-.gestao-page .melhores-grade col.melhores-nome { width: 15%; }
+.gestao-page .melhores-grade col.melhores-nome { width: 12%; }
 .gestao-page .melhores-grade col.melhores-qtd { width: 6%; }
 .gestao-page .melhores-grade col.melhores-transito { width: 6%; }
-.gestao-page .melhores-grade col.melhores-valor { width: 8%; }
+.gestao-page .melhores-grade col.melhores-valor { width: 9%; }
+.gestao-page .melhores-grade col.melhores-custo { width: 11%; }
 .gestao-page .melhores-grade col.melhores-loja { width: 8%; }
 .gestao-page .melhores-grade col.melhores-ganha { width: 8%; }
 .gestao-page .melhores-grade col.melhores-flag { width: 4%; }
@@ -234,7 +235,7 @@ button.melhores-menu-fora {
 .pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table {
   table-layout: fixed;
   width: 100%;
-  min-width: 0;
+  min-width: 1180px;
   font-size: 0.82rem;
   color: #1a1511;
 }
@@ -277,17 +278,27 @@ button.melhores-menu-fora {
   align-items: baseline;
   gap: 0.2rem;
   width: auto;
-  max-width: 100%;
+  max-width: none;
   min-width: 0;
   margin-left: auto;
   margin-right: auto;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow: visible;
+  text-overflow: clip;
   text-align: center;
   font-size: 0.82rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.gestao-page .melhores-grade td.melhores-custo,
+.gestao-page .melhores-grade th.melhores-custo,
+.gestao-page .melhores-grade td.gestao-prod-sale,
+.pdv-chrome .gestao-page .melhores-grade td.melhores-custo,
+.pdv-chrome .gestao-page .melhores-grade th.melhores-custo,
+.pdv-chrome .gestao-page .melhores-grade td.gestao-prod-sale {
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .gestao-page .melhores-grade table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title,
@@ -745,8 +756,57 @@ button.melhores-menu-fora {
   border: 1px solid #c5c5c5 !important;
 }
 
+.gestao-page button.pdv-prod-btn:disabled,
+.gestao-page button.pdv-prod-btn[type="button"]:disabled,
+.gestao-page button.pdv-prod-btn[type="button"]:disabled:hover,
+.gestao-page button.pdv-prod-btn[type="button"]:disabled:focus-visible,
+.pdv-chrome .gestao-page button.pdv-prod-btn[type="button"]:disabled,
+.pdv-chrome .gestao-page button.pdv-prod-btn[type="button"]:disabled:hover,
+.pdv-chrome .gestao-page button.pdv-prod-btn[type="button"]:disabled:focus-visible {
+  background: #f4f1ea !important;
+  background-color: #f4f1ea !important;
+  border-color: #e0d6c8 !important;
+  color: #b3a89c !important;
+  -webkit-text-fill-color: #b3a89c !important;
+  box-shadow: none !important;
+  transform: none;
+  cursor: default;
+  opacity: 1;
+}
+
 .gestao-page button.pdv-prod-btn svg {
   color: #111 !important;
+}
+
+.gestao-page button.pdv-prod-lote-go,
+.gestao-page button.pdv-prod-lote-go[type="button"],
+.pdv-chrome .gestao-page button.pdv-prod-lote-go,
+.pdv-chrome .gestao-page button.pdv-prod-lote-go[type="button"] {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px !important;
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+.gestao-page button.pdv-prod-lote-go:hover:not(:disabled),
+.gestao-page button.pdv-prod-lote-go:focus-visible,
+.pdv-chrome .gestao-page button.pdv-prod-lote-go:hover:not(:disabled),
+.pdv-chrome .gestao-page button.pdv-prod-lote-go:focus-visible {
+  transform: translateY(-1px);
+  border-color: #1a1511 !important;
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16) !important;
 }
 
 .gestao-page button.pdv-prod-btn-blue,

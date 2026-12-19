@@ -1,5 +1,6 @@
 import { CSSProperties, FormEvent, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, Ban, RotateCcw, Loader2, Settings, Copy, X } from "lucide-react";
 import Swal from "sweetalert2";
 import { api } from "../../../../services/api";
@@ -17,6 +18,7 @@ import {
   OFFICE_PRODUCT_FILTER_KEY,
   PRODUCT_PAGE_SIZE,
   ProductFilterForm,
+  filtrosDaCategoria,
   productFilterParams,
   readProductFilters,
   type ProductFacets,
@@ -245,6 +247,11 @@ function ProductThumb({
 export function ProductsTab() {
   // allProducts = lista bruta vinda do backend, só depois de Buscar.
   // products = essa lista filtrada pelos campos do formulário.
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const categoriaUrl = (searchParams.get("categoria") || "").trim();
+  const categoriaNomeUrl = (searchParams.get("categoriaNome") || "").trim();
+  const filtroCategoria = categoriaUrl ? filtrosDaCategoria(categoriaUrl, categoriaNomeUrl) : null;
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -257,6 +264,7 @@ export function ProductsTab() {
   const [copyNotice, setCopyNotice] = useState("");
   const [draftPhotoUrl, setDraftPhotoUrl] = useState("");
   const pendingPhotoRef = useRef<File | null>(null);
+  const fotoCopiaRef = useRef<Promise<void> | null>(null);
   const leadIdRef = useRef("");
   const leadProductRef = useRef<Product | null>(null);
   const [newCategoryOpen, setNewCategoryOpen] = useState(false);
@@ -279,18 +287,21 @@ export function ProductsTab() {
       if (main) main.scrollTop = top;
     };
   }, [showModal]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(Boolean(filtroCategoria));
   const [sortBy, setSortBy] = useState<"name" | "code">("name");
   const [tablePrices, setTablePrices] = useState<TablePriceRow[]>([]);
   const [gridTables, setGridTables] = useState<TablePriceRow[]>([]);
   const [gridPrices, setGridPrices] = useState<Record<string, Record<string, number>>>({});
   const [tableDrafts, setTableDrafts] = useState<Record<string, string>>({});
   const [costDraft, setCostDraft] = useState("");
-  const [draft, setDraft] = useState<ProductFilters>(EMPTY_PRODUCT_FILTERS);
-  const [applied, setApplied] = useState<ProductFilters>(EMPTY_PRODUCT_FILTERS);
-  const [searched, setSearched] = useState(false);
-  const searchedRef = useRef(false);
+  const [draft, setDraft] = useState<ProductFilters>(filtroCategoria || EMPTY_PRODUCT_FILTERS);
+  const [applied, setApplied] = useState<ProductFilters>(filtroCategoria || EMPTY_PRODUCT_FILTERS);
+  const [searched, setSearched] = useState(Boolean(filtroCategoria));
+  const searchedRef = useRef(Boolean(filtroCategoria));
   const [categoryOptions, setCategoryOptions] = useState<FlatOption[]>([]);
+  const categoryOptionsRef = useRef(categoryOptions);
+  categoryOptionsRef.current = categoryOptions;
+  const categoriaNomeRef = useRef(filtroCategoria ? categoriaNomeUrl : "");
   const verCusto = useVerCustoGestao();
   const colunas = placeTableColumns(DEFAULT_COLUMN_ORDER, gridTables).filter((id) => verCusto || id !== "cost");
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
@@ -368,6 +379,8 @@ export function ProductsTab() {
         params: productFilterParams(filters, nextPage, "backoffice", {
           ativo: inactiveRef.current ? "0" : "1",
           order: sortRef.current,
+          categoryOptions: categoryOptionsRef.current,
+          categoryNames: categoriaNomeRef.current ? [categoriaNomeRef.current] : [],
         }),
       });
       const lista = (data.products || []) as Product[];
@@ -392,6 +405,8 @@ export function ProductsTab() {
                 params: productFilterParams(filters, paginaNum, "backoffice", {
                   ativo: inactiveRef.current ? "0" : "1",
                   order: sortRef.current,
+                  categoryOptions: categoryOptionsRef.current,
+                  categoryNames: categoriaNomeRef.current ? [categoriaNomeRef.current] : [],
                 }),
               });
               if (tokenSoma !== somaRef.current) return;
@@ -488,6 +503,7 @@ export function ProductsTab() {
   function runSearch(filters: ProductFilters) {
     leadIdRef.current = "";
     leadProductRef.current = null;
+    if (filters !== filtroCategoria) categoriaNomeRef.current = "";
     sessionStorage.setItem(OFFICE_PRODUCT_FILTER_KEY, JSON.stringify(filters));
     setApplied(filters);
     searchedRef.current = true;
@@ -496,17 +512,23 @@ export function ProductsTab() {
   }
 
   useEffect(() => {
+    if (filtroCategoria) {
+      runSearch(filtroCategoria);
+      return;
+    }
     if (estoqueAtual() === ESTOQUE_DOIS) runSearch(appliedRef.current);
   }, []);
 
   function onSearch(event: FormEvent) {
     event.preventDefault();
+    categoriaNomeRef.current = "";
     runSearch(draft);
   }
 
   function onClear() {
     leadIdRef.current = "";
     leadProductRef.current = null;
+    categoriaNomeRef.current = "";
     setDraft(EMPTY_PRODUCT_FILTERS);
     setApplied(EMPTY_PRODUCT_FILTERS);
     searchedRef.current = false;
@@ -521,6 +543,7 @@ export function ProductsTab() {
 
   function onLastFilter() {
     const last = readProductFilters(OFFICE_PRODUCT_FILTER_KEY);
+    categoriaNomeRef.current = "";
     setDraft(last);
     runSearch(last);
   }
@@ -634,6 +657,7 @@ export function ProductsTab() {
           defaultDiscount: false,
           defaultDiscountValue: "0,00",
           storePick: true,
+          mostraPedido: true,
         },
       });
       setCategoryOptions((current) =>
@@ -932,36 +956,39 @@ export function ProductsTab() {
         if (created?.id) {
           const padrao = tablePrices.find((table) => table.isDefault);
           const salePrice = padrao ? parseMoneyDraft(tableDrafts[padrao.id] || "") : null;
-          await api.put(`/clients/products/${created.id}`, {
-            name: currentProduct.name,
-            description: currentProduct.description || "",
-            ...(currentProduct.categoryId ? { categoryId: currentProduct.categoryId, category: currentProduct.category || "" } : {}),
-            priceweightAverage: Number(currentProduct.priceweightAverage) || 0,
-            weightAverage: Number(currentProduct.weightAverage) || 0,
-            stockQuantity: 0,
-            ...(currentProduct.code ? { code: String(currentProduct.code) } : {}),
-            costPrice: parseMoneyDraft(costDraft) ?? 0,
-            ...(salePrice != null ? { salePrice } : {}),
-          });
-          await api.put(`/clients/products/${created.id}/table-prices`, {
-            prices: tablePrices.map((table) => ({
-              priceTableId: table.id,
-              price: parseMoneyDraft(tableDrafts[table.id] || ""),
-            })),
-          });
-        }
-        if (pendingPhotoRef.current && created?.id) {
-          try {
-            const body = new FormData();
-            body.append("file", pendingPhotoRef.current);
-            const { data: photo } = await api.post(`/clients/products/${created.id}/photo`, body);
-            if (createdProduct) {
-              createdProduct.photoFileId = (photo?.product?.photoFileId as string | undefined) || createdProduct.photoFileId;
-            }
-          } catch (error) {
-            console.error("Erro ao copiar a foto do produto:", error);
-          }
-          pendingPhotoRef.current = null;
+          await Promise.all([
+            api.put(`/clients/products/${created.id}`, {
+              name: currentProduct.name,
+              description: currentProduct.description || "",
+              ...(currentProduct.categoryId ? { categoryId: currentProduct.categoryId, category: currentProduct.category || "" } : {}),
+              priceweightAverage: Number(currentProduct.priceweightAverage) || 0,
+              weightAverage: Number(currentProduct.weightAverage) || 0,
+              ...(created?.code ? { code: String(created.code) } : {}),
+              costPrice: parseMoneyDraft(costDraft) ?? 0,
+              ...(salePrice != null ? { salePrice } : {}),
+            }),
+            api.put(`/clients/products/${created.id}/table-prices`, {
+              prices: tablePrices.map((table) => ({
+                priceTableId: table.id,
+                price: parseMoneyDraft(tableDrafts[table.id] || ""),
+              })),
+            }),
+            (async () => {
+              if (fotoCopiaRef.current) await fotoCopiaRef.current;
+              if (!pendingPhotoRef.current) return;
+              try {
+                const body = new FormData();
+                body.append("file", pendingPhotoRef.current);
+                const { data: photo } = await api.post(`/clients/products/${created.id}/photo`, body);
+                if (createdProduct) {
+                  createdProduct.photoFileId = (photo?.product?.photoFileId as string | undefined) || createdProduct.photoFileId;
+                }
+              } catch (error) {
+                console.error("Erro ao copiar a foto do produto:", error);
+              }
+              pendingPhotoRef.current = null;
+            })(),
+          ]);
         }
         setOpenNotification({
           type: "success",
@@ -972,7 +999,7 @@ export function ProductsTab() {
         window.dispatchEvent(new Event("productsUpdated"));
         const savedId = currentProduct.id || createdProduct?.id || "";
         if (eraCopia && savedId) {
-          let salvo: Product = {
+          const salvo: Product = {
             ...currentProduct,
             ...(createdProduct || {}),
             id: savedId,
@@ -980,22 +1007,11 @@ export function ProductsTab() {
             code: String(createdProduct?.code || currentProduct.code || "").trim(),
             costPrice: parseMoneyDraft(costDraft) ?? (Number(currentProduct.costPrice) || 0),
           };
-          try {
-            const { data } = await api.get(`/clients/products/${savedId}`);
-            if (data?.product?.id) salvo = { ...salvo, ...(data.product as Product), id: savedId, name: trimmedName };
-          } catch (error) {
-            console.error("Erro ao abrir o produto duplicado:", error);
-          }
           setCurrentProduct(salvo);
           setCopyNotice("");
           setDuplicando(false);
           setShowModal(true);
-          void loadTablePrices(salvo);
-          setAllProducts((current) => {
-            const next = [salvo, ...current.filter((item) => item.id !== savedId)];
-            void loadGridPrices(next.map((item) => item.id));
-            return next;
-          });
+          setAllProducts((current) => [salvo, ...current.filter((item) => item.id !== savedId)]);
           setTotal((current) => current + 1);
         } else {
           setShowModal(false);
@@ -1036,42 +1052,46 @@ export function ProductsTab() {
     });
   };
 
-  const handleDuplicate = async () => {
+  const handleDuplicate = () => {
     if (isActionLoading || duplicando || salvando || !currentProduct?.id) return;
     const source = currentProduct;
-    setDuplicando(true);
-    setCopyNotice("");
     pendingPhotoRef.current = null;
+    fotoCopiaRef.current = null;
     setDraftPhotoUrl((current) => {
       if (current) URL.revokeObjectURL(current);
       return "";
     });
-    try {
-      if (source.photoFileId) {
-        try {
-          const { data: blob } = await api.get(`/clients/products/${source.id}/photo`, { responseType: "blob" });
-          if (blob instanceof Blob && blob.size > 16) {
-            const type = blob.type || "image/jpeg";
-            const ext = type.includes("png") ? "png" : "jpg";
-            pendingPhotoRef.current = new File([blob], `foto.${ext}`, { type });
-          }
-        } catch (error) {
+    if (source.photoFileId) {
+      fotoCopiaRef.current = api.get(`/clients/products/${source.id}/photo`, { responseType: "blob" })
+        .then(({ data: blob }) => {
+          if (!(blob instanceof Blob) || blob.size <= 16) return;
+          const type = blob.type || "image/jpeg";
+          const ext = type.includes("png") ? "png" : "jpg";
+          const file = new File([blob], `foto.${ext}`, { type });
+          pendingPhotoRef.current = file;
+          setDraftPhotoUrl((current) => {
+            if (current) URL.revokeObjectURL(current);
+            return URL.createObjectURL(file);
+          });
+        })
+        .catch((error) => {
           console.error("Erro ao copiar a foto do produto:", error);
-        }
-      }
-      await loadTablePrices(source);
-      setCurrentProduct({
-        ...source,
-        id: "",
-        code: "",
-        name: nomeSemCopia(source.name),
-        description: "",
-        stockQuantity: 0,
-      });
-      setCopyNotice("Produto duplicado. Altere o que precisar e salve.");
-    } finally {
-      setDuplicando(false);
+        });
     }
+    setCurrentProduct({
+      ...source,
+      id: "",
+      code: "",
+      name: nomeSemCopia(source.name),
+      description: "",
+      stockQuantity: 0,
+    });
+    setCopyNotice("Produto duplicado. Altere o que precisar e salve.");
+    void api.get("/invoice/product/next-code").then(({ data }) => {
+      if (data?.code) {
+        setCurrentProduct((prev) => (prev && !prev.id ? { ...prev, code: data.code } : prev));
+      }
+    }).catch(() => undefined);
   };
 
   const startCellEdit = (product: Product, field: "price" | "weight" | "sale" | "cost" | "stock" | `table:${string}`) => {
@@ -1290,22 +1310,20 @@ export function ProductsTab() {
             Ver desativados
           </label>
           <button
+            type="button"
+            className="pdv-prod-btn pdv-prod-lote-go"
+            onClick={() => navigate("/gestao/cadastro/produtos/lotes")}
+          >
+            Gerenciar lote
+          </button>
+          <button
             onClick={async () => {
-              // Sugestão local imediata (evita travar UI), substituída pelo backend em seguida
-              let maiorCodigo = 0;
-              products.forEach((p) => {
-                const numero = parseInt(p.code);
-                if (!isNaN(numero) && numero > maiorCodigo) {
-                  maiorCodigo = numero;
-                }
-              });
-
               setDuplicando(false);
               setCopyNotice("");
               setCurrentProduct({
                 id: "",
                 name: "",
-                code: String(maiorCodigo + 1),
+                code: "",
                 priceweightAverage: 0,
                 weightAverage: 0,
                 description: "",

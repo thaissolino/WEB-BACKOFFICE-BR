@@ -73,6 +73,32 @@ function clienteGuardado(): ClientUser | null {
   }
 }
 
+function limparLojaDaSessao() {
+  try {
+    const apagar: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i += 1) {
+      const chave = sessionStorage.key(i);
+      if (!chave) continue;
+      if (
+        chave === "pdv-store-id" ||
+        chave === "gv-lojas-painel" ||
+        chave === "gv-caixas" ||
+        chave === "gv-catalogo" ||
+        chave.startsWith("pdv-store-nome:") ||
+        chave.startsWith("pdv-selected-caixa") ||
+        chave === "pdv-loja-rotulo" ||
+        chave.startsWith("gv:pedido-historico") ||
+        chave.startsWith("gv:pedido-conta")
+      ) {
+        apagar.push(chave);
+      }
+    }
+    apagar.forEach((chave) => sessionStorage.removeItem(chave));
+  } catch {
+    /* a próxima entrada busca a loja de novo */
+  }
+}
+
 const ClientAuthContext = createContext({} as ClientAuthContextData);
 
 export function ClientAuthProvider({ children }: { children: React.ReactNode }) {
@@ -83,12 +109,14 @@ export function ClientAuthProvider({ children }: { children: React.ReactNode }) 
   const clientLogout = useCallback(() => {
     localStorage.removeItem(CLIENT_TOKEN_KEY);
     localStorage.removeItem(CLIENT_USER_KEY);
+    limparLojaDaSessao();
     setClient(null);
   }, []);
 
   const clientSignIn = useCallback(
     async ({ identifier, password }: { identifier: string; password: string }) => {
       const { data } = await api.post("/clients/login", { identifier, password });
+      limparLojaDaSessao();
       localStorage.setItem(CLIENT_TOKEN_KEY, data.token);
       localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(data.client));
       setClient(data.client);

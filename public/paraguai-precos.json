@@ -1,5 +1,4336 @@
 {
-  "atualizadoEm": "2026-12-17T10:00:22.791Z",
-  "fechadas": false,
-  "modelos": []
+  "atualizadoEm": "2026-12-19T16:02:08.105Z",
+  "fechadas": true,
+  "modelos": [
+    {
+      "modelo": "15 128GB",
+      "ofertas": 34,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 631.99
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 639
+            },
+            {
+              "loja": "Mega Eletro",
+              "preco": 639
+            },
+            {
+              "loja": "Melody",
+              "preco": 640
+            },
+            {
+              "loja": "Alborada",
+              "preco": 642
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 645
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 645
+            },
+            {
+              "loja": "New Zone",
+              "preco": 645
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 645
+            },
+            {
+              "loja": "Star Games",
+              "preco": 650
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 650
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 655
+            },
+            {
+              "loja": "Avanza",
+              "preco": 658.17
+            },
+            {
+              "loja": "Xcell",
+              "preco": 670
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 680
+            },
+            {
+              "loja": "Eletrocell",
+              "preco": 710
+            }
+          ]
+        },
+        {
+          "cor": "midnight",
+          "lojas": [
+            {
+              "loja": "Nissei",
+              "preco": 650
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 635
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 639
+            },
+            {
+              "loja": "Mega Eletro",
+              "preco": 639
+            },
+            {
+              "loja": "Alborada",
+              "preco": 642
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 644.99
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 645
+            },
+            {
+              "loja": "Super Games",
+              "preco": 645
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 650
+            },
+            {
+              "loja": "Xcell",
+              "preco": 670
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 680
+            },
+            {
+              "loja": "Avanza",
+              "preco": 712
+            }
+          ]
+        },
+        {
+          "cor": "rosa",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 639.99
+            },
+            {
+              "loja": "Mestre",
+              "preco": 640
+            },
+            {
+              "loja": "Star Games",
+              "preco": 650
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 680
+            }
+          ]
+        },
+        {
+          "cor": "verde",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 679.99
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 680
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "16 128GB",
+      "ofertas": 85,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 727.99
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 728
+            },
+            {
+              "loja": "Star Games",
+              "preco": 730
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 735
+            },
+            {
+              "loja": "Nissei",
+              "preco": 745
+            },
+            {
+              "loja": "Intershop Importados",
+              "preco": 745
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 755
+            },
+            {
+              "loja": "WB Shop",
+              "preco": 756
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 760
+            },
+            {
+              "loja": "Star Company",
+              "preco": 764
+            },
+            {
+              "loja": "Xcell",
+              "preco": 780
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 790
+            },
+            {
+              "loja": "Avanza",
+              "preco": 795
+            }
+          ]
+        },
+        {
+          "cor": "branco",
+          "lojas": [
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 720
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 733
+            },
+            {
+              "loja": "One Click",
+              "preco": 734
+            },
+            {
+              "loja": "Star Games",
+              "preco": 735
+            },
+            {
+              "loja": "Melody",
+              "preco": 735
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 735
+            },
+            {
+              "loja": "Nissei",
+              "preco": 745
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 745
+            },
+            {
+              "loja": "Alborada",
+              "preco": 745
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 745
+            },
+            {
+              "loja": "Mega Eletro",
+              "preco": 745
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 755
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 755
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 755
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 760
+            },
+            {
+              "loja": "Avanza",
+              "preco": 764.26
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 770
+            },
+            {
+              "loja": "Xcell",
+              "preco": 790
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 805
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Star Games",
+              "preco": 730
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 730
+            },
+            {
+              "loja": "Mestre",
+              "preco": 730
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 735
+            },
+            {
+              "loja": "Melody",
+              "preco": 735
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 735
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 738
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 740
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 740
+            },
+            {
+              "loja": "Nissei",
+              "preco": 745
+            },
+            {
+              "loja": "Alborada",
+              "preco": 745
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 750
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 755
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 755
+            },
+            {
+              "loja": "Star Company",
+              "preco": 764
+            },
+            {
+              "loja": "Avanza",
+              "preco": 764.26
+            },
+            {
+              "loja": "Xcell",
+              "preco": 790
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 800
+            }
+          ]
+        },
+        {
+          "cor": "rosa",
+          "lojas": [
+            {
+              "loja": "Melody",
+              "preco": 735
+            },
+            {
+              "loja": "Alborada",
+              "preco": 745
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 745
+            },
+            {
+              "loja": "Star Games",
+              "preco": 750
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 755
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 755
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 760
+            },
+            {
+              "loja": "Xcell",
+              "preco": 790
+            }
+          ]
+        },
+        {
+          "cor": "verde",
+          "lojas": [
+            {
+              "loja": "Mestre",
+              "preco": 725
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 727.99
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 728
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 728
+            },
+            {
+              "loja": "Star Games",
+              "preco": 730
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 735
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 735
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 740
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 740
+            },
+            {
+              "loja": "Nissei",
+              "preco": 745
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 750
+            },
+            {
+              "loja": "Madrid Center",
+              "preco": 750
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 755
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 760
+            },
+            {
+              "loja": "Xcell",
+              "preco": 780
+            },
+            {
+              "loja": "Avanza",
+              "preco": 795
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 795
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "17 256GB",
+      "ofertas": 118,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 854.99
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 855
+            },
+            {
+              "loja": "Empire Shop",
+              "preco": 875
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 880
+            },
+            {
+              "loja": "Melody",
+              "preco": 885
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 885
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 885
+            },
+            {
+              "loja": "Star Games",
+              "preco": 887
+            },
+            {
+              "loja": "Mestre",
+              "preco": 887
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 890
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 890
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 900
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 910
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 910
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 920
+            },
+            {
+              "loja": "Avanza",
+              "preco": 942.45
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 945
+            },
+            {
+              "loja": "Xcell",
+              "preco": 970
+            },
+            {
+              "loja": "Alborada",
+              "preco": 975
+            }
+          ]
+        },
+        {
+          "cor": "branco",
+          "lojas": [
+            {
+              "loja": "Mario Cell",
+              "preco": 855
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 880
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 880
+            },
+            {
+              "loja": "Empire Shop",
+              "preco": 880
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 894.99
+            },
+            {
+              "loja": "Melody",
+              "preco": 895
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 895
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 905
+            },
+            {
+              "loja": "Digital Center",
+              "preco": 910
+            },
+            {
+              "loja": "Intershop Importados",
+              "preco": 915
+            },
+            {
+              "loja": "Nissei",
+              "preco": 920
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 920
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 950
+            },
+            {
+              "loja": "Xcell",
+              "preco": 970
+            },
+            {
+              "loja": "Avanza",
+              "preco": 983.65
+            }
+          ]
+        },
+        {
+          "cor": "laranja",
+          "lojas": [
+            {
+              "loja": "ISS Group",
+              "preco": 1115
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Mario Cell",
+              "preco": 855
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 880
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 880
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 880
+            },
+            {
+              "loja": "Go Shop",
+              "preco": 885
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 885
+            },
+            {
+              "loja": "Melody",
+              "preco": 890
+            },
+            {
+              "loja": "Super Games",
+              "preco": 890
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 895
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 895
+            },
+            {
+              "loja": "Mega Eletro",
+              "preco": 895
+            },
+            {
+              "loja": "Star Games",
+              "preco": 898
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 898
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 900
+            },
+            {
+              "loja": "Nissei",
+              "preco": 905
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 905
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 910
+            },
+            {
+              "loja": "Alborada",
+              "preco": 910
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 915
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 920
+            },
+            {
+              "loja": "Xcell",
+              "preco": 970
+            }
+          ]
+        },
+        {
+          "cor": "roxo",
+          "lojas": [
+            {
+              "loja": "Mario Cell",
+              "preco": 855
+            },
+            {
+              "loja": "Empire Shop",
+              "preco": 875
+            },
+            {
+              "loja": "Go Shop",
+              "preco": 880
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 880
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 880
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 889.99
+            },
+            {
+              "loja": "Melody",
+              "preco": 890
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 895
+            },
+            {
+              "loja": "Nissei",
+              "preco": 905
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 905
+            },
+            {
+              "loja": "Alborada",
+              "preco": 910
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 920
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 920
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 920
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 960
+            },
+            {
+              "loja": "Xcell",
+              "preco": 970
+            }
+          ]
+        },
+        {
+          "cor": "sem cor",
+          "lojas": [
+            {
+              "loja": "Intershop Importados",
+              "preco": 900
+            }
+          ]
+        },
+        {
+          "cor": "verde",
+          "lojas": [
+            {
+              "loja": "Empire Shop",
+              "preco": 875
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 880
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 884.99
+            },
+            {
+              "loja": "Melody",
+              "preco": 885
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 885
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 885
+            },
+            {
+              "loja": "Mestre",
+              "preco": 886
+            },
+            {
+              "loja": "Star Games",
+              "preco": 890
+            },
+            {
+              "loja": "Paraguay Comunicaciones",
+              "preco": 890
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 890
+            },
+            {
+              "loja": "Madrid Center",
+              "preco": 895
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 895
+            },
+            {
+              "loja": "Nissei",
+              "preco": 905
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 910
+            },
+            {
+              "loja": "Avanza",
+              "preco": 911.55
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 920
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 920
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 925
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 945
+            },
+            {
+              "loja": "Xcell",
+              "preco": 970
+            },
+            {
+              "loja": "Alborada",
+              "preco": 989
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "17 Pro 256GB",
+      "ofertas": 39,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1040
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1055
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1140
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1190
+            },
+            {
+              "loja": "Roma Shopping",
+              "preco": 1215
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1240
+            }
+          ]
+        },
+        {
+          "cor": "laranja",
+          "lojas": [
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1040
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1139.99
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1140
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1140
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1140
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1145
+            },
+            {
+              "loja": "Madrid Center",
+              "preco": 1150
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1160
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1165
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 1165
+            },
+            {
+              "loja": "Empire Shop",
+              "preco": 1165
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1170
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 1185
+            },
+            {
+              "loja": "Roma Shopping",
+              "preco": 1215
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1225
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1240
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1249
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1110
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1150
+            },
+            {
+              "loja": "Melody",
+              "preco": 1185
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1200
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 1200
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1210
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1210
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1220
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1240
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1250
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "17 Pro 512GB",
+      "ofertas": 19,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "MultiPass",
+              "preco": 1298
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1385
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 1395
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1450
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1488
+            }
+          ]
+        },
+        {
+          "cor": "laranja",
+          "lojas": [
+            {
+              "loja": "Star Games",
+              "preco": 1350
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1350
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1389.99
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1390
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 1395
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1400
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1430
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1435
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1450
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1457
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 1449.99
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1450
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "17 Pro Max 256GB",
+      "ofertas": 87,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Melody",
+              "preco": 1205
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1205
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 1205
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1215
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1220
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1225
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1230
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1239.99
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1240
+            },
+            {
+              "loja": "Flytec Computers",
+              "preco": 1245
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 1250
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1255
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1257
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1275
+            },
+            {
+              "loja": "ASM Group",
+              "preco": 1275
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1285
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1290
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1335
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1350
+            }
+          ]
+        },
+        {
+          "cor": "laranja",
+          "lojas": [
+            {
+              "loja": "Polo Center",
+              "preco": 1120
+            },
+            {
+              "loja": "Melody",
+              "preco": 1175
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1185
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1185
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1185
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1189.99
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1190
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 1190
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1190
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1195
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1195
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1200
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 1200
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1200
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1200
+            },
+            {
+              "loja": "Digital Center",
+              "preco": 1215
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1250
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1255
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1257
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1270
+            },
+            {
+              "loja": "Flytec Computers",
+              "preco": 1275
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1290
+            },
+            {
+              "loja": "WB Shop",
+              "preco": 1349
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1356
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1240
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1250
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1255
+            },
+            {
+              "loja": "Melody",
+              "preco": 1255
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1257
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1260
+            },
+            {
+              "loja": "Mega Eletro",
+              "preco": 1260
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1263
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1263
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1265
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1265
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1265
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 1265
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1265
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1270
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1275
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 1280
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1280
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1290
+            },
+            {
+              "loja": "Go Shop",
+              "preco": 1300
+            },
+            {
+              "loja": "Flytec Computers",
+              "preco": 1315
+            }
+          ]
+        },
+        {
+          "cor": "usa oran",
+          "lojas": [
+            {
+              "loja": "Melody",
+              "preco": 1225
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "17 Pro Max 512GB",
+      "ofertas": 60,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Madrid Center",
+              "preco": 1399
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1419.99
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1420
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1420
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1439
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 1439
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1441
+            },
+            {
+              "loja": "Topdek Informática",
+              "preco": 1465
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1475
+            },
+            {
+              "loja": "Melody",
+              "preco": 1475
+            },
+            {
+              "loja": "Go Shop",
+              "preco": 1480
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1485
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 1515
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1525
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1550
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1591
+            }
+          ]
+        },
+        {
+          "cor": "laranja",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 1383.99
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1384
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1384
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1390
+            },
+            {
+              "loja": "Empire Shop",
+              "preco": 1390
+            },
+            {
+              "loja": "Madrid Center",
+              "preco": 1399
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1400
+            },
+            {
+              "loja": "Eshop Cell",
+              "preco": 1400
+            },
+            {
+              "loja": "Melody",
+              "preco": 1435
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1438
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1439
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 1439
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1440
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1441
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1450
+            },
+            {
+              "loja": "Star Company",
+              "preco": 1450
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1450
+            },
+            {
+              "loja": "Topdek Informática",
+              "preco": 1465
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1470
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1470
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1475
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1485
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 1485
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1518
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Swap Store",
+              "preco": 1441
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1450
+            },
+            {
+              "loja": "Melody",
+              "preco": 1455
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1505
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1518
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 1525
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1600
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "17 Pro Max 1TB",
+      "ofertas": 16,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "ZM Shop",
+              "preco": 1700
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1761.99
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1762
+            }
+          ]
+        },
+        {
+          "cor": "laranja",
+          "lojas": [
+            {
+              "loja": "LG Importados",
+              "preco": 1690
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1698
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1700
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 1700
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1759.99
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1762
+            },
+            {
+              "loja": "Flytec Computers",
+              "preco": 1775
+            },
+            {
+              "loja": "Point Informática",
+              "preco": 1849
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Twin Shop",
+              "preco": 1705
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1761.99
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1762
+            }
+          ]
+        },
+        {
+          "cor": "sem cor",
+          "lojas": [
+            {
+              "loja": "ISS Group",
+              "preco": 1787
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "17 Air 256GB",
+      "ofertas": 26,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 884.99
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 885
+            },
+            {
+              "loja": "Madrid Center",
+              "preco": 900
+            },
+            {
+              "loja": "Melody",
+              "preco": 915
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 930
+            },
+            {
+              "loja": "Nissei",
+              "preco": 949
+            },
+            {
+              "loja": "Avanza",
+              "preco": 963
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 975
+            }
+          ]
+        },
+        {
+          "cor": "bordô",
+          "lojas": [
+            {
+              "loja": "Flytec Computers",
+              "preco": 1455
+            }
+          ]
+        },
+        {
+          "cor": "branco",
+          "lojas": [
+            {
+              "loja": "Cellshop",
+              "preco": 930
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 948.99
+            },
+            {
+              "loja": "Nissei",
+              "preco": 949
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 951
+            }
+          ]
+        },
+        {
+          "cor": "dourado",
+          "lojas": [
+            {
+              "loja": "Digital Center",
+              "preco": 885
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 894.99
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 895
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 895
+            },
+            {
+              "loja": "Madrid Center",
+              "preco": 900
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 930
+            },
+            {
+              "loja": "Nissei",
+              "preco": 949
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 951
+            },
+            {
+              "loja": "Avanza",
+              "preco": 973.35
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 884.99
+            },
+            {
+              "loja": "Digital Center",
+              "preco": 885
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 885
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 950
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "18 Pro 256GB",
+      "ofertas": 136,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "MultiPass",
+              "preco": 1282
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1289.99
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1290
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1290
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1290
+            },
+            {
+              "loja": "Melody",
+              "preco": 1290
+            },
+            {
+              "loja": "Mega Eletro",
+              "preco": 1290
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 1290
+            },
+            {
+              "loja": "One Click",
+              "preco": 1295
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1295
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1295
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1295
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1300
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1300
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 1300
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1300
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1300
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1300
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 1300
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1305
+            },
+            {
+              "loja": "Star Company",
+              "preco": 1305
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1305
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1305
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 1310
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1318
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1320
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1320
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1320
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1328.7
+            },
+            {
+              "loja": "Go Shop",
+              "preco": 1340
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1375
+            }
+          ]
+        },
+        {
+          "cor": "bordô",
+          "lojas": [
+            {
+              "loja": "Swap Store",
+              "preco": 1270
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1287.99
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1288
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1290
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1290
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1290
+            },
+            {
+              "loja": "Melody",
+              "preco": 1290
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1290
+            },
+            {
+              "loja": "Mega Eletro",
+              "preco": 1290
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 1290
+            },
+            {
+              "loja": "One Click",
+              "preco": 1295
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1300
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1300
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1300
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1300
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1300
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1305
+            },
+            {
+              "loja": "Star Company",
+              "preco": 1305
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 1305
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1305
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 1310
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 1310
+            },
+            {
+              "loja": "Eletrocell",
+              "preco": 1310
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1310
+            },
+            {
+              "loja": "Roma Shopping",
+              "preco": 1315
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1318
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1320
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 1320
+            },
+            {
+              "loja": "Go Shop",
+              "preco": 1330
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1335
+            },
+            {
+              "loja": "Flytec Computers",
+              "preco": 1335
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1377
+            }
+          ]
+        },
+        {
+          "cor": "borgonha",
+          "lojas": [
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1305
+            }
+          ]
+        },
+        {
+          "cor": "lla",
+          "lojas": [
+            {
+              "loja": "ISS Group",
+              "preco": 1290
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "MultiPass",
+              "preco": 1288
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1290
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 1290
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1295
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1299
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1299.99
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1300
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 1300
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1305
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1305
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1305
+            },
+            {
+              "loja": "Epic Importados",
+              "preco": 1305
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1305
+            },
+            {
+              "loja": "Roma Shopping",
+              "preco": 1310
+            },
+            {
+              "loja": "Melody",
+              "preco": 1315
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 1315
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1318
+            },
+            {
+              "loja": "Intershop Importados",
+              "preco": 1320
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1320
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1320
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1320
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1320
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1328.7
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "MultiPass",
+              "preco": 1288
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1289.99
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1290
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1290
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1290
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 1290
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1295
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1295
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1295
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1299
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1300
+            },
+            {
+              "loja": "Melody",
+              "preco": 1300
+            },
+            {
+              "loja": "New Zone",
+              "preco": 1300
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1300
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1300
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1300
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 1300
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1305
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 1305
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1305
+            },
+            {
+              "loja": "Epic Importados",
+              "preco": 1305
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 1310
+            },
+            {
+              "loja": "Roma Shopping",
+              "preco": 1310
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1318
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1320
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1320
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1320
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1373
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1375
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "18 Pro 512GB",
+      "ofertas": 42,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Mini Carlos",
+              "preco": 1450
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1460
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1490
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1510
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1518
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1530
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1535
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1550
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1555
+            },
+            {
+              "loja": "Melody",
+              "preco": 1560
+            }
+          ]
+        },
+        {
+          "cor": "bordô",
+          "lojas": [
+            {
+              "loja": "Mini Carlos",
+              "preco": 1450
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1480
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1500
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1527.99
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1528
+            },
+            {
+              "loja": "Vertex",
+              "preco": 1530
+            },
+            {
+              "loja": "Casa Americana",
+              "preco": 1531
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1535
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1535
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1545
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1548
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1550
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1550
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1550
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1550
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1550
+            },
+            {
+              "loja": "Melody",
+              "preco": 1560
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1590
+            },
+            {
+              "loja": "Digital Center",
+              "preco": 1640
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Mini Carlos",
+              "preco": 1445
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1460
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1485
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1515
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1530
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1545
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Mini Carlos",
+              "preco": 1450
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1460
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1515
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1528
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1530
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1545
+            },
+            {
+              "loja": "Melody",
+              "preco": 1560
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "18 Pro 1TB",
+      "ofertas": 17,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Mestre",
+              "preco": 1910
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1948
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1970
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1995
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 2040
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 2380
+            }
+          ]
+        },
+        {
+          "cor": "bordô",
+          "lojas": [
+            {
+              "loja": "Mestre",
+              "preco": 1910
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1960
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1961
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 2000
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 2040
+            },
+            {
+              "loja": "Melody",
+              "preco": 2050
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Mestre",
+              "preco": 1910
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1965
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Mestre",
+              "preco": 1910
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1920
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 2025
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "18 Pro Max 256GB",
+      "ofertas": 160,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "MultiPass",
+              "preco": 1375
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1380
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1385
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 1385
+            },
+            {
+              "loja": "Epic Importados",
+              "preco": 1385
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1385
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 1385
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 1385
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1390
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1394.99
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1395
+            },
+            {
+              "loja": "Topdek Informática",
+              "preco": 1399
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1399
+            },
+            {
+              "loja": "Melody",
+              "preco": 1400
+            },
+            {
+              "loja": "Intershop Importados",
+              "preco": 1400
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1400
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1400
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1400
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1400
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 1400
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1403
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1405
+            },
+            {
+              "loja": "Digital Center",
+              "preco": 1405
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1410
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 1410
+            },
+            {
+              "loja": "Star Company",
+              "preco": 1410
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1410
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1415
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1415
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1420
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1420
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1485
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1704
+            }
+          ]
+        },
+        {
+          "cor": "bordô",
+          "lojas": [
+            {
+              "loja": "Mario Cell",
+              "preco": 1385
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1385
+            },
+            {
+              "loja": "Vertex",
+              "preco": 1390
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1394.99
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1395
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1395
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1395
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 1395
+            },
+            {
+              "loja": "Topdek Informática",
+              "preco": 1399
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1399
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1400
+            },
+            {
+              "loja": "Melody",
+              "preco": 1400
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1400
+            },
+            {
+              "loja": "Mega Eletro",
+              "preco": 1400
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1400
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1400
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1400
+            },
+            {
+              "loja": "One Click",
+              "preco": 1405
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1410
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 1410
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1415
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1415
+            },
+            {
+              "loja": "ISS Group",
+              "preco": 1417
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1420
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1420
+            },
+            {
+              "loja": "New Zone",
+              "preco": 1425
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 1425
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1425
+            },
+            {
+              "loja": "Star Company",
+              "preco": 1430
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 1430
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1435
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 1450
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1450
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1454
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1470.84
+            }
+          ]
+        },
+        {
+          "cor": "borgonha",
+          "lojas": [
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1425
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "MultiPass",
+              "preco": 1375
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 1380
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1385
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1385
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1390
+            },
+            {
+              "loja": "ISS Group",
+              "preco": 1397
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1399
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1400
+            },
+            {
+              "loja": "Melody",
+              "preco": 1400
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 1400
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1400
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1400
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1405
+            },
+            {
+              "loja": "Eletrocell",
+              "preco": 1405
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1409.99
+            },
+            {
+              "loja": "Star Company",
+              "preco": 1410
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1410
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1410
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1410
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1415
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 1415
+            },
+            {
+              "loja": "Madrid Center",
+              "preco": 1415
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 1420
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1420
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1420
+            },
+            {
+              "loja": "Roma Shopping",
+              "preco": 1430
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1435
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1462.6
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1499
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1370
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 1375
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 1375
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1378
+            },
+            {
+              "loja": "ZM Shop",
+              "preco": 1380
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1385
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1385
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1390
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1390
+            },
+            {
+              "loja": "Play Box",
+              "preco": 1390
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1395
+            },
+            {
+              "loja": "Digital Center",
+              "preco": 1395
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1399.99
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1400
+            },
+            {
+              "loja": "Melody",
+              "preco": 1400
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1400
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1400
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1405
+            },
+            {
+              "loja": "Topdek Informática",
+              "preco": 1405
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1405
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1410
+            },
+            {
+              "loja": "Star Company",
+              "preco": 1410
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1410
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1410
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1415
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1420
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1420
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 1425
+            },
+            {
+              "loja": "Roma Shopping",
+              "preco": 1425
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 1435
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1462.6
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1485
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 1499
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "18 Pro Max 512GB",
+      "ofertas": 95,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Star Games",
+              "preco": 1600
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1600
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1605
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1610
+            },
+            {
+              "loja": "Star Company",
+              "preco": 1610
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1610
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1614.99
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1615
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1620
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1620
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1620
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1625
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1625
+            },
+            {
+              "loja": "Melody",
+              "preco": 1625
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1625
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1625
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1640
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1660
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1735
+            },
+            {
+              "loja": "Alfatec",
+              "preco": 1820
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1910
+            }
+          ]
+        },
+        {
+          "cor": "bordô",
+          "lojas": [
+            {
+              "loja": "Star Games",
+              "preco": 1610
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1620
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1625
+            },
+            {
+              "loja": "Vertex",
+              "preco": 1630
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1635
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1640
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1640
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1640
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1649.99
+            },
+            {
+              "loja": "Melody",
+              "preco": 1650
+            },
+            {
+              "loja": "Alborada",
+              "preco": 1650
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1650
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1650
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1650
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1655
+            },
+            {
+              "loja": "Go Shop",
+              "preco": 1660
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1660
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1680
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 1703
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1725
+            },
+            {
+              "loja": "Eshop Cell",
+              "preco": 1800
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Mestre",
+              "preco": 1590
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1595
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 1598
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1600
+            },
+            {
+              "loja": "Star Company",
+              "preco": 1610
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1610
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1615
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1620
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1620
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1620
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 1620
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1625
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1625
+            },
+            {
+              "loja": "Melody",
+              "preco": 1625
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1625
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1625
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1630
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1640
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1645
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1660
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1668.6
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Mini Carlos",
+              "preco": 1590
+            },
+            {
+              "loja": "Star Games",
+              "preco": 1600
+            },
+            {
+              "loja": "Mestre",
+              "preco": 1600
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 1605
+            },
+            {
+              "loja": "Star Company",
+              "preco": 1610
+            },
+            {
+              "loja": "Super Games",
+              "preco": 1610
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 1614.99
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 1615
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 1620
+            },
+            {
+              "loja": "Go Shop",
+              "preco": 1620
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 1620
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 1620
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 1620
+            },
+            {
+              "loja": "Nissei",
+              "preco": 1625
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 1625
+            },
+            {
+              "loja": "Melody",
+              "preco": 1625
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 1625
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 1625
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 1630
+            },
+            {
+              "loja": "Digital Center",
+              "preco": 1630
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 1640
+            },
+            {
+              "loja": "Xcell",
+              "preco": 1660
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 1705
+            },
+            {
+              "loja": "Avanza",
+              "preco": 1890
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "18 Pro Max 1TB",
+      "ofertas": 57,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 2037.99
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 2038
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 2040
+            },
+            {
+              "loja": "Mestre",
+              "preco": 2040
+            },
+            {
+              "loja": "Star Games",
+              "preco": 2045
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 2050
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 2050
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 2055
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 2060
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 2060
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 2060
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 2060
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 2063
+            },
+            {
+              "loja": "Roma Shopping",
+              "preco": 2070
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 2095
+            },
+            {
+              "loja": "Melody",
+              "preco": 2100
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 2100
+            },
+            {
+              "loja": "Avanza",
+              "preco": 2121.8
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 2270
+            },
+            {
+              "loja": "Eletrocell",
+              "preco": 2399
+            }
+          ]
+        },
+        {
+          "cor": "bordô",
+          "lojas": [
+            {
+              "loja": "Mestre",
+              "preco": 2035
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 2040
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 2049.99
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 2050
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 2050
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 2050
+            },
+            {
+              "loja": "Star Games",
+              "preco": 2055
+            },
+            {
+              "loja": "Mega Eletrônicos",
+              "preco": 2060
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 2060
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 2060
+            },
+            {
+              "loja": "Mega Eletro",
+              "preco": 2060
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 2065
+            },
+            {
+              "loja": "Roma Shopping",
+              "preco": 2070
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 2080
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 2090
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 2095
+            },
+            {
+              "loja": "Melody",
+              "preco": 2100
+            },
+            {
+              "loja": "Tellecon Cell",
+              "preco": 2100
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 2152
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 2174
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Mestre",
+              "preco": 2035
+            },
+            {
+              "loja": "Mario Cell",
+              "preco": 2050
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 2060
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 2063
+            },
+            {
+              "loja": "Nissei",
+              "preco": 2065
+            },
+            {
+              "loja": "Visãovip",
+              "preco": 2095
+            },
+            {
+              "loja": "Melody",
+              "preco": 2100
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 2260
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 2330
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Mestre",
+              "preco": 2040
+            },
+            {
+              "loja": "Roma Shopping",
+              "preco": 2070
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 2089.99
+            },
+            {
+              "loja": "Flytec Computers",
+              "preco": 2090
+            },
+            {
+              "loja": "Melody",
+              "preco": 2100
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 2100
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 2152
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "18 Pro Max 2TB",
+      "ofertas": 23,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Nissei",
+              "preco": 2790
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 2790
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 2790
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 2790
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 2820
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 2850
+            },
+            {
+              "loja": "Avanza",
+              "preco": 2868.55
+            }
+          ]
+        },
+        {
+          "cor": "bordô",
+          "lojas": [
+            {
+              "loja": "MultiPass",
+              "preco": 2788
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 2790
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 2790
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 2795
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Nissei",
+              "preco": 2790
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 2790
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 2790
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 2820
+            },
+            {
+              "loja": "Atlantico Shop",
+              "preco": 2820
+            },
+            {
+              "loja": "Cellshop",
+              "preco": 2850
+            },
+            {
+              "loja": "Avanza",
+              "preco": 2868.55
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Nissei",
+              "preco": 2790
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 2790
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 2790
+            },
+            {
+              "loja": "Flytec Computers",
+              "preco": 2860
+            },
+            {
+              "loja": "Avanza",
+              "preco": 2868.55
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "Duo 256GB",
+      "ofertas": 43,
+      "cores": [
+        {
+          "cor": "azul",
+          "lojas": [
+            {
+              "loja": "Mini Carlos",
+              "preco": 2330
+            }
+          ]
+        },
+        {
+          "cor": "branco",
+          "lojas": [
+            {
+              "loja": "Star Games",
+              "preco": 2230
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 2239.99
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 2240
+            },
+            {
+              "loja": "Mestre",
+              "preco": 2240
+            },
+            {
+              "loja": "One Click",
+              "preco": 2245
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 2245
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 2245
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 2250
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 2258
+            },
+            {
+              "loja": "Nissei",
+              "preco": 2265
+            },
+            {
+              "loja": "Melody",
+              "preco": 2300
+            },
+            {
+              "loja": "Digital Center",
+              "preco": 2300
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 2320
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 2350
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 2350
+            },
+            {
+              "loja": "Avanza",
+              "preco": 2415.35
+            },
+            {
+              "loja": "Matrix Importados",
+              "preco": 2425
+            },
+            {
+              "loja": "Xcell",
+              "preco": 2550
+            }
+          ]
+        },
+        {
+          "cor": "night sky",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 2198
+            },
+            {
+              "loja": "Mestre",
+              "preco": 2230
+            },
+            {
+              "loja": "Star Games",
+              "preco": 2240
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 2240
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 2240
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 2240
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 2248
+            },
+            {
+              "loja": "One Click",
+              "preco": 2250
+            },
+            {
+              "loja": "Ushuaia Center",
+              "preco": 2250
+            },
+            {
+              "loja": "Nissei",
+              "preco": 2260
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 2267.5
+            },
+            {
+              "loja": "GenZ Atacado",
+              "preco": 2270
+            },
+            {
+              "loja": "Digital Center",
+              "preco": 2300
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 2350
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 2350
+            },
+            {
+              "loja": "Avanza",
+              "preco": 2363.85
+            },
+            {
+              "loja": "Xcell",
+              "preco": 2550
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Mini Carlos",
+              "preco": 2260
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 2340
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Mini Carlos",
+              "preco": 2260
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 2320
+            },
+            {
+              "loja": "Mundo do Celular",
+              "preco": 2345
+            }
+          ]
+        },
+        {
+          "cor": "usa sky night",
+          "lojas": [
+            {
+              "loja": "Melody",
+              "preco": 2300
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "modelo": "Duo 512GB",
+      "ofertas": 32,
+      "cores": [
+        {
+          "cor": "blanco",
+          "lojas": [
+            {
+              "loja": "Mini Carlos",
+              "preco": 2950
+            }
+          ]
+        },
+        {
+          "cor": "branco",
+          "lojas": [
+            {
+              "loja": "Prime Shop",
+              "preco": 2420
+            },
+            {
+              "loja": "Star Games",
+              "preco": 2440
+            },
+            {
+              "loja": "Atacado Connect",
+              "preco": 2455
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 2455
+            },
+            {
+              "loja": "Swap Store",
+              "preco": 2510
+            },
+            {
+              "loja": "Paris Store",
+              "preco": 2540
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 2550
+            },
+            {
+              "loja": "Nissei",
+              "preco": 2565
+            },
+            {
+              "loja": "Twin Shop",
+              "preco": 2600
+            },
+            {
+              "loja": "Avanza",
+              "preco": 2636.8
+            },
+            {
+              "loja": "Xcell",
+              "preco": 2690
+            },
+            {
+              "loja": "Topdek Informática",
+              "preco": 3220
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 3225
+            }
+          ]
+        },
+        {
+          "cor": "night sky",
+          "lojas": [
+            {
+              "loja": "Mestre",
+              "preco": 2425
+            },
+            {
+              "loja": "Orbe Import",
+              "preco": 2440
+            },
+            {
+              "loja": "MultiPass",
+              "preco": 2460
+            },
+            {
+              "loja": "Star Games",
+              "preco": 2490
+            },
+            {
+              "loja": "Best Shop Paraguai",
+              "preco": 2495
+            },
+            {
+              "loja": "Prime Shop",
+              "preco": 2519.99
+            },
+            {
+              "loja": "Digital Center",
+              "preco": 2530
+            },
+            {
+              "loja": "LG Importados",
+              "preco": 2550
+            },
+            {
+              "loja": "Intershop Importados",
+              "preco": 2560
+            },
+            {
+              "loja": "Nissei",
+              "preco": 2565
+            },
+            {
+              "loja": "Xcell",
+              "preco": 2690
+            },
+            {
+              "loja": "Topdek Informática",
+              "preco": 3220
+            },
+            {
+              "loja": "Shopping China",
+              "preco": 3255
+            }
+          ]
+        },
+        {
+          "cor": "prata",
+          "lojas": [
+            {
+              "loja": "Mundo do Celular",
+              "preco": 2520
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 2950
+            }
+          ]
+        },
+        {
+          "cor": "preto",
+          "lojas": [
+            {
+              "loja": "Swap Store",
+              "preco": 2510
+            },
+            {
+              "loja": "Mini Carlos",
+              "preco": 3120
+            }
+          ]
+        },
+        {
+          "cor": "snight sky",
+          "lojas": [
+            {
+              "loja": "Paris Store",
+              "preco": 2520
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

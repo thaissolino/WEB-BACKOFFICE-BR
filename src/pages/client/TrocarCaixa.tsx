@@ -1,94 +1,149 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useClientAuth } from "../../hooks/clientAuth";
-import { CODIGO_CRIAR_CAIXA, EVENTO_CRIAR_CAIXA, eventoPermitido } from "./cadastros/usuarios/groupEvents";
-import { listCatalog } from "./cadastros/catalog/catalogApi";
+import { usuarioDaConta } from "./cadastros/usuarios/acessoEvento";
+import { aquecerCatalogo, catalogoPronto } from "./cadastros/catalog/catalogApi";
+import { useCaixaPermissao } from "./cadastros/financeiro/useCaixaPermissao";
 import PdvShell, { PdvLoading, usePdvSession } from "./dashboard/PdvShell";
-import { NENHUM_CAIXA, chaveDoCaixa, chaveDoCaixaSnap } from "./dashboard/mockData";
-import { listLojaCaixas, type LojaCaixa } from "./cadastros/financeiro/caixaApi";
+import { chaveDoCaixa, chaveDoCaixaSnap } from "./dashboard/mockData";
+import { caixasGuardados, listLojaCaixas, type LojaCaixa } from "./cadastros/financeiro/caixaApi";
 import { CaixaParametrosModal } from "./cadastros/financeiro/CaixaParametros";
-import { parseError } from "../../services/api";
+import { api, parseError } from "../../services/api";
 
 const CORES_CAIXA = ["amarelo", "verde", "azul", "rosa"] as const;
+
+function nomesDoOperador(valor: unknown) {
+  if (!Array.isArray(valor)) return [];
+  return valor.map((item) => String(item).trim().toLocaleUpperCase("pt-BR")).filter(Boolean);
+}
+
+function nomesDaSessao(email: string, username: string) {
+  const users = catalogoPronto("user", true);
+  if (!users) return undefined;
+  const user = usuarioDaConta(users, email, username);
+  const grupo = String(user?.payload.grupo || "").trim().toLocaleUpperCase("pt-BR");
+  if (!user || grupo === "DIRETOR" || grupo === "SUPERVISOR") return null;
+  return nomesDoOperador(user.payload.operadorCaixa);
+}
 
 function TrocarCaixaBoard() {
   const navigate = useNavigate();
   const { client } = useClientAuth();
-  const { storeId } = usePdvSession();
-  const [podeCriar, setPodeCriar] = useState(false);
-  const [names, setNames] = useState<string[]>([NENHUM_CAIXA]);
-  const [picked, setPicked] = useState(NENHUM_CAIXA);
-  const [active, setActive] = useState(NENHUM_CAIXA);
+  const { storeId, stores } = usePdvSession();
+  const { criar: podeCriar, editar: podeEditar, excluir: podeExcluir } = useCaixaPermissao();
+  const veTodos = podeCriar || podeEditar || podeExcluir;
+  const [pickedCode, setPickedCode] = useState(0);
+  const [activeCode, setActiveCode] = useState(0);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [novo, setNovo] = useState("");
   const [configurar, setConfigurar] = useState(false);
-  const [rows, setRows] = useState<LojaCaixa[]>([]);
+  const [rows, setRows] = useState<LojaCaixa[]>(() => (storeId ? caixasGuardados(true, storeId) || [] : []));
+  const [pronto, setPronto] = useState(() => Boolean(storeId && caixasGuardados(true, storeId)));
+  const filtroGuardado = client ? nomesDaSessao(client.email || "", client.username || "") : undefined;
+  const [nomesPermitidos, setNomesPermitidos] = useState<string[] | null>(filtroGuardado === undefined ? null : filtroGuardado);
   const [passAsk, setPassAsk] = useState(false);
   const [passInput, setPassInput] = useState("");
   const [pendingAction, setPendingAction] = useState<"select" | "pdv" | null>(null);
+  const lojaAtual = useRef(storeId);
+  lojaAtual.current = storeId;
+
+  function aplicarCaixas(items: LojaCaixa[], prefer?: string) {
+    setRows(items);
+    const stored =
+      typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || "";
+    let snapCode = 0;
+    try {
+      const snap = JSON.parse(sessionStorage.getItem(chaveDoCaixaSnap(storeId)) || "") as { code?: number };
+      snapCode = Number(snap?.code) || 0;
+    } catch {
+      snapCode = 0;
+    }
+    const pedido = (prefer || stored).toLocaleUpperCase("pt-BR");
+    const peloCodigo = !prefer && snapCode ? items.find((item) => item.code === snapCode) : undefined;
+    const peloNome = items.find((item) => item.name.toLocaleUpperCase("pt-BR") === pedido && String(item.payload.storeId || "") === storeId)
+      || items.find((item) => item.name.toLocaleUpperCase("pt-BR") === pedido);
+    const current = peloCodigo || peloNome;
+    setPickedCode(current?.code || 0);
+    if (!prefer) setActiveCode(current?.code || 0);
+    if (!current) {
+      sessionStorage.removeItem(chaveDoCaixa(storeId));
+      sessionStorage.removeItem(chaveDoCaixaSnap(storeId));
+    }
+    setError("");
+    setPronto(true);
+  }
 
   function loadCaixas(prefer?: string) {
     if (!storeId) {
       setRows([]);
-      setNames([NENHUM_CAIXA]);
-      setPicked(NENHUM_CAIXA);
-      setActive(NENHUM_CAIXA);
+      setPickedCode(0);
+      setActiveCode(0);
+      setPronto(false);
       return;
     }
-    listLojaCaixas(true, storeId)
+    const loja = storeId;
+    const guardados = caixasGuardados(true, loja);
+    if (guardados) aplicarCaixas(guardados, prefer);
+    else {
+      setRows([]);
+      setPickedCode(0);
+      setActiveCode(0);
+      setPronto(false);
+    }
+    listLojaCaixas(true, loja)
       .then((items) => {
-        setRows(items);
-        const next = [NENHUM_CAIXA, ...items.map((item) => item.name.toLocaleUpperCase("pt-BR"))];
-        setNames(next);
-        const stored =
-          typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || "";
-        const pedido = (prefer || stored).toLocaleUpperCase("pt-BR");
-        const current = next.find((item) => item.toLocaleUpperCase("pt-BR") === pedido) || NENHUM_CAIXA;
-        setPicked(current);
-        if (!prefer) setActive(current);
-        if (current === NENHUM_CAIXA) {
-          sessionStorage.removeItem(chaveDoCaixa(storeId));
-          sessionStorage.removeItem(chaveDoCaixaSnap(storeId));
-        }
-        setError("");
+        if (lojaAtual.current !== loja) return;
+        aplicarCaixas(items, prefer);
       })
       .catch((err) => {
+        if (lojaAtual.current !== loja) return;
+        if (!guardados) setRows([]);
         setError(parseError(err).friend || "Não foi possível carregar os caixas.");
+        setPronto(true);
       });
   }
 
-  useEffect(() => {
-    loadCaixas();
+  useLayoutEffect(() => {
+    if (!storeId) return;
+    const guardados = caixasGuardados(true, storeId);
+    if (!guardados || !guardados.length) return;
+    setRows(guardados);
+    setPronto(true);
   }, [storeId]);
 
   useEffect(() => {
+    loadCaixas();
+    void aquecerCatalogo("user", true);
+    void aquecerCatalogo("payment", true);
+  }, [storeId, veTodos]);
+
+  useEffect(() => {
     if (!client) return;
-    let ativo = true;
-    Promise.all([listCatalog("user", true), listCatalog("group", true)])
-      .then(([users, groups]) => {
-        if (!ativo) return;
-        const email = client.email.trim().toLowerCase();
-        const username = client.username.trim().toLowerCase();
-        const user = users.find((item) => {
-          const mail = String(item.payload.email || "").trim().toLowerCase();
-          const login = String(item.payload.usuario || "").trim().toLowerCase();
-          return (email && mail === email) || (username && login === username);
-        });
-        if (!user) {
-          setPodeCriar(false);
-          return;
-        }
-        const group = groups.find((item) => item.name === String(user.payload.grupo || ""));
-        setPodeCriar(eventoPermitido(group?.payload.eventos, EVENTO_CRIAR_CAIXA));
+    let vivo = true;
+    api.get("/clients/catalog/user", {
+      params: { ativo: "1", _: Date.now() },
+    })
+      .then(({ data }) => {
+        if (!vivo) return;
+        const users = (data.items || []) as Array<{ payload: Record<string, unknown> }>;
+        const user = usuarioDaConta(users, client.email || "", client.username || "");
+        const grupo = String(user?.payload.grupo || "").trim().toLocaleUpperCase("pt-BR");
+        if (!user || grupo === "DIRETOR" || grupo === "SUPERVISOR") setNomesPermitidos(null);
+        else setNomesPermitidos(nomesDoOperador(user.payload.operadorCaixa));
       })
-      .catch(() => {
-        if (ativo) setPodeCriar(false);
-      });
+      .catch(() => undefined);
     return () => {
-      ativo = false;
+      vivo = false;
     };
   }, [client]);
+
+  function caixaVisivel(item: LojaCaixa) {
+    const marcado = String(item.payload.storeId || "").trim();
+    if (marcado && marcado !== storeId) return false;
+    if (!nomesPermitidos || !nomesPermitidos.length) return true;
+    return nomesPermitidos.includes(item.name.toLocaleUpperCase("pt-BR"));
+  }
 
   function abrirNovoCaixa(event: { preventDefault: () => void }) {
     event.preventDefault();
@@ -96,58 +151,59 @@ function TrocarCaixaBoard() {
     setConfigurar(true);
   }
 
-  function applyCaixa(name: string, persist = true) {
-    if (name === NENHUM_CAIXA) {
+  function caixaPorCodigo(code: number) {
+    return rows.find((row) => row.code === code);
+  }
+
+  function applyCaixa(code: number, persist = true) {
+    const item = caixaPorCodigo(code);
+    if (!item) {
       setNotice("Selecione um caixa.");
       return false;
     }
     if (persist) {
-      setActive(name);
-      sessionStorage.setItem(chaveDoCaixa(storeId), name);
-      const item = rows.find((row) => row.name === name);
-      if (item) {
-        const payload = { ...item.payload };
-        delete payload.senhaAcesso;
-        sessionStorage.setItem(chaveDoCaixaSnap(storeId), JSON.stringify({ code: item.code, name: item.name, payload }));
-      }
+      setActiveCode(item.code);
+      sessionStorage.setItem(chaveDoCaixa(storeId), item.name);
+      const payload = { ...item.payload };
+      delete payload.senhaAcesso;
+      sessionStorage.setItem(chaveDoCaixaSnap(storeId), JSON.stringify({ code: item.code, name: item.name, payload }));
       setNotice("");
     }
     return true;
   }
 
-  function caixaSenha(name: string) {
-    const item = rows.find((row) => row.name === name);
-    return String(item?.payload?.senhaAcesso || "").trim();
+  function caixaSenha(code: number) {
+    return String(caixaPorCodigo(code)?.payload?.senhaAcesso || "").trim();
   }
 
-  function runAfterAuth(name: string, action: "select" | "pdv") {
-    if (!applyCaixa(name)) return;
+  function runAfterAuth(code: number, action: "select" | "pdv") {
+    if (!applyCaixa(code)) return;
     if (action === "select") return;
     navigate("/client/pdv");
   }
 
-  function requestAction(name: string, action: "select" | "pdv") {
-    setPicked(name);
-    if (!applyCaixa(name, false)) return;
-    const senha = caixaSenha(name);
+  function requestAction(code: number, action: "select" | "pdv") {
+    setPickedCode(code);
+    if (!applyCaixa(code, false)) return;
+    const senha = caixaSenha(code);
     if (senha) {
       setPendingAction(action);
       setPassInput("");
       setPassAsk(true);
       return;
     }
-    runAfterAuth(name, action);
+    runAfterAuth(code, action);
   }
 
   function confirmPass() {
-    const senha = caixaSenha(picked);
+    const senha = caixaSenha(pickedCode);
     if (passInput.trim() !== senha) {
       setError("Senha do caixa incorreta.");
       return;
     }
     setError("");
     setPendingAction(null);
-    if (!applyCaixa(picked)) return;
+    if (!applyCaixa(pickedCode)) return;
     setPassAsk(false);
     navigate("/client/pdv");
   }
@@ -160,22 +216,25 @@ function TrocarCaixaBoard() {
           <p>Toque no caixa desta loja para entrar no PDV.</p>
         </header>
 
-        {rows.length === 0 ? (
-          <p className="pdv-caixa-vazio">Nenhum caixa nesta loja. Crie o primeiro aqui embaixo.</p>
+        {!pronto && rows.filter(caixaVisivel).length === 0 ? (
+          <div className="pdv-caixa-grade pdv-caixa-espera" aria-hidden="true" />
+        ) : rows.filter(caixaVisivel).length === 0 ? (
+          <p className="pdv-caixa-vazio">{podeCriar ? "Nenhum caixa nesta loja. Crie o primeiro aqui embaixo." : "Nenhum caixa nesta loja."}</p>
         ) : (
           <div className="pdv-caixa-grade">
-            {rows.map((item, index) => {
+            {rows.filter(caixaVisivel).map((item, index) => {
               const nome = item.name.toLocaleUpperCase("pt-BR");
               const cor = CORES_CAIXA[index % CORES_CAIXA.length];
-              const emUso = active === nome;
+              const emUso = activeCode === item.code;
+              const loja = stores.find((itemLoja) => itemLoja.id === String(item.payload.storeId || ""))?.name || "";
               return (
                 <button
                   key={item.code}
-                  className={`pdv-caixa-tile pdv-caixa-tile-${cor}${picked === nome ? " is-on" : ""}`}
+                  className={`pdv-caixa-tile pdv-caixa-tile-${cor}${pickedCode === item.code ? " is-on" : ""}`}
                   type="button"
-                  onClick={() => requestAction(nome, "pdv")}
+                  onClick={() => requestAction(item.code, "pdv")}
                 >
-                  <span>Caixa {item.code}</span>
+                  <span>{loja || "Caixa"}</span>
                   <strong>{nome}</strong>
                   <em>{emUso ? "Em uso · tocar para abrir" : "Tocar para abrir"}</em>
                 </button>
@@ -184,13 +243,10 @@ function TrocarCaixaBoard() {
           </div>
         )}
 
-        <section className="pdv-caixa-store" aria-labelledby="pdv-caixa-store-title">
-          <h2 id="pdv-caixa-store-title">Novo caixa</h2>
-          <span className={podeCriar ? "pdv-caixa-create-tip" : "pdv-tip pdv-caixa-create-tip"}>
-            <form
-              className="pdv-caixa-create"
-              onSubmit={abrirNovoCaixa}
-            >
+        {podeCriar ? (
+          <section className="pdv-caixa-store" aria-labelledby="pdv-caixa-store-title">
+            <h2 id="pdv-caixa-store-title">Novo caixa</h2>
+            <form className="pdv-caixa-create" onSubmit={abrirNovoCaixa}>
               <input
                 id="pdv-caixa-novo"
                 value={novo}
@@ -198,23 +254,13 @@ function TrocarCaixaBoard() {
                 autoComplete="off"
                 placeholder="Nome do caixa"
                 aria-label="Nome do caixa"
-                disabled={!podeCriar}
               />
-              <button
-                className="pdv-wm-btn pdv-caixa-criar"
-                type="submit"
-                disabled={!podeCriar}
-              >
+              <button className="pdv-wm-btn pdv-caixa-criar" type="submit">
                 Criar
               </button>
             </form>
-            {podeCriar ? null : (
-              <span className="pdv-tip-bubble" role="tooltip">
-                Para liberar, permita o evento {CODIGO_CRIAR_CAIXA} em Funções do grupo, na área PDV.
-              </span>
-            )}
-          </span>
-        </section>
+          </section>
+        ) : null}
 
         {error ? (
           <p className="pdv-caixa-notice" role="alert">
@@ -250,7 +296,7 @@ function TrocarCaixaBoard() {
             <header className="cx-open-head">
               <div>
                 <h2 id="pdv-caixa-pass-title">Acesso ao caixa</h2>
-                <p className="cx-open-sub">{picked}</p>
+                <p className="cx-open-sub">{caixaPorCodigo(pickedCode)?.name || ""}</p>
               </div>
             </header>
             <form
@@ -271,7 +317,7 @@ function TrocarCaixaBoard() {
                 />
               </label>
               <div className="pdv-caixa-confirm-actions">
-                <button className="pdv-cad-btn" type="button" onClick={() => { setPassAsk(false); setPendingAction(null); setPicked(active) }}>Cancelar</button>
+                <button className="pdv-cad-btn" type="button" onClick={() => { setPassAsk(false); setPendingAction(null); setPickedCode(activeCode) }}>Cancelar</button>
                 <button className="pdv-cad-btn pdv-cad-btn-green" type="submit">Entrar no caixa</button>
               </div>
             </form>

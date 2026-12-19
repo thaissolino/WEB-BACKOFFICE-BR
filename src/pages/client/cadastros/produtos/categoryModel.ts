@@ -19,6 +19,8 @@ export type ProductCategory = {
   storePick?: boolean;
   /** Sem o campo salvo, as categorias atuais exigem IMEI ou serial. */
   requireSerial: boolean;
+  /** Sem o campo salvo, a categoria aparece em gestão de pedidos. */
+  mostraPedido: boolean;
   coverFileId: string | null;
 };
 
@@ -56,6 +58,7 @@ export function categoryFromCatalog(item: CatalogItem): ProductCategory {
     active: item.active,
     storePick: asBool(payload.storePick),
     requireSerial: asBool(payload.requireSerial, true),
+    mostraPedido: payload.mostraPedido === false || payload.mostraPedido === "false" || payload.mostraPedido === "0" ? false : asBool(payload.mostraPedido, true),
     coverFileId: String(payload.coverFileId || "") || null,
   };
 }
@@ -153,6 +156,23 @@ export function openCategoryRank(id: string, name = "") {
   const byId = OPEN_STORE_CATEGORIES.indexOf(slugifyCategory(id));
   if (byId !== -1) return byId;
   return OPEN_STORE_CATEGORIES.indexOf(name ? slugifyCategory(name) : "");
+}
+
+export function categoriaMostraNoPedido(
+  categoryId: string,
+  categoryName: string,
+  rows: Array<{ id: string; name: string; code?: number; mostraPedido?: boolean }>,
+) {
+  const id = String(categoryId || "").trim();
+  const name = String(categoryName || "").trim().toLowerCase();
+  const row = rows.find((item) =>
+    item.id === id
+    || item.name.trim().toLowerCase() === name
+    || (item.code ? String(item.code) === id : false)
+    || (name && item.id.trim().toLowerCase() === name),
+  );
+  if (!row) return true;
+  return row.mostraPedido !== false;
 }
 
 export function slugifyCategory(name: string) {

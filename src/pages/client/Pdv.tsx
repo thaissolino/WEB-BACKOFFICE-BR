@@ -1,9 +1,11 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { Navigate, useNavigate } from "react-router-dom"
 import {
   ArrowLeft,
   ArrowLeftRight,
   Banknote,
+  Calculator,
   Check,
   Minus,
   Monitor,
@@ -19,22 +21,28 @@ import {
 } from "lucide-react"
 import { useClientAuth } from "../../hooks/clientAuth"
 import { avisarSalvo } from "./avisoSalvo"
-import { EVENTO_DESCONTO, eventoPermitido } from "./cadastros/usuarios/groupEvents"
+import { AVISO_DESCONTO, grupoPodeDesconto } from "./cadastros/usuarios/groupEvents"
+import { usuarioDaConta } from "./cadastros/usuarios/acessoEvento"
 import PdvShell, { PdvLoading, usePdvSession } from "./dashboard/PdvShell"
 import { api, parseError } from "../../services/api"
 import { consultarImeiCompleto } from "../../services/sickwApi"
 import { buscaDoModelo, linhaImpedeSeguir, linhasDoTexto, motivosDeBloqueio, valorDaLinha } from "../../services/sickwTexto"
 import { useNomeEstoque } from "../../services/nomeEstoque"
-import { formatMoneyBr, formatMoneyRs, lojaProductName, parseMoneyBr, productSalePrice, produtoRotulo, type PdvProduct } from "./cadastros/produtos/types"
+import { formatMoneyBr, formatMoneyRs, lojaProductName, parseMoneyBr, precoDaVenda, precoEhCusto, produtoRotulo, type PdvProduct } from "./cadastros/produtos/types"
+import { formatCep, formatCpfCnpj, formatPhoneBr, PHONE_BR_MAX_LENGTH } from "../../utils/brMasks"
+import { buscarEnderecoPorCep } from "../../utils/buscarCep"
+import { UFS } from "./cadastros/clientes/types"
 import SearchableSelect from "./cadastros/produtos/SearchableSelect"
 import { listLojaCaixas } from "./cadastros/financeiro/caixaApi"
-import { listCatalog } from "./cadastros/catalog/catalogApi"
+import { aquecerCatalogo, catalogoPronto, listCatalog, type CatalogItem } from "./cadastros/catalog/catalogApi"
 import { categoryFromCatalog, type ProductCategory } from "./cadastros/produtos/categoryModel"
 import { chaveDoCaixa, chaveDoCaixaSnap } from "./dashboard/mockData"
 import { carregarTextosRecibo, destinatarioAtual, ReciboNota, type ReciboDestinatario, type TextoImpressao } from "./pdv/ReciboNota"
+import { arquivoDoRecibo, pdfDoRecibo } from "./pdv/pdfRecibo"
 import ModalEmitirNota from "./cadastros/fiscal/ModalEmitirNota"
 import { baixarDanfePdf, listarNotasFiscais, type NotaFiscalItem } from "../../services/fiscalApi"
 import { emitenteDoRecibo } from "./pdv/emitenteLoja"
+import CalculadoraTaxas from "./dashboard/CalculadoraTaxas"
 import "./cadastros/cadastros.css"
 
 type CartLine = {
@@ -65,6 +73,7 @@ type TrocaEntrada = {
   recolherDepois?: boolean
   documentoArquivo?: string
   documentoTipo?: string
+  observacao?: string
 }
 
 type PayLine = { method: string; amount: number; parcelas?: number; troca?: TrocaEntrada }
@@ -130,10 +139,6 @@ function divisaoParcelas(total: number, vezes: number) {
   return `${vezes}x de ${formatMoneyRs(total / vezes)}`
 }
 
-function payLabel(pay: PayLine) {
-  if (pay.parcelas && pay.parcelas > 1) return `${pay.method} · ${pay.parcelas}x`
-  return pay.method
-}
 
 type PessoaNota = {
   code: string
@@ -146,7 +151,7 @@ type PessoaNota = {
 }
 
 type PrintedSale = {
-  kind: "" | "nf" | "recibo"
+  kind: "" | "nf" | "recibo" | "cupom"
   id: string
   code: string
   customer: string
@@ -247,13 +252,10 @@ function CampoValor({
   if (!editavel || !editando) {
     return (
       <span
-        className="cx-line-money"
+        className={editavel ? "cx-line-money is-edit" : "cx-line-money"}
         title={editavel ? "Duplo clique para editar" : title}
-        onMouseDown={(event) => {
-          if (event.detail > 1) event.preventDefault()
-        }}
-        onDoubleClick={() => {
-          if (editavel) setEditando(true)
+        onClick={(event) => {
+          if (editavel && event.detail >= 2) setEditando(true)
         }}
       >
         {texto}
@@ -339,7 +341,7 @@ function AjusteCampo({
       texto={textoAjuste(value)}
       editavel={enabled}
       aria="Desconto ou acréscimo"
-      title={enabled ? "Duplo clique para editar. Com menos na frente, desconta." : title || "Sem autorização para alterar desconto/acréscimo"}
+      title={enabled ? "Duplo clique para editar. Com menos na frente, desconta." : title || AVISO_DESCONTO}
       onCommit={(raw) => {
         const typed = parseAjuste(raw)
         onCommit(typed > 0 ? Math.min(typed, max) : typed)
@@ -396,18 +398,37 @@ function VendedorItem({
   )
 }
 
-function PrecoCampo({ value, editavel = true, onCommit }: { value: number; editavel?: boolean; onCommit: (next: number) => void }) {
+function PrecoCampo({ value, onCommit }: { value: number; onCommit: (next: number) => void }) {
+  const [texto, setTexto] = useState(() => formatMoneyBr(value))
+  const foco = useRef(false)
+  useEffect(() => {
+    if (!foco.current) setTexto(formatMoneyBr(value))
+  }, [value])
   return (
-    <CampoValor
-      texto={formatMoneyRs(value)}
-      editavel={editavel}
-      aria="Valor unitário"
-      title={editavel ? "Duplo clique para editar" : "Valor definido no outro caixa"}
-      onChangeText={(raw) => {
-        const numero = valorDigitado(raw)
-        return numero ? `R$ ${numero}` : "R$ "
+    <input
+      className="cx-line-money is-edit"
+      value={`R$ ${texto}`}
+      inputMode="decimal"
+      aria-label="Valor unitário"
+      title="Clique e digite o preço de venda"
+      onFocus={(event) => {
+        foco.current = true
+        event.currentTarget.select()
       }}
-      onCommit={(raw) => onCommit(Math.max(0, parseMoneyBr(raw.replace(/[^\d,.-]/g, ""))))}
+      onMouseUp={(event) => event.preventDefault()}
+      onChange={(event) => {
+        const numero = valorDigitado(event.target.value)
+        setTexto(numero || "0")
+      }}
+      onBlur={() => {
+        foco.current = false
+        const next = Math.max(0, parseMoneyBr(texto))
+        onCommit(next)
+        setTexto(formatMoneyBr(next))
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur()
+      }}
     />
   )
 }
@@ -440,6 +461,38 @@ function imeiLimpo(value: string) {
   return value.trim().toUpperCase().replace(/\s+/g, "")
 }
 
+function juntarNotaImei(atual: string, nota: string) {
+  const texto = nota.trim()
+  if (!texto) return atual
+  const base = atual.trim()
+  if (!base) return texto
+  if (base.split(/\r?\n/).some((linha) => linha.trim() === texto)) return atual
+  return `${base}\n${texto}`
+}
+
+function tirarNotaImei(atual: string, nota: string) {
+  const texto = nota.trim()
+  if (!texto) return atual
+  return atual.split(/\r?\n/).filter((linha) => linha.trim() !== texto).join("\n")
+}
+
+function imeisDasLinhas(linhas: Array<{ serials: string[] }>) {
+  return linhas.flatMap((linha) => linha.serials.map(imeiLimpo).filter((item) => item.length >= 8))
+}
+
+async function observacaoDoImei(imei: string, conhecida = "") {
+  const pronta = conhecida.trim()
+  if (pronta) return pronta
+  const serial = imeiLimpo(imei)
+  if (serial.length < 8) return ""
+  try {
+    const { data } = await api.get("/clients/imei-obs", { params: { imei: serial } })
+    return String(data?.observacao || "").trim()
+  } catch {
+    return ""
+  }
+}
+
 function seminovo(nome: string, categoria = "") {
   return `${nome} ${categoria}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes("seminovo")
 }
@@ -461,10 +514,11 @@ function SeletorImei({
   value: string
   ocupados: string[]
   exceptSaleId: string
-  onChange: (imei: string, bateria: number | null) => void
+  onChange: (imei: string, bateria: number | null, observacao?: string) => void
 }) {
   const [lista, setLista] = useState<string[] | null>(null)
   const [mapa, setMapa] = useState<Record<string, number>>({})
+  const [mapaObs, setMapaObs] = useState<Record<string, string>>({})
   const [falha, setFalha] = useState(false)
   const [q, setQ] = useState("")
   const [aberto, setAberto] = useState(false)
@@ -484,6 +538,7 @@ function SeletorImei({
         setFalha(false)
         setLista(((data.imeis || []) as string[]).map((item) => imeiLimpo(String(item))).filter((item) => item.length >= 8))
         setMapa((data.baterias || {}) as Record<string, number>)
+        setMapaObs((data.observacoes || {}) as Record<string, string>)
       })
       .catch((err: { code?: string }) => {
         if (!ativo || err?.code === "ERR_CANCELED") return
@@ -505,7 +560,7 @@ function SeletorImei({
   })
 
   function aceitar(imei: string) {
-    onChange(imei, mapa[imei] ?? null)
+    onChange(imei, mapa[imei] ?? null, mapaObs[imei] || "")
     setQ("")
     setAberto(false)
     setPendente("")
@@ -551,7 +606,7 @@ function SeletorImei({
         }}
       />
       {value && !aberto ? (
-        <button className="cx-imei-clear" type="button" aria-label="Limpar IMEI" onMouseDown={(event) => { event.preventDefault(); onChange("", null) }}>
+        <button className="cx-imei-clear" type="button" aria-label="Limpar IMEI" onMouseDown={(event) => { event.preventDefault(); onChange("", null, "") }}>
           ×
         </button>
       ) : null}
@@ -638,6 +693,43 @@ function imprimirRecibo() {
   window.setTimeout(() => win.print(), 280)
 }
 
+function imprimirCupom() {
+  const node = document.querySelector(".nf-print.nf-cupom")
+  if (!node) return
+  const frame = document.createElement("iframe")
+  frame.setAttribute("aria-hidden", "true")
+  frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"
+  document.body.appendChild(frame)
+  const doc = frame.contentDocument
+  const win = frame.contentWindow
+  if (!doc || !win) {
+    frame.remove()
+    return
+  }
+  const page = `@page { size: 80mm auto; margin: 2mm; }
+    html, body { margin: 0; padding: 0; background: #fff; color: #111; }
+    .nf-print { display: block; position: static; width: 72mm; margin: 0 auto; padding: 0; color: #111; background: #fff; }
+    .nf-cupom-body { width: 72mm; margin: 0 auto; font-family: Arial, sans-serif; font-size: 12px; line-height: 1.35; color: #111; }
+    .nf-cupom-loja { display: block; margin: 0 0 2px; text-align: center; font-size: 13px; font-weight: 800; text-transform: uppercase; }
+    .nf-cupom-meta, .nf-cupom-cli { display: block; margin: 0; text-align: center; }
+    .nf-cupom-body ul { list-style: none; margin: 6px 0; padding: 6px 0; border-top: 1px dashed #111; border-bottom: 1px dashed #111; }
+    .nf-cupom-body li, .nf-cupom-total { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 3px; }
+    .nf-cupom-pag { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+    .nf-cupom-total { margin-top: 4px; font-size: 14px; font-weight: 800; }
+    .nf-cupom-body em { display: block; margin: 10px 0 0; text-align: center; font-style: normal; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+    @media print {
+      @page { size: 80mm auto; margin: 2mm; }
+      html, body { width: 76mm; margin: 0; }
+      .nf-print, .nf-print.nf-cupom { position: static !important; top: auto !important; left: auto !important; width: 72mm !important; margin: 0 auto !important; }
+    }`
+  doc.open()
+  doc.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title></title><style>${page}</style></head><body>${node.outerHTML}</body></html>`)
+  doc.close()
+  const done = () => frame.remove()
+  win.addEventListener("afterprint", done)
+  window.setTimeout(() => win.print(), 180)
+}
+
 function soDigitos(value: string) {
   return value.replace(/\D/g, "")
 }
@@ -699,11 +791,35 @@ function nomesPagamento(payload: Record<string, unknown>) {
   return nomes.slice().sort((a, b) => ordemPagamento(a) - ordemPagamento(b) || a.localeCompare(b, "pt-BR"))
 }
 
+function metaDosPagamentos(rows: Array<{ name: string; payload: Record<string, unknown> }>) {
+  const next: Record<string, PayMeta> = {}
+  rows.forEach((item) => {
+    const cartao = Boolean(item.payload.cartao)
+    const texto = String(item.payload.debitoCredito || "").toLowerCase()
+    const credito = texto.includes("créd") || texto.includes("cred")
+      || String(item.payload.aceitaCredito) === "true"
+      || item.payload.aceitaCredito === true
+    const maxParcelas = Math.max(1, Math.min(24, Number(String(item.payload.parcelas || "12").replace(/\D/g, "")) || 12))
+    next[item.name] = { credit: cartao && credito, cartao, maxParcelas }
+  })
+  return next
+}
+
+function formasDoCaixa(payload: Record<string, unknown>, cadastradas: string[]) {
+  const marcadas = Array.isArray(payload.formasPagamento)
+    ? payload.formasPagamento.map(String).filter((nome) => !cadastradas.length || cadastradas.includes(nome))
+    : []
+  return (marcadas.length ? marcadas : cadastradas)
+    .slice()
+    .sort((a, b) => ordemPagamento(a) - ordemPagamento(b) || a.localeCompare(b, "pt-BR"))
+}
+
 const CHAVE_TELA_PDV = "pdv-venda-na-tela"
 
 type TelaPdvGuardada = {
   id?: string
   codigo?: string
+  caixaName?: string
   cliente?: string
   seller?: string
   observacao?: string
@@ -724,6 +840,15 @@ function lerTelaPdv(): TelaPdvGuardada | null {
   }
 }
 
+function telaDesteCaixa(caixaName: string) {
+  const tela = lerTelaPdv()
+  if (!tela) return null
+  const salva = (tela.caixaName || "").trim().toLocaleUpperCase("pt-BR")
+  const atual = caixaName.trim().toLocaleUpperCase("pt-BR")
+  if (!salva || !atual || salva !== atual) return null
+  return tela
+}
+
 function guardarTelaPdv(tela: TelaPdvGuardada | null) {
   try {
     if (!tela?.cart?.length) sessionStorage.removeItem(CHAVE_TELA_PDV)
@@ -734,10 +859,10 @@ function guardarTelaPdv(tela: TelaPdvGuardada | null) {
 }
 
 function PdvBoard() {
-  const [telaGuardada] = useState(lerTelaPdv)
   const { client } = useClientAuth()
   const { storeId, storeName } = usePdvSession()
   const aberto = useState(() => caixaAberto(storeId))[0]
+  const [telaGuardada] = useState(() => telaDesteCaixa(aberto?.name || ""))
   const nomeEstoque = useNomeEstoque("loja")
   const [emitente, setEmitente] = useState<Emitente>({ name: "", document: "", phone: "", address: "", city: "" })
   const navigate = useNavigate()
@@ -754,11 +879,25 @@ function PdvBoard() {
   const [clientModal, setClientModal] = useState(false)
   const [consulting, setConsulting] = useState(false)
   const actionLock = useRef(false)
-  const [newName, setNewName] = useState("")
-  const [newPhone, setNewPhone] = useState("")
-  const [newDoc, setNewDoc] = useState("")
+  const clienteVazio = {
+    name: "",
+    phone: "",
+    email: "",
+    document: "",
+    cep: "",
+    address: "",
+    number: "",
+    complement: "",
+    neighborhood: "",
+    city: "",
+    state: "",
+  }
+  const [novoCliente, setNovoCliente] = useState(clienteVazio)
+  const [cepMsg, setCepMsg] = useState("")
+  const cepBusca = useRef("")
   const [savingClient, setSavingClient] = useState(false)
   const [observacao, setObservacao] = useState(telaGuardada?.observacao || "")
+  const notasImeiRef = useRef<Record<string, string>>({})
   const [taxaTexto, setTaxaTexto] = useState(telaGuardada?.taxaTexto || "")
   const [finishingSaleId, setFinishingSaleId] = useState<string | null>(null)
   const [finishingCode, setFinishingCode] = useState("")
@@ -766,17 +905,55 @@ function PdvBoard() {
   const [vendaEnviada, setVendaEnviada] = useState("")
   const [askNova, setAskNova] = useState(false)
   const [reserved, setReserved] = useState<Record<string, number>>({})
-  const [payMeta, setPayMeta] = useState<Record<string, PayMeta>>({})
+  const pagamentosGuardados = catalogoPronto("payment", true) || []
+  const [payMeta, setPayMeta] = useState<Record<string, PayMeta>>(() => metaDosPagamentos(pagamentosGuardados))
   const [payParcelas, setPayParcelas] = useState(1)
+  const [calcTaxa, setCalcTaxa] = useState(false)
+  useEffect(() => {
+    if (!calcTaxa) return
+    function fechar(event: KeyboardEvent) {
+      if (event.key === "Escape") setCalcTaxa(false)
+    }
+    window.addEventListener("keydown", fechar)
+    return () => window.removeEventListener("keydown", fechar)
+  }, [calcTaxa])
   const [query, setQuery] = useState("")
   const [hits, setHits] = useState<PdvProduct[]>([])
   const [cart, setCart] = useState<CartLine[]>(telaGuardada?.cart || [])
+  const precoVisto = useRef(new Set<string>())
+  useEffect(() => {
+    const pendentes = cart.filter((line) => line.code && !precoVisto.current.has(line.id))
+    if (!storeId || !pendentes.length) return
+    for (const line of pendentes) precoVisto.current.add(line.id)
+    let vivo = true
+    void (async () => {
+      for (const line of pendentes) {
+        try {
+          const { data } = await api.get("/clients/products", { params: { search: line.code, ativo: "1", rapido: "1", ...(storeId ? { storeId } : {}) } })
+          const lista = Array.isArray(data?.products) ? data.products as PdvProduct[] : []
+          const product = lista.find((item) => String(item.code || "") === String(line.code)) || null
+          if (!vivo || !product) continue
+          const certo = precoDaVenda(product)
+          if (!(certo > 0)) continue
+          setCart((current) => current.map((row) => {
+            if (row.id !== line.id || !precoEhCusto(row.price, product) || Math.abs(row.price - certo) < 0.02) return row
+            return { ...row, price: certo, discount: row.discount > certo ? certo : row.discount }
+          }))
+        } catch {
+          /* mantém o valor que já está na venda */
+        }
+      }
+    })()
+    return () => { vivo = false }
+  }, [cart.map((line) => line.id).join("|"), storeId])
   const [serialFlags, setSerialFlags] = useState<ProductCategory[]>([])
   const serialFlagsRef = useRef(serialFlags)
   serialFlagsRef.current = serialFlags
-  const [methods, setMethods] = useState<string[]>(() => nomesPagamento(aberto?.payload || {}))
-  const [payMethod, setPayMethod] = useState(() => nomesPagamento(aberto?.payload || {})[0] || "")
+  const [methods, setMethods] = useState<string[]>(() => formasDoCaixa(aberto?.payload || {}, nomesCadastrados(pagamentosGuardados)))
+  const [pagamentosProntos, setPagamentosProntos] = useState(() => pagamentosGuardados.length > 0)
+  const [payMethod, setPayMethod] = useState(() => formasDoCaixa(aberto?.payload || {}, nomesCadastrados(pagamentosGuardados))[0] || "")
   const [received, setReceived] = useState("")
+  const valorTocado = useRef(false)
   const [payments, setPayments] = useState<PayLine[]>(telaGuardada?.payments || [])
   const [trocaOpen, setTrocaOpen] = useState(false)
   const [trocaQuery, setTrocaQuery] = useState("")
@@ -785,6 +962,7 @@ function PdvBoard() {
   const [trocaPick, setTrocaPick] = useState<PdvProduct | null>(null)
   const [trocaImei, setTrocaImei] = useState("")
   const [trocaBateria, setTrocaBateria] = useState("")
+  const [trocaObs, setTrocaObs] = useState("")
   const [trocaRecolher, setTrocaRecolher] = useState(false)
   const [trocaDocArquivo, setTrocaDocArquivo] = useState<File | null>(null)
   const [trocaDocPreview, setTrocaDocPreview] = useState("")
@@ -799,11 +977,11 @@ function PdvBoard() {
   const [sellerAccounts, setSellerAccounts] = useState<Array<{ code: number; name: string; must: boolean }>>([])
   const sellerNames = useMemo(() => {
     const daCaixa = nomesLista(sellers)
+    if (!daCaixa.length) return []
     const contas = sellerAccounts.map((item) => item.name.trim()).filter(Boolean)
-    if (!daCaixa.length) return contas
     if (!contas.length) return daCaixa
     const permitidos = new Set(daCaixa.map((nome) => nome.toLocaleLowerCase("pt-BR")))
-    const doCaixa = contas.filter((nome) => permitidos.has(nome.toLocaleLowerCase("pt-BR")))
+    const doCaixa = [...new Set(contas.filter((nome) => permitidos.has(nome.toLocaleLowerCase("pt-BR"))))]
     return doCaixa.length ? doCaixa : daCaixa
   }, [sellers, sellerAccounts])
   const [passAsk, setPassAsk] = useState<{ code: number; name: string } | null>(null)
@@ -828,6 +1006,8 @@ function PdvBoard() {
   const telaRef = useRef({ cliente: "", seller: "", observacao: "", cart: [] as CartLine[], payments: [] as PayLine[], caixaCode: 0, caixaName: "", storeId: "", taxaEntrega: 0 })
   const [openSales, setOpenSales] = useState<OpenSale[] | null>(null)
   const [printSale, setPrintSale] = useState<PrintedSale | null>(null)
+  const [enviandoRecibo, setEnviandoRecibo] = useState(false)
+  const reciboArquivo = useRef<File | null>(null)
   const [emitirNota, setEmitirNota] = useState(false)
   const [notasNota, setNotasNota] = useState<NotaFiscalItem[]>([])
   const [pessoaNota, setPessoaNota] = useState<ReciboDestinatario | null>(null)
@@ -855,6 +1035,43 @@ function PdvBoard() {
     if (!message) return
     setToast(message)
     window.setTimeout(() => setToast((current) => (current === message ? "" : current)), 3500)
+  }
+
+  useEffect(() => {
+    reciboArquivo.current = null
+    if (!printSale) return
+    let vivo = true
+    setEnviandoRecibo(true)
+    const timer = window.setTimeout(() => {
+      void pdfDoRecibo()
+        .then((blob) => {
+          if (!vivo || !blob) return
+          reciboArquivo.current = arquivoDoRecibo(blob, printSale.code)
+        })
+        .catch(() => {
+          if (vivo) reciboArquivo.current = null
+        })
+        .finally(() => {
+          if (vivo) setEnviandoRecibo(false)
+        })
+    }, 350)
+    return () => {
+      vivo = false
+      window.clearTimeout(timer)
+    }
+  }, [printSale?.id, printSale?.code])
+
+  function compartilharRecibo() {
+    if (!printSale) return
+    const file = reciboArquivo.current
+    if (!file) {
+      flashToast(enviandoRecibo ? "O PDF do recibo ainda está sendo gerado." : "Não foi possível gerar o PDF do recibo.")
+      return
+    }
+    if (!navigator.share) return
+    void navigator.share({ files: [file], title: `Recibo da venda ${printSale.code}` }).catch((err) => {
+      if ((err as Error).name === "AbortError") return
+    })
   }
 
   async function imprimirNotaFiscal(venda: PrintedSale) {
@@ -916,10 +1133,30 @@ function PdvBoard() {
       navigate("/client/caixa", { replace: true })
       return
     }
-    Promise.all([listLojaCaixas(true, storeId), listCatalog("payment", true)])
-      .then(([rows, pagamentos]) => {
+    const aplicarPagamentos = (payload: Record<string, unknown>, pagamentos: CatalogItem[]) => {
+      const visiveis = formasDoCaixa(payload, nomesCadastrados(pagamentos))
+      setMethods(visiveis)
+      setPayMethod((atual) => (atual && visiveis.includes(atual) ? atual : visiveis[0] || ""))
+      setPayMeta(metaDosPagamentos(pagamentos))
+      setPagamentosProntos(true)
+    }
+    let payloadAtual: Record<string, unknown> = caixaAberto(storeId)?.payload || {}
+    const aplicar = (pagamentos: CatalogItem[]) => {
+      if (!vivo) return
+      aplicarPagamentos(payloadAtual, pagamentos)
+    }
+    const guardados = catalogoPronto("payment", true)
+    if (guardados?.length) aplicar(guardados)
+    void aquecerCatalogo("payment", true).then(aplicar).catch(() => {
+      if (vivo) setPagamentosProntos(true)
+    })
+    listLojaCaixas(true, storeId)
+      .then((rows) => {
         if (!vivo) return
-        const caixa = rows.find((item) => item.name === stored)
+        const snap = caixaAberto(storeId)
+        const caixa = (snap?.code ? rows.find((item) => item.code === snap.code) : undefined)
+          || rows.find((item) => item.name === stored && String(item.payload.storeId || "") === storeId)
+          || rows.find((item) => item.name === stored)
         if (!caixa) {
           navigate("/client/caixa", { replace: true })
           return
@@ -929,28 +1166,10 @@ function PdvBoard() {
         setPermitirTrocarCaixa(caixa.payload.permitirTrocarCaixa !== false)
         const nextModo = caixa.payload.modo === "espera" ? "espera" : "finaliza"
         setModo(nextModo)
-        const cadastradas = nomesCadastrados(pagamentos)
-        const marcadas = Array.isArray(caixa.payload.formasPagamento)
-          ? caixa.payload.formasPagamento.map(String).filter((nome) => cadastradas.includes(nome))
-          : []
-        const visiveis = (marcadas.length ? marcadas : cadastradas)
-          .slice()
-          .sort((a, b) => ordemPagamento(a) - ordemPagamento(b) || a.localeCompare(b, "pt-BR"))
-        setMethods(visiveis)
-        setPayMethod((atual) => (atual && visiveis.includes(atual) ? atual : visiveis[0] || ""))
-        const next: Record<string, PayMeta> = {}
-        pagamentos.forEach((item) => {
-          const cartao = Boolean(item.payload.cartao)
-          const credito = String(item.payload.debitoCredito || "").toLowerCase().includes("créd")
-            || String(item.payload.debitoCredito || "").toLowerCase().includes("cred")
-            || String(item.payload.aceitaCredito) === "true"
-            || item.payload.aceitaCredito === true
-          const maxParcelas = Math.max(1, Math.min(24, Number(String(item.payload.parcelas || "12").replace(/\D/g, "")) || 12))
-          next[item.name] = { credit: cartao && credito, cartao, maxParcelas }
-        })
-        setPayMeta(next)
-        const vendedores = nomesLista(caixa.payload.vendedores)
-        if (vendedores.length) setSellers(vendedores)
+        payloadAtual = caixa.payload
+        const pagamentos = catalogoPronto("payment", true) || []
+        if (pagamentos.length) aplicar(pagamentos)
+        setSellers(nomesLista(caixa.payload.vendedores))
         setObrigarVendedor(caixa.payload.obrigarVendedor !== false)
       })
       .catch(() => {
@@ -985,11 +1204,7 @@ function PdvBoard() {
         if (!ativo) return
         const email = client.email.trim().toLowerCase()
         const username = client.username.trim().toLowerCase()
-        const user = users.find((item) => {
-          const mail = String(item.payload.email || "").trim().toLowerCase()
-          const login = String(item.payload.usuario || "").trim().toLowerCase()
-          return (email && mail === email) || (username && login === username)
-        })
+        const user = usuarioDaConta(users, email, username)
         setSellerAccounts(users.map((item) => ({
           code: item.code,
           name: item.name,
@@ -999,8 +1214,9 @@ function PdvBoard() {
           setPodeAjuste(true)
           return
         }
-        const group = groups.find((item) => item.name === String(user.payload.grupo || ""))
-        setPodeAjuste(eventoPermitido(group?.payload.eventos, EVENTO_DESCONTO))
+        const grupo = String(user.payload.grupo || "")
+        const group = groups.find((item) => item.name.trim().toUpperCase() === grupo.trim().toUpperCase())
+        setPodeAjuste(grupoPodeDesconto(group?.name || grupo, group?.payload.eventos))
       })
       .catch(() => {
         if (ativo) setPodeAjuste(false)
@@ -1123,7 +1339,7 @@ function PdvBoard() {
         .then(async (res) => {
           if (!vivo) return
           const linhas = linhasDoTexto(res.texto)
-          const motivos = motivosDeBloqueio(linhas)
+          const motivos = motivosDeBloqueio(linhas, imei)
           const modelo = valorDaLinha(linhas, "Descrição do modelo") || valorDaLinha(linhas, "Modelo")
           setTrocaChecagem({ imei, linhas, motivos, modelo, aberta: true })
           if (!motivos.length) await vincularModeloDaTroca(modelo)
@@ -1189,6 +1405,12 @@ function PdvBoard() {
   const covered = Math.round((paid + (typed > 0 ? typed : 0)) * 100) / 100
   const short = Math.max(0, Math.round((total - covered) * 100) / 100)
   const change = Math.max(0, Math.round((covered - total) * 100) / 100)
+  const faltaPagar = Math.max(0, Math.round((total - paid) * 100) / 100)
+
+  useEffect(() => {
+    if (!payMethod || valorTocado.current) return
+    setReceived(faltaPagar > 0 ? formatMoneyBr(faltaPagar) : "")
+  }, [payMethod, faltaPagar])
 
   function maxLineQty(line: CartLine, extraInCart = 0) {
     const blocked = reserved[line.id] || 0
@@ -1239,7 +1461,7 @@ function PdvBoard() {
           reference: product.reference || "—",
           name: lojaProductName(product),
           qty: 1,
-          price: productSalePrice(product),
+          price: precoDaVenda(product),
           discount: 0,
           stock: available - 1,
           lojaStock,
@@ -1319,8 +1541,10 @@ function PdvBoard() {
     rascunhoId.current = null
     rascunhoCodigo.current = ""
     guardarTelaPdv(null)
-    telaRef.current = { ...telaRef.current, cart: [], cliente: "" }
+    telaRef.current = { ...telaRef.current, cart: [], cliente: "CONSUMIDOR FINAL" }
+    setCliente("CONSUMIDOR FINAL")
     setCart([])
+    valorTocado.current = false
     setReceived("")
     setPayments([])
     setQuery("")
@@ -1372,12 +1596,41 @@ function PdvBoard() {
     iniciarNovaVenda()
   }
 
+  useEffect(() => {
+    if (!trocaOpen) return
+    const popup = document.querySelector<HTMLElement>(".pdv-caixa-confirm:not(.cx-troca-dados-layer) .cx-troca-card")
+    if (!popup) return
+    let quadro = 0
+    const encaixar = () => {
+      cancelAnimationFrame(quadro)
+      quadro = requestAnimationFrame(() => {
+        const zoomAtual = Number(popup.style.zoom || "1") || 1
+        const natural = popup.getBoundingClientRect().height / zoomAtual
+        const folga = window.innerHeight - 16
+        const proximo = natural > folga ? Math.max(0.72, folga / natural) : 1
+        const texto = proximo === 1 ? "" : proximo.toFixed(3)
+        if (popup.style.zoom !== texto) popup.style.zoom = texto
+      })
+    }
+    encaixar()
+    const obs = new ResizeObserver(encaixar)
+    obs.observe(popup)
+    window.addEventListener("resize", encaixar)
+    return () => {
+      cancelAnimationFrame(quadro)
+      obs.disconnect()
+      window.removeEventListener("resize", encaixar)
+      popup.style.zoom = ""
+    }
+  }, [trocaOpen])
+
   function abrirTroca(valor?: string) {
     setTrocaQuery("")
     setTrocaHits([])
     setTrocaPick(null)
     setTrocaImei("")
     setTrocaBateria("")
+    setTrocaObs("")
     setTrocaRecolher(false)
     setTrocaDocArquivo(null)
     setTrocaDocPreview((atual) => {
@@ -1389,6 +1642,9 @@ function PdvBoard() {
     setTrocaConsultando(false)
     setTrocaOpen(true)
   }
+
+  const trocaEscolhido = useRef<PdvProduct | null>(null)
+  trocaEscolhido.current = trocaPick
 
   function escolherProdutoDaBusca(lista: PdvProduct[], busca: string) {
     const alvo = busca.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -1402,6 +1658,7 @@ function PdvBoard() {
   }
 
   async function vincularModeloDaTroca(modelo: string) {
+    if (trocaEscolhido.current) return
     const busca = buscaDoModelo(modelo)
     if (busca.length < 2) return
     setTrocaQuery(busca)
@@ -1422,17 +1679,44 @@ function PdvBoard() {
     }
   }
 
+  async function seguirObservacaoDosImeis(
+    antes: CartLine[],
+    depois: CartLine[],
+    imeiNovo: string,
+    notaConhecida: string,
+  ) {
+    const imeisAntes = imeisDasLinhas(antes)
+    const imeisDepois = imeisDasLinhas(depois)
+    const sairam = imeisAntes.filter((item) => !imeisDepois.includes(item))
+    const entraram = imeisDepois.filter((item) => !imeisAntes.includes(item))
+    for (const imei of sairam) {
+      const nota = await observacaoDoImei(imei, notasImeiRef.current[imei] || "")
+      if (!nota) continue
+      notasImeiRef.current[imei] = nota
+      setObservacao((atual) => tirarNotaImei(atual, nota))
+    }
+    for (const imei of entraram) {
+      const nota = await observacaoDoImei(imei, imei === imeiLimpo(imeiNovo) ? notaConhecida : (notasImeiRef.current[imei] || ""))
+      if (!nota) continue
+      notasImeiRef.current[imei] = nota
+      setObservacao((atual) => juntarNotaImei(atual, nota))
+    }
+  }
+
   async function confirmarTroca() {
     const imei = trocaImei.trim().toUpperCase().replace(/\s+/g, "")
-    if (imei.length < 8) {
+    if (trocaRecolher) {
+      if (imei && imei.length < 8) {
+        flashToast("O IMEI fica para quando o aparelho voltar. Apague o que foi digitado ou complete o número.")
+        return
+      }
+    } else if (imei.length < 8) {
       flashToast("Informe o IMEI com pelo menos 8 caracteres.")
       return
-    }
-    if (trocaConsultando || trocaChecagem?.imei !== imei) {
+    } else if (trocaConsultando || trocaChecagem?.imei !== imei) {
       flashToast("Aguarde a consulta do IMEI.")
       return
-    }
-    if (trocaChecagem.motivos.length) {
+    } else if (trocaChecagem.motivos.length) {
       setTrocaChecagem({ ...trocaChecagem, aberta: true })
       return
     }
@@ -1470,14 +1754,16 @@ function PdvBoard() {
         productId: trocaPick.id,
         code: trocaPick.code,
         name: lojaProductName(trocaPick),
-        imei,
+        imei: imei.length >= 8 ? imei : "",
         bateria: lerBateria(trocaBateria),
         ...(trocaRecolher ? { recolherDepois: true } : {}),
         ...(documentoArquivo ? { documentoArquivo, documentoTipo } : {}),
+        ...(trocaObs.trim() ? { observacao: trocaObs.trim() } : {}),
       },
     }
     setPayments((current) => [...current, line])
     setTrocaOpen(false)
+    valorTocado.current = false
     setReceived("")
   }
 
@@ -1494,6 +1780,7 @@ function PdvBoard() {
     const line: PayLine = { method: payMethod, amount }
     if (needsParcelas(payMethod, payMeta[payMethod]) && payParcelas > 1) line.parcelas = payParcelas
     setPayments((current) => [...current, line])
+    valorTocado.current = false
     setReceived("")
     setPayParcelas(1)
   }
@@ -1615,6 +1902,7 @@ function PdvBoard() {
     guardarTelaPdv({
       id: rascunhoId.current || undefined,
       codigo: rascunhoCodigo.current,
+      caixaName,
       cliente,
       seller,
       observacao,
@@ -1622,7 +1910,7 @@ function PdvBoard() {
       payments,
       cart,
     })
-  }, [cart, cliente, seller, observacao, taxaTexto, payments])
+  }, [cart, cliente, seller, observacao, taxaTexto, payments, caixaName])
 
   useEffect(() => () => { gravarRef.current() }, [])
 
@@ -1700,7 +1988,6 @@ function PdvBoard() {
       flashToast("Escolha o vendedor.")
       return
     }
-    if (!(await exigirSerial())) return
     const nextPayments = pagamentoFecha()
     if (!nextPayments) return
     setBusy(true)
@@ -1740,7 +2027,7 @@ function PdvBoard() {
       flashToast("Escolha o vendedor.")
       return
     }
-    if (!(await exigirSerial())) return
+    if (nextStatus === "finalizada" && !(await exigirSerial())) return
     const account = sellerAccounts.find((item) => item.name === seller && item.must)
     if (account) {
       setPassAsk({ code: account.code, name: account.name })
@@ -1774,19 +2061,19 @@ function PdvBoard() {
       void carregarProximaVenda()
       if (sale.status === "espera") setVendaEnviada(sale.code)
       if (sale.status === "finalizada") {
-        const pessoa = await destinatarioAtual(sale.customerName)
+        const vendaId = sale.id
         setPrintSale({
           kind: "",
           id: sale.id,
           code: sale.code,
-          customer: pessoa.nome || sale.customerName,
-          document: pessoa.documento || "",
-          phone: pessoa.telefone || "",
-          email: pessoa.email || "",
-          city: pessoa.cidade || "",
-          state: pessoa.uf || "",
-          cep: pessoa.cep || "",
-          endereco: pessoa.endereco || "",
+          customer: sale.customerName,
+          document: "",
+          phone: "",
+          email: "",
+          city: "",
+          state: "",
+          cep: "",
+          endereco: "",
           seller: sale.sellerName || seller,
           notes: sale.notes || "",
           lines: sale.lines,
@@ -1795,6 +2082,22 @@ function PdvBoard() {
           received: sale.received,
           changeAmount: sale.changeAmount,
           taxaEntrega: sale.taxaEntrega,
+        })
+        void destinatarioAtual(sale.customerName).then((pessoa) => {
+          setPrintSale((atual) => {
+            if (!atual || atual.id !== vendaId) return atual
+            return {
+              ...atual,
+              customer: pessoa.nome || atual.customer,
+              document: pessoa.documento || "",
+              phone: pessoa.telefone || "",
+              email: pessoa.email || "",
+              city: pessoa.cidade || "",
+              state: pessoa.uf || "",
+              cep: pessoa.cep || "",
+              endereco: pessoa.endereco || "",
+            }
+          })
         })
       }
     } catch (err) {
@@ -1841,7 +2144,21 @@ function PdvBoard() {
     }
   }
 
-  function loadSaleToScreen(sale: OpenSale) {
+  async function loadSaleToScreen(sale: OpenSale) {
+    const origem = String(sale.caixaName || "").trim().toLocaleUpperCase("pt-BR")
+    if (caixaCode && caixaName.trim() && origem !== caixaName.trim().toLocaleUpperCase("pt-BR")) {
+      try {
+        await api.put(`/clients/pdv-vendas/${sale.id}`, {
+          passarCaixa: true,
+          caixaCode,
+          caixaName,
+          storeId,
+        })
+      } catch (err) {
+        flashToast(parseError(err).friend || "Não foi possível puxar esta venda.")
+        return
+      }
+    }
     const daLinha = sale.lines.map((line) => (line.seller || "").trim()).find(Boolean) || ""
     const vendedor = nomeVendedor((sale.sellerName || "").trim() || daLinha)
     setOpenSales(null)
@@ -1849,12 +2166,13 @@ function PdvBoard() {
     rascunhoCodigo.current = sale.code
     setFinishingSaleId(sale.id)
     setFinishingCode(sale.code)
-    setCaixaOrigem(sale.caixaName || "")
+    setCaixaOrigem(caixaName)
     setCliente(sale.customerName)
     setSeller(vendedor)
     setObservacao(sale.notes || "")
     setTaxaTexto(sale.taxaEntrega && sale.taxaEntrega > 0 ? formatMoneyBr(sale.taxaEntrega) : "")
     setPayments(sale.payments)
+    valorTocado.current = false
     setReceived("")
     setPayParcelas(1)
     setCart(sale.lines.map((line) => {
@@ -1903,22 +2221,56 @@ function PdvBoard() {
     }
   }
 
+  function setCampoCliente(key: keyof typeof novoCliente, value: string) {
+    setNovoCliente((atual) => ({ ...atual, [key]: value }))
+  }
+
+  async function aoDigitarCep(value: string) {
+    const cep = formatCep(value)
+    setCampoCliente("cep", cep)
+    const digits = cep.replace(/\D/g, "")
+    if (digits.length !== 8 || digits === cepBusca.current) return
+    cepBusca.current = digits
+    setCepMsg("Buscando endereço...")
+    const achou = await buscarEnderecoPorCep(digits)
+    if (!achou) {
+      cepBusca.current = ""
+      setCepMsg("CEP não encontrado.")
+      return
+    }
+    setNovoCliente((atual) => ({
+      ...atual,
+      cep,
+      address: achou.parcial ? atual.address : achou.address || atual.address,
+      neighborhood: achou.parcial ? atual.neighborhood || achou.neighborhood : achou.neighborhood || atual.neighborhood,
+      city: achou.parcial ? atual.city || achou.city : achou.city || atual.city,
+      state: achou.state || atual.state,
+      complement: atual.complement || achou.complement,
+    }))
+    setCepMsg(achou.address && !achou.parcial ? "Endereço preenchido pelo CEP. Informe o número." : "Cidade e UF preenchidas pelo CEP. Informe a rua e o número.")
+  }
+
   async function saveClient(event: FormEvent) {
     event.preventDefault()
-    const name = newName.trim()
+    const name = novoCliente.name.trim()
     if (!name || savingClient) return
     setSavingClient(true)
     try {
       const { data } = await api.post("/clients/customers", {
         name,
         responsible: name,
-        portfolio: "PDV",
-        phone: newPhone.trim() || "—",
-        classification: "Consumidor",
-        city: "—",
-        state: "GO",
-        cep: "00000-000",
-        document: newDoc.trim() || "—",
+        portfolio: "",
+        phone: novoCliente.phone.trim(),
+        email: novoCliente.email.trim(),
+        classification: "",
+        city: novoCliente.city.trim(),
+        state: novoCliente.state.trim(),
+        cep: novoCliente.cep.trim(),
+        address: novoCliente.address.trim(),
+        number: novoCliente.number.trim(),
+        neighborhood: novoCliente.neighborhood.trim(),
+        complement: novoCliente.complement.trim(),
+        document: novoCliente.document.trim(),
         financialCode: "0",
       }, { params: { storeId } })
       const created = data.customer as { code: string | number; name: string }
@@ -1927,9 +2279,21 @@ function PdvBoard() {
       setClientQuery(created.name)
       setClientModal(false)
       avisarSalvo("Cliente salvo.")
-      setNewName("")
-      setNewPhone("")
-      setNewDoc("")
+      setNovoCliente({
+        name: "",
+        phone: "",
+        email: "",
+        document: "",
+        cep: "",
+        address: "",
+        number: "",
+        complement: "",
+        neighborhood: "",
+        city: "",
+        state: "",
+      })
+      setCepMsg("")
+      cepBusca.current = ""
     } catch (err) {
       flashToast(parseError(err).friend || "Não foi possível cadastrar o cliente.")
     } finally {
@@ -2126,7 +2490,7 @@ function PdvBoard() {
                 <button type="button" onClick={() => addProduct(product)}>
                   <strong>{String(product.code || product.barcode || "")}</strong>
                   <span>{lojaProductName(product)}</span>
-                  <em>{formatMoneyRs(productSalePrice(product))}</em>
+                  <em>{formatMoneyRs(precoDaVenda(product))}</em>
                 </button>
               </li>
             ))}
@@ -2182,15 +2546,18 @@ function PdvBoard() {
                               row.id === line.id ? row.serials.filter((_, serialIndex) => serialIndex !== index) : row.serials
                             ))}
                             exceptSaleId={finishingSaleId || rascunhoId.current || ""}
-                            onChange={(imei, bateria) => {
-                              setCart((current) => current.map((row) => {
+                            onChange={(imei, bateria, observacaoImei) => {
+                              const antes = cart
+                              const depois = cart.map((row) => {
                                 if (row.id !== line.id) return row
                                 const serials = row.serials.slice()
                                 const baterias = row.baterias.slice()
                                 serials[index] = imei
                                 baterias[index] = seminovo(row.name, row.category) ? bateria : null
                                 return { ...row, serials, baterias }
-                              }))
+                              })
+                              setCart(depois)
+                              void seguirObservacaoDosImeis(antes, depois, imei, observacaoImei || "")
                             }}
                           />
                           {seminovo(line.name, line.category) ? (
@@ -2241,9 +2608,8 @@ function PdvBoard() {
                   <span className="cx-line-num">
                     <PrecoCampo
                       value={line.price}
-                      editavel={!baixaOutroCaixa}
                       onCommit={(next) => setCart((current) => current.map((row) => {
-                        if (baixaOutroCaixa || row.id !== line.id) return row
+                        if (row.id !== line.id) return row
                         const discount = row.discount > next ? next : row.discount
                         return { ...row, price: next, discount }
                       }))}
@@ -2314,10 +2680,13 @@ function PdvBoard() {
           <h2 id="cx-pay-title">
             <Banknote size={16} strokeWidth={2.2} aria-hidden="true" />
             Pagamento
+            <button className="cx-taxa-abrir" type="button" onClick={() => setCalcTaxa(true)}>
+              <Calculator size={15} strokeWidth={2.1} aria-hidden="true" />
+              Calcular taxa
+            </button>
           </h2>
-          <p className="cx-pay-hint">Escolha a forma, informe o valor e clique em Adicionar. No cartão, selecione as parcelas ao lado do valor.</p>
           <div className="cx-tabs cx-tabs-pay" role="tablist" aria-label="Forma de pagamento">
-            {methods.length === 0 ? <p className="cx-pay-hint">Nenhuma forma de pagamento cadastrada para venda.</p> : null}
+            {pagamentosProntos && methods.length === 0 ? <p className="cx-pay-hint">Nenhuma forma de pagamento cadastrada para venda.</p> : null}
             {methods.map((label) => (
               <button
                 key={label}
@@ -2328,7 +2697,10 @@ function PdvBoard() {
                 onClick={() => {
                   setPayMethod(label)
                   setPayParcelas(1)
-                  if (ehTroca(label)) abrirTroca(received)
+                  valorTocado.current = false
+                  const valor = faltaPagar > 0 ? formatMoneyBr(faltaPagar) : ""
+                  setReceived(valor)
+                  if (ehTroca(label)) abrirTroca(valor)
                 }}
               >
                 {label}
@@ -2352,7 +2724,10 @@ function PdvBoard() {
                     inputMode="decimal"
                     placeholder="0,00"
                     style={{ width: `${Math.max(received.length || 4, 1)}ch` }}
-                    onChange={(event) => setReceived(valorDigitado(event.target.value))}
+                    onChange={(event) => {
+                      valorTocado.current = true
+                      setReceived(valorDigitado(event.target.value))
+                    }}
                     onBlur={() => {
                       const amount = parseMoneyBr(received)
                       setReceived(amount > 0 ? formatMoneyBr(amount) : "")
@@ -2453,6 +2828,23 @@ function PdvBoard() {
         </section>
       </aside>
 
+      {calcTaxa ? (
+        <div className="pdv-caixa-confirm">
+          <div
+            className="pdv-caixa-confirm-card cx-taxa-popup"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cx-taxa-calc-title"
+          >
+            <div className="cx-taxa-popup-head">
+              <h2 id="cx-taxa-calc-title">Calculadora taxas</h2>
+              <button className="pdv-cad-btn" type="button" onClick={() => setCalcTaxa(false)}>Fechar</button>
+            </div>
+            <CalculadoraTaxas valorInicial={total > 0 ? formatMoneyBr(total) : ""} />
+          </div>
+        </div>
+      ) : null}
+
       {blockTrocarModal ? (
         <div className="pdv-caixa-confirm" onClick={() => setBlockTrocarModal(false)}>
           <div className="pdv-caixa-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="cx-block-trocar-title" onClick={(event) => event.stopPropagation()}>
@@ -2476,9 +2868,12 @@ function PdvBoard() {
         </div>
       ) : null}
 
-      {toast ? (
-        <div className="cx-toast" role="status" aria-live="polite">{toast}</div>
-      ) : null}
+      {toast && typeof document !== "undefined"
+        ? createPortal(
+          <div className="cx-toast" role="status" aria-live="polite"><p>{toast}</p></div>,
+          document.body,
+        )
+        : null}
 
       {stockAlert ? (
         <div className="pdv-caixa-confirm" onClick={() => setStockAlert(null)}>
@@ -2517,6 +2912,44 @@ function PdvBoard() {
           taxaEntrega={slip?.taxaEntrega ?? taxaEntrega}
           textos={textosNota}
         />
+      </div>
+      <div className="cx-print nf-print nf-cupom" aria-hidden="true">
+        <article className="nf-cupom-body">
+          <strong className="nf-cupom-loja">{emitente.name || storeName || "Loja"}</strong>
+          <p className="nf-cupom-meta">Cupom {slip?.code || finishingCode}</p>
+          <p className="nf-cupom-meta">{new Date().toLocaleDateString("pt-BR")}{(slip?.seller || seller) ? ` · ${slip?.seller || seller}` : ""}</p>
+          <p className="nf-cupom-cli">Cliente: {slip?.customer || pessoaAberta.nome || cliente || "Consumidor final"}</p>
+          <ul>
+            {(slip?.lines || cart).map((line, index) => (
+              <li key={`${line.productId}-${index}`}>
+                <span>{line.qty}x {produtoRotulo(line.code, line.name)}</span>
+                <span>{formatMoneyRs(line.qty * Math.max(0, line.price - line.discount))}</span>
+              </li>
+            ))}
+            {(slip?.taxaEntrega ?? taxaEntrega) > 0 ? (
+              <li>
+                <span>Taxa de entrega</span>
+                <span>{formatMoneyRs(slip?.taxaEntrega ?? taxaEntrega)}</span>
+              </li>
+            ) : null}
+          </ul>
+          <ul className="nf-cupom-pag">
+            {(slip?.payments || payments).map((pay, index) => (
+              <li key={`${pay.method}-${index}`}>
+                <span>
+                  {pay.parcelas && pay.parcelas > 1 ? `${pay.method} ${pay.parcelas}x` : pay.method}
+                  {pay.troca ? ` · ${[pay.troca.name, pay.troca.imei ? `IMEI ${pay.troca.imei}` : ""].filter(Boolean).join(" · ")}` : ""}
+                </span>
+                <span>{formatMoneyRs(pay.amount)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="nf-cupom-total"><span>Total</span><span>{formatMoneyRs(slip?.total ?? total)}</span></p>
+          {(slip?.changeAmount ?? Math.max(0, Math.round((paid - total) * 100) / 100)) > 0 ? (
+            <p className="nf-cupom-total"><span>Troco</span><span>{formatMoneyRs(slip?.changeAmount ?? Math.max(0, Math.round((paid - total) * 100) / 100))}</span></p>
+          ) : null}
+          <em>Obrigado pela preferência.</em>
+        </article>
       </div>
 
       {passAsk ? (
@@ -2583,7 +3016,7 @@ function PdvBoard() {
               <X size={18} />
             </button>
             <h2 id="cx-troca-title">Produto da troca</h2>
-            <p>O aparelho entra no estoque quando a venda for finalizada, pelo preço de entrada. O IMEI fica como rastro.</p>
+            <p>{trocaRecolher ? "O aparelho entra no estoque quando a venda for finalizada e fica marcado para recolher. O custo entra na média. O IMEI pode ser informado agora ou na hora de recolher." : "O aparelho entra no estoque quando a venda for finalizada, pelo preço de entrada. Se já houver estoque, o custo vira a média. O IMEI fica como rastro."}</p>
             <label>
               Produto que está entrando
               <input
@@ -2625,7 +3058,7 @@ function PdvBoard() {
                   consultarImeiCompleto(imei)
                     .then(async (res) => {
                       const linhas = linhasDoTexto(res.texto)
-                      const motivos = motivosDeBloqueio(linhas)
+                      const motivos = motivosDeBloqueio(linhas, imei)
                       const modelo = valorDaLinha(linhas, "Descrição do modelo") || valorDaLinha(linhas, "Modelo")
                       setTrocaChecagem({ imei, linhas, motivos, modelo, aberta: true })
                       if (!motivos.length) await vincularModeloDaTroca(modelo)
@@ -2654,7 +3087,7 @@ function PdvBoard() {
                 />
               </span>
             </label>
-            {trocaConsultando ? <p className="cx-troca-status">Consultando…</p> : null}
+            {trocaConsultando ? <p className="cx-troca-consultando">Consultando o IMEI…</p> : null}
             {trocaChecagem && !trocaChecagem.motivos.length && trocaChecagem.modelo ? (
               <p className="cx-troca-status">Modelo: {trocaChecagem.modelo}</p>
             ) : null}
@@ -2691,6 +3124,15 @@ function PdvBoard() {
               {trocaDocArquivo ? <small>{trocaDocPreview ? "Foto pronta para guardar nesta venda." : trocaDocArquivo.name}</small> : <small>Foto do RG, CNH ou CPF. Fica guardada nesta venda.</small>}
               {trocaDocPreview ? <img src={trocaDocPreview} alt="Documento da troca" /> : null}
             </div>
+            <label>
+              Observação
+              <textarea
+                value={trocaObs}
+                onChange={(event) => setTrocaObs(event.target.value)}
+                rows={2}
+                placeholder="Fica ligada ao IMEI deste aparelho"
+              />
+            </label>
             <label className="cx-troca-recolher">
               <input
                 type="checkbox"
@@ -2699,7 +3141,7 @@ function PdvBoard() {
               />
               <span>
                 Recolher depois
-                <small>O cliente leva o aparelho para o backup e devolve depois.</small>
+                <small>Entra no estoque agora e fica marcado para recolher.</small>
               </span>
             </label>
             <div className="pdv-caixa-confirm-actions">
@@ -2707,7 +3149,7 @@ function PdvBoard() {
               <button
                 className="pdv-cad-btn pdv-cad-btn-green"
                 type="button"
-                disabled={trocaEnviando || trocaConsultando || !trocaChecagem || trocaChecagem.motivos.length > 0}
+                disabled={trocaEnviando || (!trocaRecolher && (trocaConsultando || !trocaChecagem || trocaChecagem.motivos.length > 0))}
                 onClick={() => void confirmarTroca()}
               >
                 {trocaEnviando ? "Guardando..." : "Adicionar troca"}
@@ -2720,18 +3162,20 @@ function PdvBoard() {
       {trocaOpen && trocaChecagem?.aberta ? (
         <div className="pdv-caixa-confirm cx-troca-dados-layer">
           <div className={`pdv-caixa-confirm-card cx-troca-card cx-troca-dados-card${trocaChecagem.motivos.length ? " bloqueada" : ""}`} role="dialog" aria-modal="true" aria-labelledby="cx-troca-dados-title">
-            <h2 id="cx-troca-dados-title">{trocaChecagem.motivos.length ? "Aparelho com bloqueio" : "Aparelho liberado"}</h2>
-            {trocaChecagem.motivos.length ? (
-              <p className="cx-troca-alerta">Não dá para seguir. {trocaChecagem.motivos.join(" · ")}</p>
-            ) : (
-              <p className="cx-troca-ok">Consulta limpa. Confira os dados e siga com a troca.</p>
-            )}
+            <div className={trocaChecagem.motivos.length ? "cx-troca-selo bloqueada" : "cx-troca-selo"}>
+              <h2 id="cx-troca-dados-title">{trocaChecagem.motivos.length ? "Aparelho com bloqueio" : "Aparelho liberado"}</h2>
+              {trocaChecagem.motivos.length ? (
+                <p className="cx-troca-alerta">Não dá para seguir. {trocaChecagem.motivos.join(" · ")}</p>
+              ) : (
+                <p className="cx-troca-ok">Consulta limpa. Confira os dados e siga com a troca.</p>
+              )}
+            </div>
             <div className="cx-troca-dados">
               {trocaChecagem.linhas.map((linha) => {
                 const corte = linha.indexOf(":")
                 const rotulo = corte > 0 ? linha.slice(0, corte).trim() : ""
                 const modelo = rotulo === "Descrição do modelo" || rotulo === "Modelo"
-                const ruim = linhaImpedeSeguir(linha)
+                const ruim = linhaImpedeSeguir(linha, trocaChecagem.linhas)
                 return (
                   <p key={linha} className={ruim ? "cx-troca-linha-ruim" : modelo ? "cx-troca-modelo" : undefined}>
                     {modelo ? <>{rotulo}: <strong>{linha.slice(corte + 1).trim()}</strong></> : linha}
@@ -2788,7 +3232,7 @@ function PdvBoard() {
                   <button type="button" className="cx-product-hit" onClick={() => addProduct(product)}>
                     <strong>{lojaProductName(product)}</strong>
                     {product.reference && product.reference !== "—" ? <span>{product.reference}</span> : null}
-                    <em>{formatMoneyRs(productSalePrice(product))}</em>
+                    <em>{formatMoneyRs(precoDaVenda(product))}</em>
                   </button>
                   <button
                     type="button"
@@ -2828,20 +3272,30 @@ function PdvBoard() {
               </thead>
               <tbody>
                 {(() => {
-                  const daApi = (outrasLojas[estoqueProduto.id] || []).find((loja) => loja.id === "geral")
-                  const geral = daApi
-                    ? daApi.quantity
-                    : Math.max(0, Math.floor(Number(estoqueProduto.stockQuantity) || 0))
+                  const linhas = (outrasLojas[estoqueProduto.id] || []).filter((loja) => loja.id)
+                  const lojas = linhas.filter((loja) => loja.id !== "geral")
+                  const geral = Math.max(0, Math.floor(Number(estoqueProduto.lojaStock ?? estoqueProduto.stockQuantity) || 0))
+                  const total = lojas.length && lojas.every((loja) => loja.quantity === lojas[0].quantity)
+                    ? lojas[0].quantity
+                    : lojas.reduce((soma, loja) => soma + (Number(loja.quantity) || 0), 0)
                   return (
                     <>
-                      <tr>
-                        <td>{nomeEstoque}</td>
-                        <td className="cx-stock-num">{geral}</td>
-                        <td className="cx-stock-num">-</td>
-                      </tr>
+                      {linhas.length ? linhas.map((loja) => (
+                        <tr key={loja.id}>
+                          <td>{loja.name}</td>
+                          <td className="cx-stock-num">{loja.quantity}</td>
+                          <td className="cx-stock-num">-</td>
+                        </tr>
+                      )) : (
+                        <tr>
+                          <td>{nomeEstoque}</td>
+                          <td className="cx-stock-num">{geral}</td>
+                          <td className="cx-stock-num">-</td>
+                        </tr>
+                      )}
                       <tr className="cx-stock-total">
                         <td>Total em Estoque:</td>
-                        <td className="cx-stock-num">{geral}</td>
+                        <td className="cx-stock-num">{lojas.length ? total : geral}</td>
                         <td />
                       </tr>
                     </>
@@ -2899,9 +3353,21 @@ function PdvBoard() {
                 className="pdv-cad-btn pdv-cad-btn-green"
                 type="button"
                 onClick={() => {
-                  setNewName(clientQuery.trim())
-                  setNewPhone("")
-                  setNewDoc(digitsOnly(clientQuery, 14))
+                  setNovoCliente({
+                    name: clientQuery.trim(),
+                    phone: "",
+                    email: "",
+                    document: formatCpfCnpj(clientQuery),
+                    cep: "",
+                    address: "",
+                    number: "",
+                    complement: "",
+                    neighborhood: "",
+                    city: "",
+                    state: "",
+                  })
+                  setCepMsg("")
+                  cepBusca.current = ""
                   setClientPickerOpen(false)
                   setClientModal(true)
                 }}
@@ -2915,44 +3381,67 @@ function PdvBoard() {
 
       {clientModal ? (
         <div className="pdv-caixa-confirm">
-          <div className="pdv-caixa-confirm-card cx-open-modal cx-client-picker" role="dialog" aria-modal="true" aria-labelledby="cx-client-title" onClick={(event) => event.stopPropagation()}>
+          <div className="pdv-caixa-confirm-card cx-open-modal cx-client-picker cx-client-cadastro" role="dialog" aria-modal="true" aria-labelledby="cx-client-title" onClick={(event) => event.stopPropagation()}>
             <header className="cx-open-head">
               <div>
                 <h2 id="cx-client-title">Cadastrar cliente</h2>
-                <p className="cx-open-sub">Preencha os dados para usar na venda</p>
+                <p className="cx-open-sub">Os mesmos dados do cadastro de cliente</p>
               </div>
               <button className="pdv-cad-icon-btn pdv-gear-close" type="button" aria-label="Fechar" onClick={() => setClientModal(false)}>
                 <X size={16} />
               </button>
             </header>
             <form className="cx-client-modal-form" onSubmit={saveClient}>
-              <label>Nome<input value={newName} onChange={(event) => setNewName(event.target.value.toLocaleUpperCase("pt-BR"))} autoComplete="off" required /></label>
-              <label>Telefone<input value={newPhone} inputMode="numeric" onChange={(event) => setNewPhone(digitsOnly(event.target.value, 11))} autoComplete="off" /></label>
-              <label>
-                CPF ou CNPJ
-                <input
-                  value={newDoc}
-                  inputMode="numeric"
-                  onChange={(event) => setNewDoc(digitsOnly(event.target.value, 14))}
-                  onBlur={() => {
-                    const doc = newDoc.trim()
-                    if (doc.length < 11) return
-                    api.get("/clients/customers", { params: { ativo: "1", search: doc, storeId } })
-                      .then(({ data }) => {
-                        const hit = ((data.customers || []) as Array<{ name: string; document?: string }>)[0]
-                        if (hit?.name) {
-                          setNewName(hit.name)
-                          flashToast(`Cliente encontrado: ${hit.name}`)
-                        }
-                      })
-                      .catch(() => undefined)
-                  }}
-                  autoComplete="off"
-                />
-              </label>
+              <div className="cx-client-cadastro-corpo">
+                <p className="cx-client-secao">Dados</p>
+                <label className="cx-span">Nome<input value={novoCliente.name} onChange={(event) => setCampoCliente("name", event.target.value.toLocaleUpperCase("pt-BR"))} placeholder="Nome do cliente" autoComplete="name" required /></label>
+                <label>
+                  CPF / CNPJ
+                  <input
+                    value={novoCliente.document}
+                    inputMode="numeric"
+                    placeholder="000.000.000-00"
+                    onChange={(event) => setCampoCliente("document", formatCpfCnpj(event.target.value))}
+                    onBlur={() => {
+                      const doc = digitsOnly(novoCliente.document, 14)
+                      if (doc.length < 11) return
+                      api.get("/clients/customers", { params: { ativo: "1", search: doc, storeId } })
+                        .then(({ data }) => {
+                          const hit = ((data.customers || []) as Array<{ name: string }>)[0]
+                          if (hit?.name) {
+                            setCampoCliente("name", hit.name)
+                            flashToast(`Cliente encontrado: ${hit.name}`)
+                          }
+                        })
+                        .catch(() => undefined)
+                    }}
+                    autoComplete="off"
+                  />
+                </label>
+                <label>Telefone<input value={novoCliente.phone} inputMode="tel" maxLength={PHONE_BR_MAX_LENGTH} onChange={(event) => setCampoCliente("phone", formatPhoneBr(event.target.value))} placeholder="(00) 00000-0000" autoComplete="tel" /></label>
+                <label className="cx-span">E-mail<input value={novoCliente.email} type="email" onChange={(event) => setCampoCliente("email", event.target.value)} placeholder="cliente@email.com" autoComplete="email" /></label>
+                <p className="cx-client-secao">Endereço</p>
+                <label>
+                  CEP
+                  <input value={novoCliente.cep} inputMode="numeric" placeholder="00000-000" autoComplete="postal-code" onChange={(event) => void aoDigitarCep(event.target.value)} />
+                  <span className="cx-cep-note">{cepMsg || "Digite o CEP para preencher o endereço."}</span>
+                </label>
+                <label className="cx-span">Logradouro<input value={novoCliente.address} onChange={(event) => setCampoCliente("address", event.target.value)} autoComplete="address-line1" /></label>
+                <label>Número<input value={novoCliente.number} onChange={(event) => setCampoCliente("number", event.target.value)} autoComplete="off" /></label>
+                <label>Complemento<input value={novoCliente.complement} onChange={(event) => setCampoCliente("complement", event.target.value)} autoComplete="address-line2" /></label>
+                <label>Bairro<input value={novoCliente.neighborhood} onChange={(event) => setCampoCliente("neighborhood", event.target.value)} /></label>
+                <label>Cidade<input value={novoCliente.city} onChange={(event) => setCampoCliente("city", event.target.value)} /></label>
+                <label>
+                  UF
+                  <select value={novoCliente.state} onChange={(event) => setCampoCliente("state", event.target.value)}>
+                    <option value="">Selecione...</option>
+                    {UFS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+                  </select>
+                </label>
+              </div>
               <div className="pdv-caixa-confirm-actions">
                 <button className="pdv-cad-btn" type="button" onClick={() => setClientModal(false)}>Cancelar</button>
-                <button className="pdv-cad-btn pdv-cad-btn-green" type="submit" disabled={savingClient || !newName.trim()}>
+                <button className="pdv-cad-btn pdv-cad-btn-green" type="submit" disabled={savingClient || !novoCliente.name.trim()}>
                   {savingClient ? "Salvando…" : "Salvar e usar na venda"}
                 </button>
               </div>
@@ -2998,8 +3487,6 @@ function PdvBoard() {
                       </div>
                       <dl className="cx-open-meta">
                         <div><dt>Cliente</dt><dd>{sale.customerName}</dd></div>
-                        <div><dt>Vendedor</dt><dd>{sale.sellerName || "—"}</dd></div>
-                        <div><dt>Caixa</dt><dd>{sale.caixaName || "—"}</dd></div>
                         {sale.notes ? <div className="cx-open-notes"><dt>Obs.</dt><dd>{sale.notes}</dd></div> : null}
                       </dl>
                     </div>
@@ -3063,6 +3550,16 @@ function PdvBoard() {
               <button className="pdv-cad-btn" type="button" onClick={() => { setPrintSale((current) => current ? { ...current, kind: "recibo" } : current); window.setTimeout(() => imprimirRecibo(), 150) }}>
                 <Receipt size={15} aria-hidden="true" />
                 Imprimir recibo
+              </button>
+              <button className="pdv-cad-btn" type="button" onClick={() => { setPrintSale((current) => current ? { ...current, kind: "cupom" } : current); window.setTimeout(() => imprimirCupom(), 150) }}>
+                <Printer size={15} aria-hidden="true" />
+                Imprimir cupom
+              </button>
+              <button className="pdv-cad-btn" type="button" disabled={enviandoRecibo} onClick={compartilharRecibo}>
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                  <path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.435 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+                </svg>
+                {enviandoRecibo ? "Gerando recibo..." : "WhatsApp"}
               </button>
               <button className="pdv-cad-btn cx-venda-feita-fechar" type="button" onClick={() => setPrintSale(null)}>Fechar</button>
             </div>

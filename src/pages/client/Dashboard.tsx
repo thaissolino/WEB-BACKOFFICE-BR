@@ -1,4 +1,4 @@
-import { ReactNode, useMemo, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -18,7 +18,7 @@ import {
   Star,
   Users,
   Truck,
-  UserCog,
+  ShoppingBag,
   List,
   ClipboardList,
   Receipt,
@@ -35,16 +35,17 @@ import {
   periodLabels,
 } from "./dashboard/mockData";
 import { DASHBOARD_SHORTCUTS } from "./dashboard/menuData";
-import { bloqueioDaRota } from "./cadastros/usuarios/acessoEvento";
+import { bloqueioDaRota, textoDoEventoBloqueado } from "./cadastros/usuarios/acessoEvento";
 import PdvShell, { PdvLoading, usePdvSession, usePdvUiConfig } from "./dashboard/PdvShell";
 import { accordionWidgetId, isDashboardVisible } from "./dashboard/pdvUiConfig";
 import { usePdvLayoutMode } from "../../store/pdvLayoutMode";
 import PainelVendasHome from "./dashboard/PainelVendasHome";
+import CalculadoraTaxas from "./dashboard/CalculadoraTaxas";
 
 const SHORTCUT_ICONS: Record<string, ReactNode> = {
   "cadastro-clientes": <Users size={26} strokeWidth={1.75} aria-hidden="true" />,
   "cadastro-fornecedores": <Truck size={26} strokeWidth={1.75} aria-hidden="true" />,
-  "cadastro-usuarios": <UserCog size={26} strokeWidth={1.75} aria-hidden="true" />,
+  compras: <ShoppingBag size={26} strokeWidth={1.75} aria-hidden="true" />,
   "produtos-listar": <List size={26} strokeWidth={1.75} aria-hidden="true" />,
   "meus-pedidos": <ClipboardList size={26} strokeWidth={1.75} aria-hidden="true" />,
   pdv: <Banknote size={26} strokeWidth={1.75} aria-hidden="true" />,
@@ -59,7 +60,7 @@ const SHORTCUT_ICONS: Record<string, ReactNode> = {
 const SHORTCUT_COPY: Record<string, string> = {
   "cadastro-clientes": "Quem compra na loja.",
   "cadastro-fornecedores": "Quem abastece a loja.",
-  "cadastro-usuarios": "Quem entra no painel.",
+  compras: "Entrada de mercadoria da loja.",
   "produtos-listar": "Catálogo e estoque.",
   "meus-pedidos": "Abrir, acompanhar e fechar os pedidos da loja.",
   pdv: "Abre a venda da loja.",
@@ -74,39 +75,73 @@ const ARTES: Record<string, string> = {
   "cadastro-clientes": "/atalhos/clientes.jpg?v=3",
   vendas: "/atalhos/vendas.jpg?v=3",
   "cadastro-fornecedores": "/atalhos/fornecedores.jpg?v=3",
-  "cadastro-usuarios": "/atalhos/usuarios.jpg?v=3",
+  compras: "/atalhos/compras.jpg?v=2",
   financeiro: "/atalhos/financeiro.jpg?v=3",
   imei: "/atalhos/imei.jpg?v=3",
   upgrade: "/atalhos/upgrade.jpg?v=3",
   "imei-rota": "/atalhos/buscar.jpg?v=3",
-  taxas: "/atalhos/taxas.jpg?v=3",
+  taxas: "/atalhos/taxas.jpg?v=4",
 };
 
 const FERRAMENTAS_HOME = [
   { id: "imei", titulo: "Consulta de IMEI", texto: "iCloud, blacklist e operadora.", href: "/client/ferramentas/imei" },
   { id: "upgrade", titulo: "Calculadora de upgrade", texto: "Avalia o usado e calcula a troca.", href: "/client/ferramentas/upgrade" },
   { id: "imei-rota", titulo: "Buscar IMEI", texto: "De onde veio e para quem foi vendido.", href: "/client/relatorios/imei" },
-  { id: "taxas", titulo: "Taxas de cartão", texto: "Maquininha e link, parcela por parcela.", href: "/client/ferramentas/taxas" },
+  { id: "taxas", titulo: "Calculadora taxas", texto: "Digite o valor e veja quanto fica em cada vez.", href: "/client/ferramentas/taxas" },
 ] as const;
 
-function FerramentasHome({ onIr }: { onIr: (href: string) => void }) {
+function PopupTaxas({ onFechar }: { onFechar: () => void }) {
+  useEffect(() => {
+    function fechar(event: KeyboardEvent) {
+      if (event.key === "Escape") onFechar()
+    }
+    window.addEventListener("keydown", fechar)
+    return () => window.removeEventListener("keydown", fechar)
+  }, [onFechar])
+  return (
+    <div className="pdv-caixa-confirm">
+      <div className="pdv-caixa-confirm-card cx-taxa-popup" role="dialog" aria-modal="true" aria-labelledby="home-taxa-calc-title">
+        <div className="cx-taxa-popup-head">
+          <h2 id="home-taxa-calc-title">Calculadora taxas</h2>
+          <button className="cx-taxa-fechar" type="button" onClick={onFechar}>Fechar</button>
+        </div>
+        <CalculadoraTaxas />
+      </div>
+    </div>
+  )
+}
+
+function FerramentasHome({ onIr, onTaxas }: { onIr: (href: string) => void; onTaxas: () => void }) {
   return (
     <nav className="pdv-home-ferramentas" aria-label="Ferramentas da loja">
       <p className="pdv-home-shortcuts-title">Ferramentas</p>
       <div className="pdv-home-ferramentas-grid">
-        {FERRAMENTAS_HOME.map((item) => (
+        {FERRAMENTAS_HOME.map((item) => {
+          const aviso = item.id === "taxas" ? "" : bloqueioDaRota(item.href);
+          const evento = aviso ? textoDoEventoBloqueado(item.href) : "";
+          return (
           <button
             key={item.id}
             type="button"
             className={`pdv-home-shortcut pdv-home-atalho-icone tom-${item.id} tem-arte`}
-            onClick={() => onIr(item.href)}
+            title={aviso || undefined}
+            data-locked={aviso ? "true" : undefined}
+            aria-disabled={aviso ? true : undefined}
+            aria-label={evento ? `${item.titulo}. Não dá para abrir. ${evento}.` : undefined}
+            onClick={() => {
+              if (aviso) return;
+              if (item.id === "taxas") onTaxas();
+              else onIr(item.href);
+            }}
           >
             <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" />
             <span className="pdv-home-atalho-marca">{SHORTCUT_ICONS[item.id]}</span>
             <span className="pdv-home-shortcut-label">{item.titulo}</span>
             <span className="pdv-home-shortcut-copy">{item.texto}</span>
+            {evento ? <span className="pdv-home-shortcut-evento">{evento}</span> : null}
           </button>
-        ))}
+          );
+        })}
       </div>
     </nav>
   );
@@ -386,7 +421,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
 
   const shortcuts = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const ordem = ["pdv", "produtos-listar", "cadastro-clientes", "vendas", "cadastro-fornecedores", "cadastro-usuarios", "financeiro", "meus-pedidos"];
+    const ordem = ["pdv", "produtos-listar", "cadastro-clientes", "vendas", "cadastro-fornecedores", "compras", "financeiro", "meus-pedidos"];
     const porId = new Map(
       [
         ...DASHBOARD_SHORTCUTS,
@@ -401,6 +436,8 @@ function DashboardBoard({ client }: { client: ClientUser }) {
       .filter((item) => words.every((word) => item.label.toLowerCase().includes(word)));
   }, [query]);
 
+  const [calcTaxa, setCalcTaxa] = useState(false)
+  const fecharTaxa = () => setCalcTaxa(false)
   const layoutMode = usePdvLayoutMode((state) => state.mode);
   // Layout "Clássico" (temporário): estrutura invoices-like com a paleta premium.
   if (layoutMode === "classic") {
@@ -434,8 +471,9 @@ function DashboardBoard({ client }: { client: ClientUser }) {
           </div>
           {shortcuts.length === 0 ? <p className="pdvc-empty">Nada encontrado.</p> : null}
         </nav>
-        <FerramentasHome onIr={navigate} />
+        <FerramentasHome onIr={navigate} onTaxas={() => setCalcTaxa(true)} />
         <PainelVendasHome />
+        {calcTaxa ? <PopupTaxas onFechar={fecharTaxa} /> : null}
       </div>
     );
   }
@@ -469,6 +507,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
             {shortcuts.map((item) => {
               const lado = item.id === "meus-pedidos" ? "esq" : item.id === "pdv" ? "dir" : "";
               const aviso = bloqueioDaRota(item.href);
+              const evento = aviso ? textoDoEventoBloqueado(item.href) : "";
               return (
                 <button
                   key={item.id}
@@ -477,6 +516,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
                   title={aviso || undefined}
                   data-locked={aviso ? "true" : undefined}
                   aria-disabled={aviso ? true : undefined}
+                  aria-label={evento ? `${item.label}. Não dá para abrir. ${evento}.` : undefined}
                   onClick={() => {
                     if (aviso) return;
                     navigate(item.href);
@@ -488,14 +528,16 @@ function DashboardBoard({ client }: { client: ClientUser }) {
                   </span>
                   <span className="pdv-home-shortcut-label">{item.label}</span>
                   <span className="pdv-home-shortcut-copy">{SHORTCUT_COPY[item.id]}</span>
+                  {evento ? <span className="pdv-home-shortcut-evento">{evento}</span> : null}
                 </button>
               );
             })}
           </div>
           {shortcuts.length === 0 ? <p className="pdv-empty">Nada encontrado.</p> : null}
         </nav>
-        <FerramentasHome onIr={navigate} />
+        <FerramentasHome onIr={navigate} onTaxas={() => setCalcTaxa(true)} />
         <PainelVendasHome />
+        {calcTaxa ? <PopupTaxas onFechar={fecharTaxa} /> : null}
 
         {/* Demonstrativo: widgets/cards ocultos — reativar (trocar false por true) quando o cliente definir o conteúdo */}
         {false &&

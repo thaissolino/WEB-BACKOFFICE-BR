@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
-import { listLojaSales, type LojaPdvPayment, type LojaPdvSale } from "../movimentacoes/LojaVendasPainel"
-import { useVerCusto } from "../cadastros/usuarios/useVerCusto"
+import { listPainelVendas, type LojaPdvPayment, type LojaPdvSale } from "../movimentacoes/LojaVendasPainel"
+import { usePainelVendas } from "../cadastros/usuarios/useVerCusto"
 import { usePdvSession } from "./PdvShell"
 
 const PERIODOS = ["hoje", "ontem", "7", "mes", "passado", "30", "ano"] as const
@@ -157,20 +157,27 @@ type ItemVenda = {
 }
 
 export default function PainelVendasHome() {
-  const verCusto = useVerCusto()
+  const acesso = usePainelVendas()
+  const verPainel = acesso?.painel === true
+  const verLucro = acesso?.lucro === true
+  const verRanking = acesso?.ranking === true || verPainel
+  const soRanking = verRanking && !verPainel
   const { storeName, stores } = usePdvSession()
   const [periodo, setPeriodo] = useState<(typeof PERIODOS)[number]>("mes")
   const [categoria, setCategoria] = useState<"todas" | (typeof CATEGORIAS)[number]>("todas")
   const [vendas, setVendas] = useState<LojaPdvSale[]>([])
+  const [lojasPainel, setLojasPainel] = useState<Array<{ id: string; name: string }>>([])
   const [estado, setEstado] = useState<"carregando" | "ok" | "erro">("carregando")
 
   useEffect(() => {
+    if (!acesso || (!acesso.painel && !acesso.ranking)) return
     let vivo = true
     setEstado("carregando")
-    listLojaSales("finalizada")
-      .then((lista) => {
+    listPainelVendas()
+      .then((painel) => {
         if (!vivo) return
-        setVendas(lista)
+        setVendas(painel.sales)
+        setLojasPainel(painel.lojas)
         setEstado("ok")
       })
       .catch(() => {
@@ -179,7 +186,7 @@ export default function PainelVendasHome() {
     return () => {
       vivo = false
     }
-  }, [])
+  }, [acesso])
 
   const resumo = useMemo(() => {
     const { inicio, fim } = intervalo(periodo)
@@ -188,7 +195,8 @@ export default function PainelVendasHome() {
       const dia = diaDaVenda(venda)
       return dia >= ini && dia <= end
     }
-    const lojas = (stores.length ? stores : estado === "carregando" ? [] : [{ id: storeName || "loja", name: storeName || "Esta loja" }]).map((loja) => ({
+    const baseLojas = lojasPainel.length ? lojasPainel : stores
+    const lojas = (baseLojas.length ? baseLojas : estado === "carregando" ? [] : [{ id: storeName || "loja", name: storeName || "Esta loja" }]).map((loja) => ({
       id: loja.id,
       name: loja.name || "Loja",
     }))
@@ -278,20 +286,22 @@ export default function PainelVendasHome() {
     }))
     const lugares = [...porLoja].sort((a, b) => b.total - a.total)
     return { inicio, fim, ...atual, anterior: passado.total, ranking, vendasCaixa: vendas.length, porLoja, lugares }
-  }, [vendas, periodo, categoria, stores, storeName, estado])
+  }, [vendas, periodo, categoria, stores, lojasPainel, storeName, estado])
 
   const ticket = resumo.qtdVendas ? resumo.total / resumo.qtdVendas : 0
   const topo = resumo.ranking.slice(0, 3)
   const podio = topo.length === 3 ? [topo[1], topo[0], topo[2]] : topo
   const maiorRank = Math.max(1, ...resumo.ranking.map((item) => item.qtd || item.total))
 
+  if (!acesso || (!verPainel && !verRanking)) return null
+
   return (
     <section className="pdv-bi pdv-dv" id="pdv-bi" aria-labelledby="pdv-bi-titulo">
       <div className="pdv-bi-topo">
         <div>
           <p className="pdv-home-shortcuts-title">Uso interno · Vendas</p>
-          <h2 id="pdv-bi-titulo">Dashboard de vendas</h2>
-          <p className="pdv-dv-sub">Vendas por categoria, com comparação ao período anterior.</p>
+          <h2 id="pdv-bi-titulo">{soRanking ? "Ranking de vendedores" : "Dashboard de vendas"}</h2>
+          <p className="pdv-dv-sub">{soRanking ? "Quem mais vendeu em todas as lojas neste período." : "Vendas por categoria, com comparação ao período anterior."}</p>
         </div>
       </div>
       <div className="pdv-dv-filtros">
@@ -303,6 +313,7 @@ export default function PainelVendasHome() {
             ))}
           </div>
         </div>
+        {soRanking ? null : (
         <div>
           <span>Categoria</span>
           <div className="pdv-bi-chips">
@@ -312,12 +323,14 @@ export default function PainelVendasHome() {
             ))}
           </div>
         </div>
+        )}
       </div>
 
-      {estado === "carregando" && stores.length === 0 ? <p className="pdv-bi-vazio">Carregando as lojas…</p> : null}
+      {estado === "carregando" && stores.length === 0 && lojasPainel.length === 0 ? <p className="pdv-bi-vazio">Carregando as lojas…</p> : null}
       {estado === "erro" ? <p className="pdv-bi-vazio">Não consegui ler o caixa. Atualize a página.</p> : null}
-      {estado === "ok" || stores.length > 0 ? (
+      {estado === "ok" || stores.length > 0 || lojasPainel.length > 0 ? (
         <>
+          {verPainel ? (
           <div className="pdv-dv-kpis">
             <article>
               <span>Total vendido</span>
@@ -334,7 +347,7 @@ export default function PainelVendasHome() {
               <b>{brl(ticket)}</b>
               <small>{resumo.itens.length} item(ns) · {curto(resumo.inicio)} a {curto(resumo.fim)}</small>
             </article>
-            {verCusto ? (
+            {verLucro ? (
               <article>
                 <span>💰 Lucro dos aparelhos vendidos</span>
                 <b className={resumo.lucro >= 0 ? "sobe" : "desce"}>{brl(resumo.lucro)}</b>
@@ -342,8 +355,9 @@ export default function PainelVendasHome() {
               </article>
             ) : null}
           </div>
+          ) : null}
 
-          {verCusto ? (
+          {verPainel && verLucro ? (
             <article className="pdv-dv-painel pdv-dv-lucro">
               <span>💰 Lucro dos itens que têm custo lançado</span>
               <b className={resumo.lucro >= 0 ? "sobe" : "desce"}>{brl(resumo.lucro)}</b>
@@ -354,11 +368,14 @@ export default function PainelVendasHome() {
             </article>
           ) : null}
 
+          {verPainel ? (
           <article className="pdv-dv-painel">
             <h3>Evolução no período</h3>
             <Grafico inicio={resumo.inicio} fim={resumo.fim} mapa={resumo.mapa} />
           </article>
+          ) : null}
 
+          {verPainel ? (
           <div className="pdv-dv-lojas">
             {resumo.porLoja.map((loja) => {
               const lugar = resumo.lugares.findIndex((item) => item.id === loja.id) + 1
@@ -372,7 +389,7 @@ export default function PainelVendasHome() {
                     </div>
                     <div className="pdv-dv-loja-total">
                       <b>{estado === "carregando" ? "…" : brl(loja.total)}</b>
-                      {verCusto && loja.comCusto > 0 ? (
+                      {verLucro && loja.comCusto > 0 ? (
                         <small>💰 Lucro {brl(loja.lucro)} · média {brl(loja.lucro / loja.comCusto)}</small>
                       ) : null}
                       {loja.total > 0 ? <em>{lugar}º lugar</em> : null}
@@ -391,7 +408,9 @@ export default function PainelVendasHome() {
               )
             })}
           </div>
+          ) : null}
 
+          {verRanking ? (
           <article className="pdv-dv-painel">
             <h3>🏆 Ranking de vendedores</h3>
             <p className="pdv-dv-hint">Quem mais vendeu aparelhos em todas as lojas neste período. No empate, vale o total vendido.</p>
@@ -419,7 +438,9 @@ export default function PainelVendasHome() {
               </div>
             ))}
           </article>
+          ) : null}
 
+          {verPainel ? (
           <div className="pdv-dv-grade">
             <article className="pdv-dv-painel">
               <h3>Formas de pagamento</h3>
@@ -432,6 +453,7 @@ export default function PainelVendasHome() {
               ))}
             </article>
           </div>
+          ) : null}
         </>
       ) : null}
     </section>

@@ -71,6 +71,8 @@ const CATALOG_ITEMS = [
   { id: "simplificado", label: "Catálogo Simplificado", kind: "list" as const },
 ];
 
+export type CatalogoModo = (typeof CATALOG_ITEMS)[number]["id"];
+
 export type FilterableProduct = {
   code?: string;
   barcode?: string;
@@ -126,12 +128,35 @@ function matchCompare(op: GradeCompareOp, actual: number, raw: string) {
 
 export const PRODUCT_PAGE_SIZE = 50;
 
+export function categoriasDaBusca(ids: string[], options: FlatOption[] = [], nomes: string[] = []) {
+  const saida: string[] = [];
+  const por = (valor: string) => {
+    const limpo = valor.trim();
+    if (limpo && !saida.includes(limpo)) saida.push(limpo);
+  };
+  for (const id of ids) {
+    por(id);
+    por(options.find((item) => item && item.id === id)?.label || "");
+  }
+  for (const nome of nomes) por(nome);
+  return saida;
+}
+
+export function filtrosDaCategoria(slug: string, nome = ""): ProductFilters {
+  const id = slug.trim();
+  return {
+    ...EMPTY_PRODUCT_FILTERS,
+    categorias: id ? [id] : nome.trim() ? [nome.trim()] : [],
+  };
+}
+
 export function productFilterParams(
   filters: ProductFilters,
   page: number,
   stockField: "loja" | "backoffice",
-  extra?: { ativo?: "0" | "1"; order?: "name" | "code" },
+  extra?: { ativo?: "0" | "1"; order?: "name" | "code"; categoryOptions?: FlatOption[]; categoryNames?: string[] },
 ) {
+  const categorias = categoriasDaBusca(filters.categorias, extra?.categoryOptions, extra?.categoryNames);
   return {
     ativo: extra?.ativo ?? "1",
     page,
@@ -145,7 +170,7 @@ export function productFilterParams(
     nome: filters.nome || undefined,
     modelo: filters.modelo || undefined,
     referencia: filters.referencia || undefined,
-    categorias: filters.categorias.length ? filters.categorias.join(",") : undefined,
+    categorias: categorias.length ? categorias.join(",") : undefined,
     marca: filters.marca || undefined,
     colecao: filters.colecao || undefined,
     genero: filters.genero || undefined,
@@ -262,6 +287,8 @@ export function ProductFilterForm({
   onExibirPor,
   filtrosCompletos = false,
   acoes,
+  onCatalog,
+  catalogBusy = false,
 }: {
   draft: ProductFilters;
   onChange: (next: ProductFilters) => void;
@@ -280,6 +307,8 @@ export function ProductFilterForm({
   onExibirPor?: (ordem: "name" | "code") => void;
   filtrosCompletos?: boolean;
   acoes?: ReactNode;
+  onCatalog?: (modo: CatalogoModo) => void;
+  catalogBusy?: boolean;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
@@ -462,20 +491,29 @@ export function ProductFilterForm({
         </button>
         {showCatalog ? <div className="pdv-prod-catalog-wrap" ref={catalogRef}>
           <button
-            className="pdv-prod-btn pdv-prod-btn-ink"
+            className={`pdv-prod-btn pdv-prod-btn-ink${catalogBusy ? " is-busy" : ""}`}
             type="button"
             aria-haspopup="menu"
             aria-expanded={catalogOpen}
+            aria-busy={catalogBusy || undefined}
+            disabled={catalogBusy}
             onClick={() => setCatalogOpen((current) => !current)}
           >
-            <List size={15} strokeWidth={2.2} aria-hidden="true" />
+            {catalogBusy ? <span className="pdv-cad-spin" aria-hidden="true" /> : <List size={15} strokeWidth={2.2} aria-hidden="true" />}
             Catálogo Virtual
           </button>
           {catalogOpen ? (
             <ul className="pdv-prod-catalog-menu" role="menu">
               {CATALOG_ITEMS.map((item) => (
                 <li key={item.id} role="none">
-                  <button type="button" role="menuitem" onClick={() => setCatalogOpen(false)}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setCatalogOpen(false)
+                      onCatalog?.(item.id)
+                    }}
+                  >
                     {item.kind === "ok" ? <Check size={16} className="pdv-prod-ico-ok" aria-hidden="true" /> : null}
                     {item.kind === "off" ? <X size={16} className="pdv-prod-ico-off" aria-hidden="true" /> : null}
                     {item.kind === "grid" ? <LayoutGrid size={16} aria-hidden="true" /> : null}

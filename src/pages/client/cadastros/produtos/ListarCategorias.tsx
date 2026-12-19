@@ -4,10 +4,11 @@ import { Eraser, Eye, FolderPlus, Plus, RefreshCw, Search, X } from "lucide-reac
 import CadastroShell from "../CadastroShell";
 import "../cadastros.css";
 import "../../../gestor/gestao-pages.css";
-import { listCatalog, updateCatalog } from "../catalog/catalogApi";
+import { aquecerCatalogo, catalogoPronto, updateCatalog } from "../catalog/catalogApi";
 import { api, parseError } from "../../../../services/api";
 import { useCategoryCover } from "./categoryCover";
 import { useProductPhotoUrl } from "./GradePhotoThumb";
+import { marcarCategoriaPedido } from "../../vendas/pedidoCatalogo";
 import {
   categoryDepth,
   categoryFromCatalog,
@@ -48,11 +49,11 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
-  const [all, setAll] = useState<ProductCategory[]>([]);
+  const [all, setAll] = useState<ProductCategory[]>(() => (catalogoPronto("product_category") || []).map(categoryFromCatalog));
   const [fallbackPhoto, setFallbackPhoto] = useState<Record<string, string>>({});
 
   function load() {
-    listCatalog("product_category")
+    aquecerCatalogo("product_category")
       .then((items) => {
         setAll(items.map(categoryFromCatalog));
         setError("");
@@ -135,6 +136,24 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
       clearProductCategoryCache();
       setAll((current) => current.map((row) => (row.code === item.code ? { ...row, requireSerial } : row)));
       setToast(requireSerial ? `${item.name}: serial/IMEI obrigatório.` : `${item.name}: serial/IMEI não obrigatório.`);
+    } catch (err) {
+      setError(parseError(err).friend || "Não foi possível salvar a categoria.");
+    }
+  }
+
+  async function togglePedido(item: ProductCategory) {
+    const mostraPedido = !item.mostraPedido;
+    try {
+      const saved = await updateCatalog("product_category", item.code, { payload: { mostraPedido } });
+      const gravado = categoryFromCatalog(saved).mostraPedido;
+      clearProductCategoryCache();
+      marcarCategoriaPedido(item.code, gravado);
+      setAll((current) => current.map((row) => (row.code === item.code ? { ...row, mostraPedido: gravado } : row)));
+      if (gravado !== mostraPedido) {
+        setError("A categoria não guardou a escolha.");
+        return;
+      }
+      setToast(mostraPedido ? `${item.name}: aparece em gestão de pedidos.` : `${item.name}: oculta em gestão de pedidos.`);
     } catch (err) {
       setError(parseError(err).friend || "Não foi possível salvar a categoria.");
     }
@@ -250,6 +269,7 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
                   <th className="pdv-col-num">Desconto %</th>
                   <th className="pdv-col-num">Lucro %</th>
                   <th className="pdv-col-num">Serial/IMEI</th>
+                  <th className="pdv-col-num">No pedido</th>
                   <th className="pdv-col-num">Produtos</th>
                   <th className="pdv-col-num">Atualizar</th>
                   <th className="pdv-col-num">Subcategoria</th>
@@ -312,11 +332,26 @@ export default function ListarCategorias({ inactive = false }: { inactive?: bool
                       </td>
                       <td className="pdv-col-num">
                         <button
+                          className="pdv-prod-toggle"
+                          type="button"
+                          role="switch"
+                          aria-checked={item.mostraPedido}
+                          aria-label={item.mostraPedido ? `${item.name} aparece em gestão de pedidos` : `${item.name} oculta em gestão de pedidos`}
+                          onClick={() => void togglePedido(item)}
+                        >
+                          {item.mostraPedido ? "Mostra" : "Não"}
+                        </button>
+                      </td>
+                      <td className="pdv-col-num">
+                        <button
                           className="pdv-prod-senha"
                           type="button"
                           aria-label={`Visualizar Produtos ${item.name}`}
                           title="Visualizar Produtos"
-                          onClick={() => navigate(paths.products)}
+                          onClick={() => {
+                            const sep = paths.products.includes("?") ? "&" : "?";
+                            navigate(`${paths.products}${sep}categoria=${encodeURIComponent(item.id)}&categoriaNome=${encodeURIComponent(item.name)}`);
+                          }}
                         >
                           <Eye size={15} aria-hidden="true" />
                         </button>

@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react"
 import { CreditCard, KeyRound, Settings, Users, X } from "lucide-react"
 import { parseError } from "../../../../services/api"
-import { listCatalog } from "../catalog/catalogApi"
+import { aquecerCatalogo, catalogoPronto, type CatalogKind } from "../catalog/catalogApi"
 import { createLojaCaixa, updateLojaCaixa, type LojaCaixa } from "./caixaApi"
 
 function namesOf(value: unknown) {
   return Array.isArray(value) ? value.map((item) => String(item)).filter(Boolean) : []
+}
+
+function nomesDoCatalogo(kind: CatalogKind) {
+  return (catalogoPronto(kind, true) || []).map((row) => row.name).filter(Boolean)
 }
 
 export function CaixaParametrosModal({
@@ -26,8 +30,9 @@ export function CaixaParametrosModal({
   onExcluir?: () => void
 }) {
   const [nome, setNome] = useState((nomeInicial || caixa?.name || "").toLocaleUpperCase("pt-BR"))
-  const [payOptions, setPayOptions] = useState<string[]>([])
-  const [userOptions, setUserOptions] = useState<string[]>([])
+  const [payOptions, setPayOptions] = useState<string[]>(() => nomesDoCatalogo("payment"))
+  const [userOptions, setUserOptions] = useState<string[]>(() => nomesDoCatalogo("user"))
+  const [listaPronta, setListaPronta] = useState(() => Boolean(catalogoPronto("user", true) && catalogoPronto("payment", true)))
   const [gearPay, setGearPay] = useState<string[]>(namesOf(caixa?.payload.formasPagamento))
   const [gearUsers, setGearUsers] = useState<string[]>(namesOf(caixa?.payload.vendedores))
   const [gearModo, setGearModo] = useState<"finaliza" | "espera">(caixa?.payload.modo === "espera" ? "espera" : "finaliza")
@@ -46,12 +51,20 @@ export function CaixaParametrosModal({
   }, [onClose, saving])
 
   useEffect(() => {
-    Promise.all([listCatalog("payment", true), listCatalog("user", true)])
+    let vivo = true
+    Promise.all([aquecerCatalogo("payment", true), aquecerCatalogo("user", true)])
       .then(([pays, users]) => {
+        if (!vivo) return
         setPayOptions(pays.map((row) => row.name))
         setUserOptions(users.map((row) => row.name))
       })
-      .catch((err) => setErro(parseError(err).friend || "Não foi possível carregar formas e vendedores."))
+      .catch((err) => {
+        if (vivo) setErro(parseError(err).friend || "Não foi possível carregar formas e vendedores.")
+      })
+      .finally(() => {
+        if (vivo) setListaPronta(true)
+      })
+    return () => { vivo = false }
   }, [])
 
   function toggleName(list: string[], name: string, setList: (next: string[]) => void) {
@@ -138,7 +151,8 @@ export function CaixaParametrosModal({
               <span className="pdv-gear-count">{gearPay.length ? `${gearPay.length} marcada${gearPay.length === 1 ? "" : "s"}` : "Todas"}</span>
             </div>
             <div className="pdv-gear-list">
-              {[...new Set([...payOptions, ...gearPay])].length === 0 ? <span>Nenhuma forma cadastrada.</span> : null}
+              {!listaPronta && payOptions.length === 0 ? <span>Carregando...</span> : null}
+              {listaPronta && [...new Set([...payOptions, ...gearPay])].length === 0 ? <span>Nenhuma forma cadastrada.</span> : null}
               {[...new Set([...payOptions, ...gearPay])].map((name) => (
                 <label key={name} className={gearPay.includes(name) ? "pdv-gear-opt is-on" : "pdv-gear-opt"}>
                   <input type="checkbox" checked={gearPay.includes(name)} onChange={() => toggleName(gearPay, name, setGearPay)} />
@@ -161,7 +175,8 @@ export function CaixaParametrosModal({
               Obrigar vendedor na venda
             </label>
             <div className="pdv-gear-list">
-              {[...new Set([...userOptions, ...gearUsers])].length === 0 ? <span>Nenhum usuário cadastrado.</span> : null}
+              {!listaPronta && userOptions.length === 0 ? <span>Carregando...</span> : null}
+              {listaPronta && [...new Set([...userOptions, ...gearUsers])].length === 0 ? <span>Nenhum usuário cadastrado.</span> : null}
               {[...new Set([...userOptions, ...gearUsers])].map((name) => (
                 <label key={name} className={gearUsers.includes(name) ? "pdv-gear-opt is-on" : "pdv-gear-opt"}>
                   <input type="checkbox" checked={gearUsers.includes(name)} onChange={() => toggleName(gearUsers, name, setGearUsers)} />

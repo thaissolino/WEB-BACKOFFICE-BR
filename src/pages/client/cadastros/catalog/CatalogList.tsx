@@ -12,10 +12,13 @@ import {
   formatCadDate,
   payloadStr,
   updateCatalog,
+  lojaPrincipalDaConta,
+  usuarioDaLojaDeCadastro,
   type CatalogItem,
   type CatalogKind,
 } from "./catalogApi"
 import { parseError } from "../../../../services/api"
+import { usePdvSession } from "../../dashboard/PdvShell"
 
 export type CatalogColumn = {
   key: string
@@ -77,6 +80,7 @@ export default function CatalogList({
 }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { storeId, storeName, stores } = usePdvSession()
   const showAll = new URLSearchParams(location.search).get("todos") === "1"
   const isInactive = !showAll && (inactive || location.pathname === config.inativosPath)
   const ativoConsulta = config.listarTodos || showAll ? undefined : isInactive ? false : true
@@ -180,7 +184,11 @@ export default function CatalogList({
   }
 
   const visible = useMemo(() => {
-    const filtered = rows.filter((item) => {
+    const principal = lojaPrincipalDaConta(stores)
+    const daLoja = config.kind === "user" && layout !== "gestao"
+      ? rows.filter((item) => usuarioDaLojaDeCadastro(item, storeId, storeName, principal))
+      : rows
+    const filtered = daLoja.filter((item) => {
       for (const filter of config.filters ?? []) {
         const q = (applied[filter.key] || "").trim().toLowerCase()
         if (!q) continue
@@ -196,7 +204,7 @@ export default function CatalogList({
     if (!config.columns.some((column) => column.key === "ordem")) return filtered
     const ordemDe = (item: CatalogItem) => Number(payloadStr(item, "ordem").replace(/\D/g, "")) || 9999
     return [...filtered].sort((a, b) => ordemDe(a) - ordemDe(b) || a.name.localeCompare(b.name, "pt-BR"))
-  }, [applied, config.columns, config.filters, rows])
+  }, [applied, config.columns, config.filters, config.kind, layout, rows, storeId, storeName, stores])
 
   async function saveOrdem(item: CatalogItem, raw: string) {
     const ordem = raw.replace(/\D/g, "")

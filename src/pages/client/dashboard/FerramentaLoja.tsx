@@ -8,7 +8,7 @@ const TITULO: Record<string, string> = {
   imei: "Consulta de IMEI",
   upgrade: "Calculadora de upgrade",
   precos: "Preços do upgrade",
-  taxas: "Taxas de cartão",
+  taxas: "Calculadora de cartão",
 }
 
 export default function FerramentaLoja() {

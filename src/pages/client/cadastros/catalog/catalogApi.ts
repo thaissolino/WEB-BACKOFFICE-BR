@@ -151,6 +151,37 @@ export function lancamentoDaLoja(item: CatalogItem, clientId = clientIdDoLojista
   return true
 }
 
+function nomeLojaLimpo(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase()
+}
+
+export function lojaPrincipalDaConta(stores: Array<{ id: string; name: string; code?: string }>) {
+  return [...stores].sort((left, right) => String(left.code || "zzzzzz").localeCompare(String(right.code || "zzzzzz")))[0]
+}
+
+/** Cadastro do usuário fica na loja em que foi registrado. Sem loja gravada, vale a loja principal. */
+export function usuarioDaLojaDeCadastro(
+  item: CatalogItem,
+  storeId: string,
+  storeName: string,
+  principal?: { id: string; name: string },
+) {
+  if (item.kind !== "user") return true
+  const cadastroId = String(item.payload.storeId || "").trim()
+  if (cadastroId) return Boolean(storeId) && cadastroId === storeId
+  const loja = String(item.payload.loja || "").trim()
+  if (loja && !loja.includes(",")) {
+    const atual = nomeLojaLimpo(storeName)
+    return Boolean(atual) && nomeLojaLimpo(loja) === atual
+  }
+  if (!principal) return true
+  return storeId === principal.id
+}
+
 export function formatCadDate(iso: string) {
   if (!iso) return ""
   const date = new Date(iso)

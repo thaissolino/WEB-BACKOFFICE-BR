@@ -1,6 +1,6 @@
 import { api } from "../../../services/api"
 import { lojaAberta } from "../lojaAberta"
-import { createCatalog, deleteCatalog, listCatalog } from "../cadastros/catalog/catalogApi"
+import { createCatalog, deleteCatalog, listCatalog, updateCatalog } from "../cadastros/catalog/catalogApi"
 import { formatMoneyRs } from "../cadastros/produtos/types"
 
 export type ReciboEmitente = {
@@ -272,23 +272,48 @@ function termoNovo(loja: string) {
   ]
 }
 
+export const TITULO_MANUTENCAO = "Termo de guarda para manutenção"
+export const CORPO_MANUTENCAO = "A {{loja}} fica com o aparelho do cliente para manutenção. O aparelho será devolvido ao cliente ao fim do serviço."
+
 export type TextoImpressao = {
+  code: number
   nome: string
   titulo: string
   categoria: string
   corpo: string
   chave: string
+  destino: string
+  ordem: string
+  ativo: boolean
 }
 
 export async function carregarTextosRecibo() {
   const items = await listCatalog("letter")
   return items.map((item) => ({
+    code: item.code,
     nome: item.name,
     titulo: String(item.payload.titulo || ""),
     categoria: String(item.payload.categoria || ""),
     corpo: String(item.payload.corpo || ""),
     chave: String(item.payload.chave || ""),
+    destino: String(item.payload.destino || ""),
+    ordem: String(item.payload.ordem || ""),
+    ativo: item.active !== false,
   }))
+}
+
+export function preencherTermoManutencao(corpo: string, dados: Record<string, string>) {
+  let texto = corpo
+  for (const [chave, valor] of Object.entries(dados)) {
+    texto = texto.replaceAll(`{{${chave}}}`, valor || "")
+  }
+  return texto.trim()
+}
+
+export function textoDaManutencao(textos: TextoImpressao[]) {
+  const lista = textos.filter((texto) => texto.ativo && texto.corpo.trim() && (texto.destino === "Manutenção" || (texto.chave === "manutencao" && texto.destino !== "Vendas")))
+  lista.sort((a, b) => b.code - a.code)
+  return lista[0]
 }
 
 let garantiaRecibo: Promise<void> | null = null
@@ -329,6 +354,28 @@ async function criarTextosRecibo() {
         corpo: corpoDoTermo(par.condicao),
         categoria,
         chave,
+        destino: "Vendas",
+      },
+    })
+  }
+  for (const carta of cartas) {
+    const chave = String(carta.payload.chave || "")
+    if (String(carta.payload.destino || "")) continue
+    if (chave !== "recibo-seminovo" && chave !== "recibo-novo") continue
+    await updateCatalog("letter", carta.code, { payload: { destino: "Vendas" } })
+  }
+  if (!cartas.some((item) => String(item.payload.chave || "") === "manutencao")) {
+    await createCatalog("letter", {
+      name: "TERMO DE MANUTENÇÃO",
+      active: true,
+      payload: {
+        tipo: "Impressão",
+        titulo: TITULO_MANUTENCAO,
+        ordem: "4",
+        corpo: CORPO_MANUTENCAO,
+        categoria: "",
+        chave: "manutencao",
+        destino: "Manutenção",
       },
     })
   }

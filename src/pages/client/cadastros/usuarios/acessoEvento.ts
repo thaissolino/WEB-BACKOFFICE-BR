@@ -134,6 +134,8 @@ const ROTAS: Array<[prefix: string, key: string]> = [
   ["/client/trocar-senha", "wm10.102"],
 ]
 
+export const CHAVES_DE_TELA = [...new Set(ROTAS.map((item) => item[1]))]
+
 type Sessao = {
   pronto: boolean
   catalogo: boolean
@@ -193,6 +195,17 @@ export function bloqueioDaRota(href: string) {
   return avisoDoEvento(event)
 }
 
+/** Número do evento que precisa ser ligado para abrir a tela bloqueada. */
+export function eventoBloqueado(href: string) {
+  if (!bloqueioDaRota(href)) return null
+  return eventoDaRota(href)
+}
+
+export function textoDoEventoBloqueado(href: string) {
+  const event = eventoBloqueado(href)
+  return event?.code ? `Evento ${event.code}` : ""
+}
+
 /** Evento 65. Sem catálogo (dono da conta fora da lista), a troca continua liberada. */
 export function acessoDaSessao(email: string, username: string) {
   const mail = email.trim().toLowerCase()
@@ -219,11 +232,7 @@ function montarSessao(
 ): Sessao {
   const mail = email.trim().toLowerCase()
   const login = username.trim().toLowerCase()
-  const user = users.find((item) => {
-    const itemMail = String(item.payload.email || "").trim().toLowerCase()
-    const itemLogin = String(item.payload.usuario || "").trim().toLowerCase()
-    return (mail && itemMail === mail) || (login && itemLogin === login)
-  })
+  const user = usuarioDaConta(users, mail, login)
   if (!user) return { pronto: true, catalogo: false, eventos: null, nome: "", email: mail, login, loja: "", storeId: "" }
   const group = groups.find((item) => item.name === String(user.payload.grupo || ""))
   return {
@@ -238,6 +247,18 @@ function montarSessao(
   }
 }
 
+export function usuarioDaConta<T extends { payload: Record<string, unknown> }>(users: T[], email: string, username: string) {
+  const mail = email.trim().toLowerCase()
+  const login = username.trim().toLowerCase()
+  if (mail) {
+    const porEmail = users.find((item) => String(item.payload.email || "").trim().toLowerCase() === mail)
+    if (porEmail) return porEmail
+  }
+  if (!login) return undefined
+  const porLogin = users.filter((item) => String(item.payload.usuario || "").trim().toLowerCase() === login)
+  return porLogin.length === 1 ? porLogin[0] : undefined
+}
+
 export function sessaoProntaPara(email: string, username: string) {
   const mail = email.trim().toLowerCase()
   const login = username.trim().toLowerCase()
@@ -250,6 +271,18 @@ export function sessaoDoCache(email: string, username: string): Sessao | null {
   const groups = catalogoPronto("group", true)
   if (!users || !groups) return null
   return montarSessao(users, groups, email, username)
+}
+
+function liberadoNaSessao(item: Sessao, key: string) {
+  return !item.catalogo || eventoPermitido(item.eventos, key)
+}
+
+/** true ou false se a permissão já está na memória. null enquanto a sessão ainda não chegou. */
+export function permissaoDaSessao(email: string, username: string, key: string): boolean | null {
+  if (sessaoProntaPara(email, username)) return liberadoNaSessao(sessao, key)
+  const cache = sessaoDoCache(email, username)
+  if (!cache) return null
+  return liberadoNaSessao(cache, key)
 }
 
 export async function carregarEventos(email: string, username: string): Promise<Sessao> {

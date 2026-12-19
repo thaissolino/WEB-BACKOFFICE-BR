@@ -1,16 +1,20 @@
 import { FormEvent, useEffect, useMemo, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { CheckCircle2, Clock, Plus, RotateCcw, Search, UserRound } from "lucide-react"
+import { CheckCircle2, Clock, Plus, Printer, RotateCcw, Search, Trash2, UserRound } from "lucide-react"
 import { api, parseError } from "../../../services/api"
 import { CadastroFrame } from "../cadastros/CadastroShell"
 import { lojaAberta } from "../lojaAberta"
 import { AVISO_ESTORNAR_COMPRA } from "../cadastros/usuarios/groupEvents"
 import { usePodeEstornarCompra } from "../cadastros/usuarios/useVerCusto"
 import PdvOverlayModal from "../dashboard/PdvOverlayModal"
+import { imprimirEtiquetasPadrao, type EtiquetaOpcoes } from "../../gestao-invoices/components/utils/etiquetaPadrao"
+import { buscarPadraoEtiqueta } from "../relatorios/etiquetaCliente"
 import { EMPTY_FORNECEDOR, FornecedorFields, nomeDoFornecedor, type FornecedorPayload } from "../cadastros/fornecedores/FornecedorForm"
 import type { PdvSupplier } from "../cadastros/fornecedores/types"
 
-export { NovaCompra } from "./LojaCompraPdv"
+import { NovaCompra, garantirCompra } from "./LojaCompraPdv"
+
+export { NovaCompra, garantirCompra }
 
 type CompraLinha = {
   productId?: string
@@ -59,11 +63,35 @@ type NotaXml = {
   linhas: Array<{ code: string; name: string; qty: string; price: string }>
 }
 
+function porcentagem(value: unknown) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < 0 || n > 100) return null
+  return Math.round(n)
+}
+
+async function bateriasDaCompra(ids: string[]) {
+  const unicos = [...new Set(ids.filter(Boolean))]
+  const pares = await Promise.all(unicos.map(async (id) => {
+    try {
+      const { data } = await api.get(`/clients/products/${id}/imeis`, { params: { etiqueta: "1" } })
+      const imeis = Array.isArray(data?.imeis) ? data.imeis.map((item: unknown) => String(item || "")) : []
+      const mapa = data?.baterias && typeof data.baterias === "object" ? data.baterias as Record<string, unknown> : {}
+      return [id, imeis.map((imei) => porcentagem(mapa[imei] ?? mapa[imei.replace(/\D/g, "")]))] as const
+    } catch {
+      return [id, [] as Array<number | null>] as const
+    }
+  }))
+  const mapa: Record<string, Array<number | null>> = {}
+  for (const [id, lista] of pares) mapa[id] = lista
+  return mapa
+}
+
 function reais(value?: number) {
   return (Number(value) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
 }
 
 function momento(compra: Compra) {
+  if (!compra) return ""
   if (compra.status === "estornada") return compra.estornadaAt || compra.createdAt
   if (compra.status === "concluida") return compra.concluidaAt || compra.createdAt
   return compra.createdAt
@@ -109,12 +137,12 @@ function statusTexto(status: Compra["status"]) {
   return "Concluída"
 }
 
-function rotuloPedido(code?: string) {
-  return code || "—"
+function rotuloPedido(code?: unknown) {
+  return typeof code === "string" || typeof code === "number" ? String(code) : "—"
 }
 
-function fornecedorTela(nome?: string) {
-  return (nome || "").trim().toLocaleUpperCase("pt-BR")
+function fornecedorTela(nome?: unknown) {
+  return typeof nome === "string" ? nome.trim().toLocaleUpperCase("pt-BR") : ""
 }
 
 function faixaDaRota(pathname: string): Faixa {
@@ -154,6 +182,7 @@ export function NovasCompras() {
   const [compras, setCompras] = useState<Compra[]>(() => comprasCache ?? [])
   const [aviso, setAviso] = useState(() => (comprasCache ? "" : "Carregando..."))
   const [modal, setModal] = useState(false)
+  const [imprimindo, setImprimindo] = useState("")
   const podeEstornar = usePodeEstornarCompra()
   const podeMarcar = faixa === "concluidas" && podeEstornar === true
 
@@ -177,12 +206,68 @@ export function NovasCompras() {
     carregar()
   }, [])
 
-  const grupos = useMemo(() => ({
-    abertas: compras.filter((compra) => compra.status === "aberta").sort(porRecente),
-    concluidas: compras.filter((compra) => compra.status === "concluida").sort(porRecente),
-    estornadas: compras.filter((compra) => compra.status === "estornada").sort(porRecente),
-  }), [compras])
-  const visiveis = grupos[faixa]
+  const grupos = useMemo(() => {
+    const lista = Array.isArray(compras) ? compras.filter((compra) => compra && compra.id) : []
+    return {
+      abertas: lista.filter((compra) => compra.status === "aberta").sort(porRecente),
+      concluidas: lista.filter((compra) => compra.status === "concluida").sort(porRecente),
+      estornadas: lista.filter((compra) => compra.status === "estornada").sort(porRecente),
+    }
+  }, [compras])
+  const visiveis = grupos[faixa] || []
+
+  function abrirCompra(compraId: string) {
+    void garantirCompra(compraId)
+      .catch(() => undefined)
+      .finally(() => navigate(`/client/movimentacoes/compras/nova?id=${compraId}`))
+  }
+
+  async function excluir(compra: Compra) {
+    if (compra.status !== "aberta") return
+    if (!window.confirm(`Excluir a compra ${rotuloPedido(compra.code)}?`)) return
+    try {
+      await api.delete(`/clients/compras/${compra.id}`)
+      comprasCache = null
+      comprasPedido = null
+      carregar()
+    } catch (err) {
+      setAviso(parseError(err).friend || "Não foi possível excluir.")
+    }
+  }
+
+  async function etiquetas(compra: Compra) {
+    setImprimindo(compra.id)
+    setAviso("")
+    try {
+      const { data } = await api.get(`/clients/compras/${compra.id}`)
+      const cheia = (data?.compra || compra) as Compra
+      const linhas = (cheia.lines || []).filter((linha) => String(linha.name || "").trim() || String(linha.code || "").trim())
+      if (!linhas.length) {
+        setAviso("Essa compra não tem produto para etiquetar.")
+        return
+      }
+      const salvo = await buscarPadraoEtiqueta()
+      const opcoes: EtiquetaOpcoes = salvo || { barras: true, codigo: false, valor: "nenhum", bateria: false, tamanho: "42x25" }
+      const baterias = opcoes.bateria ? await bateriasDaCompra(linhas.map((linha) => linha.productId || "")) : {}
+      const itens = linhas.map((linha) => {
+        const quantity = Math.max(1, Math.round(Number(linha.qty) || 1))
+        const lista = baterias[linha.productId || ""] || []
+        return {
+          code: String(linha.code || "").trim() || "0",
+          name: String(linha.name || "").trim() || "Produto",
+          quantity,
+          venda: Number(linha.saleSuggest) || Number(linha.saleCurrent) || 0,
+          custo: Number(linha.price) || 0,
+          baterias: Array.from({ length: quantity }, (_, index) => lista[index] ?? null),
+        }
+      })
+      await imprimirEtiquetasPadrao(itens, opcoes)
+    } catch (err) {
+      setAviso(parseError(err).friend || "Não foi possível imprimir a etiqueta.")
+    } finally {
+      setImprimindo("")
+    }
+  }
 
   async function estornar(compra: Compra) {
     if (podeEstornar !== true) {
@@ -200,7 +285,7 @@ export function NovasCompras() {
 
   return (
     <CadastroFrame>
-      <section className="pdv-cad-page pdv-cli-page" aria-labelledby="pdv-compras-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista" aria-labelledby="pdv-compras-title">
         <div className="pdv-cad-sheet pdv-cad-sheet-wide">
           <h1 id="pdv-compras-title">NOVAS COMPRAS</h1>
           <div className="pdv-compra-cards">
@@ -251,7 +336,8 @@ export function NovasCompras() {
                     <th>Feito em</th>
                     <th>Valor</th>
                     <th>Status</th>
-                    <th></th>
+                    {faixa === "concluidas" ? <th className="pdv-col-num">Etiqueta</th> : null}
+                    <th className="pdv-col-num">{faixa === "abertas" ? "Excluir" : faixa === "concluidas" ? "Estornar" : ""}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -260,11 +346,11 @@ export function NovasCompras() {
                         key={compra.id}
                         className="pdv-compra-linha"
                         tabIndex={0}
-                        onClick={() => navigate(`/client/movimentacoes/compras/nova?id=${compra.id}`)}
+                        onClick={() => abrirCompra(compra.id)}
                         onKeyDown={(event) => {
                           if (event.key !== "Enter" && event.key !== " ") return
                           event.preventDefault()
-                          navigate(`/client/movimentacoes/compras/nova?id=${compra.id}`)
+                          abrirCompra(compra.id)
                         }}
                       >
                         <td>
@@ -274,17 +360,50 @@ export function NovasCompras() {
                         <td>{quando(momento(compra))}</td>
                         <td>{reais(compra.total)}</td>
                         <td>{statusTexto(compra.status)}</td>
-                        <td>
+                        {faixa === "concluidas" ? (
+                          <td className="pdv-col-num">
+                            <button
+                              type="button"
+                              className="pdv-prod-gear"
+                              title="Imprimir etiqueta"
+                              aria-label={`Imprimir etiqueta da compra ${rotuloPedido(compra.code)}`}
+                              disabled={imprimindo === compra.id}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                void etiquetas(compra)
+                              }}
+                            >
+                              <Printer size={15} aria-hidden="true" />
+                            </button>
+                          </td>
+                        ) : null}
+                        <td className="pdv-col-num">
+                          {compra.status === "aberta" ? (
+                            <button
+                              type="button"
+                              className="pdv-prod-off"
+                              title="Excluir"
+                              aria-label={`Excluir compra ${rotuloPedido(compra.code)}`}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                void excluir(compra)
+                              }}
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
+                            </button>
+                          ) : null}
                           {podeMarcar && compra.status === "concluida" ? (
                             <button
                               type="button"
-                              className="pdv-cad-btn"
+                              className="pdv-prod-off"
+                              title="Estornar"
+                              aria-label={`Estornar compra ${rotuloPedido(compra.code)}`}
                               onClick={(event) => {
                                 event.stopPropagation()
                                 void estornar(compra)
                               }}
                             >
-                              Estornar
+                              <RotateCcw size={15} aria-hidden="true" />
                             </button>
                           ) : null}
                         </td>

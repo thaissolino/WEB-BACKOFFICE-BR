@@ -1690,7 +1690,7 @@ export function MelhoresPrecos() {
               <col className="melhores-nome" />
               <col className="melhores-transito" />
               <col className="melhores-qtd" />
-              <col className="melhores-valor" />
+              <col className="melhores-custo" />
               {LISTAS_SP.map((lista) => (
                 <col key={lista.nome} className="melhores-loja" />
               ))}
@@ -1704,7 +1704,7 @@ export function MelhoresPrecos() {
                 <th className="gestao-prod-name">Produto</th>
                 <th className="num melhores-transito" title="Comprado nas notas, pendente ou paga, e ainda não chegou">Trânsito</th>
                 <th className="num" title="Em estoque">Estoque</th>
-                <th className="num gestao-prod-sale">
+                <th className="num gestao-prod-sale melhores-custo">
                   <span className="gestao-prod-money-title">Custo</span>
                 </th>
                 {LISTAS_SP.map((lista, indice) => (
@@ -1733,7 +1733,7 @@ export function MelhoresPrecos() {
                       {produto.stockQuantity == null ? "—" : String(Math.max(0, Math.floor(Number(produto.stockQuantity) || 0)))}
                     </td>
                     <td
-                      className={`num gestao-prod-sale${custoDaLinha(produto) != null && !(Number(produto.stockQuantity) > 0) ? " melhores-custo-ultimo" : ""}`}
+                      className={`num gestao-prod-sale melhores-custo${custoDaLinha(produto) != null && !(Number(produto.stockQuantity) > 0) ? " melhores-custo-ultimo" : ""}`}
                       title={custoDaLinha(produto) != null && !(Number(produto.stockQuantity) > 0) ? "Último custo médio, sem estoque agora" : undefined}
                     >
                       <CelulaDinheiro valor={custoDaLinha(produto)} cifra="R$" largura={larguraSp.custo} />

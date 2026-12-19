@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { useLocation, useNavigate, useParams } from "react-router-dom"
 import CadastroShell from "../CadastroShell"
 import { api, parseError } from "../../../../services/api"
 import { lojaAberta } from "../../lojaAberta"
@@ -27,51 +27,116 @@ const EMPTY = {
   financialCode: "",
 }
 
+function formDoCliente(customer: Partial<typeof EMPTY> | null | undefined) {
+  if (!customer?.name && !customer?.document && !customer?.phone) return null
+  return {
+    name: customer.name || "",
+    responsible: customer.responsible || "",
+    portfolio: customer.portfolio || "",
+    phone: customer.phone || "",
+    email: customer.email || "",
+    classification: customer.classification || "",
+    city: customer.city || "",
+    state: customer.state || "",
+    cep: customer.cep || "",
+    address: customer.address || "",
+    number: customer.number || "",
+    neighborhood: customer.neighborhood || "",
+    complement: customer.complement || "",
+    document: customer.document || "",
+    financialCode: customer.financialCode || "",
+  }
+}
+
 export default function ClienteForm({ criar = false }: { criar?: boolean }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { code = "" } = useParams()
-  const [form, setForm] = useState(EMPTY)
-  const [loading, setLoading] = useState(!criar)
+  const vindo = criar ? null : formDoCliente((location.state as { customer?: Partial<typeof EMPTY> } | null)?.customer)
+  const [form, setForm] = useState(vindo || EMPTY)
+  const [loading, setLoading] = useState(!criar && !vindo)
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState("")
   const [cepMsg, setCepMsg] = useState("")
+  const [docAviso, setDocAviso] = useState("")
   const cepBusca = useRef("")
+  const docPedido = useRef(0)
+  const mexeu = useRef(false)
 
   useEffect(() => {
     if (criar || !code) {
       setLoading(false)
       return
     }
+    const pronto = formDoCliente((location.state as { customer?: Partial<typeof EMPTY> } | null)?.customer)
+    mexeu.current = false
+    if (pronto) {
+      setForm(pronto)
+      cepBusca.current = (pronto.cep || "").replace(/\D/g, "")
+      setLoading(false)
+    } else {
+      setLoading(true)
+    }
+    let ativo = true
     api
       .get(`/clients/customers/${code}`, { params: { storeId: lojaAberta() } })
       .then(({ data }) => {
-        const customer = data.customer as Partial<typeof EMPTY>
-        setForm({
-          name: customer.name || "",
-          responsible: customer.responsible || "",
-          portfolio: customer.portfolio || "",
-          phone: customer.phone || "",
-          email: customer.email || "",
-          classification: customer.classification || "",
-          city: customer.city || "",
-          state: customer.state || "",
-          cep: customer.cep || "",
-          address: customer.address || "",
-          number: customer.number || "",
-          neighborhood: customer.neighborhood || "",
-          complement: customer.complement || "",
-          document: customer.document || "",
-          financialCode: customer.financialCode || "",
-        })
-        cepBusca.current = (customer.cep || "").replace(/\D/g, "")
+        if (!ativo || mexeu.current) return
+        const preenchido = formDoCliente(data.customer as Partial<typeof EMPTY>)
+        if (!preenchido) return
+        setForm(preenchido)
+        cepBusca.current = (preenchido.cep || "").replace(/\D/g, "")
         setStatus("")
       })
-      .catch((err) => setStatus(parseError(err).friend || "Não foi possível abrir o cliente."))
-      .finally(() => setLoading(false))
-  }, [code, criar])
+      .catch((err) => {
+        if (!ativo || pronto) return
+        setStatus(parseError(err).friend || "Não foi possível abrir o cliente.")
+      })
+      .finally(() => {
+        if (ativo) setLoading(false)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [code, criar, location.state])
 
   function setField(key: keyof typeof EMPTY, value: string) {
+    mexeu.current = true
     setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  function avisoClienteExistente(nome: string) {
+    const limpo = nome.trim()
+    return limpo
+      ? `Já existe um cliente com este CPF: ${limpo}.`
+      : "Já existe um cliente com este CPF."
+  }
+
+  async function buscarClienteDoCpf(digits: string) {
+    const { data } = await api.get("/clients/customers", { params: { document: digits, storeId: lojaAberta() } })
+    const found = (data.customers as Array<{ name?: string }> | undefined) ?? []
+    return found[0] ?? null
+  }
+
+  async function aoDigitarDocumento(value: string) {
+    const document = formatCpfCnpj(value)
+    setField("document", document)
+    if (!criar) return
+    const digits = document.replace(/\D/g, "")
+    if (digits.length !== 11) {
+      docPedido.current += 1
+      setDocAviso("")
+      return
+    }
+    const pedido = ++docPedido.current
+    try {
+      const achou = await buscarClienteDoCpf(digits)
+      if (pedido !== docPedido.current) return
+      setDocAviso(achou ? avisoClienteExistente(achou.name || "") : "")
+    } catch {
+      if (pedido !== docPedido.current) return
+      setDocAviso("")
+    }
   }
 
   async function onCep(value: string) {
@@ -104,6 +169,24 @@ export default function ClienteForm({ criar = false }: { criar?: boolean }) {
     if (!form.name.trim()) {
       setStatus("Informe o nome.")
       return
+    }
+    if (criar) {
+      const digits = form.document.replace(/\D/g, "")
+      if (digits.length === 11) {
+        try {
+          const achou = await buscarClienteDoCpf(digits)
+          if (achou) {
+            const aviso = avisoClienteExistente(achou.name || "")
+            setDocAviso(aviso)
+            setStatus(aviso)
+            return
+          }
+          setDocAviso("")
+        } catch (err) {
+          setStatus(parseError(err).friend || "Não foi possível verificar o CPF.")
+          return
+        }
+      }
     }
     setSaving(true)
     setStatus("")
@@ -169,7 +252,8 @@ export default function ClienteForm({ criar = false }: { criar?: boolean }) {
                   </label>
                   <label>
                     CPF / CNPJ
-                    <input value={form.document} onChange={(event) => setField("document", formatCpfCnpj(event.target.value))} inputMode="numeric" />
+                    <input value={form.document} onChange={(event) => void aoDigitarDocumento(event.target.value)} inputMode="numeric" />
+                    {docAviso ? <span className="pdv-cad-error" role="alert">{docAviso}</span> : null}
                   </label>
                   <label>
                     Telefone

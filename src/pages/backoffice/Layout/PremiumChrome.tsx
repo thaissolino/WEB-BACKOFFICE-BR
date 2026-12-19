@@ -267,6 +267,7 @@ export function PremiumChrome() {
     void aquecerVendasGestao().catch(() => undefined);
     void aquecerCatalogo("account_plan", true).catch(() => undefined);
     void aquecerCatalogo("expense").catch(() => undefined);
+    void aquecerCatalogo("product_category").catch(() => undefined);
   }, []);
 
   useLayoutEffect(() => {

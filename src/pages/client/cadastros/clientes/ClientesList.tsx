@@ -6,6 +6,7 @@ import { avisarSalvo } from "../../avisoSalvo";
 import { formatCep, formatCpfCnpj, formatPhoneBr, PHONE_BR_MAX_LENGTH } from "../../../../utils/brMasks";
 import CadastroShell from "../CadastroShell";
 import GerenciarClienteModal from "./GerenciarClienteModal";
+import HistoricoClienteModal from "./HistoricoClienteModal";
 import { aquecerHistorico } from "./ClienteArea";
 import MultiSelectClassificacao from "./MultiSelectClassificacao";
 import {
@@ -26,7 +27,7 @@ const EMPTY_FILTERS = {
   city: "",
   phone: "",
   mobile: "",
-  financialCode: "",
+  code: "",
   portfolio: "Todas",
   pageSize: "500",
 };
@@ -55,6 +56,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
   const [customers, setCustomers] = useState<StoreCustomer[]>([]);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [manage, setManage] = useState<StoreCustomer | null>(null);
+  const [historico, setHistorico] = useState<{ code: string; name: string } | null>(null);
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
   const [acting, setActing] = useState(false);
@@ -106,7 +108,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
         if (applied.city && item.city !== applied.city) return false;
         if (applied.phone && !item.phone.replace(/\D/g, "").includes(applied.phone.replace(/\D/g, ""))) return false;
         if (applied.mobile && !item.phone.replace(/\D/g, "").includes(applied.mobile.replace(/\D/g, ""))) return false;
-        if (applied.financialCode && !item.financialCode.includes(applied.financialCode)) return false;
+        if (applied.code && !item.code.includes(applied.code.trim())) return false;
         if (applied.portfolio !== "Todas" && item.portfolio !== applied.portfolio) return false;
         if (classApplied.length > 0) {
           const none = classApplied.includes("NENHUM") && !item.classification;
@@ -317,10 +319,11 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
               />
             </label>
             <label>
-              Cod. financeiro (C.Barra Crediário)
+              Código do cliente
               <input
-                value={draft.financialCode}
-                onChange={(event) => setDraft({ ...draft, financialCode: event.target.value })}
+                value={draft.code}
+                onChange={(event) => setDraft({ ...draft, code: event.target.value })}
+                inputMode="numeric"
                 autoComplete="off"
               />
             </label>
@@ -438,7 +441,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
                         type="button"
                         title="Atualizar"
                         aria-label={`Atualizar ${item.name}`}
-                        onClick={() => navigate(`/client/clientes/${item.code}/atualizar`)}
+                        onClick={() => navigate(`/client/clientes/${item.code}/atualizar`, { state: { customer: item } })}
                       >
                         <RefreshCw size={15} aria-hidden="true" />
                       </button>
@@ -467,7 +470,12 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
           onClose={() => setManage(null)}
           onPick={(actionId, label) => {
             const code = manage.code;
+            const nome = manage.name;
             setManage(null);
+            if (actionId === "historico") {
+              setHistorico({ code, name: nome });
+              return;
+            }
             if (actionId === "agendar") {
               navigate(`/client/atividades?cliente=${code}`);
               return;
@@ -483,6 +491,13 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
               },
             });
           }}
+        />
+      ) : null}
+      {historico ? (
+        <HistoricoClienteModal
+          code={historico.code}
+          name={historico.name}
+          onClose={() => setHistorico(null)}
         />
       ) : null}
     </CadastroShell>

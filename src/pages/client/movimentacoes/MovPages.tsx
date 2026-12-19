@@ -1911,6 +1911,7 @@ function AberturaTransferencia({
             lojaStock?: number
             lojaCostAverage?: number
             costPrice?: number
+            lojaCostPrice?: number
           }>
           setSugestoes(products.slice(0, 8).map((item) => ({
             id: item.id,
@@ -1920,7 +1921,7 @@ function AberturaTransferencia({
             categoryId: String(item.categoryId || ""),
             category: String(item.category || ""),
             stock: Math.floor(Number(item.lojaStock) || 0),
-            cost: Number(item.lojaCostAverage) || Number(item.costPrice) || 0,
+            cost: Number(item.lojaCostAverage) || Number(item.costPrice) || Number(item.lojaCostPrice) || 0,
           })))
         })
         .catch(() => {
@@ -2023,6 +2024,7 @@ function AberturaTransferencia({
           lojaStock?: number
           lojaCostAverage?: number
           costPrice?: number
+          lojaCostPrice?: number
         }>
         const exato = products.find((item) => String(item.code || "").trim().toLowerCase() === code)
         if (!exato?.id) {
@@ -2036,7 +2038,7 @@ function AberturaTransferencia({
           categoryId: String(exato.categoryId || ""),
           category: String(exato.category || ""),
           stock: Math.floor(Number(exato.lojaStock) || 0),
-          cost: Number(exato.lojaCostAverage) || Number(exato.costPrice) || 0,
+          cost: Number(exato.lojaCostAverage) || Number(exato.costPrice) || Number(exato.lojaCostPrice) || 0,
         })
       } catch (err) {
         const parsed = parseError(err)
@@ -2072,7 +2074,7 @@ function AberturaTransferencia({
     }))
     try {
       if (eManutencao) {
-        await api.post("/clients/manutencao", { lines })
+        await api.post("/clients/manutencao", { lines, storeId: origemId })
         setConfirmar(false)
         setAviso("Os aparelhos saíram do estoque disponível e estão em manutenção. A coluna Manutenção mostra a quantidade, e o IMEI volta quando o aparelho retornar.")
         return

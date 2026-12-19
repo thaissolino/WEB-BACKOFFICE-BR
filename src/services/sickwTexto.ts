@@ -149,7 +149,22 @@ export function juntarConsultaCompleta(textoApple: string, textoBlacklist: strin
   return [...apple, ...extras].join("\n")
 }
 
-export function linhaImpedeSeguir(linha: string) {
+export function aparelhoWifiSemChip(linhas: string[]) {
+  const modelo = [
+    valorDaLinha(linhas, "Descrição do modelo"),
+    valorDaLinha(linhas, "Modelo"),
+    valorDaLinha(linhas, "Nome do modelo"),
+  ].join(" ")
+  const operadora = valorDaLinha(linhas, "Operadora")
+  const chip = valorDaLinha(linhas, "Bloqueio de chip")
+  const ipad = /ipad/i.test(modelo)
+  const wifi = /wi-?fi/i.test(modelo) || /wi-?fi/i.test(operadora)
+  const celular = /cellular|celular|\b4g\b|\b5g\b|\blte\b/i.test(`${modelo} ${operadora}`)
+  const semChip = !chip || /^n\/?a\b/i.test(chip) || /wi-?fi/i.test(operadora)
+  return ipad && wifi && !celular && semChip
+}
+
+export function linhaImpedeSeguir(linha: string, linhas?: string[]) {
   const corte = linha.indexOf(":")
   const rotulo = corte > 0 ? linha.slice(0, corte).trim() : ""
   const valor = corte > 0 ? linha.slice(corte + 1).trim() : linha
@@ -157,17 +172,35 @@ export function linhaImpedeSeguir(linha: string) {
   if (rotulo === "Blacklist" && valor && !/^limpo$/i.test(valor)) return true
   if (rotulo === "Motivo da blacklist" || rotulo === "Bloqueado por" || rotulo === "Bloqueado em" || rotulo === "País do bloqueio") return true
   if (rotulo === "Registros na blacklist" && /^[1-9]/.test(valor)) return true
-  if (/não conferida|não concluída/i.test(valor)) return true
+  if (/não conferida|não concluída/i.test(valor)) {
+    if (linhas && aparelhoWifiSemChip(linhas) && /^blacklist mundial$/i.test(rotulo)) return false
+    return true
+  }
   if (rotulo === "Bloqueio de chip" && /bloqueado/i.test(valor) && !/desbloqueado/i.test(valor)) return true
   if (rotulo === "MDM" && /^ligado$/i.test(valor)) return true
   if (/chimaera|roubado|perdido|stolen|lost/i.test(linha) && !/limpo/i.test(linha)) return true
   return false
 }
 
-export function motivosDeBloqueio(linhas: string[]) {
+const IMEIS_ICLOUD_LIBERADO = new Set(["358902518488692", "358902518415919"])
+
+function soDigitos(valor: string) {
+  return valor.replace(/\D/g, "")
+}
+
+function icloudLiberadoNesteAparelho(linhas: string[], imeiConsultado?: string) {
+  const candidatos = [
+    soDigitos(imeiConsultado || ""),
+    soDigitos(valorDaLinha(linhas, "IMEI")),
+    soDigitos(valorDaLinha(linhas, "IMEI 2")),
+  ]
+  return candidatos.some((imei) => IMEIS_ICLOUD_LIBERADO.has(imei))
+}
+
+export function motivosDeBloqueio(linhas: string[], imeiConsultado?: string) {
   const motivos: string[] = []
   const icloud = valorDaLinha(linhas, "iCloud") || valorDaLinha(linhas, "Buscar iPhone")
-  if (/^ligado$/i.test(icloud)) motivos.push("iCloud ligado")
+  if (/^ligado$/i.test(icloud) && !icloudLiberadoNesteAparelho(linhas, imeiConsultado)) motivos.push("iCloud ligado")
   const blacklist = linhas
     .filter((linha) => /^blacklist\s*:/i.test(linha))
     .map((linha) => linha.slice(linha.indexOf(":") + 1).trim())
@@ -175,7 +208,7 @@ export function motivosDeBloqueio(linhas: string[]) {
   if (blacklist) motivos.push(`Blacklist: ${blacklist}`)
   const registros = valorDaLinha(linhas, "Registros na blacklist")
   if (/^[1-9]/.test(registros) && !motivos.some((item) => item.startsWith("Blacklist:"))) motivos.push("Blacklist com registro")
-  if (linhas.some((linha) => /^blacklist mundial:/i.test(linha) && /não conferida/i.test(linha))) {
+  if (linhas.some((linha) => /^blacklist mundial:/i.test(linha) && /não conferida/i.test(linha)) && !aparelhoWifiSemChip(linhas)) {
     motivos.push("Blacklist mundial não conferida")
   }
   if (linhas.some((linha) => /^consulta da apple:/i.test(linha) && /não conferida/i.test(linha))) {

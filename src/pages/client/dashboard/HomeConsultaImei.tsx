@@ -3,8 +3,8 @@ import { Smartphone } from "lucide-react"
 import { consultarImeiCompleto, type SickwConsulta } from "../../../services/sickwApi"
 import { linhaImpedeSeguir, linhasDoTexto, motivosDeBloqueio } from "../../../services/sickwTexto"
 
-function destaqueDaLinha(line: string) {
-  if (linhaImpedeSeguir(line)) return "ruim"
+function destaqueDaLinha(line: string, linhas: string[]) {
+  if (linhaImpedeSeguir(line, linhas)) return "ruim"
   const u = line.toUpperCase()
   if (/ICLOUD|BUSCAR IPHONE/.test(u) && /DESLIGADO/.test(u)) return "ok"
   if (/^BLACKLIST\s*:/.test(u) && /LIMPO/.test(u)) return "ok"
@@ -13,8 +13,8 @@ function destaqueDaLinha(line: string) {
   return ""
 }
 
-function LinhaResultado({ line }: { line: string }) {
-  const tipo = destaqueDaLinha(line)
+function LinhaResultado({ line, linhas }: { line: string; linhas: string[] }) {
+  const tipo = destaqueDaLinha(line, linhas)
   const corte = line.indexOf(":")
   const rotulo = corte > 0 ? line.slice(0, corte).trim() : ""
   const modelo = rotulo === "Descrição do modelo" || rotulo === "Modelo"
@@ -58,7 +58,7 @@ export default function HomeConsultaImei() {
   }
 
   const linhas = resultado ? linhasDoTexto(resultado.texto) : []
-  const motivos = motivosDeBloqueio(linhas)
+  const motivos = motivosDeBloqueio(linhas, resultado?.imei)
 
   return (
     <section className="pdv-imei-check" aria-labelledby="pdv-imei-check-title">
@@ -101,7 +101,7 @@ export default function HomeConsultaImei() {
             ) : null}
             <div className="pdv-imei-result-body">
               {linhas.map((line, i) => (
-                <LinhaResultado key={`${i}-${line.slice(0, 24)}`} line={line} />
+                <LinhaResultado key={`${i}-${line.slice(0, 24)}`} line={line} linhas={linhas} />
               ))}
             </div>
           </div>

@@ -109,7 +109,7 @@ export function openMenuHref(href: string, navigate: (to: string, options?: { re
 export const DASHBOARD_SHORTCUTS: { id: string; label: string; href: string }[] = [
   { id: "cadastro-clientes", label: "Cadastro clientes", href: "/client/clientes" },
   { id: "cadastro-fornecedores", label: "Cadastro fornecedores", href: "/client/fornecedores" },
-  { id: "cadastro-usuarios", label: "Cadastro usuários", href: "/client/usuarios" },
+  { id: "compras", label: "Cadastro compras", href: "/client/movimentacoes/compras" },
   { id: "produtos-listar", label: "Produtos listar", href: "/client/produtos" },
   { id: "meus-pedidos", label: "Gestão de pedidos", href: "/client/pedidos" },
 ];
@@ -467,7 +467,6 @@ export const PDV_MENUS: PdvMenuRoot[] = [
           { id: "mov-transf-buscar", label: "Buscar", href: "/client/movimentacoes/transferencias/buscar" },
         ],
       },
-      { id: "mov-manutencao", label: "Em manutenção", href: "/client/movimentacoes/manutencao" },
       { id: "mov-contagem", label: "Contagem de Estoque", href: "/client/movimentacoes/contagem" },
       {
         id: "mov-docs",
@@ -504,6 +503,7 @@ export const PDV_MENUS: PdvMenuRoot[] = [
         ],
       },
       { id: "rel-trocas-pendentes", label: "Trocas pendentes", href: "/client/relatorios/trocas-pendentes" },
+      { id: "rel-manutencao", label: "Em manutenção", href: "/client/relatorios/manutencao" },
       {
         id: "rel-clientes",
         label: "Clientes",

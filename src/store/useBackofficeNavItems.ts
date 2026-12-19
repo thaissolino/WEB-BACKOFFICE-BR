@@ -46,19 +46,12 @@ const PRODUTOS_CHILD: BackofficeNavChild = {
   id: "cadastro-produtos",
   label: "Produtos",
   to: "/gestao/cadastro?aba=products",
-  children: [
-    { id: "cadastro-produtos-listar", label: "Listar", to: "/gestao/cadastro?aba=products" },
-    { id: "cadastro-produtos-lote", label: "Gerenciar Lote", to: "/gestao/cadastro/produtos/lotes" },
-    {
-      id: "cadastro-produtos-categoria",
-      label: "Categoria",
-      children: [
-        { id: "cadastro-categoria-listar", label: "Listar", to: "/gestao/cadastro/categorias" },
-        { id: "cadastro-categoria-cadastrar", label: "Cadastrar", to: "/gestao/cadastro/categorias/cadastrar" },
-        { id: "cadastro-categoria-inativas", label: "Inativas", to: "/gestao/cadastro/categorias/inativas" },
-      ],
-    },
-  ],
+};
+
+const CATEGORIA_CHILD: BackofficeNavChild = {
+  id: "cadastro-produtos-categoria",
+  label: "Categoria",
+  to: "/gestao/cadastro/categorias",
 };
 
 const FORNECEDORES_CHILD: BackofficeNavChild = {
@@ -87,13 +80,14 @@ const TABELA_PRECO_CHILD: BackofficeNavChild = {
 
 function cadastroChildren(includeLojistas: boolean, operadores: BackofficeNavChild | null): BackofficeNavChild[] {
   return [
-    ...(includeLojistas ? [LOJISTAS_CHILD, AVISOS_CHILD, LOJA_CHILD] : []),
-    ...(operadores ? [operadores] : []),
     PRODUTOS_CHILD,
+    CATEGORIA_CHILD,
     FORNECEDORES_CHILD,
     FRETEIROS_CHILD,
     OUTROS_CHILD,
     TABELA_PRECO_CHILD,
+    ...(includeLojistas ? [LOJISTAS_CHILD, AVISOS_CHILD, LOJA_CHILD] : []),
+    ...(operadores ? [operadores] : []),
   ];
 }
 
@@ -241,7 +235,9 @@ export function useBackofficeNavItems() {
 
   const invoices = activePermissions?.GERENCIAR_INVOICES;
   const filhoLiberado = (child: BackofficeNavChild): BackofficeNavChild | null => {
-    if (child.id === "cadastro-produtos") return podeGestao(invoices, "PRODUTOS") ? child : null;
+    if (child.id === "cadastro-produtos" || child.id === "cadastro-produtos-categoria") {
+      return podeGestao(invoices, "PRODUTOS") ? child : null;
+    }
     if (child.id === "cadastro-operadores") return operadoresChild;
     if (child.id === "mov-vendas-concluidas") return podeVendas(activePermissions) ? child : null;
     if (child.id === "caixas") return podeCaixa(invoices, "CAIXAS_PERMITIDOS") ? child : null;
@@ -322,12 +318,10 @@ export function useBackofficeNavItems() {
         label: "Cadastro",
         to: "/gestao/cadastro?aba=products",
         group: "Gestão",
-        children: [{
-          id: "cadastro-produtos",
-          label: "Produtos",
-          to: "/gestao/cadastro?aba=products",
-          children: [{ id: "cadastro-produtos-listar", label: "Listar", to: "/gestao/cadastro?aba=products" }],
-        }],
+        children: [
+          { id: "cadastro-produtos", label: "Produtos", to: "/gestao/cadastro?aba=products" },
+          { id: "cadastro-produtos-categoria", label: "Categoria", to: "/gestao/cadastro/categorias" },
+        ],
       });
     }
     if (isGestor || podeGestao(invoices, "TRANSFERENCIAS")) {
@@ -376,6 +370,7 @@ export function useBackofficeNavItems() {
       const [path, search = ""] = to.split("?");
       if (path === "/gerenciar-lojistas" && location.pathname.startsWith("/gerenciar-lojistas")) return true;
       if (path === "/lojas/cadastrar" && location.pathname === "/lojas/cadastrar") return true;
+      if (path === "/gestao/cadastro/categorias" && location.pathname.startsWith("/gestao/cadastro/categorias")) return true;
       if (location.pathname !== path) return false;
       const wanted = new URLSearchParams(search);
       if (![...wanted.keys()].length) return !location.search;

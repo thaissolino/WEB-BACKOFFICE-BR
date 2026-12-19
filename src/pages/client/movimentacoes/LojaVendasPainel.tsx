@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { Copy, FileText, Mail, Printer, RotateCcw, Search, Settings, Share2, Trash2, X } from "lucide-react"
+import { FileText, Mail, Printer, RotateCcw, Search, Settings, Trash2, X } from "lucide-react"
 import ModalEmitirNota from "../cadastros/fiscal/ModalEmitirNota"
 import { useClientAuth } from "../../../hooks/clientAuth"
 import { usePdvSession } from "../dashboard/PdvShell"
@@ -10,6 +10,7 @@ import { api, parseError } from "../../../services/api"
 import { listarNotasFiscais, type NotaFiscalItem } from "../../../services/fiscalApi"
 import { formatMoneyRs, produtoRotulo } from "../cadastros/produtos/types"
 import { carregarTextosRecibo, destinatarioAtual, destinatarioPorNome, destinatarioPronto, ReciboNota, type ReciboDestinatario, type TextoImpressao } from "../pdv/ReciboNota"
+import { arquivoDoRecibo, baixarRecibo, pdfDoRecibo } from "../pdv/pdfRecibo"
 import { emitenteDaLoja, emitenteDoRecibo } from "../pdv/emitenteLoja"
 import { filterLojaSales, filtroVendaAtivo, mesAtualSaleFilters, type SaleFilters } from "./lojaSalesFilters"
 import { listCatalog } from "../cadastros/catalog/catalogApi"
@@ -91,7 +92,18 @@ export type LojaPdvPayment = {
   method: string
   amount: number
   parcelas?: number
-  troca?: { code?: string; name?: string; imei?: string; documentoNome?: string; documentoArquivo?: string; documentoTipo?: string }
+  troca?: {
+    code?: string
+    name?: string
+    imei?: string
+    bateria?: number | null
+    recolherDepois?: boolean
+    recolhidoEm?: string | null
+    documentoNome?: string
+    documentoArquivo?: string
+    documentoTipo?: string
+    observacao?: string
+  }
 }
 
 export type LojaPdvSale = {
@@ -116,10 +128,20 @@ export type LojaPdvSale = {
   finalizedAt: string | null
 }
 
-export async function listLojaSales(status?: "espera" | "finalizada" | "estornada", storeId?: string) {
+export async function listPainelVendas() {
+  const { data } = await api.get("/clients/pdv-vendas", {
+    params: { painel: "1", _: Date.now() },
+  })
+  return {
+    sales: (data.sales || []) as LojaPdvSale[],
+    lojas: (data.lojas || []) as Array<{ id: string; name: string }>,
+  }
+}
+
+export async function listLojaSales(status?: "espera" | "finalizada" | "estornada", storeId?: string, resumo = false) {
   const loja = (storeId || "").trim()
   const { data } = await api.get("/clients/pdv-vendas", {
-    params: { ...(status ? { status } : {}), ...(loja ? { storeId: loja } : {}), _t: Date.now() },
+    params: { ...(status ? { status } : {}), ...(loja ? { storeId: loja } : {}), ...(resumo ? { resumo: "1" } : {}), _t: Date.now() },
   })
   const rows = (data.sales || []) as LojaPdvSale[]
   if (!loja) return rows
@@ -213,20 +235,87 @@ function when(value?: string | null) {
   return `${dia} ${hora}`
 }
 
+function aparelhoDaTroca(pay: LojaPdvPayment) {
+  const troca = pay.troca
+  if (!troca) return ""
+  const nome = [troca.code, troca.name].filter(Boolean).join(" ").trim()
+  const imei = troca.imei ? `IMEI ${troca.imei}` : ""
+  const pendente = troca.recolherDepois && !troca.recolhidoEm ? "a recolher" : ""
+  return [nome, imei, pendente].filter(Boolean).join(" · ")
+}
+
 function payText(sale: LojaPdvSale) {
   if (!sale.payments.length) return "—"
   return sale.payments.map((pay) => {
     const label = pay.parcelas && pay.parcelas > 1 ? `${pay.method} ${pay.parcelas}x` : pay.method
-    return `${label} ${formatMoneyRs(pay.amount)}`
+    const aparelho = aparelhoDaTroca(pay)
+    return aparelho ? `${label} ${formatMoneyRs(pay.amount)} (${aparelho})` : `${label} ${formatMoneyRs(pay.amount)}`
   }).join(" · ")
 }
 
 export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente?: Emitente; onClose: () => void }) {
+  const [atual, setAtual] = useState(sale)
   const [cliente, setCliente] = useState<ReciboDestinatario>({ nome: sale.customerName || "Consumidor final" })
   const [docUrl, setDocUrl] = useState("")
   const [docTipo, setDocTipo] = useState("")
   const [docErro, setDocErro] = useState("")
-  const docsTroca = sale.payments.filter((pay) => pay.troca?.documentoArquivo)
+  const [imeiErro, setImeiErro] = useState("")
+  const [salvandoImei, setSalvandoImei] = useState("")
+  const [imeisLivres, setImeisLivres] = useState<Record<string, string[]>>({})
+  const docsTroca = atual.payments.filter((pay) => pay.troca?.documentoArquivo)
+
+  useEffect(() => {
+    setAtual(sale)
+    setImeiErro("")
+    if (!sale.id) return
+    let vivo = true
+    api.get(`/clients/pdv-vendas/${sale.id}`)
+      .then(({ data }) => {
+        if (vivo && data?.sale) setAtual(data.sale)
+      })
+      .catch(() => undefined)
+    return () => {
+      vivo = false
+    }
+  }, [sale])
+
+  useEffect(() => {
+    const ids = [...new Set(atual.lines.map((line) => line.productId).filter(Boolean))]
+    if (!atual.id || !ids.length || atual.status === "estornada") return
+    let vivo = true
+    Promise.all(ids.map(async (id) => {
+      try {
+        const { data } = await api.get(`/clients/products/${id}/imeis`, { params: { exceto: atual.id } })
+        const lista = Array.isArray(data?.imeis) ? data.imeis.map((item: unknown) => String(item || "").trim()).filter((item: string) => item.length >= 8) : []
+        return [id, lista] as const
+      } catch {
+        return [id, [] as string[]] as const
+      }
+    })).then((pares) => {
+      if (!vivo) return
+      const mapa: Record<string, string[]> = {}
+      for (const [id, lista] of pares) mapa[id] = lista
+      setImeisLivres(mapa)
+    })
+    return () => { vivo = false }
+  }, [atual.id, atual.status, atual.lines])
+
+  async function gravarImei(lineIndex: number, serialIndex: number, valor: string, anterior: string) {
+    const imei = valor.trim().toUpperCase().replace(/\s+/g, "")
+    const antes = (anterior || "").trim().toUpperCase().replace(/\s+/g, "")
+    if (!imei || imei === antes) return
+    const chave = `${lineIndex}:${serialIndex}`
+    setSalvandoImei(chave)
+    setImeiErro("")
+    try {
+      const { data } = await api.put(`/clients/pdv-vendas/${atual.id}/imei`, { lineIndex, serialIndex, imei })
+      if (data.sale) setAtual(data.sale)
+    } catch (err) {
+      setImeiErro(parseError(err).friend || "Não foi possível trocar o IMEI.")
+    } finally {
+      setSalvandoImei("")
+    }
+  }
 
   useEffect(() => {
     return () => {
@@ -252,13 +341,13 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
 
   useEffect(() => {
     let vivo = true
-    destinatarioAtual(sale.customerName || "").then((achou) => {
+    destinatarioAtual(atual.customerName || "").then((achou) => {
       if (vivo) setCliente(achou)
     })
     return () => {
       vivo = false
     }
-  }, [sale.id, sale.customerName])
+  }, [atual.id, atual.customerName])
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -268,9 +357,9 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
     return () => window.removeEventListener("keydown", onKey)
   }, [onClose])
 
-  const qtd = sale.lines.reduce((soma, line) => soma + line.qty, 0)
-  const bruto = sale.lines.reduce((soma, line) => soma + line.qty * line.price, 0)
-  const desconto = sale.lines.reduce((soma, line) => soma + Math.max(0, line.discount) * line.qty, 0)
+  const qtd = atual.lines.reduce((soma, line) => soma + line.qty, 0)
+  const bruto = atual.lines.reduce((soma, line) => soma + line.qty * line.price, 0)
+  const desconto = atual.lines.reduce((soma, line) => soma + Math.max(0, line.discount) * line.qty, 0)
   const cidade = [cliente.cidade, cliente.uf].filter(Boolean).join(" - ")
 
   return (
@@ -286,16 +375,16 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
           <button className="venda-popup-ico" type="button" aria-label="Imprimir" onClick={() => window.print()}>
             <Printer size={16} />
           </button>
-          <h2 id="loja-venda-detail-title">VENDA Nº {sale.code}</h2>
-          <p>ABERTURA: {when(sale.createdAt)}</p>
-          <p>ATUALIZOU: {when(sale.finalizedAt || sale.createdAt)}</p>
+          <h2 id="loja-venda-detail-title">VENDA Nº {atual.code}</h2>
+          <p>ABERTURA: {when(atual.createdAt)}</p>
+          <p>ATUALIZOU: {when(atual.finalizedAt || atual.createdAt)}</p>
           <button className="venda-popup-ico" type="button" aria-label="Fechar" onClick={onClose}>
             <X size={16} />
           </button>
         </header>
 
         <section className="venda-popup-cliente">
-          <p className="largo"><span>Nome</span><b>{cliente.nome || sale.customerName || ""}</b></p>
+          <p className="largo"><span>Nome</span><b>{cliente.nome || atual.customerName || ""}</b></p>
           <p><span>CPF</span><b>{cliente.documento || ""}</b></p>
           <p><span>RG</span><b></b></p>
           <p className="largo"><span>Endereço</span><b>{cliente.endereco || ""}</b></p>
@@ -322,7 +411,7 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
               </tr>
             </thead>
             <tbody>
-              {sale.lines.map((line, index) => {
+              {atual.lines.map((line, index) => {
                 const unitario = Math.max(0, line.price - Math.max(0, line.discount))
                 const brutoLinha = line.qty * line.price
                 const descLinha = Math.max(0, line.discount) * line.qty
@@ -330,8 +419,35 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
                 return (
                   <tr key={`${line.productId}-${index}`}>
                     <td className="cod">{line.code || ""}</td>
-                    <td className="prod">{line.name}</td>
-                    <td>{sale.sellerName || ""}</td>
+                    <td className="prod">
+                      {line.name}
+                      <div className="venda-popup-imeis">
+                        {Array.from({ length: Math.max(1, Math.floor(Number(line.qty) || 1)) }, (_, serialIndex) => {
+                          const anterior = ((line.serials || [])[serialIndex] || "").trim()
+                          const chave = `${index}:${serialIndex}`
+                          const ocupados = new Set(
+                            atual.lines.flatMap((item, linha) => (item.serials || []).map((serial, pos) => (
+                              linha === index && pos === serialIndex ? "" : serial.trim()
+                            ))).filter(Boolean),
+                          )
+                          const opcoes = [...new Set([anterior, ...(imeisLivres[line.productId] || [])].filter((item) => item && !ocupados.has(item)))]
+                          return (
+                            <label key={chave} className="venda-popup-imei">
+                              <span>IMEI</span>
+                              <select
+                                value={anterior}
+                                disabled={atual.status === "estornada" || salvandoImei === chave || (!anterior && !opcoes.length)}
+                                onChange={(event) => void gravarImei(index, serialIndex, event.target.value, anterior)}
+                              >
+                                <option value="">{opcoes.length || anterior ? "Selecione" : "Nenhum no estoque"}</option>
+                                {opcoes.map((imei) => <option key={imei} value={imei}>{imei}</option>)}
+                              </select>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </td>
+                    <td>{atual.sellerName || ""}</td>
                     <td className="num">{formatMoneyRs(line.price)}</td>
                     <td className="num">{formatMoneyRs(unitario)}</td>
                     <td className="num">{line.qty}</td>
@@ -341,17 +457,17 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
                   </tr>
                 )
               })}
-              {sale.taxaEntrega && sale.taxaEntrega > 0 ? (
+              {atual.taxaEntrega && atual.taxaEntrega > 0 ? (
                 <tr>
                   <td />
                   <td className="prod">Taxa de entrega</td>
                   <td />
                   <td />
-                  <td className="num">{formatMoneyRs(sale.taxaEntrega)}</td>
+                  <td className="num">{formatMoneyRs(atual.taxaEntrega)}</td>
                   <td className="num">1</td>
-                  <td className="num">{formatMoneyRs(sale.taxaEntrega)}</td>
+                  <td className="num">{formatMoneyRs(atual.taxaEntrega)}</td>
                   <td className="num">{formatMoneyRs(0)}</td>
-                  <td className="num">{formatMoneyRs(sale.taxaEntrega)}</td>
+                  <td className="num">{formatMoneyRs(atual.taxaEntrega)}</td>
                 </tr>
               ) : null}
             </tbody>
@@ -361,11 +477,12 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
                 <td className="num">{qtd}</td>
                 <td className="num">{formatMoneyRs(bruto)}</td>
                 <td className="num">{formatMoneyRs(desconto)}</td>
-                <td className="num">{formatMoneyRs(sale.total)}</td>
+                <td className="num">{formatMoneyRs(atual.total)}</td>
               </tr>
             </tfoot>
           </table>
         </div>
+        {imeiErro ? <p className="venda-popup-imei-erro">{imeiErro}</p> : null}
 
         <section className="venda-popup-totais">
           <h3>TOTAIS</h3>
@@ -373,13 +490,29 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
             <p><span>Total sem desconto</span><strong>{formatMoneyRs(bruto)}</strong></p>
             <p><span>Total descontos</span><strong>{formatMoneyRs(desconto)}</strong></p>
             <p><span>Total outras despesas</span><strong>{formatMoneyRs(0)}</strong></p>
-            <p><span>Taxa de entrega</span><strong>{formatMoneyRs(sale.taxaEntrega || 0)}</strong></p>
+            <p><span>Taxa de entrega</span><strong>{formatMoneyRs(atual.taxaEntrega || 0)}</strong></p>
             <p><span>Total seguro</span><strong>{formatMoneyRs(0)}</strong></p>
             <p><span>Total itens</span><strong>{qtd}</strong></p>
             <p><span>Total desconto tabela de preço</span><strong>{formatMoneyRs(0)}</strong></p>
-            <p className="venda-popup-grande"><span>Total da Venda</span><strong>{formatMoneyRs(sale.total)}</strong></p>
+            <p className="venda-popup-grande"><span>Total da Venda</span><strong>{formatMoneyRs(atual.total)}</strong></p>
           </div>
-          {sale.payments.length ? <p className="venda-popup-pag"><span>Pagamento</span><strong>{payText(sale)}</strong>{sale.changeAmount > 0 ? <span>Troco {formatMoneyRs(sale.changeAmount)}</span> : null}</p> : null}
+          {atual.payments.some((pay) => /troca/i.test(pay.method) || pay.troca) ? (
+            <div className="venda-popup-troca">
+              {atual.payments.map((pay, index) => {
+                if (!/troca/i.test(pay.method) && !pay.troca) return null
+                const aparelho = aparelhoDaTroca(pay)
+                const pendente = Boolean(pay.troca?.recolherDepois && !pay.troca?.recolhidoEm)
+                return (
+                  <p key={`troca-${index}`}>
+                    <span>{pendente ? "Troca a recolher" : "Aparelho da troca"}</span>
+                    <strong>{aparelho || "Esta troca não tem o aparelho gravado."}</strong>
+                    <b>{formatMoneyRs(pay.amount)}</b>
+                  </p>
+                )
+              })}
+            </div>
+          ) : null}
+          {atual.payments.length ? <p className="venda-popup-pag"><span>Pagamento</span><strong>{payText(atual)}</strong>{atual.changeAmount > 0 ? <span>Troco {formatMoneyRs(atual.changeAmount)}</span> : null}</p> : null}
           {docsTroca.length ? (
             <div className="venda-popup-doc">
               {docsTroca.map((pay, index) => (
@@ -396,7 +529,7 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
             </div>
           ) : null}
         </section>
-        {sale.notes?.trim() ? <p className="venda-popup-obs"><b>Observação.</b> {sale.notes}</p> : null}
+        {atual.notes?.trim() ? <p className="venda-popup-obs"><b>Observação.</b> {atual.notes}</p> : null}
       </div>
     </div>
   )
@@ -547,7 +680,10 @@ export function SaleActionsMenu({
   const [abrindoNota, setAbrindoNota] = useState(false)
   const [notaPronta, setNotaPronta] = useState<NotaFiscalItem | null>(() => notaDaVenda(sale))
   const [slip, setSlip] = useState<null | "recibo" | "cupom">(null)
-  const [destinatario, setDestinatario] = useState<ReciboDestinatario>({ nome: sale.customerName })
+  const [reciboMontado, setReciboMontado] = useState(true)
+  const reciboArquivo = useRef<File | null>(null)
+  const reciboEspera = useRef<Promise<File | null> | null>(null)
+  const [destinatario, setDestinatario] = useState<ReciboDestinatario>(() => destinatarioPronto(sale.customerName) || { nome: sale.customerName })
   const [textosNota, setTextosNota] = useState<TextoImpressao[]>([])
   const [linhasNota, setLinhasNota] = useState(sale.lines)
   const [emitenteNota, setEmitenteNota] = useState(emitente)
@@ -598,6 +734,47 @@ export function SaleActionsMenu({
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [onClose])
+
+  useEffect(() => {
+    let vivo = true
+    void Promise.all([
+      Promise.all(sale.lines.map(async (line) => {
+        if (line.category?.trim()) return line
+        try {
+          const { data } = await api.get(`/clients/products/${line.productId}`)
+          const category = String((data.product as { category?: string } | undefined)?.category || "")
+          return category ? { ...line, category } : line
+        } catch {
+          return line
+        }
+      })),
+      buscarEmitente("").catch(() => ({ emitente: emitentePronto ? emitente : EMITENTE_VAZIO, recibo: emitente, nome: emitente.name })),
+      destinatarioAtual(sale.customerName, "", sale.storeId || ""),
+      carregarTextosRecibo().catch(() => [] as TextoImpressao[]),
+    ]).then(([linhas, loja, pessoa, textos]) => {
+      if (!vivo) return
+      setLinhasNota(linhas)
+      setEmitenteNota(loja.emitente.name ? loja.emitente : emitente)
+      setReciboNota(loja.recibo?.name || loja.recibo?.document || loja.recibo?.address || loja.recibo?.phone ? loja.recibo : (loja.emitente.name ? loja.emitente : emitente))
+      setDestinatario(pessoa)
+      setTextosNota(textos)
+      setReciboMontado(true)
+    })
+    return () => { vivo = false }
+  }, [sale.id, sale.code, sale.customerName, sale.storeId, emitente, emitentePronto])
+
+  useEffect(() => {
+    if (!reciboMontado || slip) return
+    let vivo = true
+    const espera = pdfDoRecibo().then((blob) => {
+      if (!vivo || !blob) return reciboArquivo.current
+      const file = arquivoDoRecibo(blob, sale.code)
+      reciboArquivo.current = file
+      return file
+    }).catch(() => reciboArquivo.current)
+    reciboEspera.current = espera
+    return () => { vivo = false }
+  }, [reciboMontado, slip, sale.code, destinatario, linhasNota, emitenteNota, textosNota])
 
   useEffect(() => {
     if (slip !== "recibo") return
@@ -688,59 +865,22 @@ export function SaleActionsMenu({
     }
   }, [slip])
 
-  async function duplicar() {
-    setBusy(true)
-    try {
-      const { data } = await api.post("/clients/pdv-vendas", {
-        caixaCode: sale.caixaCode,
-        caixaName: sale.caixaName,
-        status: "espera",
-        customerName: sale.customerName,
-        sellerName: sale.sellerName,
-        notes: [sale.notes?.trim(), `Cópia da venda ${sale.code}`].filter(Boolean).join("\n"),
-        lines: sale.lines.map((line) => ({
-          productId: line.productId,
-          code: line.code,
-          name: line.name,
-          qty: line.qty,
-          price: line.price,
-          discount: line.discount,
-          serials: line.serials || [],
-          category: line.category || "",
-        })),
-        payments: [],
-        taxaEntrega: sale.taxaEntrega || 0,
+  function whatsapp() {
+    const enviar = (file: File) => {
+      if (!navigator.share) return
+      void navigator.share({ files: [file], title: `Recibo da venda ${sale.code}` }).catch((err) => {
+        if ((err as Error).name === "AbortError") return
       })
-      const code = (data.sale as LojaPdvSale | undefined)?.code
-      onNotice(code ? `Venda ${code} criada em aberto, cópia da ${sale.code}.` : "Venda copiada para vendas em aberto.")
-      onClose()
-    } catch (err) {
-      onNotice(parseError(err).friend || "Não foi possível duplicar a venda.")
-    } finally {
-      setBusy(false)
     }
-  }
-
-  async function compartilhar() {
-    const texto = textoDaVenda(sale)
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: `Venda ${sale.code}`, text: texto })
-      } else {
-        await navigator.clipboard.writeText(texto)
-        onNotice("Resumo da venda copiado.")
-      }
-      onClose()
-    } catch (err) {
-      if ((err as Error).name === "AbortError") return
-      try {
-        await navigator.clipboard.writeText(texto)
-        onNotice("Resumo da venda copiado.")
-        onClose()
-      } catch {
-        onNotice("Não foi possível compartilhar a venda.")
-      }
+    const file = reciboArquivo.current
+    if (file) {
+      enviar(file)
+      return
     }
+    void Promise.resolve(reciboEspera.current).then((pronto) => {
+      const arquivo = pronto || reciboArquivo.current
+      if (arquivo) enviar(arquivo)
+    })
   }
 
   async function estornar() {
@@ -770,11 +910,39 @@ export function SaleActionsMenu({
       .finally(() => setAbrindoNota(false))
   }
 
-  function email() {
-    const subject = encodeURIComponent(`Venda ${sale.code}`)
-    const body = encodeURIComponent(textoDaVenda(sale))
-    window.location.href = `mailto:?subject=${subject}&body=${body}`
-    onClose()
+  async function email() {
+    const pessoa = reciboMontado || destinatario.email
+      ? destinatario
+      : await destinatarioAtual(sale.customerName, "", sale.storeId || "").catch(() => destinatario)
+    const para = (pessoa.email || "").trim()
+    if (!para) {
+      onNotice("Esse cliente não tem e-mail no cadastro.")
+      return
+    }
+    const file = reciboArquivo.current
+    if (!file) {
+      onNotice("O PDF do recibo ainda está sendo gerado. Clique de novo.")
+      return
+    }
+    try {
+      const pdf = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "")
+        reader.onerror = () => reject(reader.error)
+        reader.readAsDataURL(file)
+      })
+      await api.post("/clients/pdv-vendas/recibo-email", {
+        email: para,
+        nome: sale.customerName,
+        codigo: sale.code,
+        pdf,
+      })
+      onNotice(`Recibo em PDF enviado para ${para}.`)
+      onClose()
+    } catch (err) {
+      baixarRecibo(file)
+      onNotice(parseError(err).friend || "Não foi possível enviar. O PDF do recibo foi baixado.")
+    }
   }
 
   return (
@@ -798,9 +966,6 @@ export function SaleActionsMenu({
             <FileText size={15} /> {notaPronta ? "NFC-e / NF-e" : "Emitir NFC-e / NF-e (SEFAZ)"}
           </button>
         ) : null}
-        <button className="venda-gear-item" type="button" role="menuitem" disabled={busy} onClick={() => void duplicar()}>
-          <Copy size={15} /> Duplicar Venda
-        </button>
         {!gestao && sale.status === "finalizada" ? (
           <span className="venda-gear-tip">
             <button className="venda-gear-item" type="button" role="menuitem" disabled={busy} onClick={() => void estornar()}>
@@ -809,14 +974,17 @@ export function SaleActionsMenu({
             {podeEstornar === false ? <span className="venda-gear-tip-box" role="tooltip">{AVISO_ESTORNAR_VENDA}</span> : null}
           </span>
         ) : null}
-        <button className="venda-gear-item" type="button" role="menuitem" onClick={() => void compartilhar()}>
-          <Share2 size={15} /> Compartilhar
+        <button className="venda-gear-item" type="button" role="menuitem" onClick={whatsapp}>
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.435 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+          </svg>
+          WhatsApp
         </button>
-        <button className="venda-gear-item" type="button" role="menuitem" onClick={email}>
+        <button className="venda-gear-item" type="button" role="menuitem" onClick={() => void email()}>
           <Mail size={15} /> Enviar e-mail
         </button>
       </div>
-      {slip ? (
+      {slip || reciboMontado ? (
         <div className={`cx-print nf-print${slip === "cupom" ? " nf-cupom" : ""}`} aria-hidden="true">
           <FolhaVenda sale={sale} emitente={emitenteNota.name ? emitenteNota : emitente} recibo={reciboNota} cupom={slip === "cupom"} lines={linhasNota} destinatario={destinatario} textos={textosNota} />
         </div>
@@ -1057,7 +1225,7 @@ export function aquecerVendasLoja(storeId?: string) {
   if (!loja) return Promise.resolve([] as LojaPdvSale[])
   const voo = vendasLojaVoos.get(loja)
   if (voo) return voo
-  const novo = listLojaSales(undefined, loja)
+  const novo = listLojaSales(undefined, loja, true)
     .then((rows) => {
       guardarVendas(vendaPainelCache(loja), rows)
       gravarVendasLojaDisco(loja, rows)
@@ -1144,6 +1312,10 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
   const raizVendas = gestao ? "/gestao/movimentacoes/vendas" : "/client/movimentacoes/vendas"
 
   const carga = useRef(0)
+  async function vendaCheia(sale: LojaPdvSale) {
+    const { data } = await api.get(`/clients/pdv-vendas/${sale.id}`)
+    return (data?.sale || sale) as LojaPdvSale
+  }
   function recarregar() {
     const ticket = ++carga.current
     if (!gestao && !storeId) {
@@ -1359,13 +1531,19 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
             className="venda-lupa"
             type="button"
             aria-label={`Abrir venda ${visible[index]?.code || ""}`}
-            onClick={() => setDetail(visible[index])}
+            onClick={() => {
+              const sale = visible[index]
+              if (sale) void vendaCheia(sale).then(setDetail).catch((err) => setHint(parseError(err).friend || "Não foi possível abrir a venda."))
+            }}
           >
             <Search size={15} />
           </button>
         ) : undefined}
         rowLeadLabel={concluida ? "Visualizar" : undefined}
-        onRowClick={concluida ? undefined : (index) => setDetail(visible[index])}
+        onRowClick={concluida ? undefined : (index) => {
+          const sale = visible[index]
+          if (sale) void vendaCheia(sale).then(setDetail).catch((err) => setHint(parseError(err).friend || "Não foi possível abrir a venda."))
+        }}
         closedLabel={concluida ? "Gerenciar" : undefined}
         closedAction={(index) => (
           <button
@@ -1377,7 +1555,13 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
               const sale = visible[index]
               if (!sale) return
               const anchor = gearAnchor(event.currentTarget)
-              setActions((current) => (current?.sale.id === sale.id ? null : { sale, anchor }))
+              if (actions?.sale.id === sale.id) {
+                setActions(null)
+                return
+              }
+              void vendaCheia(sale)
+                .then((cheia) => setActions({ sale: cheia, anchor }))
+                .catch((err) => setHint(parseError(err).friend || "Não foi possível abrir a venda."))
             }}
           >
             <Settings size={16} aria-hidden="true" />

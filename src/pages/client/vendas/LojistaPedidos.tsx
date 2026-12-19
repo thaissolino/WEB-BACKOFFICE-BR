@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Ban, Boxes, CircleCheck, ClipboardList, List, LoaderCircle, MousePointerClick, PackageX, PartyPopper, Search, ShoppingBag, ShoppingCart, Trash2, Wallet, X } from "lucide-react";
 import { api, parseError } from "../../../services/api";
-import { isOpenStoreCategory, openCategoryRank } from "../cadastros/produtos/categoryModel";
+import { categoriaMostraNoPedido, openCategoryRank } from "../cadastros/produtos/categoryModel";
 function supplierOrderPrice(product: { tableSalePrice?: number | null; salePrice?: number | null }) {
   const tabela = Number(product.tableSalePrice);
   if (product.tableSalePrice != null && Number.isFinite(tabela) && tabela > 0) {
@@ -17,17 +17,19 @@ import { pedirLiberacaoLoja } from "../dashboard/menuData";
 import PdvShell, { usePdvSession } from "../dashboard/PdvShell";
 import { DatePreset } from "../cadastros/catalog/FormBits";
 import { clienteSoCompras, useClientAuth } from "../../../hooks/clientAuth";
-import { carregarCatalogoPedido, carregarHistoricoPedido, lerCategoriasPedido, lerHistoricoPedido, lerProdutosPedido } from "./pedidoCatalogo";
+import { carregarCatalogoPedido, carregarCategoriasPedido, carregarContaPedido, carregarHistoricoPedido, lerCategoriasPedido, lerContaPedido, lerHistoricoPedido, lerProdutosPedido } from "./pedidoCatalogo";
 import "../dashboard/dashboard.css";
 import "./pedidos.css";
 
 function capaDaCategoria(id: string, name: string) {
   const texto = `${id} ${name}`.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (texto.includes("seminovo")) return "/capa-seminovos.png?v=4";
-  if (texto.includes("mac")) return "/capa-macbook.png?v=4";
-  if (texto.includes("ipad")) return "/capa-ipad.png?v=4";
-  if (texto.includes("watch")) return "/capa-watch.png?v=4";
-  if (texto.includes("novo")) return "/capa-novos.png?v=4";
+  if (texto.includes("seminovo")) return "/capa-seminovos.png?v=6";
+  if (texto.includes("airpod")) return "/capa-airpods.png?v=6";
+  if (texto.includes("mac")) return "/capa-macbook.png?v=6";
+  if (texto.includes("ipad")) return "/capa-ipad.png?v=6";
+  if (texto.includes("watch")) return "/capa-watch.png?v=6";
+  if (texto.includes("novo")) return "/capa-novos.png?v=6";
+  if (texto.includes("iten") || texto.includes("acessor")) return "/capa-itens.png?v=6";
   return "";
 }
 
@@ -64,6 +66,7 @@ type StoreCategory = {
   name: string;
   code: number;
   coverFileId: string | null;
+  mostraPedido: boolean;
 };
 
 type CartLine = CatalogProduct & { qty: number; imeis?: string[] };
@@ -110,6 +113,21 @@ const NAV = [
 
 function orderDone(value?: string) {
   return value === "ENVIADO" || value === "CONFERIDO";
+}
+
+function lojaDaSessao() {
+  try {
+    return sessionStorage.getItem("pdv-store-id") || "";
+  } catch {
+    return "";
+  }
+}
+
+function faixaDoHistorico(lista: SavedOrder[]): "separacao" | "concluidas" | "estornadas" {
+  if (lista.some((order) => !order.estornada && !orderDone(order.dispatchStatus))) return "separacao";
+  if (lista.some((order) => !order.estornada && orderDone(order.dispatchStatus))) return "concluidas";
+  if (lista.some((order) => order.estornada)) return "estornadas";
+  return "separacao";
 }
 
 function orderStatus(value?: string) {
@@ -308,25 +326,6 @@ function QtyField({
 
 function LojaFrame({ children }: { children: ReactNode }) {
   const { client } = useClientAuth();
-  const { stores, storeId, chooseStore } = usePdvSession();
-  const atual = stores.find((item) => item.id === storeId) ?? stores[0];
-  const rotuloAtual = atual?.label || atual?.name || "";
-  const [rotuloFixo, setRotuloFixo] = useState(() => {
-    try {
-      return sessionStorage.getItem("pdv-loja-rotulo") || "";
-    } catch {
-      return "";
-    }
-  });
-  useEffect(() => {
-    if (!rotuloAtual) return;
-    setRotuloFixo(rotuloAtual);
-    try {
-      sessionStorage.setItem("pdv-loja-rotulo", rotuloAtual);
-    } catch {
-      /* o rótulo fica na tela mesmo assim */
-    }
-  }, [rotuloAtual]);
   useEffect(() => {
     const header = document.querySelector(".loja-vitrine .pdv-header");
     if (!header) return;
@@ -390,18 +389,6 @@ function LojaFrame({ children }: { children: ReactNode }) {
             ) : null}
           </nav>
           <div className="loja-top-actions">
-            <div className="loja-loja-pick">
-              <span>Loja</span>
-              {stores.length > 1 ? (
-                <select value={storeId} onChange={(event) => chooseStore(event.target.value)}>
-                  {stores.map((item) => (
-                    <option key={item.id} value={item.id}>{item.label || item.name}</option>
-                  ))}
-                </select>
-              ) : (
-                <strong>{rotuloFixo || "—"}</strong>
-              )}
-            </div>
             {onSale ? (
               <button type="button" className="loja-cart-top" onClick={cart.open} aria-label="Abrir carrinho">
                 <ShoppingCart size={16} strokeWidth={1.9} aria-hidden="true" />
@@ -492,13 +479,20 @@ function mapCatalog(list: Record<string, unknown>[]): CatalogProduct[] {
   }));
 }
 
-function mapStoreCategories(items: Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string } }>): StoreCategory[] {
+function produtoNaCategoria(product: { categoryId?: string; category?: string }, item: { id: string; name: string; code?: number }) {
+  const id = String(product.categoryId || "").trim();
+  const name = String(product.category || "").trim().toLowerCase();
+  return id === item.id || (item.code ? id === String(item.code) : false) || name === item.name.trim().toLowerCase();
+}
+
+function mapStoreCategories(items: Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string; mostraPedido?: unknown } }>): StoreCategory[] {
   return items
     .map((item) => ({
       id: String(item.payload?.slug || item.name || ""),
       name: String(item.name || ""),
       code: Number(item.code) || 0,
       coverFileId: item.payload?.coverFileId ? String(item.payload.coverFileId) : null,
+      mostraPedido: item.payload?.mostraPedido !== false && item.payload?.mostraPedido !== "false",
     }))
     .filter((item) => item.id && item.name);
 }
@@ -597,7 +591,7 @@ function Venda() {
   const [category, setCategory] = useState("Todas");
   const [onlyInStock, setOnlyInStock] = useState(true);
   const [listView, setListView] = useState(false);
-  const [storeCategories, setStoreCategories] = useState<StoreCategory[]>(() => mapStoreCategories((lerCategoriasPedido() || []) as Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string } }>));
+  const [storeCategories, setStoreCategories] = useState<StoreCategory[]>(() => mapStoreCategories((lerCategoriasPedido() || []) as Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string; mostraPedido?: unknown } }>));
   const pedidoInicial = (() => {
     const estado = location.state as { linhas?: CartLine[] } | null;
     if (estado?.linhas?.length) return { lines: estado.linhas, address: lerPedidoMemoria()?.address || EMPTY_ADDRESS, observacao: lerPedidoMemoria()?.observacao || "" };
@@ -652,24 +646,39 @@ function Venda() {
 
   useEffect(() => {
     let ativo = true;
+    function aplicarCategorias() {
+      if (!ativo) return;
+      setStoreCategories(
+        mapStoreCategories(
+          (lerCategoriasPedido() || []) as Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string; mostraPedido?: unknown } }>,
+        ),
+      );
+    }
+    function atualizar() {
+      if (document.visibilityState === "hidden") return;
+      aplicarCategorias();
+      void carregarCategoriasPedido().then(aplicarCategorias).catch(() => undefined);
+    }
     const timer = window.setTimeout(() => {
       carregarCatalogoPedido()
         .then(() => {
           if (!ativo) return;
           setProducts(mapCatalog(lerProdutosPedido() || []));
-          setStoreCategories(
-            mapStoreCategories(
-              (lerCategoriasPedido() || []) as Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string } }>,
-            ),
-          );
+          aplicarCategorias();
         })
         .catch(() => {
           if (ativo && !(lerProdutosPedido() || []).length) setError("Não foi possível carregar o catálogo da central.");
         });
     }, cartOpen ? 700 : 0);
+    window.addEventListener("gv-categorias-pedido", aplicarCategorias);
+    window.addEventListener("focus", atualizar);
+    document.addEventListener("visibilitychange", atualizar);
     return () => {
       ativo = false;
       window.clearTimeout(timer);
+      window.removeEventListener("gv-categorias-pedido", aplicarCategorias);
+      window.removeEventListener("focus", atualizar);
+      document.removeEventListener("visibilitychange", atualizar);
     };
   }, []);
 
@@ -702,38 +711,35 @@ function Venda() {
   }, [products]);
 
   const categories = useMemo(() => {
-    const listed = products.filter((item) => item.stockQuantity > 0);
-    const usedIds = new Set(listed.map((item) => item.categoryId).filter(Boolean));
-    const usedNames = new Set(listed.map((item) => item.category).filter(Boolean));
-    const fromStore = storeCategories.filter((item) => usedIds.has(item.id) || usedNames.has(item.name));
-    const known = new Set(fromStore.flatMap((item) => [item.id, item.name]));
-    const extras = Array.from(usedNames)
-      .filter((name) => !known.has(name))
-      .map((name) => ({ id: name, name, code: 0, coverFileId: null as string | null }));
-    const ordered = [...fromStore, ...extras]
-      .filter((item) => isOpenStoreCategory(item.id, item.name))
-      .sort((a, b) => openCategoryRank(a.id, a.name) - openCategoryRank(b.id, b.name));
-    return [{ id: "Todas", name: "Todas", code: 0, coverFileId: null }, ...ordered];
-  }, [products, storeCategories]);
+    const ordered = storeCategories
+      .filter((item) => item.mostraPedido !== false)
+      .sort((a, b) => {
+        const rankA = openCategoryRank(a.id, a.name);
+        const rankB = openCategoryRank(b.id, b.name);
+        if (rankA !== -1 || rankB !== -1) {
+          if (rankA === -1) return 1;
+          if (rankB === -1) return -1;
+          return rankA - rankB;
+        }
+        return a.code - b.code || a.name.localeCompare(b.name, "pt-BR");
+      });
+    return [{ id: "Todas", name: "Todas", code: 0, coverFileId: null, mostraPedido: true }, ...ordered];
+  }, [storeCategories]);
 
   const categoryCards = useMemo(() => {
     return categories
       .filter((item) => item.id !== "Todas" && item.id !== "papelaria" && item.name.toLowerCase() !== "papelaria")
       .map((item) => {
-        const inCategory = products.filter(
-          (product) =>
-            product.stockQuantity > 0 &&
-            (product.categoryId === item.id || product.category === item.name),
-        );
-        const sample = inCategory.find((product) => product.photoFileId) || inCategory[0];
+        const inCategory = products.filter((product) => produtoNaCategoria(product, item));
+        const comEstoque = inCategory.filter((product) => product.stockQuantity > 0);
+        const sample = comEstoque.find((product) => product.photoFileId) || inCategory.find((product) => product.photoFileId) || comEstoque[0] || inCategory[0];
         return {
           ...item,
           productId: sample?.id || "",
-          photoFileId: item.coverFileId ? null : sample?.photoFileId || null,
-          inStock: inCategory.length,
+          photoFileId: sample?.photoFileId || null,
+          inStock: comEstoque.length,
         };
-      })
-      .filter((item) => item.inStock > 0);
+      });
   }, [categories, products]);
 
   const showCategories = category === "Todas" && !query.trim();
@@ -744,12 +750,13 @@ function Venda() {
       const text = String(item.search || `${item.name || ""} ${item.code || ""} ${item.category || ""}`).toLowerCase();
       const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const matchesQuery = !terms.length || terms.every((term) => text.includes(term));
+      const visivelNoPedido = categoriaMostraNoPedido(item.categoryId, item.category, storeCategories);
       const matchesCategory =
         category === "Todas"
-          ? Boolean(query.trim()) || isOpenStoreCategory(item.categoryId, item.category)
-          : item.categoryId === category || item.category === category;
+          ? visivelNoPedido
+          : visivelNoPedido && storeCategories.some((row) => (row.id === category || row.name === category) && produtoNaCategoria(item, row));
       const hasBackofficeStock = item.stockQuantity > 0;
-      const matchesStock = onlyInStock ? hasBackofficeStock : !hasBackofficeStock;
+      const matchesStock = !onlyInStock || hasBackofficeStock;
       return matchesQuery && matchesCategory && matchesStock;
     })
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true }));
@@ -1049,14 +1056,14 @@ function Venda() {
             aria-label="Categorias"
             style={
               {
-                "--cat-cols": String(categoryCards.length > 6 ? Math.ceil(categoryCards.length / 2) : Math.max(categoryCards.length, 1)),
-                "--cat-rows": String(categoryCards.length > 6 ? 2 : 1),
+                "--cat-cols": String(categoryCards.length > 4 ? 4 : Math.max(categoryCards.length, 1)),
+                "--cat-rows": String(Math.ceil(categoryCards.length / (categoryCards.length > 4 ? 4 : Math.max(categoryCards.length, 1)))),
               } as CSSProperties
             }
           >
             {categoryCards.map((item) => {
               const capa = capaDaCategoria(item.id, item.name);
-              const hasCover = Boolean(capa || item.coverFileId || item.photoFileId);
+              const hasCover = Boolean(capa || item.photoFileId || item.coverFileId);
               return (
               <button
                 key={item.id}
@@ -1064,17 +1071,17 @@ function Venda() {
                 className={hasCover ? "loja-cat-card has-cover" : "loja-cat-card"}
                 onClick={() => setCategory(item.id)}
               >
-                {capa ? (
+                {item.coverFileId && item.code ? (
+                  <span className="loja-photo">
+                    <CategoryCoverImage code={item.code} coverFileId={item.coverFileId} name={item.name} fallback={capa} />
+                  </span>
+                ) : capa ? (
                   <span className="loja-photo">
                     <img src={capa} alt="" />
                   </span>
-                ) : item.coverFileId && item.code ? (
-                  <span className="loja-photo">
-                    <CategoryCoverImage code={item.code} coverFileId={item.coverFileId} name={item.name} />
-                  </span>
-                ) : (
+                ) : item.photoFileId ? (
                   <ProductPhoto productId={item.productId} photoFileId={item.photoFileId} name={item.name} />
-                )}
+                ) : null}
                 <strong>{item.name}</strong>
               </button>
               );
@@ -1356,28 +1363,35 @@ function addressLine(address: Address) {
 function Historico() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { client } = useClientAuth();
   const { storeId } = usePdvSession();
+  const semLoja = clienteSoCompras(client);
+  const loja = semLoja ? "" : (storeId || lojaDaSessao());
   const justClosed = (location.state as { justClosed?: { id: string; total: number; qty: number } } | null)?.justClosed || null;
-  const [orders, setOrders] = useState<SavedOrder[]>(() => (lerHistoricoPedido(storeId) || []) as SavedOrder[]);
-  const [faixa, setFaixa] = useState<"separacao" | "concluidas" | "estornadas">("separacao");
+  const [orders, setOrders] = useState<SavedOrder[]>(() => (lerHistoricoPedido(loja) || []) as SavedOrder[]);
+  const [faixa, setFaixa] = useState<"separacao" | "concluidas" | "estornadas">(() => faixaDoHistorico((lerHistoricoPedido(loja) || []) as SavedOrder[]));
+  const faixaEscolhida = useRef(false);
   useEffect(() => {
-    if (!storeId) {
+    if (!semLoja && !loja) {
       setOrders([]);
       return;
     }
     let ativo = true;
-    setOrders((lerHistoricoPedido(storeId) || []) as SavedOrder[]);
-    carregarHistoricoPedido(storeId, Boolean(justClosed))
+    setOrders((lerHistoricoPedido(loja) || []) as SavedOrder[]);
+    carregarHistoricoPedido(loja, Boolean(justClosed))
       .then((lista) => {
-        if (ativo) setOrders(lista as SavedOrder[]);
+        if (!ativo) return;
+        const pedidos = lista as SavedOrder[];
+        setOrders(pedidos);
+        if (!faixaEscolhida.current) setFaixa(faixaDoHistorico(pedidos));
       })
       .catch(() => {
-        if (ativo && !(lerHistoricoPedido(storeId) || []).length) setOrders([]);
+        if (ativo && !(lerHistoricoPedido(loja) || []).length) setOrders([]);
       });
     return () => {
       ativo = false;
     };
-  }, [justClosed, storeId]);
+  }, [justClosed, loja, semLoja]);
   const grupos = useMemo(() => ({
     separacao: orders.filter((order) => !order.estornada && !orderDone(order.dispatchStatus)),
     concluidas: orders.filter((order) => !order.estornada && orderDone(order.dispatchStatus)),
@@ -1414,7 +1428,10 @@ function Historico() {
             key={id}
             type="button"
             className={`hist-card ${tone}${faixa === id ? " is-on" : ""}`}
-            onClick={() => setFaixa(id)}
+            onClick={() => {
+              faixaEscolhida.current = true;
+              setFaixa(id);
+            }}
           >
             <span>{label}</span>
             <strong>{total}</strong>
@@ -1611,37 +1628,52 @@ function mesAtualFinanceiro() {
   };
 }
 
+function pagamentosDaConta(lines: unknown) {
+  const lista = Array.isArray(lines) ? lines : [];
+  return lista.filter(
+    (line: { description?: string }) => !/^(pedido|estorno pedido)\b/i.test(line.description || ""),
+  ) as { date: string; description: string; value: number }[];
+}
+
 function Financeiro() {
-  const { storeId, storeName } = usePdvSession();
-  const [orders, setOrders] = useState<SavedOrder[]>([]);
-  const [payments, setPayments] = useState<{ date: string; description: string; value: number }[]>([]);
+  const { client } = useClientAuth();
+  const { storeId } = usePdvSession();
+  const semLoja = clienteSoCompras(client);
+  const loja = semLoja ? "" : (storeId || lojaDaSessao());
+  const [orders, setOrders] = useState<SavedOrder[]>(() => (lerHistoricoPedido(loja) || []) as SavedOrder[]);
+  const [payments, setPayments] = useState(() => pagamentosDaConta(lerContaPedido(loja)));
   const [openId, setOpenId] = useState<string | null>(null);
   const inicial = mesAtualFinanceiro();
   const [de, setDe] = useState(inicial.de);
   const [ate, setAte] = useState(inicial.ate);
   const [periodo, setPeriodo] = useState(inicial);
   useEffect(() => {
-    if (!storeId) {
+    if (!semLoja && !loja) {
       setOrders([]);
       setPayments([]);
       return;
     }
-    api
-      .get("/clients/pre-vendas/fechadas", { params: { storeId } })
-      .then(({ data }) => setOrders((data?.orders || []) as SavedOrder[]))
-      .catch(() => setOrders([]));
-    api
-      .get("/clients/conta", { params: { storeId } })
-      .then(({ data }) => {
-        const lines = Array.isArray(data?.lines) ? data.lines : [];
-        setPayments(
-          lines.filter(
-            (line: { description?: string }) => !/^(pedido|estorno pedido)\b/i.test(line.description || ""),
-          ),
-        );
+    let ativo = true;
+    setOrders((lerHistoricoPedido(loja) || []) as SavedOrder[]);
+    setPayments(pagamentosDaConta(lerContaPedido(loja)));
+    carregarHistoricoPedido(loja)
+      .then((lista) => {
+        if (ativo) setOrders(lista as SavedOrder[]);
       })
-      .catch(() => setPayments([]));
-  }, [storeId]);
+      .catch(() => {
+        if (ativo && !(lerHistoricoPedido(loja) || []).length) setOrders([]);
+      });
+    carregarContaPedido(loja)
+      .then((lista) => {
+        if (ativo) setPayments(pagamentosDaConta(lista));
+      })
+      .catch(() => {
+        if (ativo && !(lerContaPedido(loja) || []).length) setPayments([]);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [loja, semLoja]);
 
   const groups = useMemo(() => {
     const sorted = [...orders].sort(
@@ -1706,7 +1738,6 @@ function Financeiro() {
     <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista loja-page loja-fin" aria-labelledby="loja-fin-title">
       <div className="pdv-cad-sheet">
         <h1 id="loja-fin-title">FINANCEIRO</h1>
-        <p className="pdv-cad-hint">Conta da loja {storeName || "selecionada"} com o atacado. Pedido fechado entra como débito. Estorno e pagamento no caixa entram como crédito.</p>
         <form
           className="pdv-cad-filters pdv-cad-filters-linha"
           onSubmit={(event) => {

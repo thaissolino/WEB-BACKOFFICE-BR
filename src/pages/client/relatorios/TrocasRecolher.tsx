@@ -18,8 +18,10 @@ type Linha = {
   dia: string
   total: number
   frete: number
+  produtoCodigo: string
   produto: string
   imei: string
+  indice: number
   pendente: boolean
 }
 
@@ -47,6 +49,7 @@ export function TrocasRecolher() {
   const [linhas, setLinhas] = useState<Linha[]>([])
   const [hint, setHint] = useState("Carregando...")
   const [ocupado, setOcupado] = useState("")
+  const [imeis, setImeis] = useState<Record<string, string>>({})
 
   function carregar() {
     if (!storeId) {
@@ -74,12 +77,23 @@ export function TrocasRecolher() {
   const pendentes = linhas.filter((linha) => linha.pendente).length
   const concluidas = linhas.length - pendentes
 
+  function chave(linha: Linha) {
+    return `${linha.saleId}:${linha.indice}`
+  }
+
   async function confirmar(linha: Linha) {
     if (!storeId || ocupado) return
-    setOcupado(linha.imei)
+    const imei = (linha.imei.trim().length >= 8 ? linha.imei : imeis[chave(linha)] || "").trim().toUpperCase().replace(/\s+/g, "")
+    if (imei.length < 8) {
+      setHint("Informe o IMEI para receber o aparelho.")
+      return
+    }
+    const id = chave(linha)
+    setOcupado(id)
+    setHint("")
     try {
-      await api.post(`/clients/pdv-vendas/${linha.saleId}/recolher`, { imei: linha.imei, storeId })
-      setLinhas((atual) => atual.map((item) => item.saleId === linha.saleId && item.imei === linha.imei ? { ...item, pendente: false } : item))
+      await api.post(`/clients/pdv-vendas/${linha.saleId}/recolher`, { imei, storeId, indice: linha.indice })
+      setLinhas((atual) => atual.map((item) => chave(item) === id ? { ...item, imei, pendente: false } : item))
     } catch (err) {
       setHint(parseError(err).friend || "Não foi possível confirmar a devolução.")
     } finally {
@@ -92,7 +106,7 @@ export function TrocasRecolher() {
       title="TROCAS PENDENTES"
       pageClass="pdv-cli-page pdv-padrao-lista"
       fields={[]}
-      columns={["Cod. Vendas", "Loja", "Caixa", "Identificação", "Cliente", "Usuário", "Data Abertura", "Data Conclusão", "Total", "Frete", "Produto", "IMEI", "Status"]}
+      columns={["Cod. Vendas", "Loja", "Caixa", "Identificação", "Cliente", "Usuário", "Data Abertura", "Data Conclusão", "Total", "Frete", "Cód.", "Produto", "IMEI", "Status"]}
       rows={visiveis.map((linha) => [
         linha.code,
         storeName || "—",
@@ -104,17 +118,18 @@ export function TrocasRecolher() {
         when(linha.conclusao),
         formatMoneyRs(linha.total),
         linha.frete > 0 ? formatMoneyRs(linha.frete) : "—",
+        linha.produtoCodigo || "—",
         linha.produto,
-        linha.imei,
+        linha.imei || "—",
         linha.pendente ? "Pendente" : "Recebido",
       ])}
-      hint={visiveis.length ? undefined : hint || (aba === "pendente" ? "Nenhuma troca pendente neste filtro." : "Nenhuma troca recebida neste filtro.")}
+      hint={hint || (visiveis.length ? undefined : (aba === "pendente" ? "Nenhuma troca pendente neste filtro." : "Nenhuma troca recebida neste filtro."))}
       lead={(
         <div className="pdv-compra-cards pdv-compra-cards-2">
           <button type="button" className={`pdv-compra-card pdv-compra-card-abertas${aba === "pendente" ? " is-on" : ""}`} onClick={() => setAba("pendente")}>
             <span>Pendentes</span>
             <strong>{pendentes}</strong>
-            <em>Aguardando o aparelho</em>
+            <em>No estoque, falta recolher</em>
           </button>
           <button type="button" className={`pdv-compra-card pdv-compra-card-concluidas${aba === "concluida" ? " is-on" : ""}`} onClick={() => setAba("concluida")}>
             <span>Concluídas</span>
@@ -128,9 +143,22 @@ export function TrocasRecolher() {
         const linha = visiveis[index]
         if (!linha) return null
         return (
-          <button className="pdv-cad-btn pdv-cad-btn-ink" type="button" disabled={ocupado === linha.imei} onClick={() => void confirmar(linha)}>
-            {ocupado === linha.imei ? "..." : "Confirmar"}
-          </button>
+          <span className="pdv-troca-receber">
+            {linha.imei.trim().length >= 8 ? null : (
+              <input
+                value={imeis[chave(linha)] || ""}
+                placeholder="IMEI"
+                aria-label={`IMEI da troca ${linha.code}`}
+                maxLength={20}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setImeis((atual) => ({ ...atual, [chave(linha)]: event.target.value.toUpperCase() }))}
+              />
+            )}
+            <button className="pdv-cad-btn pdv-cad-btn-ink" type="button" disabled={ocupado === chave(linha)} onClick={() => void confirmar(linha)}>
+              {ocupado === chave(linha) ? "..." : "Confirmar"}
+            </button>
+          </span>
         )
       } : undefined}
       extra={(

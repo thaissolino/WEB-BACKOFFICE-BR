@@ -7,17 +7,30 @@ export type GroupEvent = {
 }
 
 export const EVENTO_DESCONTO = "pdv.desconto"
+export const CODIGO_DESCONTO = "936"
+export const AVISO_DESCONTO = "Para alterar desconto/acréscimo, ative o evento 936 — Desconto/Acréscimo no caixa."
 export const EVENTO_CRIAR_CAIXA = "caixa.criar"
+export const EVENTO_EDITAR_CAIXA = "wm10.143"
+export const EVENTO_EXCLUIR_CAIXA = "wm10.932"
 export const EVENTO_VER_CUSTO = "wm10.82"
 export const EVENTO_VER_VENDA = "wm10.322"
 export const EVENTO_ALTERAR_PRECO = "wm10.307"
 export const EVENTO_ATUALIZAR_ESTOQUE = "wm10.101"
 export const EVENTO_ESTOQUE_LISTA = "wm10.173"
+export const EVENTO_ATUALIZAR_ESTOQUE_FIXO = "wm10.925"
 export const EVENTO_ATUALIZAR_PESO = "wm10.903"
+export const EVENTO_ATUALIZAR_PRODUTO = "wm10.63"
+export const EVENTO_EDITAR_LISTA = "wm10.418"
 export const EVENTO_ESTORNAR_VENDA = "wm10.14"
 export const AVISO_ESTORNAR_VENDA = "Para estornar a venda, ative o evento 14 — Venda :Venda Concluída >> Estornar."
 export const EVENTO_ESTORNAR_COMPRA = "wm10.50"
 export const EVENTO_ALTERAR_LOJA = "wm10.65"
+export const EVENTO_CONFIGURAR_TAXAS = "wm10.924"
+export const EVENTO_PEDIR_LOJA = "wm10.926"
+export const EVENTO_VER_ESTOQUE_OUTRAS = "wm10.927"
+export const EVENTO_VER_PAINEL = "wm10.933"
+export const EVENTO_VER_LUCRO_PAINEL = "wm10.934"
+export const EVENTO_VER_RANKING = "wm10.935"
 export const AVISO_ESTORNAR_COMPRA = "Para estornar a compra, ative o evento 50 — Compra: Compra Concluída >> Estornar."
 export const CODIGO_CRIAR_CAIXA = "901"
 
@@ -222,7 +235,7 @@ const SECOES: Array<[area: string, itens: Item[]]> = [
     ["121", "Parâmetros: Transportadora Listar"],
     ["141", "Parâmetros: Menu Fiscal"],
     ["142", "Parâmetros: Multi - Caixa"],
-    ["143", "Caixa: Parametros"],
+    ["143", "Caixa: Parametros", EVENTO_EDITAR_CAIXA],
     ["182", "Gerenciador de Comissão"],
     ["156", "Parâmetros: Mensagem Tipo Venda"],
     ["194", "Parâmetros: Tipo Financeiro: Listar"],
@@ -253,6 +266,8 @@ const SECOES: Array<[area: string, itens: Item[]]> = [
     ["131", "Produto:Promoção Aplicar"],
     ["134", "Produto: Promoção >> Pesquisar produto em Promoção"],
     ["101", "Produto - Atualizar Estoque"],
+    ["927", "Visualizar estoque de outras lojas na mesma base", EVENTO_VER_ESTOQUE_OUTRAS],
+    ["925", "Produto - Atualizar Estoque Fixo"],
     ["903", "Produto - Atualizar Peso"],
     ["61", "Produto: Inserir/Cadastrar produto"],
     ["62", "Produto Listar"],
@@ -462,9 +477,17 @@ const SECOES: Array<[area: string, itens: Item[]]> = [
   ["Gestão de pedidos", [
     ["902", "Gestão de pedidos: Comprar do fornecedor"],
   ]],
+  ["Dashboard", [
+    ["933", "Dashboard: Ver o painel de vendas", EVENTO_VER_PAINEL],
+    ["934", "Dashboard: Ver lucro", EVENTO_VER_LUCRO_PAINEL],
+    ["935", "Dashboard: Ver ranking de vendedores", EVENTO_VER_RANKING],
+  ]],
   ["PDV", [
-    ["", "Desconto/Acréscimo no caixa", EVENTO_DESCONTO],
+    [CODIGO_DESCONTO, "Desconto/Acréscimo no caixa", EVENTO_DESCONTO],
     [CODIGO_CRIAR_CAIXA, "Criar caixa", EVENTO_CRIAR_CAIXA],
+    ["932", "Excluir caixa", EVENTO_EXCLUIR_CAIXA],
+    ["924", "Configurar taxas de cartão", EVENTO_CONFIGURAR_TAXAS],
+    ["926", "Pedir nova loja", EVENTO_PEDIR_LOJA],
   ]],
 ]
 
@@ -478,7 +501,7 @@ function montarEventos(): GroupEvent[] {
         key,
         label,
         area,
-        padrao: "bloquear",
+        padrao: key === EVENTO_VER_ESTOQUE_OUTRAS ? "permitir" : "bloquear",
       })
     }
   }
@@ -503,4 +526,10 @@ export function eventoPermitido(salvo: unknown, key: string) {
   const event = GROUP_EVENTS.find((item) => item.key === key)
   if (!event) return false
   return regraDoEvento(salvo, event) === "permitir"
+}
+
+export function grupoPodeDesconto(nome: string, salvo: unknown) {
+  const grupo = nome.trim().toUpperCase()
+  if (grupo === "DIRETOR" || grupo === "SUPERVISOR") return true
+  return eventoPermitido(salvo, EVENTO_DESCONTO)
 }

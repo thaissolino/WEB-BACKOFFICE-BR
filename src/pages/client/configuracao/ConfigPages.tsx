@@ -186,6 +186,7 @@ const LETTER_LIST: CatalogListConfig = {
   columns: [
     { key: "code", label: "Cod", from: "code" },
     { key: "tipo", label: "Tipo", payloadKey: "tipo" },
+    { key: "destino", label: "Vai para", payloadKey: "destino" },
     { key: "nome", label: "Nome", from: "name" },
     { key: "titulo", label: "Título", payloadKey: "titulo" },
     { key: "categoria", label: "Categoria", payloadKey: "categoria" },
@@ -194,6 +195,14 @@ const LETTER_LIST: CatalogListConfig = {
     { key: "atualizar", label: "Atualizar", from: "action" },
   ],
   renderCell: (item, column) => {
+    if (column.key === "destino") {
+      const valor = String(item.payload.destino || "").trim()
+      if (valor) return valor
+      const chave = String(item.payload.chave || "")
+      if (chave === "manutencao") return "Manutenção"
+      if (chave.startsWith("recibo-")) return "Vendas"
+      return "—"
+    }
     if (column.key !== "categoria") return undefined
     const valor = String(item.payload.categoria || "").trim()
     return valor || "Não vinculada"
@@ -230,6 +239,7 @@ export function CartaForm() {
   const [ativo, setAtivo] = useState(true)
   const [corpo, setCorpo] = useState("")
   const [categoria, setCategoria] = useState("")
+  const [destino, setDestino] = useState("")
   const [chave, setChave] = useState("")
   const [categorias, setCategorias] = useState<string[]>([])
   const [status, setStatus] = useState("")
@@ -251,7 +261,10 @@ export function CartaForm() {
         setAtivo(item.active)
         setCorpo(String(item.payload.corpo ?? ""))
         setCategoria(String(item.payload.categoria ?? ""))
-        setChave(String(item.payload.chave ?? ""))
+        const chaveSalva = String(item.payload.chave ?? "")
+        const destinoSalvo = String(item.payload.destino ?? "")
+        setDestino(destinoSalvo || (chaveSalva === "manutencao" ? "Manutenção" : chaveSalva.startsWith("recibo-") ? "Vendas" : ""))
+        setChave(chaveSalva)
       })
       .catch(() => setStatus("Não foi possível carregar."))
   }, [editId])
@@ -262,8 +275,12 @@ export function CartaForm() {
       setStatus("Informe o nome.")
       return
     }
+    if (destino !== "Vendas" && destino !== "Manutenção") {
+      setStatus("Escolha se vai para vendas ou manutenção.")
+      return
+    }
     try {
-      const payload = { titulo, tipo, ordem, corpo, categoria, chave }
+      const payload = { titulo, tipo, ordem, corpo, categoria, chave, destino }
       if (editId) await updateCatalog("letter", editId, { name: nome, active: ativo, payload })
       else await createCatalog("letter", { name: nome, active: ativo, payload })
       avisarSalvo("Impressão salva.")
@@ -275,10 +292,9 @@ export function CartaForm() {
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page pdv-cli-page" aria-labelledby="pdv-carta-form">
+      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista" aria-labelledby="pdv-carta-form">
         <div className="pdv-cad-sheet cli-edit">
           <div className="cli-edit-head">
-            <h1 id="pdv-carta-form">{editId ? "ATUALIZAR IMPRESSÃO" : "CADASTRAR IMPRESSÃO"}</h1>
             <button
               className="pdv-cad-btn pdv-cad-btn-back pdv-voltar"
               type="button"
@@ -286,6 +302,7 @@ export function CartaForm() {
             >
               Voltar
             </button>
+            <h1 id="pdv-carta-form">{editId ? "ATUALIZAR IMPRESSÃO" : "CADASTRAR IMPRESSÃO"}</h1>
           </div>
           {status ? <p className="pdv-cad-error" role="status">{status}</p> : null}
           <form className="cli-edit-scroll" onSubmit={onSubmit}>
@@ -300,6 +317,20 @@ export function CartaForm() {
                   Título
                   <input value={titulo} onChange={(event) => setTitulo(event.target.value)} autoComplete="off" />
                 </label>
+                <div>
+                  <span className="cli-edit-label">Vai para</span>
+                  <fieldset className="cli-edit-radios">
+                    <legend className="pdv-sr">Vai para</legend>
+                    <label className={destino === "Vendas" ? "is-on" : undefined}>
+                      <input type="radio" name="carta-destino" checked={destino === "Vendas"} onChange={() => setDestino("Vendas")} />
+                      Vendas
+                    </label>
+                    <label className={destino === "Manutenção" ? "is-on" : undefined}>
+                      <input type="radio" name="carta-destino" checked={destino === "Manutenção"} onChange={() => setDestino("Manutenção")} />
+                      Manutenção
+                    </label>
+                  </fieldset>
+                </div>
                 <label>
                   Tipo
                   <select value={tipo} onChange={(event) => setTipo(event.target.value)}>
@@ -321,19 +352,26 @@ export function CartaForm() {
                     ))}
                   </select>
                 </label>
-                <label>
-                  Ativo
-                  <RadioSimNao name="carta-ativo" value={ativo} onChange={setAtivo} />
-                </label>
+                <div>
+                  <span className="cli-edit-label">Ativo</span>
+                  <button className="pdv-cad-toggle" type="button" aria-pressed={ativo} onClick={() => setAtivo((atual) => !atual)}>
+                    {ativo ? "Sim" : "Não"}
+                  </button>
+                </div>
               </div>
             </fieldset>
             <fieldset>
-              <legend>Texto do recibo</legend>
+              <legend>{destino === "Manutenção" ? "Texto do termo" : "Texto do recibo"}</legend>
               <div className="cli-edit-grid">
                 <label className="cli-edit-span">
                   Corpo
                   <textarea rows={14} value={corpo} onChange={(event) => setCorpo(event.target.value)} />
                 </label>
+                <p className="cli-edit-span pdv-carta-dica">
+                  {destino === "Manutenção"
+                    ? "Pode usar {{loja}}, {{cliente}}, {{telefone}}, {{documento}}, {{aparelho}}, {{imei}} e {{data}}."
+                    : "Pode usar {{loja}}."}
+                </p>
               </div>
             </fieldset>
             <div className="cli-edit-save">

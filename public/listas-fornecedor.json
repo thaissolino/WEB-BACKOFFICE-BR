@@ -1,5 +1,3198 @@
 {
-  "atualizadoEm": "2026-12-17T10:00:10.669Z",
-  "fechadas": false,
-  "listas": []
+  "atualizadoEm": "2026-12-19T16:02:09.340Z",
+  "fechadas": true,
+  "listas": [
+    {
+      "lugar": "Ny-cell Sthe",
+      "quando": "19/12/2026, 09:28:55",
+      "blocos": [
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 128GB (E-SIM+CHIP)",
+          "itens": [
+            {
+              "cor": "verde",
+              "preco": 4350
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 PLUS 128GB (E-SIM+CHIP)",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 5300
+            },
+            {
+              "cor": "preto",
+              "preco": 5300
+            },
+            {
+              "cor": "rosa",
+              "preco": 5350
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 AIR 256GB (E-SIM)",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 5650
+            },
+            {
+              "cor": "azul",
+              "preco": 5650
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 PRO 256GB (E-SIM)",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 7500
+            },
+            {
+              "cor": "azul",
+              "preco": 7500
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 PRO MAX 256GB (E-SIM)",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 7950
+            },
+            {
+              "cor": "azul",
+              "preco": 7800
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 18 PRO 256GB (E-SIM)",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 8150
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 18 PRO 512GB (E-SIM)",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": 9800
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE DUO 512GB (E-SIM)",
+          "itens": [
+            {
+              "cor": "caixa rasgada",
+              "preco": 14800
+            },
+            {
+              "cor": "branco",
+              "preco": 14800
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MACBOOK NEO 13” 8GB 256GB",
+          "itens": [
+            {
+              "cor": "blush",
+              "preco": 5100
+            },
+            {
+              "cor": "indigo",
+              "preco": 5100
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MACBOOK NEO 13” 8GB 512GB",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 5750
+            },
+            {
+              "cor": "indigo",
+              "preco": 5750
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M5 13” 16GB 1TB",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 9900
+            },
+            {
+              "cor": "branco",
+              "preco": 9900
+            },
+            {
+              "cor": "azul",
+              "preco": 9900
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M5 13” 24GB 1TB",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 11550
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M5 CHIP 15” 16GB 512GB",
+          "itens": [
+            {
+              "cor": "meia-noite",
+              "preco": 9100
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK PRO M5 CHIP 14” 16GB 1TB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 12600
+            },
+            {
+              "cor": "prata",
+              "preco": 12600
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK PRO M6 CHIP 14” 16GB 1TB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 14700
+            },
+            {
+              "cor": "prata",
+              "preco": 14700
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 17 PRO MAX 256GB (E-SIM)",
+          "itens": [
+            {
+              "cor": "laranja",
+              "preco": 7500
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lugar": "Fire cell LN235",
+      "quando": "19/12/2026, 10:35:03",
+      "blocos": [
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 PRO MAX | 1TB GARANTIA APPLE",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 8500
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 PRO MAX | 512GB GARANTIA APPLE",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 7800
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 PRO MAX | 256GB GARANTIA APPLE",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 7100
+            },
+            {
+              "cor": "laranja",
+              "preco": 7000
+            },
+            {
+              "cor": "azul",
+              "preco": 7100
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 PRO | 512GB GARANTIA APPLE",
+          "itens": [
+            {
+              "cor": "laranja",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": 6620
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 PRO | 256GB GARANTIA APPLE",
+          "itens": [
+            {
+              "cor": "laranja",
+              "preco": 6400
+            },
+            {
+              "cor": "azul",
+              "preco": 6400
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 AIR | 256GB GARANTIA APPLE",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": 4520
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17E | 256GB GARANTIA APPLE",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3700
+            },
+            {
+              "cor": "branco",
+              "preco": 3700
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 PRO MAX | 1TB",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 8300
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 PRO MAX | 512GB",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 7500
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 PRO MAX | 256GB",
+          "itens": [
+            {
+              "cor": "laranja",
+              "preco": 6800
+            },
+            {
+              "cor": "azul",
+              "preco": 6850
+            },
+            {
+              "cor": "branco",
+              "preco": 6950
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 PRO | 256GB",
+          "itens": [
+            {
+              "cor": "laranja",
+              "preco": 6150
+            },
+            {
+              "cor": "azul",
+              "preco": 6150
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 17 | 256GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": 4820
+            },
+            {
+              "cor": "verde",
+              "preco": 4820
+            },
+            {
+              "cor": "preto",
+              "preco": 4820
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 16 PRO MAX | 512GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 5170
+            },
+            {
+              "cor": "deserto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": 5220
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 16 PRO MAX | 256GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 4920
+            },
+            {
+              "cor": "branco",
+              "preco": 5070
+            },
+            {
+              "cor": "titânio natural",
+              "preco": 4920
+            },
+            {
+              "cor": "deserto",
+              "preco": 5070
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 16 PRO | 512GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 16 PRO | 256GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "deserto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "titânio natural",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 16 PRO | 128GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3920
+            },
+            {
+              "cor": "deserto",
+              "preco": 3970
+            },
+            {
+              "cor": "branco",
+              "preco": 3970
+            },
+            {
+              "cor": "titânio natural",
+              "preco": 3950
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 16 | 128GB",
+          "itens": [
+            {
+              "cor": "rosa",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": 3500
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": 3500
+            },
+            {
+              "cor": "verde",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 15 PRO MAX | 512GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 4120
+            },
+            {
+              "cor": "preto",
+              "preco": 4120
+            },
+            {
+              "cor": "titânio natural",
+              "preco": 4170
+            },
+            {
+              "cor": "branco",
+              "preco": 4170
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 15 PRO MAX | 256GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 3990
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "titânio natural",
+              "preco": 4050
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 15 PRO | 256GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 3600
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 15 PRO | 128GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 3250
+            },
+            {
+              "cor": "preto",
+              "preco": 3250
+            },
+            {
+              "cor": "branco",
+              "preco": 3300
+            },
+            {
+              "cor": "titânio natural",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 15 PLUS | 128GB",
+          "itens": [
+            {
+              "cor": "verde",
+              "preco": null
+            },
+            {
+              "cor": "amarelo",
+              "preco": 2670
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 15 | 128GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "rosa",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 14 PRO MAX | 128GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3080
+            },
+            {
+              "cor": "roxo",
+              "preco": 3080
+            },
+            {
+              "cor": "dourado",
+              "preco": 3120
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 14 PRO MAX | 256GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3250
+            },
+            {
+              "cor": "roxo",
+              "preco": 3370
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": 3350
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 14 PRO MAX | 512GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3220
+            },
+            {
+              "cor": "roxo",
+              "preco": 3220
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": 3270
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 14 PRO | 512GB",
+          "itens": [
+            {
+              "cor": "roxo",
+              "preco": 2970
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 14 PRO | 256GB",
+          "itens": [
+            {
+              "cor": "com mensagem genuina",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": 2620
+            },
+            {
+              "cor": "preto",
+              "preco": 2620
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 14 PRO | 128GB",
+          "itens": [
+            {
+              "cor": "roxo",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": 2650
+            },
+            {
+              "cor": "dourado",
+              "preco": 2750
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 14 | 128GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            },
+            {
+              "cor": "amarelo",
+              "preco": null
+            },
+            {
+              "cor": "vermelho",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 13 PRO Max 128GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 2770
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "verde",
+              "preco": 2720
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 13 PRO Max 256GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 2920
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 13 | 128GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 1670
+            },
+            {
+              "cor": "rosa",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "verde",
+              "preco": 1670
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 13PRO. 128GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "verde",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "seminovos",
+          "modelo": "IPHONE 12 PRO | 128GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 1600
+            },
+            {
+              "cor": "preto",
+              "preco": 1600
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE DUO 512GB",
+          "itens": [
+            {
+              "cor": "night sky",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE DUO 256GB",
+          "itens": [
+            {
+              "cor": "night sky",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 18 PRO MAX 2TB E-SIM americano",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 18 PRO MAX 1TB E-SIM americano",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": 13350
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": 13350
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 18 PRO MAX 512GB E-SIM americano",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": 10550
+            },
+            {
+              "cor": "azul",
+              "preco": 10300
+            },
+            {
+              "cor": "preto",
+              "preco": 10450
+            },
+            {
+              "cor": "prata",
+              "preco": 10450
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 18 PRO MAX 256GB E-SIM americano",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": 8900
+            },
+            {
+              "cor": "azul",
+              "preco": 8800
+            },
+            {
+              "cor": "preto",
+              "preco": 8700
+            },
+            {
+              "cor": "prata",
+              "preco": 8800
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 18 PRO 512GB E-SIM americano",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 18 PRO 256GB E-SIM",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": 8300
+            },
+            {
+              "cor": "azul",
+              "preco": 8250
+            },
+            {
+              "cor": "preto",
+              "preco": 8300
+            },
+            {
+              "cor": "prata",
+              "preco": 8450
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 PRO MAX 2TB E-SIM americano",
+          "itens": [
+            {
+              "cor": "laranja",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 PRO MAX 1TB E-SIM americano",
+          "itens": [
+            {
+              "cor": "laranja",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 PRO MAX 512GB E-SIM",
+          "itens": [
+            {
+              "cor": "laranja",
+              "preco": 8750
+            },
+            {
+              "cor": "azul",
+              "preco": 8750
+            },
+            {
+              "cor": "branco",
+              "preco": 8900
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 PRO MAX 256GB E-SIM",
+          "itens": [
+            {
+              "cor": "laranja",
+              "preco": 7550
+            },
+            {
+              "cor": "azul",
+              "preco": 7850
+            },
+            {
+              "cor": "branco",
+              "preco": 7990
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 PRO 256GB E-SIM",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": 7550
+            },
+            {
+              "cor": "laranja",
+              "preco": 7300
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 PRO 512GB E-SIM AMERICANO",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "laranja",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 PRO 1tb E-SIM americano",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "laranja",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 AIR 256GB E-SIM",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17E 256GB E-SIM indiano",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "rosa",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 512GB",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 256GB",
+          "itens": [
+            {
+              "cor": "verde",
+              "preco": 5500
+            },
+            {
+              "cor": "azul",
+              "preco": 5550
+            },
+            {
+              "cor": "preto",
+              "preco": 5550
+            },
+            {
+              "cor": "branco",
+              "preco": 5550
+            },
+            {
+              "cor": "roxo",
+              "preco": 5550
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 PRO MAX 512GB",
+          "itens": [
+            {
+              "cor": "deserto",
+              "preco": null
+            },
+            {
+              "cor": "titânio natural",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 PRO MAX 256G",
+          "itens": [
+            {
+              "cor": "lla",
+              "preco": null
+            },
+            {
+              "cor": "deserto",
+              "preco": null
+            },
+            {
+              "cor": "titânio natural",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 PRO 128GB",
+          "itens": [
+            {
+              "cor": "lla",
+              "preco": null
+            },
+            {
+              "cor": "deserto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 PRO 512GB",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 PRO 1TB",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 PLUS 128GB INDIANO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "rosa",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "verde",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 PLUS 256GB INDIANO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "verde",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "rosa",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 256GB INDIANO",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "verde",
+              "preco": null
+            },
+            {
+              "cor": "rosa",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16 128GB",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 4500
+            },
+            {
+              "cor": "verde",
+              "preco": 4400
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "rosa",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 16E 128GB",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 3250
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 15 plus 256GB",
+          "itens": [
+            {
+              "cor": "rosa",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 15 256GB INDIANO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 15 128GB INDIANO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3750
+            },
+            {
+              "cor": "azul",
+              "preco": 3750
+            },
+            {
+              "cor": "rosa",
+              "preco": 3850
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 14 128GB INDIANO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 13 128GB INDIANO",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 16 PRO MAX 512GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "titânio natural",
+              "preco": null
+            },
+            {
+              "cor": "deserto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 16 PRO MAX 256GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "deserto",
+              "preco": null
+            },
+            {
+              "cor": "titânio natural",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 16 PRO 256GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "titânio natural",
+              "preco": null
+            },
+            {
+              "cor": "deserto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 16 PRO 128GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 5300
+            },
+            {
+              "cor": "titânio natural",
+              "preco": 5300
+            },
+            {
+              "cor": "deserto",
+              "preco": 5300
+            },
+            {
+              "cor": "branco",
+              "preco": 5300
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 16E 128GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 16 128GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "verde",
+              "preco": 4250
+            },
+            {
+              "cor": "brancos",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 16 256GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 4750
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "rosa",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "verde",
+              "preco": 4750
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 15 PRO MAX 512GB CPO",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "titânio natural",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 15 PRO MAX 256GB CPO",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "titânio natural",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 15 PRO 256GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 4950
+            },
+            {
+              "cor": "titânio natural",
+              "preco": 4990
+            },
+            {
+              "cor": "branco",
+              "preco": 4990
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 15 PRO 128GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 4690
+            },
+            {
+              "cor": "branco",
+              "preco": 4790
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "titânio natural",
+              "preco": 4790
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 14 PRO 256GB CPO",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 14 PRO 128GB CPO",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 14 PRO MAX 128GB CPO",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 14 PRO MAX 256GB CPO",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 14 128GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3300
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": 3320
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 14 256GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 13 PRO MAX 128GB CPO",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 13pro 256GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 13pro 128GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3290
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "dourado",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 13 512GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3330
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 13 256GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": 3250
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 13 128GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 2990
+            },
+            {
+              "cor": "branco",
+              "preco": 3050
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK NEO A18 PRO 8GB / 256GB 13”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 5300
+            },
+            {
+              "cor": "blush",
+              "preco": 5300
+            },
+            {
+              "cor": "indigo",
+              "preco": 5300
+            },
+            {
+              "cor": "citrus",
+              "preco": 5300
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK NEO A18 PRO 8GB / 512GB 13”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 5800
+            },
+            {
+              "cor": "indigo",
+              "preco": null
+            },
+            {
+              "cor": "blush",
+              "preco": null
+            },
+            {
+              "cor": "citrus",
+              "preco": 5750
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M5 16GB / 512GB 15”",
+          "itens": [
+            {
+              "cor": "meia-noite",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M5 16GB / 512GB 13”",
+          "itens": [
+            {
+              "cor": "meia-noite",
+              "preco": 7900
+            },
+            {
+              "cor": "prata",
+              "preco": 7900
+            },
+            {
+              "cor": "azul",
+              "preco": 7900
+            },
+            {
+              "cor": "branco",
+              "preco": 7900
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK PRO M5 16GB / 512GB 14”",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK PRO M5 16GB / 1TB 14”",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK PRO M5 24GB / 1TB 14”",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK PRO M5 PRO 24GB / 2TB 14”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": null
+            },
+            {
+              "cor": "space gray",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK PRO M5 PRO 24GB / 1TB 14”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": null
+            },
+            {
+              "cor": "space gray",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOk PRO M5 MAX 36GB / 2TB 14”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": null
+            },
+            {
+              "cor": "meia-noite",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M4 24GB / 512GB 15”",
+          "itens": [
+            {
+              "cor": "sky",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M4 24GB / 512GB 13”",
+          "itens": [
+            {
+              "cor": "meia-noite",
+              "preco": null
+            },
+            {
+              "cor": "sky",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M4 16GB / 256GB 13”",
+          "itens": [
+            {
+              "cor": "meia-noite",
+              "preco": null
+            },
+            {
+              "cor": "sky",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M4 16GB / 512GB 15”",
+          "itens": [
+            {
+              "cor": "sky",
+              "preco": null
+            },
+            {
+              "cor": "meia-noite",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M4 16GB / 256GB 15”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": null
+            },
+            {
+              "cor": "meia-noite",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK AIR M4 16GB / 512GB 13”",
+          "itens": [
+            {
+              "cor": "sky",
+              "preco": null
+            },
+            {
+              "cor": "meia-noite",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK PRO M4 PRO 24GB / 512 14”",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MACBOOK PRO M4 16GB / 1TB 14”",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "mac mini",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE IPAD PRO M5 256GB 11”",
+          "itens": [
+            {
+              "cor": "space",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE IPAD PRO M5 256GB 13”",
+          "itens": [
+            {
+              "cor": "space",
+              "preco": null
+            },
+            {
+              "cor": "prata",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE IPAD AIR M4 128GB 13”",
+          "itens": [
+            {
+              "cor": "space gray",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE IPAD AIR M4 256GB 13”",
+          "itens": [
+            {
+              "cor": "space gray",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE IPAD AIR M4 128GB 11”",
+          "itens": [
+            {
+              "cor": "space gray",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE IPAD AIR M4 256GB 11”",
+          "itens": [
+            {
+              "cor": "space gray",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE IPAD AIR M3 128GB 11”",
+          "itens": [
+            {
+              "cor": "space gray",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE IPAD AIR M3 256GB 11”",
+          "itens": [
+            {
+              "cor": "space gray",
+              "preco": null
+            },
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE IPAD AIR M3 128GB 13”",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "roxo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE IPAD AIR M3 256GB 13”",
+          "itens": [
+            {
+              "cor": "space gray",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPAD 11 WIFI 128GB",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            },
+            {
+              "cor": "rosa",
+              "preco": null
+            },
+            {
+              "cor": "amarelo",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPAD 11 WIFI 256GB",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": null
+            },
+            {
+              "cor": "rosa",
+              "preco": null
+            },
+            {
+              "cor": "azul",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MAGIC MOUSE 3 USB-C ️ APPLE PENCIL PRO",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "apple pencil usb",
+              "preco": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lugar": "📱 💻 Apple Dani",
+      "quando": "19/12/2026, 09:24:51",
+      "blocos": [
+        {
+          "secao": "outros",
+          "modelo": "CABO IPHONE TIPO C TIPO C 2M R$35",
+          "itens": [
+            {
+              "cor": "lente nikon ftz",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "NOSSA LISTA DE IPHONE VALORES ATUALIZADOS",
+          "itens": [
+            {
+              "cor": "nota fiscal",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 18 PRO MAX 256GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 8650
+            },
+            {
+              "cor": "azul",
+              "preco": 8650
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 17 256GB INDIANO",
+          "itens": [
+            {
+              "cor": "verde",
+              "preco": 5450
+            },
+            {
+              "cor": "preto",
+              "preco": 5570
+            },
+            {
+              "cor": "lilas",
+              "preco": 5570
+            },
+            {
+              "cor": "branco",
+              "preco": 5570
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 17 PRO MAX 256GB ANATEL",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 8050
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 16E 256GB CHINÊS",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3700
+            },
+            {
+              "cor": "branco",
+              "preco": 3700
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 16 128GB CHIP",
+          "itens": [
+            {
+              "cor": "verde",
+              "preco": 4500
+            },
+            {
+              "cor": "branco",
+              "preco": 4600
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 16 PLUS 128GB CHIP",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 5200
+            },
+            {
+              "cor": "preto",
+              "preco": 5250
+            },
+            {
+              "cor": "branco",
+              "preco": 5250
+            },
+            {
+              "cor": "rosa",
+              "preco": 5300
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 16 PLUS 256GB CHIP",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 5750
+            },
+            {
+              "cor": "rosa",
+              "preco": 5750
+            },
+            {
+              "cor": "branco",
+              "preco": 5750
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 15 PLUS 256GB CHIP",
+          "itens": [
+            {
+              "cor": "rosa",
+              "preco": 4650
+            },
+            {
+              "cor": "backbone xbox",
+              "preco": null
+            },
+            {
+              "cor": "oura ring",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": 2900
+            },
+            {
+              "cor": "dourado",
+              "preco": 3500
+            },
+            {
+              "cor": "rose tam",
+              "preco": 3500
+            },
+            {
+              "cor": "rose tam",
+              "preco": 3500
+            },
+            {
+              "cor": "fone earpods usb",
+              "preco": null
+            },
+            {
+              "cor": "original com fio",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "AIRPODS MAX 2 MOD A3454",
+          "itens": [
+            {
+              "cor": "lilas",
+              "preco": 3100
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MAGIC MOUSE 3º GERAÇÃO ️ PENCIL PRO",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "pencil usb",
+              "preco": null
+            },
+            {
+              "cor": "celular",
+              "preco": null
+            },
+            {
+              "cor": "vermelho",
+              "preco": null
+            },
+            {
+              "cor": "gps",
+              "preco": null
+            },
+            {
+              "cor": "vermelho",
+              "preco": null
+            },
+            {
+              "cor": "gps",
+              "preco": null
+            },
+            {
+              "cor": "mdn",
+              "preco": 1950
+            },
+            {
+              "cor": "stl",
+              "preco": 1900
+            },
+            {
+              "cor": "gps",
+              "preco": null
+            },
+            {
+              "cor": "dourado",
+              "preco": 2400
+            },
+            {
+              "cor": "gps",
+              "preco": null
+            },
+            {
+              "cor": "bronze",
+              "preco": 2700
+            },
+            {
+              "cor": "ultra caixa branca",
+              "preco": null
+            },
+            {
+              "cor": "laranja",
+              "preco": 4300
+            },
+            {
+              "cor": "ultra caixa branca",
+              "preco": null
+            },
+            {
+              "cor": "verde",
+              "preco": 4300
+            },
+            {
+              "cor": "ultra",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": 5400
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPAD A16 128GB WIFI",
+          "itens": [
+            {
+              "cor": "rosa",
+              "preco": 3100
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MacBook NEO 256Gb HN 13”",
+          "itens": [
+            {
+              "cor": "citrus",
+              "preco": 5100
+            },
+            {
+              "cor": "blush",
+              "preco": 5150
+            },
+            {
+              "cor": "prata",
+              "preco": 5250
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MacBook NEO 512Gb HN 13”",
+          "itens": [
+            {
+              "cor": "indigo",
+              "preco": 5850
+            },
+            {
+              "cor": "prata",
+              "preco": 5850
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MacBook NEO 512Gb LL 13”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 5900
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MacBook AIR M5 512Gb 13”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 8000
+            },
+            {
+              "cor": "sky",
+              "preco": 7800
+            },
+            {
+              "cor": "mdn",
+              "preco": 7800
+            },
+            {
+              "cor": "stl",
+              "preco": 7800
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MacBook AIR M5 512Gb 15”",
+          "itens": [
+            {
+              "cor": "stl",
+              "preco": 9600
+            },
+            {
+              "cor": "azul",
+              "preco": 9600
+            },
+            {
+              "cor": "mdn",
+              "preco": 9600
+            },
+            {
+              "cor": "slv",
+              "preco": 9600
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MacBook PRO M5 CHIP 1TB 16”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 20500
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MacBook PRO M5 CHIP 2TB 14”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 19000
+            },
+            {
+              "cor": "spb",
+              "preco": 19500
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MacBook PRO M5 MAX CHIP 2TB 16” 13 PRO MAX 256",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 3429
+            },
+            {
+              "cor": "spb mged",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": 2850
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lugar": "Tm Natach 2",
+      "quando": "19/12/2026, 09:33:04",
+      "blocos": [
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 18 PRO 256GB ESIM AMERICANO",
+          "itens": [
+            {
+              "cor": "burgandy",
+              "preco": 8150
+            },
+            {
+              "cor": "prata",
+              "preco": 8100
+            },
+            {
+              "cor": "azul",
+              "preco": 8050
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 17 PRO MAX 512GB ESIM DUBAI",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 8550
+            },
+            {
+              "cor": "laranja",
+              "preco": 8550
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE 15 128GB ESIM AMERICANO",
+          "itens": [
+            {
+              "cor": "rose",
+              "preco": 3700
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 16 PRO 128GB CPO",
+          "itens": [
+            {
+              "cor": "titânio natural",
+              "preco": 5200
+            },
+            {
+              "cor": "branco",
+              "preco": 5200
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 14 128GB CPO",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3150
+            }
+          ]
+        },
+        {
+          "secao": "cpo",
+          "modelo": "IPHONE 13 128GB CPO ️SERIE S12 42MM GPS S/M PULSEIRA SILICONE",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 2900
+            },
+            {
+              "cor": "preto",
+              "preco": 2600
+            },
+            {
+              "cor": "space gray",
+              "preco": 2550
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPAD AIR M4 128GB 11INCH",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 4750
+            },
+            {
+              "cor": "space gray",
+              "preco": 4800
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MACBOOK PRO M6 1TB 14INCH (A3536/12C CPU/12C GPU/24GB)",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 16350
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MACBOOK PRO M6 1TB 14INCH (A3536/12C CPU/12C GPU/16GB)",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 14500
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MACBOOK AIR M5 512GB 13INCH (A3449/10C CPU/8C GPU/16GB)",
+          "itens": [
+            {
+              "cor": "meia-noite",
+              "preco": 7850
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MACBOOK NEO 512GB 13INCH (A3404/6C CPU/5C GPU/8GB)",
+          "itens": [
+            {
+              "cor": "blush",
+              "preco": 5800
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MACBOOK NEO 256GB 13INCH (A3404/6C CPU/5C GPU/8GB)",
+          "itens": [
+            {
+              "cor": "indigo",
+              "preco": 5150
+            },
+            {
+              "cor": "branco",
+              "preco": 5200
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MACBOOK MINI M6 512GB (A3534/12C CPU/12C GPU/16GB) ️AIR TAG 2 GERAÇÃO 4 PACK ️AIR TAG 2 GERAÇÃO 1 PACK",
+          "itens": [
+            {
+              "cor": "pencil usb",
+              "preco": 7250
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MAGIC MOUSE 3 USB-C ️ANEL INTELIGENTE OURA RING 5 TAM 9",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 2500
+            },
+            {
+              "cor": "stealth noir mat",
+              "preco": 2500
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lugar": "HD ELETRÔNICOS",
+      "quando": "19/12/2026, 10:14:58",
+      "blocos": [
+        {
+          "secao": "lacrados",
+          "modelo": "iPhone-DUO (2TB)",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 23000
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "iPhone-DUO (1TB)",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 20000
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "iPhone-18 Pro Max (256 GB)",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": 8800
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "iPhone-18 Pro (512 GB)",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": 9700
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

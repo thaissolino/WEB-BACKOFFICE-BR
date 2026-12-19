@@ -16,6 +16,7 @@ import {
 import { clienteSoCompras, useClientAuth } from "../../../hooks/clientAuth";
 import { PageJumps } from "./PageJumps";
 import { api, parseError } from "../../../services/api";
+import { aquecerPadraoEtiqueta } from "../relatorios/etiquetaCliente";
 import { usePdvLayoutMode } from "../../../store/pdvLayoutMode";
 import { NENHUM_CAIXA, STORE_STORAGE_KEY, chaveDoCaixa, toStoreOption, type StoreOption } from "./mockData";
 import MenuBar from "./MenuBar";
@@ -32,9 +33,12 @@ import {
 } from "./pdvUiConfig";
 import { observarLiberacaoLoja, openMenuHref, pedirLiberacaoLoja, searchMenus } from "./menuData";
 import { arquivoDaMarca, chaveDaMarca, logoDaMarca } from "./logos";
-import { aquecerCatalogoPedido } from "../vendas/pedidoCatalogo";
+import { aquecerCatalogoPedido, aquecerFinanceiroPedido } from "../vendas/pedidoCatalogo";
 import { aquecerTransferencias } from "../movimentacoes/transferenciasCache";
-import { acessoDaSessao, bloqueioDaRota, carregarEventos, observarEventos, publicarSessao, sessaoDoCache, sessaoProntaPara } from "../cadastros/usuarios/acessoEvento";
+import { aquecerCaixas } from "../cadastros/financeiro/caixaApi";
+import { aquecerCatalogo } from "../cadastros/catalog/catalogApi";
+import { acessoDaSessao, bloqueioDaRota, carregarEventos, observarEventos, permissaoDaSessao, publicarSessao, sessaoDoCache, sessaoProntaPara, textoDoEventoBloqueado } from "../cadastros/usuarios/acessoEvento";
+import { EVENTO_PEDIR_LOJA, eventoPermitido } from "../cadastros/usuarios/groupEvents";
 import "./dashboard.css";
 import "./dashboard-classic.css";
 import "./pdv-modals.css";
@@ -236,6 +240,10 @@ function StoreCluster({
   onHome: () => void;
   home?: boolean;
 }) {
+  const { client } = useClientAuth();
+  const [podeNovaLoja, setPodeNovaLoja] = useState(() =>
+    client ? permissaoDaSessao(client.email, client.username, EVENTO_PEDIR_LOJA) === true : false,
+  );
   const [open, setOpen] = useState(false);
   const [novaLoja, setNovaLoja] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -259,6 +267,38 @@ function StoreCluster({
       document.removeEventListener("keydown", onKey);
     };
   }, []);
+
+  useEffect(() => {
+    if (!client) {
+      setPodeNovaLoja(false);
+      setNovaLoja(false);
+      return;
+    }
+    const aplicar = () => {
+      const pronto = permissaoDaSessao(client.email, client.username, EVENTO_PEDIR_LOJA);
+      if (pronto !== null) setPodeNovaLoja(pronto);
+    };
+    aplicar();
+    const parar = observarEventos(aplicar);
+    let vivo = true;
+    carregarEventos(client.email, client.username)
+      .then((sessao) => {
+        if (!vivo) return;
+        const pode = !sessao.catalogo || eventoPermitido(sessao.eventos, EVENTO_PEDIR_LOJA);
+        setPodeNovaLoja(pode);
+        if (!pode) setNovaLoja(false);
+      })
+      .catch(() => {
+        if (vivo && permissaoDaSessao(client.email, client.username, EVENTO_PEDIR_LOJA) !== true) {
+          setPodeNovaLoja(false);
+          setNovaLoja(false);
+        }
+      });
+    return () => {
+      vivo = false;
+      parar();
+    };
+  }, [client]);
 
   return (
     <div className="pdv-shop" ref={wrapRef} data-open={open ? "true" : undefined}>
@@ -289,20 +329,22 @@ function StoreCluster({
             {podeAbrir ? <ChevronDown className="pdv-shop-caret" size={16} strokeWidth={2} aria-hidden="true" /> : null}
           </button>
         </PdvTip>
-        <PdvTip label="Nova loja" title="Nova loja" text="Peça outra loja no mesmo acesso. A central libera no backoffice.">
-          <button
-            className="pdv-shop-gear"
-            type="button"
-            aria-label="Criar outra loja"
-            onClick={(event) => {
-              event.stopPropagation();
-              setOpen(false);
-              setNovaLoja(true);
-            }}
-          >
-            <Settings size={15} strokeWidth={2.2} aria-hidden="true" />
-          </button>
-        </PdvTip>
+        {podeNovaLoja ? (
+          <PdvTip label="Nova loja" title="Nova loja" text="Peça outra loja no mesmo acesso. A central libera no backoffice.">
+            <button
+              className="pdv-shop-gear"
+              type="button"
+              aria-label="Criar outra loja"
+              onClick={(event) => {
+                event.stopPropagation();
+                setOpen(false);
+                setNovaLoja(true);
+              }}
+            >
+              <Settings size={15} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          </PdvTip>
+        ) : null}
       </div>
       {open && podeAbrir ? (
         <ul className="pdv-shop-list" role="listbox" aria-label="Lista de lojas">
@@ -443,6 +485,8 @@ class TelaSegura extends Component<{ children: ReactNode; resetKey: string }, { 
     return (
       <p className="pdv-evento-aviso" role="alert">
         Essa tela parou ao mostrar o resultado. Atualize a página.
+        <br />
+        {this.state.erro}
       </p>
     );
   }
@@ -503,6 +547,10 @@ function PdvShellView({
   const soCompras = clienteSoCompras(client);
   const navigate = useNavigate();
   const location = useLocation();
+  useEffect(() => {
+    if (location.pathname.startsWith("/gestao")) return
+    aquecerPadraoEtiqueta()
+  }, [location.pathname])
   useLayoutEffect(() => {
     const main = document.getElementById("pdv-main");
     if (main) main.scrollTop = 0;
@@ -518,7 +566,12 @@ function PdvShellView({
   const [chromeModal, setChromeModal] = useState<"config" | "support" | "logo" | null>(null);
   const bank = useBankSwitch();
   const [uiConfig, setUiConfig] = useState<PdvUiConfig>(EMPTY_PDV_UI_CONFIG);
-  const [logoSrc, setLogoSrc] = useState<string | null>(() => rememberLogoUrl(readStoredStoreId()));
+  const [logoSrc, setLogoSrc] = useState<string | null>(() => {
+    const id = readStoredStoreId();
+    const lista = lojasGuardadas(client?.id || "");
+    if (!id || !lista.some((item) => item.id === id)) return null;
+    return rememberLogoUrl(id);
+  });
   const [logoConsulta, setLogoConsulta] = useState<"buscando" | "fim">("buscando");
   const [logoTick, setLogoTick] = useState(0);
   const layoutMode = usePdvLayoutMode((state) => state.mode);
@@ -529,14 +582,36 @@ function PdvShellView({
 
   useEffect(() => {
     aquecerCatalogoPedido();
+    void aquecerCatalogo("payment", true);
+    void aquecerCatalogo("user", true);
     return observarEventos(() => setEventoTick((value) => value + 1));
   }, []);
 
   useEffect(() => {
     if (storeId) {
       void aquecerTransferencias(storeId);
+      void aquecerCaixas(true, storeId);
+      void aquecerCaixas(undefined, storeId);
+      void import("../movimentacoes/LojaVendasPainel").then((mod) => mod.aquecerVendasLoja(storeId));
     }
   }, [storeId]);
+
+  useEffect(() => {
+    if (!client) return;
+    if (soCompras) {
+      aquecerFinanceiroPedido("");
+      return;
+    }
+    if (storeId) aquecerFinanceiroPedido(storeId);
+  }, [client, soCompras, storeId]);
+
+  useEffect(() => {
+    for (const loja of stores) {
+      if (!loja.id || loja.id === storeId) continue;
+      void aquecerCaixas(true, loja.id);
+      void aquecerCaixas(undefined, loja.id);
+    }
+  }, [stores, storeId]);
 
   useEffect(() => {
     let ativo = true;
@@ -602,6 +677,10 @@ function PdvShellView({
 
   useEffect(() => {
     let active = true;
+    const guardadas = lojasGuardadas(client?.id || "");
+    setStores(guardadas);
+    setStoreId((current) => (guardadas.some((item) => item.id === current) ? current : ""));
+    setLojasProntas(false);
     api
       .get("/clients/stores")
       .then(async ({ data }) => {
@@ -644,7 +723,7 @@ function PdvShellView({
     return () => {
       active = false;
     };
-  }, []);
+  }, [client?.id]);
 
   useEffect(() => {
     if (storeId) sessionStorage.setItem(STORE_STORAGE_KEY, storeId);
@@ -895,7 +974,8 @@ function PdvShellView({
     else navigate("/client/caixa");
   }
 
-  const marca = storeName ? logoDaMarca(storeName, storeCode) : marcaGuardada(storeId);
+  const lojaDestaConta = stores.some((item) => item.id === storeId);
+  const marca = storeName && lojaDestaConta ? logoDaMarca(storeName, storeCode) : lojaDestaConta ? marcaGuardada(storeId) : "";
   const logoVisivel = marca || logoSrc;
   const mostrarVazio = !logoVisivel && lojasProntas && logoConsulta === "fim";
   const onDashboard = location.pathname === "/client/dashboard";
@@ -1011,11 +1091,12 @@ function PdvShellView({
                     <ul>
                       {menuHits.map((hit) => {
                         const aviso = bloqueioDaRota(hit.href);
+                        const evento = aviso ? textoDoEventoBloqueado(hit.href) : "";
                         return (
                         <li key={hit.id}>
-                          <button type="button" className="pdv-search-hit" title={aviso || undefined} data-locked={aviso ? "true" : undefined} onClick={() => { if (!aviso) openMenuHit(hit.href); }}>
+                          <button type="button" className="pdv-search-hit" title={aviso || undefined} data-locked={aviso ? "true" : undefined} aria-label={evento ? `${hit.label}. Não dá para abrir. ${evento}.` : undefined} onClick={() => { if (!aviso) openMenuHit(hit.href); }}>
                             <strong>{hit.label}</strong>
-                            {hit.trail ? <small>{hit.trail}</small> : null}
+                            {evento ? <small>{evento}</small> : hit.trail ? <small>{hit.trail}</small> : null}
                           </button>
                         </li>
                         );
@@ -1186,9 +1267,9 @@ function PdvShellView({
                 : "Esta função entra no sistema completo de gestão. Cadastre a loja neste acesso. A central libera e ela entra no ar."}</p>
               {soCompras ? null : <p>Com a loja liberada, você vende no PDV, controla estoque e caixa, cadastra clientes e fornecedores e acompanha os relatórios. A gestão de pedidos continua aberta para comprar mercadoria.</p>}
               <div className="pdv-confirm-actions">
-                {soCompras || lojaEnviada ? null : (
+                {lojaEnviada && !soCompras ? null : (
                   <button className="pdv-liberacao-go" type="button" onClick={() => { setLiberacaoAberta(false); navigate("/client/minha-loja"); }}>
-                    Cadastrar loja
+                    {soCompras ? "Abrir uma loja" : "Cadastrar loja"}
                   </button>
                 )}
                 <button type="button" onClick={() => setLiberacaoAberta(false)}>{soCompras ? "Ver pedidos" : "Entendi"}</button>

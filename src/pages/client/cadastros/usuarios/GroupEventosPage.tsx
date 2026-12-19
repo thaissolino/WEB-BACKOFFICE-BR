@@ -4,7 +4,35 @@ import CadastroShell from "../CadastroShell"
 import { getCatalog, updateCatalog } from "../catalog/catalogApi"
 import { parseError } from "../../../../services/api"
 import { avisarSalvo } from "../../avisoSalvo"
-import { GROUP_EVENT_AREAS, GROUP_EVENTS, regraDoEvento } from "./groupEvents"
+import { CHAVES_DE_TELA } from "./acessoEvento"
+import { EVENTO_ALTERAR_LOJA, EVENTO_ALTERAR_PRECO, EVENTO_ATUALIZAR_ESTOQUE, EVENTO_ATUALIZAR_ESTOQUE_FIXO, EVENTO_ATUALIZAR_PESO, EVENTO_ATUALIZAR_PRODUTO, EVENTO_CONFIGURAR_TAXAS, EVENTO_CRIAR_CAIXA, EVENTO_DESCONTO, EVENTO_EDITAR_CAIXA, EVENTO_EXCLUIR_CAIXA, EVENTO_EDITAR_LISTA, EVENTO_ESTOQUE_LISTA, EVENTO_ESTORNAR_COMPRA, EVENTO_ESTORNAR_VENDA, EVENTO_PEDIR_LOJA, EVENTO_VER_CUSTO, EVENTO_VER_ESTOQUE_OUTRAS, EVENTO_VER_LUCRO_PAINEL, EVENTO_VER_PAINEL, EVENTO_VER_RANKING, EVENTO_VER_VENDA, GROUP_EVENT_AREAS, GROUP_EVENTS, regraDoEvento } from "./groupEvents"
+
+const EVENTOS_LIGADOS = new Set([
+  ...CHAVES_DE_TELA,
+  EVENTO_DESCONTO,
+  EVENTO_CRIAR_CAIXA,
+  EVENTO_EDITAR_CAIXA,
+  EVENTO_EXCLUIR_CAIXA,
+  EVENTO_VER_CUSTO,
+  EVENTO_VER_VENDA,
+  EVENTO_ALTERAR_PRECO,
+  EVENTO_ATUALIZAR_ESTOQUE,
+  EVENTO_ESTOQUE_LISTA,
+  EVENTO_ATUALIZAR_ESTOQUE_FIXO,
+  EVENTO_ATUALIZAR_PESO,
+  EVENTO_ATUALIZAR_PRODUTO,
+  EVENTO_EDITAR_LISTA,
+  EVENTO_ESTORNAR_VENDA,
+  EVENTO_ESTORNAR_COMPRA,
+  EVENTO_ALTERAR_LOJA,
+  EVENTO_CONFIGURAR_TAXAS,
+  EVENTO_PEDIR_LOJA,
+  EVENTO_VER_ESTOQUE_OUTRAS,
+  EVENTO_VER_PAINEL,
+  EVENTO_VER_LUCRO_PAINEL,
+  EVENTO_VER_RANKING,
+  "wm10.249",
+])
 
 export default function GroupEventosPage() {
   const navigate = useNavigate()
@@ -92,6 +120,7 @@ export default function GroupEventosPage() {
         <div className="wm-ev">
           <header className="wm-ev-head">
             <h1 id="grp-ev-page-title">Eventos do grupo {groupName || "…"}</h1>
+            <p className="wm-ev-legenda">Em verde, o evento já faz alguma coisa no sistema. Os outros ainda são só o nome.</p>
             <div className="wm-ev-tools">
               <button className="pdv-cad-btn wm-ev-back" type="button" onClick={() => navigate("/client/usuarios/grupos")}>
                 Voltar
@@ -126,7 +155,7 @@ export default function GroupEventosPage() {
                     {itens.map((event) => {
                       const ligado = rules[event.key] === "permitir"
                       return (
-                        <label key={event.key} className={ligado ? "wm-ev-item on" : "wm-ev-item"}>
+                        <label key={event.key} className={["wm-ev-item", EVENTOS_LIGADOS.has(event.key) ? "ligado" : ""].filter(Boolean).join(" ")} title={EVENTOS_LIGADOS.has(event.key) ? "Este evento já faz alguma coisa no sistema." : "Este evento ainda é só o nome. Ainda não faz nada."}>
                           <input type="checkbox" checked={ligado} onChange={(input) => marcar(event.key, input.target.checked)} />
                           <span>{event.code ? `${event.code} - ${event.label}` : event.label}</span>
                         </label>

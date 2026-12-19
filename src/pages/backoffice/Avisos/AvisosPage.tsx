@@ -38,9 +38,10 @@ const PUBLICO: Record<Publico, string> = {
 }
 
 const AVISO_ENTRADAS = "ENTRADAS FINALIZADAS"
+const AVISO_TESTE = "TESTE"
 
-function tituloDeEntradas(title: string) {
-  return title.trim().toUpperCase().replace(/!+$/g, "") === AVISO_ENTRADAS
+function tituloIgual(title: string, alvo: string) {
+  return title.trim().toUpperCase().replace(/!+$/g, "") === alvo
 }
 
 const VAZIO = {
@@ -73,7 +74,7 @@ export default function AvisosPage() {
   const [erro, setErro] = useState("")
   const [pronto, setPronto] = useState("")
   const [salvando, setSalvando] = useState(false)
-  const [enviandoEntradas, setEnviandoEntradas] = useState(false)
+  const [enviando, setEnviando] = useState("")
   const [carregando, setCarregando] = useState(true)
 
   async function carregar() {
@@ -141,18 +142,18 @@ export default function AvisosPage() {
     }
   }
 
-  async function enviarEntradas() {
-    setEnviandoEntradas(true)
+  async function enviarAtalho(frase: string) {
+    setEnviando(frase)
     setErro("")
     setPronto("")
     try {
-      for (const aviso of avisos.filter((item) => tituloDeEntradas(item.title))) {
+      for (const aviso of avisos.filter((item) => tituloIgual(item.title, frase))) {
         await api.delete(`/backoffice/avisos/${aviso.id}`)
       }
       const resposta = await api.post("/backoffice/avisos", {
         template: "informativo",
-        title: AVISO_ENTRADAS,
-        body: AVISO_ENTRADAS,
+        title: frase,
+        body: frase,
         priority: "normal",
         audience: "todos",
         minSeconds: 0,
@@ -164,14 +165,14 @@ export default function AvisosPage() {
       const celulares = Number(resposta.data?.celulares) || 0
       setPronto(
         celulares > 0
-          ? `ENTRADAS FINALIZADAS enviado para ${celulares} ${celulares === 1 ? "celular" : "celulares"}.`
-          : "ENTRADAS FINALIZADAS enviado. No celular, a notificação chega para quem usa o aplicativo com o mesmo usuário da loja.",
+          ? `${frase} enviado para ${celulares} ${celulares === 1 ? "celular" : "celulares"}.`
+          : `${frase} enviado. No celular, a notificação chega para quem usa o aplicativo com o mesmo usuário da loja.`,
       )
       await carregar()
     } catch (err) {
       setErro(parseError(err).friend || "Não foi possível enviar o aviso.")
     } finally {
-      setEnviandoEntradas(false)
+      setEnviando("")
     }
   }
 
@@ -200,11 +201,15 @@ export default function AvisosPage() {
               {editando ? "Editar aviso" : "Novo aviso"}
             </h2>
             <div className="aviso-atalho">
-              <button className="pdv-loj-btn pdv-loj-btn-ink" type="button" disabled={enviandoEntradas} onClick={() => void enviarEntradas()}>
-                {enviandoEntradas ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={16} aria-hidden />}
+              <button className="pdv-loj-btn pdv-loj-btn-ink" type="button" disabled={Boolean(enviando)} onClick={() => void enviarAtalho(AVISO_ENTRADAS)}>
+                {enviando === AVISO_ENTRADAS ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={16} aria-hidden />}
                 Entradas finalizadas
               </button>
-              <span className="pdv-loj-hint">Manda “ENTRADAS FINALIZADAS” para os clientes, sem preencher o formulário.</span>
+              <button className="pdv-loj-btn pdv-loj-btn-ink" type="button" disabled={Boolean(enviando)} onClick={() => void enviarAtalho(AVISO_TESTE)}>
+                {enviando === AVISO_TESTE ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={16} aria-hidden />}
+                Teste
+              </button>
+              <span className="pdv-loj-hint">Manda o aviso para os clientes, sem preencher o formulário.</span>
             </div>
             <div className="aviso-tipos">
               {TEMPLATES.map((item) => (

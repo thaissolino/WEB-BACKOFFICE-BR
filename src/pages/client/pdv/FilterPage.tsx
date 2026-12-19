@@ -44,6 +44,7 @@ export type FilterPageProps = {
   hint?: string
   extra?: ReactNode
   lead?: ReactNode
+  titleAside?: ReactNode
   rows?: string[][]
   totals?: string[]
   onRowClick?: (index: number) => void
@@ -91,6 +92,7 @@ export default function FilterPage({
   hint,
   extra,
   lead,
+  titleAside,
   rows,
   totals,
   onRowClick,
@@ -168,7 +170,12 @@ export default function FilterPage({
     <CadastroFrame>
       <section className={["pdv-cad-page", pageClass].filter(Boolean).join(" ")} aria-labelledby="pdv-filter-title">
         <div className={`pdv-cad-sheet pdv-cad-sheet-wide${premium ? " pdv-cad-premium" : ""}`}>
-          {hideList ? null : <h1 id="pdv-filter-title">{title}</h1>}
+          {hideList ? null : titleAside ? (
+            <div className="pdv-filter-head">
+              <h1 id="pdv-filter-title">{title}</h1>
+              {titleAside}
+            </div>
+          ) : <h1 id="pdv-filter-title">{title}</h1>}
           {lead}
           {actions.length ? (
             <div className="pdv-cad-actions">

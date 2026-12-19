@@ -15,6 +15,7 @@ import { useAuthBackoffice } from "../../../hooks/authBackoffice";
 import { PremiumChrome } from "./PremiumChrome";
 import { PageJumps } from "../../client/dashboard/PageJumps";
 import { aquecerOperadores } from "../../form-operators/operadoresCache";
+import { aquecerCatalogo } from "../../client/cadastros/catalog/catalogApi";
 
 function PrintOnlyGate() {
   const location = useLocation();
@@ -39,6 +40,7 @@ export function Layout() {
 
   useEffect(() => {
     aquecerOperadores();
+    void aquecerCatalogo("product_category").catch(() => undefined);
   }, []);
 
   if (globalMode === "premium") {

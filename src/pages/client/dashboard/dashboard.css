@@ -1106,6 +1106,36 @@
 .pdvd-item[data-locked="true"],
 .pdv-home-shortcut[data-locked="true"] {
   cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.pdv-home-shortcut[data-locked="true"]:hover {
+  transform: none;
+  border-color: #cfc6b8;
+}
+
+.pdv-home-shortcut-evento {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 3;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #1a1511;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pdv-menu-evento,
+.pdvd-evento {
+  margin-left: auto;
+  color: #6b6258;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .pdv-menu-item {
@@ -3164,6 +3194,10 @@
   margin-bottom: 18px;
 }
 
+.pdv-caixa-espera {
+  min-height: 132px;
+}
+
 .pdv-caixa-tile {
   display: flex;
   flex-direction: column;
@@ -3180,11 +3214,14 @@
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
-.pdv-caixa-tile:hover,
-.pdv-caixa-tile:focus-visible {
+.pdv-caixa-tile:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 18px rgba(26, 21, 17, 0.12);
-  outline: none;
+}
+
+.pdv-caixa-tile:focus-visible {
+  outline: 2px solid #1a1511;
+  outline-offset: 2px;
 }
 
 .pdv-caixa-tile.is-on {
@@ -4923,6 +4960,7 @@
 .pdv-home-atalho-icone.tom-pdv .pdv-home-atalho-marca { background: #e7f3ec; color: #1f6b45; }
 .pdv-home-atalho-icone.tom-cadastro-clientes .pdv-home-atalho-marca { background: #e7f0f6; color: #24577a; }
 .pdv-home-atalho-icone.tom-cadastro-fornecedores .pdv-home-atalho-marca { background: #f6f0e4; color: #8a6230; }
+.pdv-home-atalho-icone.tom-compras .pdv-home-atalho-marca { background: #f8efe4; color: #9a4e24; }
 .pdv-home-atalho-icone.tom-vendas .pdv-home-atalho-marca { background: #f8efe4; color: #9a4e24; }
 .pdv-home-atalho-icone.tom-financeiro .pdv-home-atalho-marca { background: #e7f3ec; color: #1f6b45; }
 .pdv-home-atalho-icone.tom-imei .pdv-home-atalho-marca { background: #f3e8f6; color: #6d3d78; }
@@ -4959,33 +4997,528 @@
   -webkit-text-fill-color: #1a1511 !important;
 }
 
-.pdv-taxa-lista small {
-  display: block;
+.pdv-ferramenta-page:has(.pdv-taxa-calc) {
+  width: min(640px, 100%);
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+.pdv-ferramenta-page:has(.pdv-taxa-calc) h1 {
+  font-size: 1.25rem;
+}
+
+.pdv-taxa-calc {
+  display: grid;
+  gap: 8px;
+}
+
+.pdv-taxa-calc .pdv-bi-card {
+  padding: 10px 12px;
+  gap: 8px;
+  background: #fffdf8;
+  border-color: #e0d6c8;
+  box-shadow: none;
+}
+
+.pdv-taxa-calc .pdv-bi-chips button,
+.pdv-taxa-calc .pdv-bi-chips button.on,
+.pdv-taxa-calc .pdv-up .pdv-bi-chips button.on {
+  height: 28px;
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  border-color: #e0d6c8 !important;
+  box-shadow: none;
+}
+
+.pdv-taxa-calc .pdv-bi-chips button.on {
+  background: #f3e6d0 !important;
+  border-color: #c4a574 !important;
+  color: #1a1511 !important;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid #e6d3bc;
+  border-radius: 10px;
+  background: #f8efe4;
+  color: #1a1511;
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p > span {
+  font-weight: 800;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-debito {
+  background: #e5f6ea !important;
+  border-color: #b7e0c4;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-debito span {
+  color: #1b8a3a;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-pix {
+  background: #e7f0f6 !important;
+  border-color: #c5d7e6;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-pix span {
+  color: #24577a;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-credito {
+  background: #f8efe4 !important;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-credito span {
+  color: #9a4e24;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.vez-1 { background: #fde8d4 !important; border-color: #e8c4a4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-1 span { color: #9a4e24; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-2 { background: #f8dcc8 !important; border-color: #e0b896; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-2 span { color: #a85a28; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-3 { background: #f6e7b8 !important; border-color: #e0cc86; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-3 span { color: #8a6a12; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-4 { background: #e7f0c8 !important; border-color: #c5d896; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-4 span { color: #5d7a22; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-5 { background: #d8f0dc !important; border-color: #a8d4b0; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-5 span { color: #1b8a3a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-6 { background: #d4f0e8 !important; border-color: #9ed4c4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-6 span { color: #1a7a62; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-7 { background: #d4eef2 !important; border-color: #9eccd6; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-7 span { color: #1a6a78; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-8 { background: #d6e8f6 !important; border-color: #a4c6e0; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-8 span { color: #24577a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-9 { background: #dde4f6 !important; border-color: #b0bce0; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-9 span { color: #3a4e8a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-10 { background: #e8e0f6 !important; border-color: #c4b4e0; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-10 span { color: #5a3a8a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-11 { background: #f4e0f0 !important; border-color: #e0b4d4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-11 span { color: #8a3a6a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-12 { background: #f8e0e4 !important; border-color: #e4b0b8; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-12 span { color: #9a3a48; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-13 { background: #f8e4d8 !important; border-color: #e4c0a4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-13 span { color: #8a4e32; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-14 { background: #efe6d4 !important; border-color: #d4c4a4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-14 span { color: #6a5430; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-15 { background: #e4efe4 !important; border-color: #b4d0b4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-15 span { color: #2a6a3a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-16 { background: #e0f0ee !important; border-color: #a8d4ce; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-16 span { color: #1a6860; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-17 { background: #e4eaf4 !important; border-color: #b4c4dc; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-17 span { color: #2a4a72; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-18 { background: #f0e8dc !important; border-color: #d4c4b0; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-18 span { color: #6a5240; }
+
+.pdv-taxa-calc .pdv-taxa-lista small {
   color: #8a7d70;
+  font-size: 0.68rem;
   font-weight: 600;
 }
 
-.pdv-taxa-editar {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px;
-  margin-top: 12px;
+.pdv-taxa-calc .pdv-taxa-lista b {
+  font-size: 0.92rem;
+  font-weight: 800;
 }
 
-.pdv-taxa-editar label {
+.pdv-taxa-abrir {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #c4a574;
+  background: #f8efe4;
+  color: #9a4e24;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pdv-taxa-abrir:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-taxa-abrir:disabled,
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-taxa-abrir:disabled {
+  background: #f4f1ea !important;
+  border-color: #e0d6c8 !important;
+  color: #b3a89c !important;
+  -webkit-text-fill-color: #b3a89c !important;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar {
   display: grid;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #fffdf8;
+  border: 1px solid #e0d6c8;
+  border-radius: 16px;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar label {
+  display: contents !important;
   font-size: 0.78rem;
   font-weight: 700;
 }
 
-.pdv-taxa-editar input {
+.pdv-taxa-calc .pdv-taxa-editar label span {
+  min-width: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar label.eh-debito span { color: #1b8a3a; }
+.pdv-taxa-calc .pdv-taxa-editar label.eh-pix span { color: #24577a; }
+.pdv-taxa-calc .pdv-taxa-editar label.eh-credito span { color: #9a4e24; }
+
+.pdv-taxa-calc .pdv-taxa-editar .pdv-taxa-campo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 84px;
+  min-width: 0;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar .pdv-taxa-campo i {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar input {
+  width: 58px;
+  min-width: 0;
+  max-width: 58px;
+  flex: 0 0 58px;
+  height: 28px;
   border: 1px solid #cfc6b8;
-  background: #fffdf8;
-  border-radius: 10px;
-  padding: 8px 10px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0 8px;
   color: #1a1511;
   font: inherit;
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar > button,
+.pdv-taxa-calc .pdv-taxa-ok {
+  grid-column: 1 / -1;
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.pdv-taxa-calc .pdv-taxa-ok {
+  margin: 0;
+  color: #1b8a3a;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-abrir {
+  white-space: nowrap;
+}
+
+.pdv-taxa-calc .pdv-taxa-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.pdv-taxa-calc .pdv-taxa-link {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #fffdf8;
+  border: 1px solid #e0d6c8;
+  border-radius: 16px;
+}
+
+.pdv-taxa-calc .pdv-taxa-link label {
+  display: grid;
+  gap: 4px;
+  color: #1a1511;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-link input {
+  width: 100%;
+  height: 32px;
+  border: 1px solid #cfc6b8;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.pdv-taxa-calc .pdv-taxa-salvo {
+  margin: 10px 0 0;
+  color: #1a1511;
+  font-size: 0.82rem;
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.pdv-taxa-calc .pdv-taxa-salvo a {
+  color: #9a4e24;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.pdv-taxa-gera {
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.pdv-taxa-gera:hover,
+.pdv-taxa-calc .pdv-taxa-lista p.pdv-taxa-gera:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(26, 21, 17, 0.14);
+  outline: none;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.gerando {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.pdv-taxa-calc .pdv-taxa-dica,
+.pdv-taxa-calc .pdv-taxa-erro {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-dica {
+  color: #6b5a48;
+}
+
+.pdv-taxa-calc .pdv-taxa-erro {
+  color: #b3261e;
+}
+
+.pdv-taxa-calc .pdv-taxa-gerado {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #eef8f0;
+  border: 1px solid #a8d4b0;
+  border-radius: 14px;
+}
+
+.pdv-taxa-calc .pdv-taxa-gerado p {
+  margin: 0;
+  color: #1a1511;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-gerado input,
+.pdv-taxa-calc .pdv-taxa-pagbank select {
+  width: 100%;
+  height: 32px;
+  border: 1px solid #cfc6b8;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.pdv-taxa-calc a.pdv-taxa-abrir {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.pdv-taxa-calc .pdv-taxa-pagbank {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed #e0d6c8;
+}
+
+.pdv-taxa-calc .pdv-taxa-pagbank strong {
+  color: #1a1511;
+  font-size: 0.82rem;
+}
+
+.pdv-taxa-calc .pdv-taxa-pagbank input {
+  width: 100%;
+  height: 32px;
+  border: 1px solid #cfc6b8;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.pdv-taxa-calc .pdv-taxa-pagbank input.pdv-taxa-segredo {
+  -webkit-text-security: disc;
+}
+
+.pdv-taxa-calc .pdv-taxa-pagbank small {
+  color: #6b5a48;
+  font-size: 0.74rem;
+}
+
+.pdv-caixa-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(28, 20, 12, 0.46);
+  backdrop-filter: blur(5px);
+}
+
+.pdv-caixa-confirm:has(.cx-taxa-popup) {
+  padding: 8px;
+  overflow: hidden;
+}
+
+.pdv-caixa-confirm-card.cx-taxa-popup {
+  width: min(720px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 253, 248, 0.7);
+  border-radius: 22px;
+  background: #fffdf8;
+  color: #1a1511;
+  box-shadow: 0 24px 60px rgba(28, 20, 12, 0.22);
+}
+
+.cx-taxa-popup .pdv-taxa-calc {
+  gap: 4px;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-bi-card {
+  padding: 6px 8px;
+  gap: 4px;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-up-campo {
+  margin-top: 0;
+  gap: 2px;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-up-campo input {
+  height: 28px;
+  padding: 4px 8px;
+}
+
+.pdv-taxa-arredondar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #1a1511;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-arredondar input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #1a1511;
+}
+
+.cx-taxa-popup .pdv-taxa-arredondar {
+  font-size: 0.72rem;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-lista {
+  gap: 4px;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-lista p {
+  padding: 3px 6px;
+  gap: 0;
+  line-height: 1.05;
+  border-radius: 8px;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-lista b {
+  font-size: 0.8rem;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-lista small {
+  font-size: 0.6rem;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-editar {
+  gap: 2px 8px;
+  margin-top: 4px;
+  padding: 6px 8px;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-editar input {
+  height: 24px;
+}
+
+.cx-taxa-popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.cx-taxa-popup-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.cx-taxa-fechar {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #cfc6b8;
+  background: #fffdf8;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .pdv-taxa-calc .pdv-taxa-editar {
+    grid-template-columns: minmax(0, 1fr) 84px;
+  }
 }
 
 .pdv-home-shortcut-feature .pdv-home-atalho-marca {

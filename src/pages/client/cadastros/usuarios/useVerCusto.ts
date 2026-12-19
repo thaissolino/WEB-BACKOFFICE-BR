@@ -2,41 +2,111 @@ import { useEffect, useState } from "react"
 import { useClientAuth } from "../../../../hooks/clientAuth"
 import { useAuthBackoffice } from "../../../../hooks/authBackoffice"
 import { listCatalog } from "../catalog/catalogApi"
-import { EVENTO_ALTERAR_PRECO, EVENTO_ATUALIZAR_ESTOQUE, EVENTO_ATUALIZAR_PESO, EVENTO_ESTOQUE_LISTA, EVENTO_ESTORNAR_COMPRA, EVENTO_ESTORNAR_VENDA, EVENTO_VER_CUSTO, EVENTO_VER_VENDA, eventoPermitido } from "./groupEvents"
+import { carregarEventos, observarEventos, permissaoDaSessao, usuarioDaConta } from "./acessoEvento"
+import { EVENTO_ALTERAR_PRECO, EVENTO_ATUALIZAR_ESTOQUE, EVENTO_ATUALIZAR_ESTOQUE_FIXO, EVENTO_ATUALIZAR_PESO, EVENTO_ATUALIZAR_PRODUTO, EVENTO_EDITAR_LISTA, EVENTO_ESTOQUE_LISTA, EVENTO_ESTORNAR_COMPRA, EVENTO_ESTORNAR_VENDA, EVENTO_VER_CUSTO, EVENTO_VER_ESTOQUE_OUTRAS, EVENTO_VER_LUCRO_PAINEL, EVENTO_VER_PAINEL, EVENTO_VER_RANKING, EVENTO_VER_VENDA, eventoPermitido } from "./groupEvents"
+
+function custoDaSessao(email: string, username: string) {
+  return permissaoDaSessao(email, username, EVENTO_VER_CUSTO)
+}
 
 export function useVerCusto() {
   const { client } = useClientAuth()
-  const [pode, setPode] = useState(false)
+  const email = client?.email.trim().toLowerCase() || ""
+  const username = client?.username.trim().toLowerCase() || ""
+  const [pode, setPode] = useState(() => custoDaSessao(email, username) === true)
 
   useEffect(() => {
     if (!client) return
     let ativo = true
-    const email = client.email.trim().toLowerCase()
-    const username = client.username.trim().toLowerCase()
+    const aplicar = (valor: boolean) => {
+      if (ativo) setPode((atual) => atual === valor ? atual : valor)
+    }
+    const imediato = custoDaSessao(email, username)
+    if (imediato !== null) aplicar(imediato)
+    const parar = observarEventos(() => {
+      const valor = custoDaSessao(email, username)
+      if (valor !== null) aplicar(valor)
+    })
     Promise.all([listCatalog("user", true), listCatalog("group", true)])
       .then(([users, groups]) => {
         if (!ativo) return
-        const user = users.find((item) => {
-          const mail = String(item.payload.email || "").trim().toLowerCase()
-          const login = String(item.payload.usuario || "").trim().toLowerCase()
-          return (email && mail === email) || (username && login === username)
-        })
+        const user = usuarioDaConta(users, email, username)
         if (!user) {
-          setPode(true)
+          aplicar(true)
           return
         }
         const group = groups.find((item) => item.name === String(user.payload.grupo || ""))
-        setPode(eventoPermitido(group?.payload.eventos, EVENTO_VER_CUSTO))
+        aplicar(eventoPermitido(group?.payload.eventos, EVENTO_VER_CUSTO))
       })
       .catch(() => {
-        if (ativo) setPode(false)
+        if (ativo && custoDaSessao(email, username) !== true) aplicar(false)
       })
     return () => {
       ativo = false
+      parar()
     }
-  }, [client])
+  }, [client, email, username])
 
   return pode
+}
+
+export type PermissaoPainel = {
+  painel: boolean
+  lucro: boolean
+  ranking: boolean
+}
+
+function painelDaSessao(email: string, username: string): PermissaoPainel | null {
+  const painel = permissaoDaSessao(email, username, EVENTO_VER_PAINEL)
+  const lucro = permissaoDaSessao(email, username, EVENTO_VER_LUCRO_PAINEL)
+  const ranking = permissaoDaSessao(email, username, EVENTO_VER_RANKING)
+  if (painel === null || lucro === null || ranking === null) return null
+  return { painel, lucro, ranking }
+}
+
+export function usePainelVendas() {
+  const { client } = useClientAuth()
+  const email = client?.email.trim().toLowerCase() || ""
+  const username = client?.username.trim().toLowerCase() || ""
+  const [flags, setFlags] = useState<PermissaoPainel | null>(() => painelDaSessao(email, username))
+
+  useEffect(() => {
+    if (!client) return
+    let ativo = true
+    const aplicar = (valor: PermissaoPainel) => {
+      if (ativo) setFlags((atual) => atual && atual.painel === valor.painel && atual.lucro === valor.lucro && atual.ranking === valor.ranking ? atual : valor)
+    }
+    const imediato = painelDaSessao(email, username)
+    if (imediato) aplicar(imediato)
+    const parar = observarEventos(() => {
+      const valor = painelDaSessao(email, username)
+      if (valor) aplicar(valor)
+    })
+    Promise.all([listCatalog("user", true), listCatalog("group", true)])
+      .then(([users, groups]) => {
+        if (!ativo) return
+        const user = usuarioDaConta(users, email, username)
+        if (!user) {
+          aplicar({ painel: true, lucro: true, ranking: true })
+          return
+        }
+        const eventos = groups.find((item) => item.name === String(user.payload.grupo || ""))?.payload.eventos
+        aplicar({
+          painel: eventoPermitido(eventos, EVENTO_VER_PAINEL),
+          lucro: eventoPermitido(eventos, EVENTO_VER_LUCRO_PAINEL),
+          ranking: eventoPermitido(eventos, EVENTO_VER_RANKING),
+        })
+      })
+      .catch(() => {
+        if (ativo && !painelDaSessao(email, username)) aplicar({ painel: false, lucro: false, ranking: false })
+      })
+    return () => {
+      ativo = false
+      parar()
+    }
+  }, [client, email, username])
+
+  return flags
 }
 
 export function useVerCustoGestao() {
@@ -46,43 +116,113 @@ export function useVerCustoGestao() {
   return user.permissions?.GERENCIAR_INVOICES?.VER_PRECO_CUSTO === true
 }
 
+export type PermissoesProduto = {
+  verVenda: boolean
+  editarVenda: boolean
+  editarEstoque: boolean
+  editarFixo: boolean
+  editarPeso: boolean
+  editarLista: boolean
+  editarProduto: boolean
+  verOutras: boolean
+}
+
+const PERMISSOES_FECHADAS: PermissoesProduto = {
+  verVenda: false,
+  editarVenda: false,
+  editarEstoque: false,
+  editarFixo: false,
+  editarPeso: false,
+  editarLista: false,
+  editarProduto: false,
+  verOutras: false,
+}
+
+const PERMISSOES_ABERTAS: PermissoesProduto = {
+  verVenda: true,
+  editarVenda: true,
+  editarEstoque: true,
+  editarFixo: true,
+  editarPeso: true,
+  editarLista: true,
+  editarProduto: true,
+  verOutras: true,
+}
+
+function permissoesIguais(a: PermissoesProduto, b: PermissoesProduto) {
+  return a.verVenda === b.verVenda
+    && a.editarVenda === b.editarVenda
+    && a.editarEstoque === b.editarEstoque
+    && a.editarFixo === b.editarFixo
+    && a.editarPeso === b.editarPeso
+    && a.editarLista === b.editarLista
+    && a.editarProduto === b.editarProduto
+    && a.verOutras === b.verOutras
+}
+
+function permissoesDaSessao(email: string, username: string): PermissoesProduto | null {
+  const ver = permissaoDaSessao(email, username, EVENTO_VER_VENDA)
+  if (ver === null) return null
+  const ligado = (key: string) => permissaoDaSessao(email, username, key) === true
+  return {
+    verVenda: ver,
+    editarVenda: ligado(EVENTO_ALTERAR_PRECO),
+    editarEstoque: ligado(EVENTO_ATUALIZAR_ESTOQUE) || ligado(EVENTO_ESTOQUE_LISTA),
+    editarFixo: ligado(EVENTO_ATUALIZAR_ESTOQUE_FIXO),
+    editarPeso: ligado(EVENTO_ATUALIZAR_PESO),
+    editarLista: ligado(EVENTO_EDITAR_LISTA),
+    editarProduto: ligado(EVENTO_ATUALIZAR_PRODUTO),
+    verOutras: permissaoDaSessao(email, username, EVENTO_VER_ESTOQUE_OUTRAS) !== false,
+  }
+}
+
 export function usePermissoesProduto() {
   const { client } = useClientAuth()
-  const [flags, setFlags] = useState({ verVenda: false, editarVenda: false, editarEstoque: false, editarPeso: false })
+  const email = client?.email.trim().toLowerCase() || ""
+  const username = client?.username.trim().toLowerCase() || ""
+  const [flags, setFlags] = useState<PermissoesProduto>(() => permissoesDaSessao(email, username) || PERMISSOES_FECHADAS)
 
   useEffect(() => {
     if (!client) return
     let ativo = true
-    const email = client.email.trim().toLowerCase()
-    const username = client.username.trim().toLowerCase()
+    const aplicar = (valor: PermissoesProduto) => {
+      if (ativo) setFlags((atual) => permissoesIguais(atual, valor) ? atual : valor)
+    }
+    const imediato = permissoesDaSessao(email, username)
+    if (imediato) aplicar(imediato)
+    const parar = observarEventos(() => {
+      const valor = permissoesDaSessao(email, username)
+      if (valor) aplicar(valor)
+    })
     Promise.all([listCatalog("user", true), listCatalog("group", true)])
       .then(([users, groups]) => {
         if (!ativo) return
-        const user = users.find((item) => {
-          const mail = String(item.payload.email || "").trim().toLowerCase()
-          const login = String(item.payload.usuario || "").trim().toLowerCase()
-          return (email && mail === email) || (username && login === username)
-        })
+        const user = usuarioDaConta(users, email, username)
         if (!user) {
-          setFlags({ verVenda: true, editarVenda: true, editarEstoque: true, editarPeso: true })
+          aplicar(PERMISSOES_ABERTAS)
           return
         }
         const group = groups.find((item) => item.name === String(user.payload.grupo || ""))
         const eventos = group?.payload.eventos
-        setFlags({
+        aplicar({
           verVenda: eventoPermitido(eventos, EVENTO_VER_VENDA),
           editarVenda: eventoPermitido(eventos, EVENTO_ALTERAR_PRECO),
           editarEstoque: eventoPermitido(eventos, EVENTO_ATUALIZAR_ESTOQUE) || eventoPermitido(eventos, EVENTO_ESTOQUE_LISTA),
+          editarFixo: eventoPermitido(eventos, EVENTO_ATUALIZAR_ESTOQUE_FIXO),
           editarPeso: eventoPermitido(eventos, EVENTO_ATUALIZAR_PESO),
+          editarLista: eventoPermitido(eventos, EVENTO_EDITAR_LISTA),
+          editarProduto: eventoPermitido(eventos, EVENTO_ATUALIZAR_PRODUTO),
+          verOutras: eventoPermitido(eventos, EVENTO_VER_ESTOQUE_OUTRAS),
         })
       })
       .catch(() => {
-        if (ativo) setFlags({ verVenda: false, editarVenda: false, editarEstoque: false, editarPeso: false })
+        if (ativo && !permissoesDaSessao(email, username)) aplicar(PERMISSOES_FECHADAS)
       })
     return () => {
       ativo = false
+      parar()
     }
-  }, [client])
+  }, [client, email, username])
 
   return flags
 }
@@ -132,11 +272,7 @@ export function usePodeEstornarVenda() {
     Promise.all([listCatalog("user", true), listCatalog("group", true)])
       .then(([users, groups]) => {
         if (!ativo) return
-        const user = users.find((item) => {
-          const mail = String(item.payload.email || "").trim().toLowerCase()
-          const login = String(item.payload.usuario || "").trim().toLowerCase()
-          return (email && mail === email) || (username && login === username)
-        })
+        const user = usuarioDaConta(users, email, username)
         const valor = !user
           ? true
           : eventoPermitido(groups.find((item) => item.name === String(user.payload.grupo || ""))?.payload.eventos, EVENTO_ESTORNAR_VENDA)
@@ -157,35 +293,35 @@ export function usePodeEstornarVenda() {
 
 export function usePodeEstornarCompra() {
   const { client } = useClientAuth()
-  const [pode, setPode] = useState<boolean | null>(null)
+  const email = client?.email.trim().toLowerCase() || ""
+  const username = client?.username.trim().toLowerCase() || ""
+  const [pode, setPode] = useState<boolean | null>(() => permissaoDaSessao(email, username, EVENTO_ESTORNAR_COMPRA))
 
   useEffect(() => {
     if (!client) return
     let ativo = true
-    const email = client.email.trim().toLowerCase()
-    const username = client.username.trim().toLowerCase()
-    Promise.all([listCatalog("user", true), listCatalog("group", true)])
-      .then(([users, groups]) => {
+    const aplicar = (valor: boolean) => {
+      if (ativo) setPode((atual) => atual === valor ? atual : valor)
+    }
+    const imediato = permissaoDaSessao(email, username, EVENTO_ESTORNAR_COMPRA)
+    if (imediato !== null) aplicar(imediato)
+    const parar = observarEventos(() => {
+      const valor = permissaoDaSessao(email, username, EVENTO_ESTORNAR_COMPRA)
+      if (valor !== null) aplicar(valor)
+    })
+    carregarEventos(email, username)
+      .then((sessao) => {
         if (!ativo) return
-        const user = users.find((item) => {
-          const mail = String(item.payload.email || "").trim().toLowerCase()
-          const login = String(item.payload.usuario || "").trim().toLowerCase()
-          return (email && mail === email) || (username && login === username)
-        })
-        if (!user) {
-          setPode(true)
-          return
-        }
-        const group = groups.find((item) => item.name === String(user.payload.grupo || ""))
-        setPode(eventoPermitido(group?.payload.eventos, EVENTO_ESTORNAR_COMPRA))
+        aplicar(!sessao.catalogo || eventoPermitido(sessao.eventos, EVENTO_ESTORNAR_COMPRA))
       })
       .catch(() => {
-        if (ativo) setPode(false)
+        if (ativo && permissaoDaSessao(email, username, EVENTO_ESTORNAR_COMPRA) !== true) aplicar(false)
       })
     return () => {
       ativo = false
+      parar()
     }
-  }, [client])
+  }, [client, email, username])
 
   return pode
 }
