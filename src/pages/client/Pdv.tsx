@@ -2474,7 +2474,7 @@ function PdvBoard() {
                 id="cx-produto"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Digite o código, referência ou nome do produto..."
+                placeholder="Código ou nome do produto"
                 autoComplete="off"
                 autoFocus
                 disabled={consulting}
@@ -3211,7 +3211,7 @@ function PdvBoard() {
               <input
                 value={pickerQuery}
                 onChange={(event) => setPickerQuery(event.target.value)}
-                placeholder="Digite o código, referência ou nome..."
+                placeholder="Código ou nome do produto"
                 autoComplete="off"
                 autoFocus
               />

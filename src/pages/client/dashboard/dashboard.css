@@ -6394,3 +6394,61 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ===== Logo inteiro no mobile + editar discreto (19/12/2026) =====
+   O logo da marca não corta embaixo (STORE/slogan visíveis) e o botão
+   "Alterar logo da loja" vira ícone discreto no canto, sem faixa
+   sobreposta permanente. Desktop não muda. */
+@media (max-width: 720px) {
+  .pdv-root[data-layout="premium"] .pdv-header {
+    grid-template-columns: minmax(0, clamp(7rem, 36vw, 9.5rem)) minmax(0, 1fr);
+  }
+  .pdv-root .pdv-header .pdv-logo-wrap {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: 100%;
+    min-width: 0 !important;
+    max-width: 100%;
+    height: clamp(5.6rem, 30vw, 7.25rem);
+    min-height: 0 !important;
+    max-height: none;
+    padding: 6px;
+    overflow: hidden;
+  }
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] .pdv-store-logo-img {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+    object-position: center center;
+  }
+  .pdv-root .pdv-header button.pdv-logo-edit[type="button"] {
+    left: auto;
+    right: 6px;
+    bottom: 6px;
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: 999px;
+    font-size: 0;
+    line-height: 0;
+    transform: none;
+    opacity: 0.92;
+    pointer-events: auto;
+  }
+  .pdv-root .pdv-header button.pdv-logo-edit[type="button"] svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+  }
+}

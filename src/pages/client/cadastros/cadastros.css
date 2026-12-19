@@ -16160,3 +16160,150 @@ body > .nf-emitir-veil .nf-emitir button.nf-emitir-ok {
     max-width: 100%;
   }
 }
+
+/* ===== PDV mobile sem corte lateral (19/12/2026) =====
+   Itens da venda viram cards no celular: nada de tabela de 640px
+   cortando na coluna Qtd. Layout fluido de 320px ao monitor grande;
+   desktop (acima de 980px) não muda. */
+.cx-pdv,
+.cx-pdv *,
+.cx-pdv *::before,
+.cx-pdv *::after {
+  box-sizing: border-box;
+}
+.cx-pdv {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+.cx-pdv .cx-main,
+.cx-pdv .cx-side,
+.cx-pdv .cx-card,
+.cx-pdv .cx-entry,
+.cx-pdv .cx-items {
+  min-width: 0;
+  max-width: 100%;
+}
+.cx-pdv .cx-produto .cx-input,
+.cx-pdv .cx-produto input {
+  min-width: 0;
+  max-width: 100%;
+}
+.cx-pdv .cx-produto input::placeholder {
+  font-size: 0.94em;
+  text-overflow: ellipsis;
+}
+
+/* Tablet: tabela fluida, sem largura mínima empurrando a página. */
+@media (min-width: 721px) and (max-width: 980px) {
+  .cx-pdv {
+    padding-inline: clamp(14px, 3vw, 26px);
+  }
+  .cx-items {
+    overflow-x: visible;
+  }
+  .cx-table-head,
+  .cx-lines > li {
+    grid-template-columns: minmax(3.4rem, 0.6fr) minmax(0, 1.5fr) minmax(0, 0.9fr) 5.6rem minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 0.8fr);
+    min-width: 0;
+    gap: clamp(6px, 1.4vw, 12px);
+  }
+}
+
+@media (max-width: 720px) {
+  .cx-pdv {
+    padding-left: max(clamp(10px, 3vw, 16px), env(safe-area-inset-left, 0px));
+    padding-right: max(clamp(10px, 3vw, 16px), env(safe-area-inset-right, 0px));
+  }
+  .cx-entry {
+    padding: clamp(12px, 3.5vw, 16px);
+  }
+  .cx-items {
+    padding: clamp(12px, 3.5vw, 16px);
+    overflow-x: visible;
+  }
+  /* Sem cabeçalho de tabela no celular: cada item é um card completo. */
+  .cx-table-head {
+    display: none;
+  }
+  .cx-lines {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    min-width: 0;
+  }
+  .cx-lines > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "code name name"
+      "seller seller qty"
+      "price discount subtotal";
+    gap: 10px clamp(8px, 2.5vw, 14px);
+    min-width: 0;
+    max-width: 100%;
+    padding: clamp(10px, 3vw, 14px);
+    border: 1px solid #f0e8dc;
+    border-radius: 14px;
+    background: #fffdf8;
+  }
+  .cx-lines > li > .cx-line-code {
+    grid-area: code;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .cx-lines > li > .cx-line-name {
+    grid-area: name;
+    min-width: 0;
+  }
+  .cx-lines > li > .cx-line-name b {
+    overflow-wrap: anywhere;
+  }
+  .cx-lines > li > .cx-line-seller {
+    grid-area: seller;
+    min-width: 0;
+  }
+  .cx-lines > li > .cx-line-qty {
+    grid-area: qty;
+    min-width: 0;
+  }
+  .cx-lines > li > .cx-line-num {
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .cx-lines > li > .cx-line-num:nth-child(5) { grid-area: price; }
+  .cx-lines > li > .cx-line-num:nth-child(6) { grid-area: discount; }
+  .cx-lines > li > .cx-line-num:nth-child(7) { grid-area: subtotal; }
+  .cx-lines > li > .cx-line-num::before {
+    font-size: 0.68rem;
+    font-weight: 750;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #8a8178;
+    white-space: nowrap;
+  }
+  .cx-lines > li > .cx-line-num:nth-child(5)::before { content: "Valor unit."; }
+  .cx-lines > li > .cx-line-num:nth-child(6)::before { content: "Desc./Acrésc."; }
+  .cx-lines > li > .cx-line-num:nth-child(7)::before { content: "Subtotal"; }
+  .cx-seller-menu {
+    max-width: calc(100vw - 32px);
+  }
+  .cx-empty {
+    min-width: 0;
+    padding-inline: clamp(8px, 3vw, 20px);
+    text-align: center;
+  }
+  .cx-empty strong,
+  .cx-empty p {
+    overflow-wrap: anywhere;
+  }
+  .cx-items-head {
+    min-width: 0;
+  }
+  .cx-items-head h2 {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+}
