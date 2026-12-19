@@ -6452,3 +6452,94 @@
     flex: 0 0 auto;
   }
 }
+
+/* ===== Menus suspensos inteiros + rolagem única no mobile (19/12/2026) =====
+   CADASTROS/MOVIMENTAÇÕES/RELATÓRIOS abrem dentro da tela, com altura
+   máxima e rolagem interna; a página tem uma única rolagem vertical
+   fluida no iPhone, sem contêiner interno travando o gesto e sem
+   cabeçalho sobrepondo o conteúdo ao rolar. Desktop não muda. */
+@media (max-width: 720px) {
+  html:has(.pdv-root),
+  body:has(.pdv-root) {
+    height: auto;
+    overflow-x: clip;
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
+  }
+  .pdv-root {
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .pdv-root .pdv-main,
+  .pdv-root[data-layout="premium"] .pdv-main {
+    flex: none;
+    min-height: 0;
+    overflow-x: clip;
+    overflow-y: visible;
+    overscroll-behavior: auto;
+    -webkit-overflow-scrolling: auto;
+    touch-action: pan-y;
+  }
+  /* Cabeçalho rola junto com a página: nada de topo borrado/sobreposto. */
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    position: static;
+    top: auto;
+  }
+  .pdv-root .pdv-header:has(.pdv-dd[data-open="true"]) {
+    position: relative;
+    z-index: 300;
+  }
+  .pdv-root .pdv-header .pdv-menubar .pdv-dd {
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .pdv-root .pdv-menu-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 320;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    max-height: min(62dvh, 34rem);
+    overflow-x: hidden;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    box-sizing: border-box;
+  }
+  .pdv-root .pdv-menu-flyout {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: none;
+    overflow: visible !important;
+    margin-top: 4px;
+    box-shadow: none;
+    box-sizing: border-box;
+  }
+  .pdv-root .pdv-menu-list {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .pdv-root .pdv-menu-item {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .pdv-root .pdv-menu-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
