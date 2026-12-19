@@ -1,9 +1,27 @@
-import { CONFIG_PADRAO, PRECOS_INICIAIS, mesclarConfig, type AvaliacaoConfig, type ModeloPreco } from "./calculo"
+import { api } from "../../../../services/api"
+import {
+  CONFIG_PADRAO,
+  PRECOS_INICIAIS,
+  mesclarConfig,
+  type AvaliacaoConfig,
+  type ModeloPreco,
+} from "./calculo"
 
-const CHAVE_PRECOS = "gv-upgrade-precos"
-const CHAVE_CONFIG = "gv-upgrade-config"
-const CHAVE_LAUDOS = "gv-upgrade-laudos"
-const DIAS = 30
+/**
+ * Preços, regras e laudos da calculadora de upgrade ficam no servidor,
+ * um conjunto por lojista (tabela única para todas as lojas dele).
+ * O navegador guarda só uma cópia de leitura para abrir rápido.
+ */
+
+const CHAVE_CACHE = "gv-upgrade-cache"
+
+export type UpgradeServidor = {
+  precos: ModeloPreco[]
+  config: AvaliacaoConfig
+  podeEditar: boolean
+  publicToken: string
+  lojaNome: string
+}
 
 export type LaudoUpgrade = {
   id: string
@@ -12,61 +30,115 @@ export type LaudoUpgrade = {
   clienteTelefone: string
   aparelho: string
   valorTroca: number
+  origem?: string
   laudo: Record<string, unknown>
 }
 
-function ler<T>(chave: string, vazio: T): T {
+function cacheLer(): UpgradeServidor | null {
   try {
-    const bruto = localStorage.getItem(chave)
-    if (!bruto) return vazio
-    return JSON.parse(bruto) as T
+    const bruto = localStorage.getItem(CHAVE_CACHE)
+    if (!bruto) return null
+    const dados = JSON.parse(bruto) as UpgradeServidor
+    return { ...dados, config: mesclarConfig(dados.config) }
   } catch {
-    return vazio
+    return null
   }
 }
 
-export function lerPrecos(): ModeloPreco[] {
-  const lista = ler<ModeloPreco[]>(CHAVE_PRECOS, [])
-  return lista.length ? lista : PRECOS_INICIAIS
-}
-
-export function salvarPrecos(lista: ModeloPreco[]) {
-  localStorage.setItem(CHAVE_PRECOS, JSON.stringify(lista))
-}
-
-export function lerConfig(): AvaliacaoConfig {
-  return mesclarConfig(ler<Partial<AvaliacaoConfig> | null>(CHAVE_CONFIG, null))
-}
-
-export function salvarConfig(config: AvaliacaoConfig) {
-  localStorage.setItem(CHAVE_CONFIG, JSON.stringify(config))
-}
-
-export function restaurarConfig() {
-  localStorage.removeItem(CHAVE_CONFIG)
-  return CONFIG_PADRAO
-}
-
-export function listarLaudos(): LaudoUpgrade[] {
-  const limite = Date.now() - DIAS * 86400000
-  const lista = ler<LaudoUpgrade[]>(CHAVE_LAUDOS, []).filter((item) => new Date(item.criadoEm).getTime() >= limite)
-  localStorage.setItem(CHAVE_LAUDOS, JSON.stringify(lista))
-  return lista.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
-}
-
-export function salvarLaudo(laudo: Omit<LaudoUpgrade, "id" | "criadoEm"> & { id?: string }) {
-  const lista = listarLaudos()
-  const id = laudo.id || `${Date.now().toString(36)}`
-  const atual: LaudoUpgrade = {
-    id,
-    criadoEm: lista.find((item) => item.id === id)?.criadoEm || new Date().toISOString(),
-    clienteNome: laudo.clienteNome,
-    clienteTelefone: laudo.clienteTelefone,
-    aparelho: laudo.aparelho,
-    valorTroca: laudo.valorTroca,
-    laudo: laudo.laudo,
+function cacheGravar(dados: UpgradeServidor) {
+  try {
+    localStorage.setItem(CHAVE_CACHE, JSON.stringify(dados))
+  } catch {
+    /* cache é só aceleração */
   }
-  const proxima = [atual, ...lista.filter((item) => item.id !== id)]
-  localStorage.setItem(CHAVE_LAUDOS, JSON.stringify(proxima))
-  return atual
+}
+
+export function upgradeEmCache(): UpgradeServidor {
+  return (
+    cacheLer() || {
+      precos: PRECOS_INICIAIS,
+      config: CONFIG_PADRAO,
+      podeEditar: false,
+      publicToken: "",
+      lojaNome: "",
+    }
+  )
+}
+
+export async function lerUpgrade(): Promise<UpgradeServidor> {
+  const { data } = await api.get("/clients/upgrade")
+  const dados: UpgradeServidor = {
+    precos: Array.isArray(data?.precos) && data.precos.length ? data.precos : PRECOS_INICIAIS,
+    config: mesclarConfig(data?.config),
+    podeEditar: data?.podeEditar === true,
+    publicToken: String(data?.publicToken || ""),
+    lojaNome: String(data?.lojaNome || ""),
+  }
+  cacheGravar(dados)
+  return dados
+}
+
+export async function salvarUpgrade(precos: ModeloPreco[], config: AvaliacaoConfig): Promise<UpgradeServidor> {
+  const { data } = await api.put("/clients/upgrade", { precos, config })
+  const dados: UpgradeServidor = {
+    precos: data.precos,
+    config: mesclarConfig(data.config),
+    podeEditar: data.podeEditar === true,
+    publicToken: String(data.publicToken || ""),
+    lojaNome: String(data.lojaNome || ""),
+  }
+  cacheGravar(dados)
+  return dados
+}
+
+export function linkPublico(token: string) {
+  return token ? `${window.location.origin}/troca/${token}` : ""
+}
+
+export type RespostasAvaliacao = {
+  aparelho: string
+  precoBase?: number
+  tela: number
+  bateria: number
+  bateriaPct?: number
+  carcaca: number
+  funcionamento: number
+  peca: number
+  comCaixa: boolean
+  bloqueado?: boolean
+  faceId?: boolean
+  clienteNome: string
+  clienteTelefone: string
+  desejado?: string
+  precoDesejado?: number
+}
+
+export type ResultadoAvaliacao = {
+  id: string
+  valorTroca: number
+  bloqueado: boolean
+  validoAte: string
+  validadeDias: number
+  taxas: { parcelas: number; taxa: number }[]
+  payload: Record<string, unknown>
+}
+
+export async function salvarAvaliacao(respostas: RespostasAvaliacao): Promise<ResultadoAvaliacao> {
+  const { data } = await api.post("/clients/upgrade/avaliacoes", respostas)
+  return data as ResultadoAvaliacao
+}
+
+export async function listarLaudos(): Promise<LaudoUpgrade[]> {
+  const { data } = await api.get("/clients/upgrade/avaliacoes")
+  const lista = Array.isArray(data?.avaliacoes) ? data.avaliacoes : []
+  return lista.map((item: Record<string, unknown>) => ({
+    id: String(item.id || ""),
+    criadoEm: String(item.createdAt || ""),
+    clienteNome: String(item.clienteNome || ""),
+    clienteTelefone: String(item.clienteTelefone || ""),
+    aparelho: String(item.aparelho || ""),
+    valorTroca: Number(item.valorTroca) || 0,
+    origem: String(item.origem || "loja"),
+    laudo: (item.payload as Record<string, unknown>) || {},
+  }))
 }

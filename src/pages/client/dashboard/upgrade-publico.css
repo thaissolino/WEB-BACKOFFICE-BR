@@ -1,0 +1,90 @@
+/* Link público de simulação da troca: fluido, do celular pequeno ao monitor. */
+.up-publico {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: calc(env(safe-area-inset-top) + clamp(16px, 4vw, 32px)) clamp(12px, 4vw, 32px)
+    calc(env(safe-area-inset-bottom) + 32px);
+  background: #f6f1e7;
+  color: #241d12;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.up-publico-card {
+  box-sizing: border-box;
+  width: min(720px, 100%);
+  margin: 0 auto;
+  background: #fffdf8;
+  border: 1px solid #e7dcc8;
+  border-radius: 20px;
+  padding: clamp(18px, 5vw, 36px);
+  box-shadow: 0 12px 40px rgba(60, 45, 15, 0.08);
+}
+.up-publico-loja { margin: 0; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #8a6d3b; }
+.up-publico h1 { font-size: clamp(24px, 6vw, 36px); line-height: 1.15; margin: 8px 0; }
+.up-publico h2 { font-size: clamp(17px, 4.5vw, 21px); margin: 26px 0 10px; }
+.up-publico-nota { color: #6b5d45; line-height: 1.45; }
+.up-publico-grupo { margin: 14px 0 6px; font-weight: 700; color: #8a6d3b; }
+.up-publico-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.up-publico-chips button {
+  box-sizing: border-box;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid #d8c9a8;
+  background: #fff;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.up-publico-chips button small { display: block; font-size: 12px; color: #8a7a5c; }
+.up-publico-chips button.on { background: #241d12; color: #fff7e8; border-color: #241d12; }
+.up-publico-chips button.on small { color: #e7dcc8; }
+.up-publico-chips button:disabled { opacity: 0.45; cursor: not-allowed; }
+.up-publico-pergunta { margin: 18px 0; }
+.up-publico-pergunta b { display: block; margin-bottom: 8px; }
+.up-publico-campo { display: block; margin: 14px 0; font-weight: 600; }
+.up-publico-campo input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #d8c9a8;
+  font-size: 16px;
+  background: #fff;
+  color: inherit;
+}
+.up-publico-simular {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 58px;
+  margin-top: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: #241d12;
+  color: #fff7e8;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 14px 18px;
+}
+.up-publico-simular:disabled { opacity: 0.6; }
+.up-publico-erro { color: #a11; font-weight: 600; }
+.up-publico-resultado { display: grid; gap: 8px; text-align: center; padding: 18px 0 6px; }
+.up-publico-resultado strong { font-size: clamp(34px, 10vw, 52px); line-height: 1.05; }
+.up-publico-acoes { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
+.up-publico-acoes button {
+  min-height: 52px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  border: 1px solid #241d12;
+  background: #241d12;
+  color: #fff7e8;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.up-publico-acoes button + button { background: #fff; color: #241d12; }

@@ -1,15 +1,26 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import {
+  arredondar5,
   brl,
   calcularTroca,
   catalogoDaTroca,
-  parcela12,
+  parcelaComTaxa,
   precoDoModelo,
   rotuloGb,
   type OpcaoEstado,
+  type TipoTroca,
 } from "./upgrade/calculo"
-import { lerConfig, lerPrecos, listarLaudos, salvarLaudo, type LaudoUpgrade } from "./upgrade/guardar"
+import {
+  lerUpgrade,
+  linkPublico,
+  listarLaudos,
+  salvarAvaliacao,
+  upgradeEmCache,
+  type LaudoUpgrade,
+  type ResultadoAvaliacao,
+} from "./upgrade/guardar"
+import { baixarPdfProposta } from "./upgrade/pdf"
 
 const ETAPAS = ["tipo", "modelo", "estado", "caixa", "cliente", "resultado"] as const
 
@@ -17,29 +28,66 @@ function telefoneValido(valor: string) {
   return valor.replace(/\D/g, "").length >= 10
 }
 
+function numeroBR(valor: string) {
+  return Number(String(valor).replace(/\./g, "").replace(",", ".")) || 0
+}
+
 export default function CalculadoraUpgrade() {
   const navigate = useNavigate()
-  const config = lerConfig()
-  const precos = lerPrecos()
+  const [servidor, setServidor] = useState(() => upgradeEmCache())
+  const [carregando, setCarregando] = useState(true)
   const [aba, setAba] = useState<"calculadora" | "laudos">("calculadora")
   const [etapa, setEtapa] = useState(0)
-  const [modo, setModo] = useState<"iphone" | "macbook" | "ipad">("iphone")
+  const [modo, setModo] = useState<TipoTroca>("iphone")
   const [chave, setChave] = useState("")
   const [gb, setGb] = useState(0)
   const [precoManual, setPrecoManual] = useState("")
-  const [idxTela, setIdxTela] = useState(0)
-  const [idxBateria, setIdxBateria] = useState(0)
-  const [idxCarcaca, setIdxCarcaca] = useState(0)
-  const [idxFunc, setIdxFunc] = useState(0)
-  const [idxPeca, setIdxPeca] = useState(0)
-  const [comCaixa, setComCaixa] = useState(true)
+  // Perguntas de problema são todas obrigatórias: começam sem resposta.
+  const [idxTela, setIdxTela] = useState(-1)
+  const [idxBateria, setIdxBateria] = useState(-1)
+  const [bateriaPct, setBateriaPct] = useState("")
+  const [idxCarcaca, setIdxCarcaca] = useState(-1)
+  const [idxFunc, setIdxFunc] = useState(-1)
+  const [idxPeca, setIdxPeca] = useState(-1)
+  const [imei, setImei] = useState("")
+  const [bloqueado, setBloqueado] = useState<boolean | null>(null)
+  const [faceId, setFaceId] = useState<boolean | null>(null)
+  const [comCaixa, setComCaixa] = useState<boolean | null>(null)
   const [cliente, setCliente] = useState("")
   const [telefone, setTelefone] = useState("")
   const [querNovo, setQuerNovo] = useState(false)
   const [nomeNovo, setNomeNovo] = useState("")
   const [precoNovo, setPrecoNovo] = useState("")
+  const [parcelas, setParcelas] = useState(12)
   const [erro, setErro] = useState("")
-  const [laudos, setLaudos] = useState<LaudoUpgrade[]>(() => listarLaudos())
+  const [laudos, setLaudos] = useState<LaudoUpgrade[]>([])
+  const [resultado, setResultado] = useState<ResultadoAvaliacao | null>(null)
+  const [copiado, setCopiado] = useState(false)
+
+  const config = servidor.config
+  const precos = servidor.precos
+
+  useEffect(() => {
+    let vivo = true
+    lerUpgrade()
+      .then((dados) => {
+        if (vivo) setServidor(dados)
+      })
+      .catch(() => {
+        if (vivo) setErro("Não consegui falar com o servidor. Mostrando a última tabela guardada neste aparelho.")
+      })
+      .finally(() => {
+        if (vivo) setCarregando(false)
+      })
+    listarLaudos()
+      .then((lista) => {
+        if (vivo) setLaudos(lista)
+      })
+      .catch(() => undefined)
+    return () => {
+      vivo = false
+    }
+  }, [])
 
   const catalogo = catalogoDaTroca(modo)
   const modelo = catalogo.flatMap((grupo) => grupo.modelos).find((item) => item.chave === chave) || null
@@ -47,35 +95,38 @@ export default function CalculadoraUpgrade() {
 
   const aparelho = useMemo(() => {
     if (!modelo || !gb) return null
-    const base = cadastrado ? cadastrado.precoBase : Number(precoManual) || 0
+    const base = cadastrado ? cadastrado.precoBase : numeroBR(precoManual)
     return { nome: `${modelo.nome} ${rotuloGb(gb)}`, precoBase: base }
   }, [modelo, gb, cadastrado, precoManual])
 
-  const tela = config.opcoesTela[idxTela]
-  const bateria = config.opcoesBateria[idxBateria]
-  const carcaca = config.opcoesCarcaca[idxCarcaca]
-  const funcionamento = config.opcoesFuncionamento[idxFunc]
-  const peca = config.opcoesPecaTrocada[idxPeca]
-  const calculo = aparelho
-    ? calcularTroca({
-        precoBase: aparelho.precoBase,
-        tela,
-        bateria,
-        carcaca,
-        funcionamento,
-        peca,
-        comAcessorios: comCaixa,
-        bonusAcessorios: config.bonusAcessorios,
-        descontoMaximo: config.descontoMaximo,
-      })
-    : null
-  const valor = calculo?.valorTroca || 0
+  const estadoCompleto =
+    idxTela >= 0 && idxBateria >= 0 && idxCarcaca >= 0 && idxFunc >= 0 && idxPeca >= 0 &&
+    bateriaPct.trim() !== "" && bloqueado !== null && faceId !== null
+
+  const calculo =
+    aparelho && idxTela >= 0 && idxBateria >= 0 && idxCarcaca >= 0 && idxFunc >= 0 && idxPeca >= 0
+      ? calcularTroca({
+          precoBase: aparelho.precoBase,
+          tela: config.opcoesTela[idxTela],
+          bateria: config.opcoesBateria[idxBateria],
+          carcaca: config.opcoesCarcaca[idxCarcaca],
+          funcionamento: config.opcoesFuncionamento[idxFunc],
+          peca: config.opcoesPecaTrocada[idxPeca],
+          comAcessorios: comCaixa === true,
+          bonusAcessorios: config.bonusAcessorios,
+          descontoMaximo: config.descontoMaximo,
+          modoDesconto: config.modoDesconto,
+          bloqueado: bloqueado === true,
+        })
+      : null
+  const valor = resultado?.valorTroca ?? calculo?.valorTroca ?? 0
   const margem = config.margemNegociacao
-  const minimo = valor * (1 - margem)
-  const maximo = valor * (1 + margem)
-  const precoDesejado = Number(precoNovo) || 0
+  const minimo = arredondar5(valor * (1 - margem))
+  const maximo = arredondar5(valor * (1 + margem))
+  const precoDesejado = numeroBR(precoNovo)
   const diferenca = precoDesejado - valor
-  const doze = querNovo ? parcela12(Math.max(0, diferenca)) : null
+  const taxaEscolhida = config.taxas.find((item) => item.parcelas === parcelas) || config.taxas[config.taxas.length - 1]
+  const parcela = querNovo && taxaEscolhida ? parcelaComTaxa(Math.max(0, diferenca), taxaEscolhida.parcelas, taxaEscolhida.taxa) : null
 
   function seguir() {
     setErro("")
@@ -83,41 +134,46 @@ export default function CalculadoraUpgrade() {
       setErro("Escolha o aparelho e um valor base.")
       return
     }
+    if (ETAPAS[etapa] === "estado" && !estadoCompleto) {
+      setErro("Responda todas as perguntas do estado do aparelho — é com elas que sai o resultado.")
+      return
+    }
+    if (ETAPAS[etapa] === "caixa" && comCaixa === null) {
+      setErro("Informe se acompanha caixa e acessórios.")
+      return
+    }
     setEtapa((atual) => Math.min(atual + 1, ETAPAS.length - 1))
   }
 
-  function gravar() {
-    if (!cliente.trim()) {
-      setErro("Informe o nome do cliente.")
-      return
-    }
-    if (!telefoneValido(telefone)) {
-      setErro("Informe o telefone com DDD.")
-      return
-    }
-    salvarLaudo({
-      clienteNome: cliente.trim(),
-      clienteTelefone: telefone,
-      aparelho: aparelho?.nome || "",
-      valorTroca: valor,
-      laudo: {
-        precoBase: aparelho?.precoBase || 0,
-        criterios: [
-          ["Tela", tela],
-          ["Bateria", bateria],
-          ["Carcaça", carcaca],
-          ["Funcionamento", funcionamento],
-          ["Peça trocada", peca],
-        ].map(([criterio, opcao]) => ({ criterio, label: (opcao as OpcaoEstado).label, desconto: (opcao as OpcaoEstado).desconto })),
-        comCaixa,
-        valorTroca: valor,
-        margemMin: minimo,
-        margemMax: maximo,
-      },
-    })
-    setLaudos(listarLaudos())
-    setEtapa(ETAPAS.length - 1)
+  async function gravar() {
     setErro("")
+    if (!cliente.trim()) return setErro("Informe o nome do cliente.")
+    if (!telefoneValido(telefone)) return setErro("Informe o telefone com DDD.")
+    if (!aparelho) return setErro("Escolha o aparelho.")
+    try {
+      const salvo = await salvarAvaliacao({
+        aparelho: aparelho.nome,
+        precoBase: cadastrado ? undefined : aparelho.precoBase,
+        tela: idxTela,
+        bateria: idxBateria,
+        bateriaPct: Math.min(100, Math.max(0, Math.round(numeroBR(bateriaPct)))),
+        carcaca: idxCarcaca,
+        funcionamento: idxFunc,
+        peca: idxPeca,
+        comCaixa: comCaixa === true,
+        bloqueado: bloqueado === true,
+        faceId: faceId === true,
+        clienteNome: cliente.trim(),
+        clienteTelefone: telefone,
+        desejado: querNovo ? nomeNovo : undefined,
+        precoDesejado: querNovo ? precoDesejado : undefined,
+      })
+      setResultado(salvo)
+      setEtapa(ETAPAS.length - 1)
+      listarLaudos().then(setLaudos).catch(() => undefined)
+    } catch {
+      setErro("Não consegui salvar a avaliação no servidor. Confira a conexão e tente de novo.")
+    }
   }
 
   function novo() {
@@ -125,15 +181,46 @@ export default function CalculadoraUpgrade() {
     setChave("")
     setGb(0)
     setPrecoManual("")
+    setIdxTela(-1)
+    setIdxBateria(-1)
+    setBateriaPct("")
+    setIdxCarcaca(-1)
+    setIdxFunc(-1)
+    setIdxPeca(-1)
+    setImei("")
+    setBloqueado(null)
+    setFaceId(null)
+    setComCaixa(null)
     setCliente("")
     setTelefone("")
+    setResultado(null)
     setErro("")
-    setComCaixa(true)
   }
 
+  const link = linkPublico(servidor.publicToken)
+  const validadeTexto = resultado
+    ? new Date(resultado.validoAte).toLocaleDateString("pt-BR")
+    : new Date(Date.now() + config.validadeDias * 86400000).toLocaleDateString("pt-BR")
   const textoWhats = encodeURIComponent(
-    ["Avaliação de troca", "", `Aparelho: ${aparelho?.nome || "—"}`, `Valor de troca: ${brl(valor)}`, cliente ? `Cliente: ${cliente}` : ""].filter(Boolean).join("\n"),
+    [
+      "Avaliação de troca",
+      "",
+      `Aparelho: ${aparelho?.nome || "—"}`,
+      bloqueado ? "Aparelho bloqueado: a loja não pega na troca." : `Valor de troca: ${brl(valor)}`,
+      `Proposta válida até ${validadeTexto}, sujeita à conferência na loja.`,
+      cliente ? `Cliente: ${cliente}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
   )
+  const numeroWhats = telefone.replace(/\D/g, "")
+
+  const tipos: Array<[TipoTroca, string, string]> = [
+    ["iphone", "iPhone", "Do 11 ao 17"],
+    ["macbook", "MacBook", "Air e Pro"],
+    ["ipad", "iPad", "iPad, Air, Pro e mini"],
+    ...(config.androidAtivo ? [["android", "Android", "Samsung, Xiaomi, Motorola"] as [TipoTroca, string, string]] : []),
+  ]
 
   return (
     <div className="pdv-up pdv-upgrade pdv-cad-page pdv-cli-page pdv-padrao-lista">
@@ -143,10 +230,33 @@ export default function CalculadoraUpgrade() {
         <button type="button" className="pdv-cad-btn" onClick={() => navigate("/client/ferramentas/precos")}>Preços</button>
       </div>
 
+      {link ? (
+        <section className="pdv-bi-card">
+          <h2>Link para o cliente simular sozinho</h2>
+          <p className="pdv-bi-nota">Envie para o cliente: ele responde as perguntas e vê quanto a loja paga no aparelho dele, sem ver a tabela nem a margem.</p>
+          <div className="pdv-cad-actions">
+            <button
+              type="button"
+              className="pdv-cad-btn"
+              onClick={() => {
+                navigator.clipboard?.writeText(link).catch(() => undefined)
+                setCopiado(true)
+              }}
+            >
+              {copiado ? "Link copiado" : "Copiar link"}
+            </button>
+            <a className="pdv-cad-btn" href={`https://wa.me/?text=${encodeURIComponent(`Simule quanto pagamos no seu aparelho na troca: ${link}`)}`} target="_blank" rel="noreferrer">
+              Enviar no WhatsApp
+            </a>
+          </div>
+          <p className="pdv-bi-nota" style={{ wordBreak: "break-all" }}>{link}</p>
+        </section>
+      ) : null}
+
       {aba === "laudos" ? (
         <section className="pdv-bi-card">
-          <h2>Laudos dos últimos 30 dias</h2>
-          {laudos.length === 0 ? <p className="pdv-bi-vazio">Nenhuma avaliação salva neste computador.</p> : (
+          <h2>Avaliações dos últimos 30 dias</h2>
+          {laudos.length === 0 ? <p className="pdv-bi-vazio">Nenhuma avaliação salva no servidor ainda.</p> : (
             <div className="pdv-cad-table-wrap">
               <table className="pdv-cad-table">
                 <thead>
@@ -160,7 +270,7 @@ export default function CalculadoraUpgrade() {
                 <tbody>
                   {laudos.map((item) => (
                     <tr key={item.id}>
-                      <td className="pdv-col-texto">{item.clienteNome}<small>{item.clienteTelefone}</small></td>
+                      <td className="pdv-col-texto">{item.clienteNome || "—"}<small>{item.clienteTelefone}{item.origem === "publico" ? " · pelo link" : ""}</small></td>
                       <td className="pdv-col-texto">{item.aparelho}</td>
                       <td className="pdv-col-num">{brl(item.valorTroca)}</td>
                       <td className="pdv-col-num">{new Date(item.criadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
@@ -173,15 +283,15 @@ export default function CalculadoraUpgrade() {
         </section>
       ) : (
         <section className="pdv-bi-card">
-          <p className="pdv-up-passo">Passo {etapa + 1} de {ETAPAS.length}</p>
+          <p className="pdv-up-passo">Passo {etapa + 1} de {ETAPAS.length}{carregando ? " · carregando tabela…" : ""}</p>
           <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / ETAPAS.length) * 100}%` }} /></div>
 
           {ETAPAS[etapa] === "tipo" ? (
             <>
               <h2>O que o cliente trouxe?</h2>
-              <p className="pdv-bi-nota">Na troca a loja pega iPhone, MacBook e iPad.</p>
+              <p className="pdv-bi-nota">Na troca a loja pega iPhone, MacBook e iPad{config.androidAtivo ? " e Android" : ""}.</p>
               <div className="pdv-up-tipos pdv-up-tipos-aparelho">
-                {([["iphone", "iPhone", "Do 11 ao 17"], ["macbook", "MacBook", "Air e Pro"], ["ipad", "iPad", "iPad, Air, Pro e mini"]] as const).map(([id, nome, texto]) => (
+                {tipos.map(([id, nome, texto]) => (
                   <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setEtapa(1) }}>
                     {nome}
                     <small>{texto}</small>
@@ -193,7 +303,7 @@ export default function CalculadoraUpgrade() {
 
           {ETAPAS[etapa] === "modelo" ? (
             <>
-              <h2>{modo === "macbook" ? "Qual MacBook?" : modo === "ipad" ? "Qual iPad?" : "Qual iPhone?"}</h2>
+              <h2>{modo === "macbook" ? "Qual MacBook?" : modo === "ipad" ? "Qual iPad?" : modo === "android" ? "Qual Android?" : "Qual iPhone?"}</h2>
               {catalogo.map((grupo) => (
                 <div key={grupo.geracao} className="pdv-up-geracao">
                   <span>{grupo.geracao}</span>
@@ -229,20 +339,31 @@ export default function CalculadoraUpgrade() {
           {ETAPAS[etapa] === "estado" ? (
             <>
               <h2>Como está o aparelho?</h2>
-              <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} onEscolher={setIdxTela} />
-              <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} onEscolher={setIdxBateria} />
-              <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} onEscolher={setIdxCarcaca} />
-              <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} onEscolher={setIdxFunc} />
-              <Estado titulo="Peça trocada" opcoes={config.opcoesPecaTrocada} indice={idxPeca} onEscolher={setIdxPeca} />
+              <p className="pdv-bi-nota">Todas as perguntas são obrigatórias — é com elas que sai o resultado.</p>
+              <label className="pdv-up-campo">
+                IMEI / número de série
+                <input value={imei} inputMode="numeric" onChange={(event) => setImei(event.target.value)} placeholder="Confira no aparelho" />
+              </label>
+              <SimNao titulo="Está bloqueado (iCloud / operadora)?" valor={bloqueado} onEscolher={setBloqueado} />
+              <SimNao titulo="Face ID / biometria funciona?" valor={faceId} onEscolher={setFaceId} />
+              <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} modo={config.modoDesconto} onEscolher={setIdxTela} />
+              <label className="pdv-up-campo">
+                Saúde da bateria (% exata)
+                <input value={bateriaPct} inputMode="numeric" onChange={(event) => setBateriaPct(event.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="Ex.: 87" />
+              </label>
+              <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} modo={config.modoDesconto} onEscolher={setIdxBateria} />
+              <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} modo={config.modoDesconto} onEscolher={setIdxCarcaca} />
+              <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} modo={config.modoDesconto} onEscolher={setIdxFunc} />
+              <Estado titulo="Peça trocada" opcoes={config.opcoesPecaTrocada} indice={idxPeca} modo={config.modoDesconto} onEscolher={setIdxPeca} />
             </>
           ) : null}
 
           {ETAPAS[etapa] === "caixa" ? (
             <>
-              <h2>Acompanha caixa e acessórios originais?</h2>
+              <h2>Acompanha caixa, nota e acessórios originais?</h2>
               <div className="pdv-up-tipos">
-                <button type="button" className={comCaixa ? "on" : ""} onClick={() => setComCaixa(true)}>Sim</button>
-                <button type="button" className={!comCaixa ? "on" : ""} onClick={() => setComCaixa(false)}>Não</button>
+                <button type="button" className={comCaixa === true ? "on" : ""} onClick={() => setComCaixa(true)}>Sim</button>
+                <button type="button" className={comCaixa === false ? "on" : ""} onClick={() => setComCaixa(false)}>Não</button>
               </div>
               <p className="pdv-bi-nota">Com caixa e acessórios soma {Math.round(config.bonusAcessorios * 100)}%.</p>
             </>
@@ -252,7 +373,7 @@ export default function CalculadoraUpgrade() {
             <>
               <h2>Para quem é a avaliação?</h2>
               <label className="pdv-up-campo">Nome<input value={cliente} onChange={(event) => setCliente(event.target.value)} /></label>
-              <label className="pdv-up-campo">Telefone<input value={telefone} onChange={(event) => setTelefone(event.target.value)} placeholder="(27) 99999-9999" /></label>
+              <label className="pdv-up-campo">Telefone<input value={telefone} inputMode="tel" onChange={(event) => setTelefone(event.target.value)} placeholder="(27) 99999-9999" /></label>
               <label className="pdv-up-check">
                 <input type="checkbox" checked={querNovo} onChange={(event) => setQuerNovo(event.target.checked)} />
                 Cliente já quer trocar por um aparelho específico
@@ -261,6 +382,14 @@ export default function CalculadoraUpgrade() {
                 <>
                   <label className="pdv-up-campo">Aparelho desejado<input value={nomeNovo} onChange={(event) => setNomeNovo(event.target.value)} /></label>
                   <label className="pdv-up-campo">Preço do desejado<input value={precoNovo} inputMode="decimal" onChange={(event) => setPrecoNovo(event.target.value)} /></label>
+                  <div className="pdv-bi-chips">
+                    {config.taxas.map((item) => (
+                      <button key={item.parcelas} type="button" className={parcelas === item.parcelas ? "on" : ""} onClick={() => setParcelas(item.parcelas)}>
+                        {item.parcelas}x
+                        <small>taxa {String(item.taxa).replace(".", ",")}%</small>
+                      </button>
+                    ))}
+                  </div>
                 </>
               ) : null}
             </>
@@ -269,16 +398,44 @@ export default function CalculadoraUpgrade() {
           {ETAPAS[etapa] === "resultado" ? (
             <div className="pdv-up-resultado">
               <p>{aparelho?.nome || "Aparelho"}</p>
-              <strong>{brl(valor)}</strong>
-              <span>Margem de negociação: {brl(minimo)} a {brl(maximo)}</span>
-              {querNovo && precoDesejado > 0 ? (
-                <span>{nomeNovo || "Aparelho desejado"}: {diferenca >= 0 ? `diferença ${brl(diferenca)}` : `crédito ${brl(Math.abs(diferenca))}`}{doze ? ` · 12x de ${brl(doze.valorParcela)}` : ""}</span>
+              {bloqueado ? (
+                <strong>Aparelho bloqueado — a loja não pega na troca.</strong>
+              ) : (
+                <strong>{brl(valor)}</strong>
+              )}
+              {!bloqueado && (config.mostrarMargem || servidor.podeEditar) ? (
+                <span>Margem de negociação: {brl(minimo)} a {brl(maximo)}</span>
+              ) : null}
+              <span>Proposta válida até {validadeTexto}, sujeita à conferência na loja.</span>
+              {querNovo && precoDesejado > 0 && !bloqueado ? (
+                <span>{nomeNovo || "Aparelho desejado"}: {diferenca >= 0 ? `diferença ${brl(diferenca)}` : `crédito ${brl(Math.abs(diferenca))}`}{parcela ? ` · ${parcela.parcelas}x de ${brl(parcela.valorParcela)}` : ""}</span>
               ) : null}
               {calculo?.descontos.map((item) => (
-                <small key={item.criterio}>{item.criterio}: {item.item.label} (−{Math.round(item.item.desconto * 100)}%)</small>
+                <small key={item.criterio}>
+                  {item.criterio}: {item.item.label} (−{config.modoDesconto === "valor" ? brl(item.item.valor || 0) : `${Math.round(item.item.desconto * 100)}%`})
+                </small>
               ))}
               <div className="pdv-cad-actions">
-                <a className="pdv-cad-btn" href={`https://wa.me/?text=${textoWhats}`} target="_blank" rel="noreferrer">WhatsApp</a>
+                <a className="pdv-cad-btn" href={`https://wa.me/${numeroWhats ? `55${numeroWhats}` : ""}?text=${textoWhats}`} target="_blank" rel="noreferrer">WhatsApp</a>
+                <button
+                  type="button"
+                  className="pdv-cad-btn"
+                  onClick={() =>
+                    baixarPdfProposta({
+                      lojaNome: servidor.lojaNome,
+                      clienteNome: cliente,
+                      aparelho: aparelho?.nome || "",
+                      valorTroca: valor,
+                      validoAte: resultado?.validoAte || new Date(Date.now() + config.validadeDias * 86400000).toISOString(),
+                      criterios: (calculo?.descontos || []).map((item) => ({ criterio: item.criterio, label: item.item.label })),
+                      desejado: querNovo ? nomeNovo : undefined,
+                      diferenca: querNovo ? diferenca : undefined,
+                      parcela: parcela ? `Parcela: ${parcela.parcelas}x de ${brl(parcela.valorParcela)}` : undefined,
+                    })
+                  }
+                >
+                  Baixar PDF da proposta
+                </button>
                 <button type="button" className="pdv-cad-btn" onClick={novo}>Nova avaliação</button>
               </div>
             </div>
@@ -292,16 +449,38 @@ export default function CalculadoraUpgrade() {
             </div>
           ) : null}
           {aparelho && ETAPAS[etapa] !== "resultado" ? <p className="pdv-up-agora">{aparelho.nome} · {brl(valor || aparelho.precoBase)}</p> : null}
-          <p className="pdv-bi-nota">A parcela em 12x, quando houver diferença na troca, usa a taxa de {TAXAS[0]}%. O laudo fica neste computador por 30 dias.</p>
+          <p className="pdv-bi-nota">Tabela única de todas as lojas, guardada no servidor. A avaliação fica salva por 30 dias e a proposta vale {config.validadeDias} dias.</p>
         </section>
       )}
     </div>
   )
 }
 
-const TAXAS = [12.9]
+function SimNao({ titulo, valor, onEscolher }: { titulo: string; valor: boolean | null; onEscolher: (valor: boolean) => void }) {
+  return (
+    <div className="pdv-up-estado">
+      <b>{titulo}</b>
+      <div className="pdv-bi-chips">
+        <button type="button" className={valor === true ? "on" : ""} onClick={() => onEscolher(true)}>Sim</button>
+        <button type="button" className={valor === false ? "on" : ""} onClick={() => onEscolher(false)}>Não</button>
+      </div>
+    </div>
+  )
+}
 
-function Estado({ titulo, opcoes, indice, onEscolher }: { titulo: string; opcoes: OpcaoEstado[]; indice: number; onEscolher: (indice: number) => void }) {
+function Estado({
+  titulo,
+  opcoes,
+  indice,
+  modo,
+  onEscolher,
+}: {
+  titulo: string
+  opcoes: OpcaoEstado[]
+  indice: number
+  modo: "percentual" | "valor"
+  onEscolher: (indice: number) => void
+}) {
   return (
     <div className="pdv-up-estado">
       <b>{titulo}</b>
@@ -309,7 +488,13 @@ function Estado({ titulo, opcoes, indice, onEscolher }: { titulo: string; opcoes
         {opcoes.map((opcao, item) => (
           <button key={opcao.label} type="button" className={indice === item ? "on" : ""} onClick={() => onEscolher(item)}>
             {opcao.label}
-            {opcao.desconto > 0 ? <small>−{Math.round(opcao.desconto * 100)}%</small> : null}
+            {modo === "valor"
+              ? (opcao.valor || 0) > 0
+                ? <small>−{brl(opcao.valor || 0)}</small>
+                : null
+              : opcao.desconto > 0
+                ? <small>−{Math.round(opcao.desconto * 100)}%</small>
+                : null}
           </button>
         ))}
       </div>

@@ -1,35 +1,35 @@
 export const OPCOES_TELA = [
-  { label: "Perfeita, sem riscos", desconto: 0 },
-  { label: "Micro-riscos (só com luz)", desconto: 0.05 },
-  { label: "Riscada (visível a olho nu)", desconto: 0.12 },
-  { label: "Trincada ou quebrada", desconto: 0.3 },
+  { label: "Perfeita, sem riscos", desconto: 0, valor: 0 },
+  { label: "Micro-riscos (só com luz)", desconto: 0.05, valor: 80 },
+  { label: "Riscada (visível a olho nu)", desconto: 0.12, valor: 200 },
+  { label: "Trincada ou quebrada", desconto: 0.3, valor: 600 },
 ]
 
 export const OPCOES_BATERIA = [
-  { label: "90% a 100%", desconto: 0 },
-  { label: "85% a 89%", desconto: 0.05 },
-  { label: "80% a 84%", desconto: 0.1 },
-  { label: "Abaixo de 80%", desconto: 0.18 },
+  { label: "90% a 100%", desconto: 0, valor: 0 },
+  { label: "85% a 89%", desconto: 0.05, valor: 100 },
+  { label: "80% a 84%", desconto: 0.1, valor: 200 },
+  { label: "Abaixo de 80%", desconto: 0.18, valor: 350 },
 ]
 
 export const OPCOES_CARCACA = [
-  { label: "Perfeita", desconto: 0 },
-  { label: "Riscos leves", desconto: 0.04 },
-  { label: "Amassados ou riscos profundos", desconto: 0.1 },
-  { label: "Trincada / rachada", desconto: 0.2 },
+  { label: "Perfeita", desconto: 0, valor: 0 },
+  { label: "Riscos leves", desconto: 0.04, valor: 60 },
+  { label: "Amassados ou riscos profundos", desconto: 0.1, valor: 180 },
+  { label: "Trincada / rachada", desconto: 0.2, valor: 400 },
 ]
 
 export const OPCOES_FUNCIONAMENTO = [
-  { label: "Tudo funcionando perfeitamente", desconto: 0 },
-  { label: "Defeito leve (câmera, Face ID, botão, alto-falante)", desconto: 0.3 },
-  { label: "Não liga ou defeito grave", desconto: 0.7 },
+  { label: "Tudo funcionando perfeitamente", desconto: 0, valor: 0 },
+  { label: "Defeito leve (câmera, Face ID, botão, alto-falante)", desconto: 0.3, valor: 500 },
+  { label: "Não liga ou defeito grave", desconto: 0.7, valor: 1200 },
 ]
 
 export const OPCOES_PECA = [
-  { label: "Nenhuma peça trocada (original)", desconto: 0 },
-  { label: "1 peça trocada", desconto: 0.05 },
-  { label: "2 peças trocadas", desconto: 0.08 },
-  { label: "3 peças trocadas ou mais", desconto: 0.1 },
+  { label: "Nenhuma peça trocada (original)", desconto: 0, valor: 0 },
+  { label: "1 peça trocada", desconto: 0.05, valor: 100 },
+  { label: "2 peças trocadas", desconto: 0.08, valor: 160 },
+  { label: "3 peças trocadas ou mais", desconto: 0.1, valor: 220 },
 ]
 
 export const CATEGORIAS_ANDROID = [
@@ -38,7 +38,7 @@ export const CATEGORIAS_ANDROID = [
   { chave: "premium", nome: "Android premium", teto: 1000 },
 ]
 
-export type OpcaoEstado = { label: string; desconto: number }
+export type OpcaoEstado = { label: string; desconto: number; valor?: number }
 export type CategoriaAndroid = { chave: string; nome: string; teto: number }
 
 export type AvaliacaoConfig = {
@@ -53,6 +53,12 @@ export type AvaliacaoConfig = {
   descontoSemCaixaAndroid: number
   descontoInicialAndroid: number
   categoriasAndroid: CategoriaAndroid[]
+  modoDesconto: "percentual" | "valor"
+  mostrarMargem: boolean
+  androidAtivo: boolean
+  taxas: { parcelas: number; taxa: number }[]
+  validadeDias: number
+  editores: string[]
 }
 
 export const CONFIG_PADRAO: AvaliacaoConfig = {
@@ -67,13 +73,24 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   descontoSemCaixaAndroid: 0.5,
   descontoInicialAndroid: 0.3,
   categoriasAndroid: CATEGORIAS_ANDROID,
+  modoDesconto: "percentual",
+  mostrarMargem: true,
+  androidAtivo: false,
+  taxas: [
+    { parcelas: 3, taxa: 4.9 },
+    { parcelas: 6, taxa: 7.9 },
+    { parcelas: 10, taxa: 10.9 },
+    { parcelas: 12, taxa: 12.9 },
+  ],
+  validadeDias: 7,
+  editores: [],
 }
 
 export const TAXAS_CARTAO = [
   { nome: "Crédito 12x", taxa: 12.9, parcelas: 12 },
 ]
 
-export type ModeloPreco = { nome: string; precoBase: number }
+export type ModeloPreco = { nome: string; precoBase: number; tipo?: string }
 
 export const PRECOS_INICIAIS: ModeloPreco[] = [
   { nome: "iPhone 11 64GB", precoBase: 700 },
@@ -164,9 +181,29 @@ export const CATALOGO_IPAD: { geracao: string; modelos: ModeloCatalogo[] }[] = [
   ] },
 ]
 
-export function catalogoDaTroca(tipo: "iphone" | "macbook" | "ipad") {
+export const CATALOGO_ANDROID: { geracao: string; modelos: ModeloCatalogo[] }[] = [
+  { geracao: "Samsung", modelos: [
+    { chave: "galaxy-s", nome: "Galaxy S", gbs: [128, 256, 512] },
+    { chave: "galaxy-a", nome: "Galaxy A", gbs: [64, 128, 256] },
+    { chave: "galaxy-z", nome: "Galaxy Z Flip/Fold", gbs: [256, 512] },
+  ] },
+  { geracao: "Xiaomi", modelos: [
+    { chave: "redmi", nome: "Redmi", gbs: [64, 128, 256] },
+    { chave: "poco", nome: "Poco", gbs: [128, 256, 512] },
+    { chave: "xiaomi", nome: "Xiaomi", gbs: [128, 256, 512] },
+  ] },
+  { geracao: "Motorola e outros", modelos: [
+    { chave: "moto", nome: "Moto", gbs: [64, 128, 256] },
+    { chave: "android-outro", nome: "Outro Android", gbs: [64, 128, 256] },
+  ] },
+]
+
+export type TipoTroca = "iphone" | "macbook" | "ipad" | "android"
+
+export function catalogoDaTroca(tipo: TipoTroca) {
   if (tipo === "macbook") return CATALOGO_MACBOOK
   if (tipo === "ipad") return CATALOGO_IPAD
+  if (tipo === "android") return CATALOGO_ANDROID
   return CATALOGO_IPHONE
 }
 
@@ -189,6 +226,12 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     opcoesFuncionamento: salvo.opcoesFuncionamento?.length ? salvo.opcoesFuncionamento : CONFIG_PADRAO.opcoesFuncionamento,
     opcoesPecaTrocada: salvo.opcoesPecaTrocada?.length ? salvo.opcoesPecaTrocada : CONFIG_PADRAO.opcoesPecaTrocada,
     categoriasAndroid: salvo.categoriasAndroid?.length ? salvo.categoriasAndroid : CONFIG_PADRAO.categoriasAndroid,
+    modoDesconto: salvo.modoDesconto === "valor" ? "valor" : "percentual",
+    mostrarMargem: salvo.mostrarMargem !== false,
+    androidAtivo: salvo.androidAtivo === true,
+    taxas: salvo.taxas?.length ? [...salvo.taxas].sort((a, b) => a.parcelas - b.parcelas) : CONFIG_PADRAO.taxas,
+    validadeDias: Math.min(90, Math.max(1, Math.round(Number(salvo.validadeDias) || CONFIG_PADRAO.validadeDias))),
+    editores: Array.isArray(salvo.editores) ? salvo.editores : [],
   }
 }
 
@@ -215,7 +258,7 @@ export function reconhecerIphone(nome: string) {
   return { chave: modelo.chave, gb }
 }
 
-const MODELOS_TROCA = [...CATALOGO_IPHONE, ...CATALOGO_MACBOOK, ...CATALOGO_IPAD].flatMap((grupo) => grupo.modelos)
+const MODELOS_TROCA = [...CATALOGO_IPHONE, ...CATALOGO_MACBOOK, ...CATALOGO_IPAD, ...CATALOGO_ANDROID].flatMap((grupo) => grupo.modelos)
 
 export function precoDoModelo(lista: ModeloPreco[], chave: string, gb: number) {
   const modelo = MODELOS_TROCA.find((item) => item.chave === chave)
@@ -242,7 +285,10 @@ export function calcularTroca(entrada: {
   comAcessorios: boolean
   bonusAcessorios: number
   descontoMaximo: number
+  modoDesconto?: "percentual" | "valor"
+  bloqueado?: boolean
 }) {
+  if (entrada.bloqueado) return { valorTroca: 0, bonus: 0, descontos: [] }
   const descontos = [
     { criterio: "Tela", item: entrada.tela },
     { criterio: "Bateria", item: entrada.bateria },
@@ -250,22 +296,38 @@ export function calcularTroca(entrada: {
     { criterio: "Funcionamento", item: entrada.funcionamento },
     { criterio: "Peça trocada", item: entrada.peca },
   ].filter((item) => item.item.desconto > 0)
-  const soma = Math.min(
-    entrada.tela.desconto + entrada.bateria.desconto + entrada.carcaca.desconto + entrada.funcionamento.desconto + entrada.peca.desconto,
-    entrada.descontoMaximo,
-  )
-  let valor = entrada.precoBase * (1 - soma)
+  let valor: number
+  if (entrada.modoDesconto === "valor") {
+    const somaValor = [entrada.tela, entrada.bateria, entrada.carcaca, entrada.funcionamento, entrada.peca]
+      .reduce((total, item) => total + (item.valor || 0), 0)
+    valor = entrada.precoBase - Math.min(somaValor, entrada.precoBase * entrada.descontoMaximo)
+  } else {
+    const soma = Math.min(
+      entrada.tela.desconto + entrada.bateria.desconto + entrada.carcaca.desconto + entrada.funcionamento.desconto + entrada.peca.desconto,
+      entrada.descontoMaximo,
+    )
+    valor = entrada.precoBase * (1 - soma)
+  }
   let bonus = 0
   if (entrada.comAcessorios) {
     bonus = entrada.precoBase * entrada.bonusAcessorios
     valor += bonus
   }
   valor = Math.max(0, Math.min(valor, entrada.precoBase))
-  return { valorTroca: Math.round(valor * 100) / 100, bonus, descontos }
+  return { valorTroca: arredondar5(valor), bonus, descontos }
+}
+
+/** Valor final arredonda para múltiplo de R$ 5. */
+export function arredondar5(valor: number) {
+  return Math.round(valor / 5) * 5
+}
+
+export function parcelaComTaxa(valor: number, parcelas: number, taxa: number) {
+  if (!(valor > 0) || !(parcelas > 0)) return null
+  const total = valor / (1 - taxa / 100)
+  return { total, valorParcela: total / parcelas, parcelas, taxa }
 }
 
 export function parcela12(valor: number) {
-  if (!(valor > 0)) return null
-  const total = valor / (1 - TAXAS_CARTAO[0].taxa / 100)
-  return { total, valorParcela: total / 12 }
+  return parcelaComTaxa(valor, 12, TAXAS_CARTAO[0].taxa)
 }
