@@ -497,7 +497,7 @@ export default function CalculadoraUpgrade() {
                   ) : (
                     <strong>{brl(valor)}</strong>
                   )}
-                  {!bloqueado && (config.mostrarMargem || servidor.podeEditar) ? (
+                  {!bloqueado && config.mostrarMargem ? (
                     <span>Margem de negociação: {brl(minimo)} a {brl(maximo)}</span>
                   ) : null}
                   <span>Proposta válida até {validadeTexto}, sujeita à conferência na loja.</span>
@@ -506,7 +506,7 @@ export default function CalculadoraUpgrade() {
                   ) : null}
                   {calculo?.descontos.map((item) => (
                     <small key={item.criterio}>
-                      {item.criterio}: {item.item.label} (−{brl(item.item.valor || 0)})
+                      {item.criterio}: {item.item.label}
                     </small>
                   ))}
                   <div className="pdv-cad-actions">

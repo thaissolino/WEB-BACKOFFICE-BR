@@ -54,6 +54,7 @@ export type AvaliacaoConfig = {
   categoriasAndroid: CategoriaAndroid[]
   modoDesconto: "percentual" | "valor"
   mostrarMargem: boolean
+  margemOptIn?: boolean
   androidAtivo: boolean
   /** O que a loja pega na troca; por padrão vem tudo ligado. */
   tiposAtivos: Record<TipoTroca, boolean>
@@ -78,7 +79,7 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   descontoInicialAndroid: 0.3,
   categoriasAndroid: CATEGORIAS_ANDROID,
   modoDesconto: "valor",
-  mostrarMargem: true,
+  mostrarMargem: false,
   androidAtivo: true,
   tiposAtivos: { iphone: true, macbook: true, ipad: true, watch: true, android: true },
   tiposRestaurados: true,
@@ -322,7 +323,8 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     opcoesPecaTrocada: salvo.opcoesPecaTrocada?.length ? salvo.opcoesPecaTrocada : CONFIG_PADRAO.opcoesPecaTrocada,
     categoriasAndroid: salvo.categoriasAndroid?.length ? salvo.categoriasAndroid : CONFIG_PADRAO.categoriasAndroid,
     modoDesconto: "valor",
-    mostrarMargem: salvo.mostrarMargem !== false,
+    mostrarMargem: salvo.margemOptIn === true && salvo.mostrarMargem === true,
+    margemOptIn: salvo.margemOptIn === true,
     tiposAtivos: {
       iphone: salvo.tiposAtivos?.iphone !== false,
       macbook: salvo.tiposAtivos?.macbook !== false,
