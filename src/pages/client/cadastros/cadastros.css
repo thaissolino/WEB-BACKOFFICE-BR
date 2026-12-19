@@ -16066,3 +16066,97 @@ body > .nf-emitir-veil .nf-emitir button.nf-emitir-ok {
   }
 }
 
+
+/* ===== PDV responsivo mobile (360–430px) + safe-area do iPhone =====
+   Desktop não muda: tudo abaixo só vale até 720px. */
+@media (max-width: 720px) {
+  .cx-pdv {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    overflow-x: hidden;
+  }
+  .cx-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .cx-brand {
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .cx-brand > div {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .cx-brand h1 {
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+  }
+  .cx-brand h1 .cx-sale-no {
+    margin-left: 6px;
+  }
+  .cx-brand p {
+    overflow-wrap: anywhere;
+  }
+  .cx-open-sales {
+    flex: 1 1 100%;
+    width: 100%;
+    white-space: normal;
+  }
+  .cx-head-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    justify-content: stretch;
+  }
+  .cx-head-actions button {
+    width: 100%;
+    min-height: 44px;
+    white-space: normal;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .cx-entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cx-cliente-box {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .cx-client-pick,
+  .cx-seller-pick {
+    min-width: 0;
+    width: 100%;
+  }
+  .cx-client-pick strong {
+    overflow-wrap: anywhere;
+  }
+  .cx-produto input,
+  .cx-input input {
+    min-width: 0;
+    width: 100%;
+    font-size: 16px; /* evita zoom automático do iPhone ao focar */
+  }
+  .cx-items {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cx-table-head,
+  .cx-lines > li {
+    grid-template-columns: 4.2rem minmax(9rem, 1.3fr) minmax(7rem, 0.9fr) 6.5rem minmax(6rem, 0.8fr) minmax(6.8rem, 0.9fr) minmax(5.5rem, 0.7fr);
+    min-width: 640px;
+  }
+  .cx-items-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cx-main,
+  .cx-side {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
