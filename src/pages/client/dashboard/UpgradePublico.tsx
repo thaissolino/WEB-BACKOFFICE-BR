@@ -40,7 +40,6 @@ export default function UpgradePublico() {
   const [chave, setChave] = useState("")
   const [gb, setGb] = useState(0)
   const [respostas, setRespostas] = useState<Record<string, number>>({})
-  const [bateriaPct, setBateriaPct] = useState("")
   const [bloqueado, setBloqueado] = useState<boolean | null>(null)
   const [faceId, setFaceId] = useState<boolean | null>(null)
   const [comCaixa, setComCaixa] = useState<boolean | null>(null)
@@ -121,8 +120,8 @@ export default function UpgradePublico() {
     if (ETAPAS[etapa] === "capacidade" && !aparelho) return setErro("Escolha a capacidade.")
     if (ETAPAS[etapa] === "bloqueado" && bloqueado === null) return setErro("Responda se está bloqueado.")
     if (ETAPAS[etapa] === "faceid" && faceId === null) return setErro("Responda se o Face ID / biometria funciona.")
-    if (ETAPAS[etapa] === "defeitos1" && (respostas.tela === undefined || bateriaPct.trim() === "" || respostas.bateria === undefined)) {
-      return setErro("Responda tela, saúde da bateria e bateria — é com elas que sai o resultado.")
+    if (ETAPAS[etapa] === "defeitos1" && (respostas.tela === undefined || respostas.bateria === undefined)) {
+      return setErro("Responda tela e bateria — é com elas que sai o resultado.")
     }
     if (ETAPAS[etapa] === "defeitos2" && (respostas.carcaca === undefined || respostas.funcionamento === undefined || respostas.peca === undefined)) {
       return setErro("Responda carcaça, funcionamento e peça não genuína — é com elas que sai o resultado.")
@@ -135,7 +134,7 @@ export default function UpgradePublico() {
     setErro("")
     const obrigatorias = ["tela", "bateria", "carcaca", "funcionamento", "peca"]
     if (!aparelho) return setErro("Escolha o seu aparelho.")
-    if (obrigatorias.some((chaveResposta) => respostas[chaveResposta] === undefined) || !bateriaPct || bloqueado === null || faceId === null || comCaixa === null) {
+    if (obrigatorias.some((chaveResposta) => respostas[chaveResposta] === undefined) || bloqueado === null || faceId === null || comCaixa === null) {
       return setErro("Responda todas as perguntas — é com elas que sai o valor.")
     }
     setEnviando(true)
@@ -145,7 +144,6 @@ export default function UpgradePublico() {
         tipo: modo,
         tela: respostas.tela,
         bateria: respostas.bateria,
-        bateriaPct: Math.min(100, Math.max(0, Math.round(Number(bateriaPct) || 0))),
         carcaca: respostas.carcaca,
         funcionamento: respostas.funcionamento,
         peca: respostas.peca,
@@ -172,7 +170,6 @@ export default function UpgradePublico() {
     setChave("")
     setGb(0)
     setRespostas({})
-    setBateriaPct("")
     setBloqueado(null)
     setFaceId(null)
     setComCaixa(null)
@@ -283,12 +280,8 @@ export default function UpgradePublico() {
           {ETAPAS[etapa] === "defeitos1" ? (
             <>
               <h2>Defeitos: tela e bateria</h2>
-              <p className="up-publico-nota">Três perguntas nesta tela — todas obrigatórias.</p>
+              <p className="up-publico-nota">Duas perguntas nesta tela — todas obrigatórias.</p>
               <Estado titulo="Tela" opcoes={dados.perguntas.tela} indice={respostas.tela} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, tela: indice }))} />
-              <label className="up-publico-campo">
-                Saúde da bateria (% exata)
-                <input value={bateriaPct} inputMode="numeric" onChange={(event) => setBateriaPct(event.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="Ex.: 87" />
-              </label>
               <Estado titulo="Bateria" opcoes={dados.perguntas.bateria} indice={respostas.bateria} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, bateria: indice }))} />
             </>
           ) : null}

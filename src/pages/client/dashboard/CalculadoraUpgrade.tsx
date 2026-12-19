@@ -49,7 +49,6 @@ export default function CalculadoraUpgrade() {
   // Perguntas de problema são todas obrigatórias: começam sem resposta.
   const [idxTela, setIdxTela] = useState(-1)
   const [idxBateria, setIdxBateria] = useState(-1)
-  const [bateriaPct, setBateriaPct] = useState("")
   const [idxCarcaca, setIdxCarcaca] = useState(-1)
   const [idxFunc, setIdxFunc] = useState(-1)
   const [idxPeca, setIdxPeca] = useState(-1)
@@ -132,7 +131,6 @@ export default function CalculadoraUpgrade() {
           bloqueado: bloqueado === true,
           aparelho: aparelho.nome,
         tipo: modo,
-          bateriaPct: bateriaPct ? Number(bateriaPct) : undefined,
         })
       : null
   const valor = resultado?.valorTroca ?? calculo?.valorTroca ?? 0
@@ -162,8 +160,8 @@ export default function CalculadoraUpgrade() {
       setErro("Responda se o Face ID / biometria funciona.")
       return
     }
-    if (ETAPAS[etapa] === "defeitos1" && (idxTela < 0 || bateriaPct.trim() === "" || idxBateria < 0)) {
-      setErro("Responda tela, saúde da bateria e bateria — é com elas que sai o resultado.")
+    if (ETAPAS[etapa] === "defeitos1" && (idxTela < 0 || idxBateria < 0)) {
+      setErro("Responda tela e bateria — é com elas que sai o resultado.")
       return
     }
     if (ETAPAS[etapa] === "defeitos2" && (idxCarcaca < 0 || idxFunc < 0 || idxPeca < 0)) {
@@ -189,7 +187,6 @@ export default function CalculadoraUpgrade() {
         precoBase: cadastrado ? undefined : aparelho.precoBase,
         tela: idxTela,
         bateria: idxBateria,
-        bateriaPct: Math.min(100, Math.max(0, Math.round(numeroBR(bateriaPct)))),
         carcaca: idxCarcaca,
         funcionamento: idxFunc,
         peca: idxPeca,
@@ -216,7 +213,6 @@ export default function CalculadoraUpgrade() {
     setPrecoManual("")
     setIdxTela(-1)
     setIdxBateria(-1)
-    setBateriaPct("")
     setIdxCarcaca(-1)
     setIdxFunc(-1)
     setIdxPeca(-1)
@@ -425,12 +421,8 @@ export default function CalculadoraUpgrade() {
               {ETAPAS[etapa] === "defeitos1" ? (
                 <>
                   <h2>Defeitos: tela e bateria</h2>
-                  <p className="pdv-bi-nota">Três perguntas nesta tela — todas obrigatórias.</p>
+                  <p className="pdv-bi-nota">Duas perguntas nesta tela — todas obrigatórias.</p>
                   <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} onEscolher={setIdxTela} />
-                  <label className="up-publico-campo">
-                    Saúde da bateria (% exata)
-                    <input value={bateriaPct} inputMode="numeric" onChange={(event) => setBateriaPct(event.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="Ex.: 87" />
-                  </label>
                   <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} onEscolher={setIdxBateria} />
                 </>
               ) : null}

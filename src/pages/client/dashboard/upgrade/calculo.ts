@@ -394,12 +394,14 @@ export function calcularTroca(entrada: {
   modoDesconto?: "percentual" | "valor"
   bloqueado?: boolean
   aparelho?: string
-  bateriaPct?: number
 }) {
   if (entrada.bloqueado) return { valorTroca: 0, bonus: 0, descontos: [] }
-  const pct = entrada.bateriaPct
+  // Bateria só pela faixa escolhida (sem digitar % exata): abaixo de 85%
+  // desconta o valor da lista; 16/17 Pro Max também descontam na faixa 85-89%.
   const proMaxNovo = /iphone1[67]promax/.test(normalizar(entrada.aparelho || ""))
-  const bateria = { ...entrada.bateria, valor: pct !== undefined && (pct < 85 || (proMaxNovo && pct < 90)) ? (entrada.bateria.valor || 350) : 0 }
+  const faixa = normalizar(entrada.bateria.label || "")
+  const bateriaDesconta = faixa.includes("abaixo de 85") || (proMaxNovo && faixa.includes("85"))
+  const bateria = { ...entrada.bateria, valor: bateriaDesconta ? (entrada.bateria.valor || 350) : 0 }
   const criterios = [
     { criterio: "Tela", item: entrada.tela },
     { criterio: "Bateria", item: bateria },
