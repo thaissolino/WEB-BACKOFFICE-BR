@@ -65,7 +65,7 @@ export function VendasEstornadas() {
   return <VendasMovimento status="estornada" />
 }
 export function PreVendas() {
-  return <FilterPage title="PRÉ VENDAS" actions={VENDA_ACTIONS} fields={VENDA_FIELDS} columns={VENDA_COLS} />
+  return <FilterPage title="PRÉ VENDAS" actions={VENDA_ACTIONS} fields={VENDA_FIELDS} columns={VENDA_COLS} emConstrucao />
 }
 
 export function PainelEntregas() {
@@ -75,7 +75,7 @@ export function PainelEntregas() {
         <div className="pdv-cad-sheet">
           <h1 id="pdv-entregas">PAINEL DE ENTREGAS</h1>
           <div className="pdv-loc-kanban">
-            <p className="pdv-cad-kicker">Nenhuma entrega em andamento.</p>
+            <p className="pdv-cad-kicker" role="status">Em construção: o painel de entregas ainda não está ligado aos dados da loja, então ele não mostra entregas reais por enquanto.</p>
           </div>
         </div>
       </section>
@@ -662,6 +662,7 @@ export function ConciliacaoBancaria() {
   return (
     <FilterPage
       title="CONCILIAÇÃO BANCÁRIA"
+      emConstrucao
       fields={[
         { key: "inicio", label: "Data inicio", kind: "date" },
         { key: "fim", label: "Data fim", kind: "date" },
@@ -676,6 +677,7 @@ export function ContasReceber() {
   return (
     <FilterPage
       title="CONTAS A RECEBER"
+      emConstrucao
       fields={[
         { key: "cliente", label: "Cliente" },
         { key: "venc", label: "Vencimento", kind: "date" },
@@ -690,6 +692,7 @@ export function ContasPagar() {
   return (
     <FilterPage
       title="CONTAS A PAGAR"
+      emConstrucao
       fields={[
         { key: "fornecedor", label: "Fornecedor" },
         { key: "venc", label: "Vencimento", kind: "date" },
@@ -709,7 +712,7 @@ export function FluxoCaixa() {
   let balance = 0
   const rows = [...grouped.entries()].map(([day, total]) => {
     balance += total
-    return [day, brl(total), brl(0), brl(balance)]
+    return [day, brl(total), "—", brl(balance)]
   })
   return (
     <FilterPage
@@ -720,7 +723,7 @@ export function FluxoCaixa() {
       ]}
       columns={["Data", "Entradas", "Saídas", "Saldo"]}
       rows={rows}
-      hint={hint || undefined}
+      hint={hint || "As saídas ainda não entram neste fluxo: o saldo soma só as entradas das vendas concluídas."}
     />
   )
 }
@@ -728,6 +731,7 @@ export function PrevisaoFluxo() {
   return (
     <FilterPage
       title="PREVISÃO DE FLUXO DE CAIXA"
+      emConstrucao
       fields={[
         { key: "inicio", label: "Data inicio", kind: "date" },
         { key: "fim", label: "Data fim", kind: "date" },
@@ -2833,6 +2837,7 @@ export function ContagemEstoque() {
   return (
     <FilterPage
       title="CONTAGENS DO ESTOQUE DA LOJA"
+      emConstrucao
       actions={[
         { label: "Nova Contagem de Estoque Total", tone: "green" },
         { label: "Nova Contagem de Estoque Parcial", tone: "blue" },
@@ -2852,6 +2857,7 @@ export function NfseList() {
   return (
     <FilterPage
       title="NFS-E(SERVIÇOS)"
+      emConstrucao
       fields={[
         { key: "numero", label: "Número" },
         { key: "inicio", label: "Data inicio", kind: "date" },
@@ -2865,6 +2871,7 @@ export function ManifestacaoDest() {
   return (
     <FilterPage
       title="MANIFESTAÇÃO DO DESTINATÁRIO"
+      emConstrucao
       fields={[{ key: "chave", label: "Chave" }]}
       columns={["Chave", "Emitente", "Data", "Status"]}
       hint="Consulta SEFAZ não está conectada."
@@ -2875,6 +2882,7 @@ export function ArquivosContador() {
   return (
     <FilterPage
       title="ARQUIVOS FISCAIS CONTADOR"
+      emConstrucao
       fields={[{ key: "mes", label: "Mês" }]}
       columns={["Arquivo", "Período", "Status"]}
     />
@@ -2884,6 +2892,7 @@ export function GerenciadorArquivos() {
   return (
     <FilterPage
       title="GERENCIADOR ARQUIVOS FISCAIS"
+      emConstrucao
       fields={[{ key: "tipo", label: "Tipo", kind: "select", options: ["Todos"] }]}
       columns={["Arquivo", "Tipo", "Data"]}
     />
@@ -2893,6 +2902,7 @@ export function BoletosPage({ title }: { title: string }) {
   return (
     <FilterPage
       title={title}
+      emConstrucao
       fields={[{ key: "busca", label: "Busca" }]}
       columns={["Documento", "Cliente", "Vencimento", "Valor", "Status"]}
       hint="Boleto Cloud / Yapay não está conectado."
@@ -2903,6 +2913,7 @@ export function RelatorioCaixaClientes() {
   return (
     <FilterPage
       title="RELATÓRIO CAIXA DE CLIENTES"
+      emConstrucao
       fields={[
         { key: "cliente", label: "Cliente" },
         { key: "inicio", label: "Data inicio", kind: "date" },
