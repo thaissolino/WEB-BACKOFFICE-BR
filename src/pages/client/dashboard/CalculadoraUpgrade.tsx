@@ -507,7 +507,7 @@ export default function CalculadoraUpgrade() {
             </div>
           </section>
         </div>
-      )}
+      ) : null}
     </div>
   )
 }
