@@ -6,14 +6,23 @@ import "../backoffice/Avisos/avisos.css"
 
 const GRAVADO = "gv-notificacao"
 const SILENCIO = "gv-notificacao-silencio"
+const SILENCIO_INSTALAR = "gv-notificacao-instalar-silencio"
 const SILENCIO_MS = 7 * 24 * 60 * 60 * 1000
 
-function emSilencio() {
+function emSilencio(chave: string = SILENCIO) {
   try {
-    const ate = Number(localStorage.getItem(SILENCIO) || 0)
+    const ate = Number(localStorage.getItem(chave) || 0)
     return Number.isFinite(ate) && ate > Date.now()
   } catch {
     return false
+  }
+}
+
+function silenciar(chave: string = SILENCIO) {
+  try {
+    localStorage.setItem(chave, String(Date.now() + SILENCIO_MS))
+  } catch {
+    /* sem armazenamento: esconde só nesta sessão */
   }
 }
 
@@ -30,11 +39,18 @@ function noIphone() {
   return /iPad|iPhone|iPod/.test(navigator.userAgent)
 }
 
+function noAndroid() {
+  if (typeof navigator === "undefined") return false
+  return /Android/i.test(navigator.userAgent)
+}
+
 function noComputador() {
   if (typeof window === "undefined") return true
-  const largo = window.matchMedia("(min-width: 800px)").matches
-  const mouse = window.matchMedia("(pointer: fine)").matches
-  return largo || mouse || !noIphone()
+  // Android e iPhone são celular, mesmo com tela larga ou mouse acoplado.
+  if (noIphone() || noAndroid()) return false
+  const estreito = window.matchMedia("(max-width: 799px)").matches
+  const toque = window.matchMedia("(pointer: coarse)").matches
+  return !(estreito && toque)
 }
 
 function naTelaDeInicio() {
@@ -83,10 +99,11 @@ async function guardar(aparelho: PushSubscription) {
 export default function AvisoCelular() {
   const { client } = useClientAuth()
   const pronto = useRef<Pronto | null>(null)
-  const [modo, setModo] = useState<"oculto" | "pedir" | "receber" | "instalar" | "falhou">("oculto")
+  const [modo, setModo] = useState<"oculto" | "pedir" | "receber" | "instalar" | "negada" | "falhou">("oculto")
   const aguardandoLiberacao = clienteSoCompras(client)
   const iphone = noIphone()
   const computador = noComputador()
+  const aparelho = iphone ? "iPhone" : "celular"
 
   useEffect(() => {
     if (computador) {
@@ -107,19 +124,24 @@ export default function AvisoCelular() {
       setModo("oculto")
       return
     }
-    if (!naTelaDeInicio()) {
-      setModo("instalar")
+    // Só o iPhone precisa estar na Tela de Início para o push funcionar.
+    // No Android o convite vale também no navegador, sem instalar.
+    if (iphone && !naTelaDeInicio()) {
+      setModo(emSilencio(SILENCIO_INSTALAR) ? "oculto" : "instalar")
       return
     }
     const pode = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window
     if (!pode) {
-      if (iphone) setModo("instalar")
+      if (iphone) setModo(emSilencio(SILENCIO_INSTALAR) ? "oculto" : "instalar")
       return
     }
-    if (Notification.permission !== "granted") {
+    if (Notification.permission === "denied") {
+      localStorage.removeItem(GRAVADO)
+      setModo("negada")
+    } else if (Notification.permission !== "granted") {
       localStorage.removeItem(GRAVADO)
       setModo("pedir")
-    } else if (iphone && !jaGravado()) {
+    } else if (!jaGravado()) {
       // Só pede "Receber na central" se este aparelho ainda não concluiu a
       // inscrição; quem já aceitou não vê o aviso de novo a cada abertura.
       setModo("receber")
@@ -133,7 +155,7 @@ export default function AvisoCelular() {
         if (atual && (await guardar(atual).catch(() => false))) {
           localStorage.setItem(GRAVADO, "ok")
           setModo("oculto")
-        } else if (iphone && Notification.permission === "granted" && !emSilencio()) {
+        } else if (Notification.permission === "granted" && !emSilencio()) {
           localStorage.removeItem(GRAVADO)
           setModo("receber")
         }
@@ -142,10 +164,10 @@ export default function AvisoCelular() {
     return () => {
       vivo = false
     }
-  }, [aguardandoLiberacao, computador])
+  }, [aguardandoLiberacao, computador, iphone])
 
-  async function concluir(aparelho: PushSubscription) {
-    const ok = await guardar(aparelho).catch(() => false)
+  async function concluir(aparelhoInscrito: PushSubscription) {
+    const ok = await guardar(aparelhoInscrito).catch(() => false)
     if (!ok) {
       setModo("falhou")
       return
@@ -165,6 +187,11 @@ export default function AvisoCelular() {
       return
     }
     const perm = await Notification.requestPermission()
+    if (perm === "denied") {
+      // Negada não se resolve pedindo de novo: orienta onde liberar.
+      setModo("negada")
+      return
+    }
     if (perm !== "granted") {
       setModo("pedir")
       return
@@ -181,7 +208,7 @@ export default function AvisoCelular() {
     pronto.current = base
     void base.registro.pushManager
       .subscribe({ userVisibleOnly: true, applicationServerKey: base.chave })
-      .then((aparelho) => concluir(aparelho))
+      .then((aparelhoInscrito) => concluir(aparelhoInscrito))
       .catch(async () => {
         const atual = await base.registro.pushManager.getSubscription().catch(() => null)
         if (atual) {
@@ -196,14 +223,21 @@ export default function AvisoCelular() {
 
   const titulo =
     modo === "instalar"
-      ? "No iPhone, abre o GestorVix pelo ícone da Tela de Início. Só assim o aviso entra na central."
-      : modo === "falhou"
-        ? "Ainda não entrou neste iPhone. Toca em Receber na central outra vez."
-        : modo === "receber"
-          ? "Autorizado. Toca em Receber na central para este iPhone passar a receber os avisos."
-          : "Permite as notificações para o GestorVix voltar para a central do iPhone."
+      ? "No iPhone, abre o GestorVix pelo ícone da Tela de Início. Só assim o aviso entra na central. Se ainda não tem o ícone: Compartilhar → Adicionar à Tela de Início."
+      : modo === "negada"
+        ? iphone
+          ? "As notificações estão bloqueadas neste iPhone. Para liberar: Ajustes → Notificações → GestorVix → Permitir notificações. Depois volta aqui."
+          : "As notificações estão bloqueadas neste celular. Para liberar: toca no cadeado ao lado do endereço → Permissões → Notificações → Permitir. Depois volta aqui."
+        : modo === "falhou"
+          ? `Ainda não entrou neste ${aparelho}. Toca em Receber na central outra vez.`
+          : modo === "receber"
+            ? `Autorizado. Toca em Receber na central para este ${aparelho} passar a receber os avisos.`
+            : iphone
+              ? "Permite as notificações para o GestorVix voltar para a central do iPhone."
+              : "Permite as notificações para o GestorVix avisar neste celular."
 
-  const rotulo = modo === "instalar" ? "Entendi" : modo === "pedir" ? "Permitir" : "Receber na central"
+  const rotulo =
+    modo === "instalar" || modo === "negada" ? "Entendi" : modo === "pedir" ? "Permitir" : "Receber na central"
 
   return createPortal(
     <div className="aviso-celular" role="dialog" aria-labelledby="aviso-celular-titulo">
@@ -212,23 +246,24 @@ export default function AvisoCelular() {
         <button
           type="button"
           onClick={() => {
-            if (modo === "instalar") setModo("oculto")
-            else if (modo === "pedir") void permitir()
+            if (modo === "instalar") {
+              silenciar(SILENCIO_INSTALAR)
+              setModo("oculto")
+            } else if (modo === "negada") {
+              silenciar()
+              setModo("oculto")
+            } else if (modo === "pedir") void permitir()
             else void inscrever()
           }}
         >
           {rotulo}
         </button>
-        {modo === "instalar" ? null : (
+        {modo === "instalar" || modo === "negada" ? null : (
           <button
             type="button"
             className="aviso-celular-depois"
             onClick={() => {
-              try {
-                localStorage.setItem(SILENCIO, String(Date.now() + SILENCIO_MS))
-              } catch {
-                /* sem armazenamento: esconde só nesta sessão */
-              }
+              silenciar()
               setModo("oculto")
             }}
           >

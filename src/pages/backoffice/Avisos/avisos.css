@@ -188,6 +188,9 @@
   transform: translate(-50%, -50%);
   z-index: 800;
   width: min(420px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  box-sizing: border-box;
   background: #fffdf8;
   border: 1px solid #ddd4c6;
   border-radius: 18px;
@@ -199,6 +202,8 @@
 
 .aviso-celular p {
   margin: 0 0 10px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
 }
 
 .aviso-celular-acoes {
