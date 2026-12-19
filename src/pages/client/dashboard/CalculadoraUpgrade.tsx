@@ -102,7 +102,12 @@ export default function CalculadoraUpgrade() {
     }
   }, [config.tiposAtivos, modo])
 
+  // Só aparece o que o lojista configurou com preço: modelo/capacidade sem
+  // preço nem entra na lista (nada de opção "não pegamos").
+  const temPreco = (chaveModelo: string, capacidade: number) => Boolean(precoDoModelo(precos, chaveModelo, capacidade)?.precoBase)
   const catalogo = catalogoDaTroca(modo)
+    .map((grupo) => ({ ...grupo, modelos: grupo.modelos.filter((item) => item.gbs.some((capacidade) => temPreco(item.chave, capacidade))) }))
+    .filter((grupo) => grupo.modelos.length)
   const modelo = catalogo.flatMap((grupo) => grupo.modelos).find((item) => item.chave === chave) || null
   const cadastrado = modelo && gb ? precoDoModelo(precos, modelo.chave, gb) : null
 
@@ -253,7 +258,9 @@ export default function CalculadoraUpgrade() {
   )
   const numeroWhats = telefone.replace(/\D/g, "")
 
-  const tipos = TIPOS_TROCA.filter((item) => config.tiposAtivos[item.id])
+  const tipos = TIPOS_TROCA.filter(
+    (item) => config.tiposAtivos[item.id] && catalogoDaTroca(item.id).some((grupo) => grupo.modelos.some((modeloTipo) => modeloTipo.gbs.some((capacidade) => temPreco(modeloTipo.chave, capacidade)))),
+  )
 
   return (
     <div className="pdv-up pdv-upgrade pdv-cad-page pdv-cli-page pdv-padrao-lista up-interna">
@@ -342,7 +349,7 @@ export default function CalculadoraUpgrade() {
               {ETAPAS[etapa] === "tipo" ? (
                 <>
                   <h2>O que o cliente trouxe?</h2>
-                  <p className="pdv-bi-nota">Escolha o tipo que o cliente trouxe. Modelo sem preço na tabela não pegamos.</p>
+                  <p className="pdv-bi-nota">Escolha o tipo que o cliente trouxe.</p>
                   <div className="up-publico-chips up-interna-tipos">
                     {tipos.map(({ id, nome, texto }) => (
                       <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setErro(""); setEtapa(1) }}>
@@ -381,14 +388,13 @@ export default function CalculadoraUpgrade() {
                 <>
                   <h2>{modo === "watch" ? "Qual o tamanho" : "Qual a capacidade"} do {modelo?.nome || "aparelho"}?</h2>
                   <div className="up-publico-chips up-interna-tipos">
-                    {(modelo?.gbs || []).map((capacidade) => {
+                    {(modelo?.gbs || []).filter((capacidade) => modelo && temPreco(modelo.chave, capacidade)).map((capacidade) => {
                       const preco = modelo ? precoDoModelo(precos, modelo.chave, capacidade) : null
                       return (
                         <button
                           key={capacidade}
                           type="button"
                           className={gb === capacidade ? "on" : ""}
-                          disabled={!preco?.precoBase}
                           onClick={() => {
                             setGb(capacidade)
                             setPrecoManual("")
@@ -397,7 +403,6 @@ export default function CalculadoraUpgrade() {
                           }}
                         >
                           {modelo ? rotuloVariante(modelo.chave, capacidade) : rotuloGb(capacidade)}
-                          {preco?.precoBase ? null : <small>não pegamos</small>}
                         </button>
                       )
                     })}

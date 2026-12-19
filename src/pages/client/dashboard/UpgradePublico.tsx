@@ -95,15 +95,21 @@ export default function UpgradePublico() {
     )
   }
 
-  const tipos = TIPOS_TROCA.filter((item) => dados.tiposAtivos?.[item.id] !== false)
-  const catalogo = catalogoDaTroca(modo)
-  const modelo = catalogo.flatMap((grupo) => grupo.modelos).find((item) => item.chave === chave) || null
-  const aparelho = modelo && gb ? `${modelo.nome} ${rotuloVariante(modelo.chave, gb)}` : ""
   const normalizar = (valor: string) =>
     valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")
   const nomesDaTabela = new Set(dados.modelos.map((item) => normalizar(item.nome)))
   const temPreco = (nomeModelo: string, capacidade: number, chaveModelo: string) =>
     nomesDaTabela.has(normalizar(`${nomeModelo} ${rotuloVariante(chaveModelo, capacidade)}`))
+  // Só aparece o que o lojista configurou com preço, igual ao sistema:
+  // modelo/capacidade sem preço nem entra na lista.
+  const catalogoComPreco = (tipo: TipoTroca) =>
+    catalogoDaTroca(tipo)
+      .map((grupo) => ({ ...grupo, modelos: grupo.modelos.filter((item) => item.gbs.some((capacidade) => temPreco(item.nome, capacidade, item.chave))) }))
+      .filter((grupo) => grupo.modelos.length)
+  const tipos = TIPOS_TROCA.filter((item) => dados.tiposAtivos?.[item.id] !== false && catalogoComPreco(item.id).length)
+  const catalogo = catalogoComPreco(modo)
+  const modelo = catalogo.flatMap((grupo) => grupo.modelos).find((item) => item.chave === chave) || null
+  const aparelho = modelo && gb ? `${modelo.nome} ${rotuloVariante(modelo.chave, gb)}` : ""
 
   function avancar() {
     setErro("")
@@ -202,7 +208,7 @@ export default function UpgradePublico() {
             <>
               <h2>Quanto pagamos no seu aparelho na troca?</h2>
               <p className="up-publico-nota">Responda as perguntas e veja o valor na hora. A proposta vale {dados.validadeDias} dias, sujeita à conferência do aparelho na loja.</p>
-              <p className="up-publico-nota">O que você tem para trocar? Modelo sem preço na tabela não pegamos.</p>
+              <p className="up-publico-nota">O que você tem para trocar?</p>
               <div className="up-publico-chips up-interna-tipos">
                 {tipos.map(({ id, nome: nomeTipo, texto }) => (
                   <button
@@ -246,18 +252,15 @@ export default function UpgradePublico() {
             <>
               <h2>{modo === "watch" ? "Qual o tamanho" : "Qual a capacidade"} do {modelo?.nome || "aparelho"}?</h2>
               <div className="up-publico-chips up-interna-tipos">
-                {(modelo?.gbs || []).map((capacidade) => {
-                  const pegamos = modelo ? temPreco(modelo.nome, capacidade, modelo.chave) : false
+                {(modelo?.gbs || []).filter((capacidade) => modelo && temPreco(modelo.nome, capacidade, modelo.chave)).map((capacidade) => {
                   return (
                     <button
                       key={capacidade}
                       type="button"
                       className={gb === capacidade ? "on" : ""}
-                      disabled={!pegamos}
                       onClick={() => { setGb(capacidade); avancar() }}
                     >
                       {modelo ? rotuloVariante(modelo.chave, capacidade) : capacidade}
-                      {!pegamos ? <small>não pegamos</small> : null}
                     </button>
                   )
                 })}

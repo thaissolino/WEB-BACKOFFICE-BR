@@ -18,7 +18,7 @@ export default function PrecosUpgrade() {
   const [editoresTexto, setEditoresTexto] = useState(inicial.config.editores.join("\n"))
   const [aviso, setAviso] = useState("")
   const [salvando, setSalvando] = useState(false)
-  const [focoNovoModelo, setFocoNovoModelo] = useState(false)
+  const [indiceNovoModelo, setIndiceNovoModelo] = useState(-1)
 
   useEffect(() => {
     let vivo = true
@@ -59,12 +59,20 @@ export default function PrecosUpgrade() {
     }
   }
 
-  function adicionarModelo() {
-    // A linha nova nasce no topo da lista, logo abaixo do botão: antes ela
-    // entrava no fim de uma tabela enorme e parecia que nada acontecia.
-    setLista((atual) => [{ nome: "", precoBase: 0, tipo: "iphone" }, ...atual])
-    setFocoNovoModelo(true)
+  function adicionarModelo(tipo: string) {
+    // A linha nova nasce no topo da seção do tipo, logo abaixo do botão:
+    // antes ela entrava no fim de uma tabela enorme e parecia que nada acontecia.
+    setIndiceNovoModelo(0)
+    setLista((atual) => [{ nome: "", precoBase: 0, tipo }, ...atual])
   }
+
+  const secoes = [
+    { tipo: "iphone", titulo: "iPhones" },
+    { tipo: "ipad", titulo: "iPads" },
+    { tipo: "watch", titulo: "Apple Watch" },
+    { tipo: "macbook", titulo: "MacBooks" },
+    { tipo: "android", titulo: "Androids" },
+  ]
 
   const link = linkPublico(token) + (config.marcaPublicaNome ? `?loja=${encodeURIComponent(config.marcaPublicaNome)}` : "")
 
@@ -106,73 +114,79 @@ export default function PrecosUpgrade() {
 
       <section className="pdv-bi-card">
         <h2>Preços de troca</h2>
-        <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Modelo sem preço na tabela não pegamos. Tabela única para todas as lojas.</p>
-        <div className="pdv-cad-actions">
-          <button type="button" className="pdv-cad-btn" disabled={!podeEditar} onClick={adicionarModelo}>Adicionar modelo</button>
-        </div>
-        <div className="pdv-cad-table-wrap pdv-precos-modelos">
-          <table className="pdv-cad-table">
-            <thead>
-              <tr>
-                <th className="pdv-col-texto">Modelo</th>
-                <th className="pdv-col-texto">Tipo</th>
-                <th className="pdv-col-num">Preço</th>
-                <th className="pdv-col-num">Remover</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lista.map((item, indice) => (
-                <tr key={indice}>
-                  <td className="pdv-col-texto pdv-precos-modelo" data-rotulo="Modelo">
-                    <input
-                      ref={(elemento) => {
-                        if (elemento && focoNovoModelo && indice === 0) {
-                          elemento.scrollIntoView({ behavior: "smooth", block: "center" })
-                          elemento.focus({ preventScroll: true })
-                          setFocoNovoModelo(false)
-                        }
-                      }}
-                      value={item.nome}
-                      disabled={!podeEditar}
-                      placeholder="Nome do novo modelo"
-                      aria-label="Modelo"
-                      onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, nome: event.target.value } : linha))}
-                    />
-                  </td>
-                  <td className="pdv-col-texto pdv-precos-tipo" data-rotulo="Tipo">
-                    <select
-                      value={item.tipo || "iphone"}
-                      disabled={!podeEditar}
-                      aria-label="Tipo"
-                      onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, tipo: event.target.value } : linha))}
-                    >
-                      <option value="iphone">iPhone</option>
-                      <option value="macbook">MacBook</option>
-                      <option value="ipad">iPad</option>
-                      <option value="watch">Apple Watch</option>
-                      <option value="android">Android</option>
-                    </select>
-                  </td>
-                  <td className="pdv-col-num pdv-precos-preco" data-rotulo="Preço (R$)">
-                    <input
-                      value={item.precoBase || ""}
-                      disabled={!podeEditar}
-                      inputMode="decimal"
-                      aria-label="Preço"
-                      onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, precoBase: Number(event.target.value.replace(",", ".")) || 0 } : linha))}
-                    />
-                  </td>
-                  <td className="pdv-col-num pdv-precos-remover">
-                    <button type="button" className="pdv-prod-off" disabled={!podeEditar} aria-label="Remover" onClick={() => setLista((atual) => atual.filter((_, i) => i !== indice))}>
-                      <Ban size={15} aria-hidden="true" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Só aparece na simulação o modelo com preço configurado aqui. Tabela única para todas as lojas.</p>
       </section>
+
+      {secoes.map((secao) => (
+        <section key={secao.tipo} className="pdv-bi-card">
+          <h2>{secao.titulo}</h2>
+          <div className="pdv-cad-actions">
+            <button type="button" className="pdv-cad-btn" disabled={!podeEditar} onClick={() => adicionarModelo(secao.tipo)}>Adicionar modelo</button>
+          </div>
+          <div className="pdv-cad-table-wrap pdv-precos-modelos">
+            <table className="pdv-cad-table">
+              <thead>
+                <tr>
+                  <th className="pdv-col-texto">Modelo</th>
+                  <th className="pdv-col-texto">Tipo</th>
+                  <th className="pdv-col-num">Preço</th>
+                  <th className="pdv-col-num">Remover</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lista.map((item, indice) => (item.tipo || "iphone") !== secao.tipo ? null : (
+                  <tr key={indice}>
+                    <td className="pdv-col-texto pdv-precos-modelo" data-rotulo="Modelo">
+                      <input
+                        ref={(elemento) => {
+                          if (elemento && indiceNovoModelo === indice) {
+                            elemento.scrollIntoView({ behavior: "smooth", block: "center" })
+                            elemento.focus({ preventScroll: true })
+                            setIndiceNovoModelo(-1)
+                          }
+                        }}
+                        value={item.nome}
+                        disabled={!podeEditar}
+                        placeholder="Nome do novo modelo"
+                        aria-label="Modelo"
+                        onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, nome: event.target.value } : linha))}
+                      />
+                    </td>
+                    <td className="pdv-col-texto pdv-precos-tipo" data-rotulo="Tipo">
+                      <select
+                        value={item.tipo || "iphone"}
+                        disabled={!podeEditar}
+                        aria-label="Tipo"
+                        onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, tipo: event.target.value } : linha))}
+                      >
+                        <option value="iphone">iPhone</option>
+                        <option value="macbook">MacBook</option>
+                        <option value="ipad">iPad</option>
+                        <option value="watch">Apple Watch</option>
+                        <option value="android">Android</option>
+                      </select>
+                    </td>
+                    <td className="pdv-col-num pdv-precos-preco" data-rotulo="Preço (R$)">
+                      <input
+                        value={item.precoBase || ""}
+                        disabled={!podeEditar}
+                        inputMode="decimal"
+                        aria-label="Preço"
+                        onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, precoBase: Number(event.target.value.replace(",", ".")) || 0 } : linha))}
+                      />
+                    </td>
+                    <td className="pdv-col-num pdv-precos-remover">
+                      <button type="button" className="pdv-prod-off" disabled={!podeEditar} aria-label="Remover" onClick={() => setLista((atual) => atual.filter((_, i) => i !== indice))}>
+                        <Ban size={15} aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
 
       <section className="pdv-bi-card">
         <h2>O que a loja pega na troca</h2>
