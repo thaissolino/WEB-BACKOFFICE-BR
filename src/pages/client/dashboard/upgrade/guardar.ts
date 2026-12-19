@@ -21,6 +21,7 @@ export type UpgradeServidor = {
   podeEditar: boolean
   publicToken: string
   lojaNome: string
+  lojas: string[]
 }
 
 export type LaudoUpgrade = {
@@ -61,6 +62,7 @@ export function upgradeEmCache(): UpgradeServidor {
       podeEditar: false,
       publicToken: "",
       lojaNome: "",
+      lojas: [],
     }
   )
 }
@@ -73,6 +75,7 @@ export async function lerUpgrade(): Promise<UpgradeServidor> {
     podeEditar: data?.podeEditar === true,
     publicToken: String(data?.publicToken || ""),
     lojaNome: String(data?.lojaNome || ""),
+    lojas: Array.isArray(data?.lojas) ? data.lojas.map(String) : [],
   }
   cacheGravar(dados)
   return dados
@@ -86,13 +89,20 @@ export async function salvarUpgrade(precos: ModeloPreco[], config: AvaliacaoConf
     podeEditar: data.podeEditar === true,
     publicToken: String(data.publicToken || ""),
     lojaNome: String(data.lojaNome || ""),
+    lojas: Array.isArray(data.lojas) ? data.lojas.map(String) : [],
   }
   cacheGravar(dados)
   return dados
 }
 
 export function linkPublico(token: string) {
-  return token ? `${window.location.origin}/troca/${token}` : ""
+  if (!token) return ""
+  // O link para enviar ao cliente passa pela API, que serve a prévia
+  // (nome, foto/logo da marca) que o WhatsApp lê no HTML inicial e
+  // leva o cliente para a calculadora. O endereço direto da página
+  // continua sendo /troca/:token neste domínio.
+  const apiBase = String(process.env.REACT_APP_API_URL || "").replace(/\/$/, "")
+  return apiBase ? `${apiBase}/troca/${token}` : `${window.location.origin}/troca/${token}`
 }
 
 export type RespostasAvaliacao = {

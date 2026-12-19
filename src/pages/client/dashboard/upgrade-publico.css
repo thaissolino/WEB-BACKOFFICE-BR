@@ -19,6 +19,16 @@
   box-shadow: 0 12px 40px rgba(60, 45, 15, 0.08);
 }
 .up-publico-loja { margin: 0; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #8a6d3b; }
+.up-publico-logo {
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  max-width: min(220px, 70%);
+  max-height: 110px;
+  object-fit: contain;
+  border-radius: 14px;
+  margin-bottom: 10px;
+}
 .up-publico h1 { font-size: clamp(24px, 6vw, 36px); line-height: 1.15; margin: 8px 0; }
 .up-publico h2 { font-size: clamp(17px, 4.5vw, 21px); margin: 26px 0 10px; }
 .up-publico-nota { color: #6b5d45; line-height: 1.45; }

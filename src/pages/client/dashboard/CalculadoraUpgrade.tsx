@@ -233,7 +233,7 @@ export default function CalculadoraUpgrade() {
       {link ? (
         <section className="pdv-bi-card">
           <h2>Link para o cliente simular sozinho</h2>
-          <p className="pdv-bi-nota">Envie para o cliente: ele responde as perguntas e vê quanto a loja paga no aparelho dele, sem ver a tabela nem a margem.</p>
+          <p className="pdv-bi-nota">Envie para o cliente: ele recebe com o nome e a foto da marca escolhida em Preços, responde as perguntas e vê quanto a loja paga no aparelho dele, sem ver a tabela nem a margem. Nada é enviado automaticamente.</p>
           <div className="pdv-cad-actions">
             <button
               type="button"

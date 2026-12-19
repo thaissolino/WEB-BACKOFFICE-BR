@@ -59,6 +59,8 @@ export type AvaliacaoConfig = {
   taxas: { parcelas: number; taxa: number }[]
   validadeDias: number
   editores: string[]
+  /** Loja exibida no link público (página e prévia do WhatsApp). */
+  marcaPublicaNome: string
 }
 
 export const CONFIG_PADRAO: AvaliacaoConfig = {
@@ -84,6 +86,7 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   ],
   validadeDias: 7,
   editores: [],
+  marcaPublicaNome: "",
 }
 
 export const TAXAS_CARTAO = [
@@ -232,6 +235,7 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     taxas: salvo.taxas?.length ? [...salvo.taxas].sort((a, b) => a.parcelas - b.parcelas) : CONFIG_PADRAO.taxas,
     validadeDias: Math.min(90, Math.max(1, Math.round(Number(salvo.validadeDias) || CONFIG_PADRAO.validadeDias))),
     editores: Array.isArray(salvo.editores) ? salvo.editores : [],
+    marcaPublicaNome: String(salvo.marcaPublicaNome || ""),
   }
 }
 

@@ -14,6 +14,7 @@ export default function PrecosUpgrade() {
   const [config, setConfig] = useState<AvaliacaoConfig>(inicial.config)
   const [podeEditar, setPodeEditar] = useState(inicial.podeEditar)
   const [token, setToken] = useState(inicial.publicToken)
+  const [lojas, setLojas] = useState<string[]>(inicial.lojas || [])
   const [editoresTexto, setEditoresTexto] = useState(inicial.config.editores.join("\n"))
   const [aviso, setAviso] = useState("")
   const [salvando, setSalvando] = useState(false)
@@ -27,6 +28,7 @@ export default function PrecosUpgrade() {
         setConfig(dados.config)
         setPodeEditar(dados.podeEditar)
         setToken(dados.publicToken)
+        setLojas(dados.lojas || [])
         setEditoresTexto(dados.config.editores.join("\n"))
       })
       .catch(() => {
@@ -47,6 +49,7 @@ export default function PrecosUpgrade() {
       })
       setLista(dados.precos)
       setConfig(dados.config)
+      setLojas(dados.lojas || [])
       setAviso("Preços e regras salvos no servidor — valem para todas as lojas.")
     } catch {
       setAviso("Não consegui salvar. Só o lojista e os supervisores autorizados editam a tabela.")
@@ -124,6 +127,29 @@ export default function PrecosUpgrade() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="pdv-bi-card">
+        <h2>Marca do link público</h2>
+        <p className="pdv-bi-nota">
+          É o nome e o logo que o cliente vê na página de simulação e na prévia do link no WhatsApp.
+        </p>
+        <div className="pdv-bi-chips">
+          {lojas.map((nome) => (
+            <button
+              key={nome}
+              type="button"
+              disabled={!podeEditar}
+              className={config.marcaPublicaNome === nome ? "on" : ""}
+              onClick={() => setConfig({ ...config, marcaPublicaNome: nome })}
+            >
+              {nome}
+            </button>
+          ))}
+        </div>
+        {!config.marcaPublicaNome && lojas.length ? (
+          <p className="pdv-bi-nota">Sem escolha salva, vale a primeira loja ({lojas[0]}). Toque numa loja e salve para trocar.</p>
+        ) : null}
       </section>
 
       <section className="pdv-bi-card">
