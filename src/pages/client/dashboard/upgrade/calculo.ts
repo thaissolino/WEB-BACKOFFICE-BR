@@ -74,6 +74,8 @@ export type AvaliacaoConfig = {
   androidAtivo: boolean
   /** O que a loja pega na troca; por padrão vem tudo ligado. */
   tiposAtivos: Record<TipoTroca, boolean>
+  /** Perguntas ligadas por tipo; desligada some da simulação e não desconta. Padrão: tudo ligado. */
+  perguntasPorTipo: Record<TipoTroca, Record<PerguntaTroca, boolean>>
   tiposRestaurados?: boolean
   tiposRestauradosV2?: boolean
   taxas: { parcelas: number; taxa: number }[]
@@ -104,6 +106,13 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   mostrarMargem: false,
   androidAtivo: true,
   tiposAtivos: { iphone: true, macbook: true, ipad: true, watch: true, android: true },
+  perguntasPorTipo: {
+    iphone: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true },
+    macbook: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true },
+    ipad: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true },
+    watch: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true },
+    android: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true },
+  },
   tiposRestaurados: true,
   tiposRestauradosV2: true,
   taxas: [
@@ -315,6 +324,46 @@ export const TIPOS_TROCA: Array<{ id: TipoTroca; nome: string; texto: string }> 
   { id: "android", nome: "Android", texto: "Samsung, Xiaomi e Motorola" },
 ]
 
+export type PerguntaTroca = "bloqueado" | "faceId" | "tela" | "bateria" | "carcaca" | "funcionamento" | "peca" | "caixa"
+
+export const PERGUNTAS_TROCA: Array<{ id: PerguntaTroca; nome: string }> = [
+  { id: "bloqueado", nome: "Bloqueado" },
+  { id: "faceId", nome: "Face ID / biometria" },
+  { id: "tela", nome: "Tela" },
+  { id: "bateria", nome: "Bateria" },
+  { id: "carcaca", nome: "Carcaça" },
+  { id: "funcionamento", nome: "Funcionamento" },
+  { id: "peca", nome: "Peça não genuína" },
+  { id: "caixa", nome: "Caixa / acessórios" },
+]
+
+export function perguntasDoTipo(
+  config: Pick<AvaliacaoConfig, "perguntasPorTipo"> | { perguntasPorTipo?: Partial<Record<TipoTroca, Partial<Record<PerguntaTroca, boolean>>>> } | null | undefined,
+  tipo: TipoTroca,
+): Record<PerguntaTroca, boolean> {
+  const salvas = config?.perguntasPorTipo?.[tipo]
+  return {
+    bloqueado: salvas?.bloqueado !== false,
+    faceId: salvas?.faceId !== false,
+    tela: salvas?.tela !== false,
+    bateria: salvas?.bateria !== false,
+    carcaca: salvas?.carcaca !== false,
+    funcionamento: salvas?.funcionamento !== false,
+    peca: salvas?.peca !== false,
+    caixa: salvas?.caixa !== false,
+  }
+}
+
+export function sanitizarPerguntasPorTipo(
+  bruto: Partial<Record<TipoTroca, Partial<Record<PerguntaTroca, boolean>>>> | null | undefined,
+): Record<TipoTroca, Record<PerguntaTroca, boolean>> {
+  const tipos: TipoTroca[] = ["iphone", "macbook", "ipad", "watch", "android"]
+  return Object.fromEntries(tipos.map((tipo) => [tipo, perguntasDoTipo({ perguntasPorTipo: bruto || undefined }, tipo)])) as Record<
+    TipoTroca,
+    Record<PerguntaTroca, boolean>
+  >
+}
+
 export function catalogoDaTroca(tipo: TipoTroca) {
   if (tipo === "macbook") return CATALOGO_MACBOOK
   if (tipo === "ipad") return CATALOGO_IPAD
@@ -357,6 +406,7 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
       android: salvo.tiposAtivos?.android !== false,
     },
     androidAtivo: salvo.tiposAtivos?.android !== false,
+    perguntasPorTipo: sanitizarPerguntasPorTipo(salvo.perguntasPorTipo),
     tiposRestaurados: salvo.tiposRestaurados === true,
     tiposRestauradosV2: salvo.tiposRestauradosV2 === true,
     taxas: salvo.taxas?.length ? [...salvo.taxas].sort((a, b) => a.parcelas - b.parcelas) : CONFIG_PADRAO.taxas,

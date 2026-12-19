@@ -2,7 +2,9 @@ import { useEffect, useState } from "react"
 import { Ban } from "lucide-react"
 import {
   CONFIG_PADRAO,
+  PERGUNTAS_TROCA,
   TIPOS_TROCA,
+  perguntasDoTipo,
   descontosPadraoLinha,
   linhaDoModelo,
   type AvaliacaoConfig,
@@ -67,7 +69,7 @@ export default function PrecosUpgrade() {
       setConfig(dados.config)
       setLojas(dados.lojas || [])
       setNovoIndice(-1)
-      setAviso("Preços e regras salvos no servidor — valem para todas as lojas.")
+      setAviso("Configuração salva no servidor — vale para todas as lojas.")
     } catch {
       setAviso("Não consegui salvar. Só o lojista e os supervisores autorizados editam a tabela.")
     } finally {
@@ -309,7 +311,7 @@ export default function PrecosUpgrade() {
 
       <section className="pdv-cad-sheet">
         <div className="pdv-cad-head">
-          <h1>Preços</h1>
+          <h1>Configuração</h1>
         </div>
         <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Toque numa linha (ex.: iPhone 13) para abrir: dentro, ao lado do preço de cada aparelho, ficam as colunas de desconto de cada peça/estado daquela linha (editar numa linha vale para a linha inteira). Só aparece na simulação o modelo com preço configurado aqui. Tabela única para todas as lojas.</p>
       </section>
@@ -517,6 +519,44 @@ export default function PrecosUpgrade() {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="pdv-bi-card">
+        <h2>Perguntas por tipo</h2>
+        <p className="pdv-bi-nota">
+          Ligue e desligue cada pergunta por tipo: pergunta desligada some da calculadora e do link do cliente
+          naquele tipo e não desconta nada. Por padrão vem tudo ligado.
+        </p>
+        {TIPOS_TROCA.map((tipo) => {
+          const perguntas = perguntasDoTipo(config, tipo.id)
+          return (
+            <div key={tipo.id} className="pdv-up-estado">
+              <b>{tipo.nome}</b>
+              <div className="pdv-bi-chips">
+                {PERGUNTAS_TROCA.map((pergunta) => (
+                  <button
+                    key={pergunta.id}
+                    type="button"
+                    disabled={!podeEditar}
+                    className={perguntas[pergunta.id] ? "on" : ""}
+                    aria-pressed={perguntas[pergunta.id]}
+                    onClick={() =>
+                      setConfig({
+                        ...config,
+                        perguntasPorTipo: {
+                          ...config.perguntasPorTipo,
+                          [tipo.id]: { ...perguntas, [pergunta.id]: !perguntas[pergunta.id] },
+                        },
+                      })
+                    }
+                  >
+                    {pergunta.nome}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        })}
       </section>
 
       <section className="pdv-bi-card">

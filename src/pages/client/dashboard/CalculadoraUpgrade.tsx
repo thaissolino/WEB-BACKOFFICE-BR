@@ -8,6 +8,7 @@ import {
   catalogoDaTroca,
   configDaLinha,
   parcelaComTaxa,
+  perguntasDoTipo,
   precoDoModelo,
   rotuloGb,
   rotuloVariante,
@@ -28,6 +29,7 @@ import { baixarPdfProposta } from "./upgrade/pdf"
 import "./upgrade-publico.css"
 
 const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "cliente", "resultado"] as const
+type Etapa = (typeof ETAPAS)[number]
 
 function telefoneValido(valor: string) {
   return valor.replace(/\D/g, "").length >= 10
@@ -65,11 +67,25 @@ export default function CalculadoraUpgrade() {
   const [erro, setErro] = useState("")
   const [laudos, setLaudos] = useState<LaudoUpgrade[]>([])
   const [resultado, setResultado] = useState<ResultadoAvaliacao | null>(null)
-  const [copiado, setCopiado] = useState(false)
   const [popupAberto, setPopupAberto] = useState(false)
 
   const config = servidor.config
   const precos = servidor.precos
+  const perguntas = perguntasDoTipo(config, modo)
+  // Pergunta desligada para o tipo some do passo a passo.
+  const etapas: Etapa[] = [
+    "tipo",
+    "modelo",
+    "capacidade",
+    ...(perguntas.bloqueado ? (["bloqueado"] as Etapa[]) : []),
+    ...(perguntas.faceId ? (["faceid"] as Etapa[]) : []),
+    ...(perguntas.tela || perguntas.bateria ? (["defeitos1"] as Etapa[]) : []),
+    ...(perguntas.carcaca || perguntas.funcionamento || perguntas.peca ? (["defeitos2"] as Etapa[]) : []),
+    ...(perguntas.caixa ? (["caixa"] as Etapa[]) : []),
+    "cliente",
+    "resultado",
+  ]
+  const etapaAtual = etapas[Math.min(etapa, etapas.length - 1)]
 
   useEffect(() => {
     let vivo = true
@@ -118,27 +134,36 @@ export default function CalculadoraUpgrade() {
   // Descontos da linha do aparelho escolhido (ex.: linha iPhone 13);
   // linha sem desconto configurado usa o desconto geral.
   const daLinha = aparelho ? configDaLinha(config, aparelho.nome, modo) : null
+  const respondeu = (ligada: boolean, indice: number) => !ligada || indice >= 0
   const calculo =
-    aparelho && daLinha && idxTela >= 0 && idxBateria >= 0 && idxCarcaca >= 0 && idxFunc >= 0 && idxPeca >= 0
+    aparelho &&
+    daLinha &&
+    respondeu(perguntas.tela, idxTela) &&
+    respondeu(perguntas.bateria, idxBateria) &&
+    respondeu(perguntas.carcaca, idxCarcaca) &&
+    respondeu(perguntas.funcionamento, idxFunc) &&
+    respondeu(perguntas.peca, idxPeca)
       ? calcularTroca({
           precoBase: aparelho.precoBase,
-          tela: daLinha.opcoesTela[idxTela],
-          bateria: daLinha.opcoesBateria[idxBateria],
-          carcaca: daLinha.opcoesCarcaca[idxCarcaca],
-          funcionamento: daLinha.opcoesFuncionamento[idxFunc],
-          peca: daLinha.opcoesPecaTrocada[idxPeca],
-          comAcessorios: comCaixa === true,
-          bonusAcessorios: config.bonusAcessorios,
+          // Pergunta desligada entra neutra: não desconta nada.
+          tela: daLinha.opcoesTela[perguntas.tela ? idxTela : 0],
+          bateria: daLinha.opcoesBateria[perguntas.bateria ? idxBateria : 0],
+          carcaca: daLinha.opcoesCarcaca[perguntas.carcaca ? idxCarcaca : 0],
+          funcionamento: daLinha.opcoesFuncionamento[perguntas.funcionamento ? idxFunc : 0],
+          peca: daLinha.opcoesPecaTrocada[perguntas.peca ? idxPeca : 0],
+          comAcessorios: perguntas.caixa && comCaixa === true,
+          bonusAcessorios: perguntas.caixa ? config.bonusAcessorios : 0,
           descontoMaximo: config.descontoMaximo,
           modoDesconto: "valor",
-          bloqueado: bloqueado === true,
+          bloqueado: perguntas.bloqueado && bloqueado === true,
           aparelho: aparelho.nome,
           tipo: modo,
-          faceId,
-          descontoFaceId: daLinha.descontoFaceId,
-          descontoSemCaixa: daLinha.descontoSemCaixa,
+          faceId: perguntas.faceId ? faceId : null,
+          descontoFaceId: perguntas.faceId ? daLinha.descontoFaceId : 0,
+          descontoSemCaixa: perguntas.caixa ? daLinha.descontoSemCaixa : 0,
         })
       : null
+  const bloqueadoFinal = perguntas.bloqueado && bloqueado === true
   const valor = resultado?.valorTroca ?? calculo?.valorTroca ?? 0
   const margem = config.margemNegociacao
   const minimo = arredondar5(valor * (1 - margem))
@@ -150,35 +175,38 @@ export default function CalculadoraUpgrade() {
 
   function seguir() {
     setErro("")
-    if (ETAPAS[etapa] === "modelo" && !modelo) {
+    if (etapaAtual === "modelo" && !modelo) {
       setErro("Escolha o modelo.")
       return
     }
-    if (ETAPAS[etapa] === "capacidade" && !aparelho?.precoBase) {
+    if (etapaAtual === "capacidade" && !aparelho?.precoBase) {
       setErro("Escolha a capacidade e um valor base.")
       return
     }
-    if (ETAPAS[etapa] === "bloqueado" && bloqueado === null) {
+    if (etapaAtual === "bloqueado" && bloqueado === null) {
       setErro("Responda se está bloqueado.")
       return
     }
-    if (ETAPAS[etapa] === "faceid" && faceId === null) {
+    if (etapaAtual === "faceid" && faceId === null) {
       setErro("Responda se o Face ID / biometria funciona.")
       return
     }
-    if (ETAPAS[etapa] === "defeitos1" && (idxTela < 0 || idxBateria < 0)) {
-      setErro("Responda tela e bateria — é com elas que sai o resultado.")
+    if (etapaAtual === "defeitos1" && ((perguntas.tela && idxTela < 0) || (perguntas.bateria && idxBateria < 0))) {
+      setErro("Responda as perguntas desta tela — é com elas que sai o resultado.")
       return
     }
-    if (ETAPAS[etapa] === "defeitos2" && (idxCarcaca < 0 || idxFunc < 0 || idxPeca < 0)) {
-      setErro("Responda carcaça, funcionamento e peça não genuína — é com elas que sai o resultado.")
+    if (
+      etapaAtual === "defeitos2" &&
+      ((perguntas.carcaca && idxCarcaca < 0) || (perguntas.funcionamento && idxFunc < 0) || (perguntas.peca && idxPeca < 0))
+    ) {
+      setErro("Responda as perguntas desta tela — é com elas que sai o resultado.")
       return
     }
-    if (ETAPAS[etapa] === "caixa" && comCaixa === null) {
+    if (etapaAtual === "caixa" && comCaixa === null) {
       setErro("Informe se acompanha caixa e acessórios.")
       return
     }
-    setEtapa((atual) => Math.min(atual + 1, ETAPAS.length - 1))
+    setEtapa((atual) => Math.min(atual + 1, etapas.length - 1))
   }
 
   async function gravar() {
@@ -191,21 +219,21 @@ export default function CalculadoraUpgrade() {
         aparelho: aparelho.nome,
         tipo: modo,
         precoBase: cadastrado ? undefined : aparelho.precoBase,
-        tela: idxTela,
-        bateria: idxBateria,
-        carcaca: idxCarcaca,
-        funcionamento: idxFunc,
-        peca: idxPeca,
-        comCaixa: comCaixa === true,
-        bloqueado: bloqueado === true,
-        faceId: faceId === true,
+        tela: perguntas.tela ? idxTela : 0,
+        bateria: perguntas.bateria ? idxBateria : 0,
+        carcaca: perguntas.carcaca ? idxCarcaca : 0,
+        funcionamento: perguntas.funcionamento ? idxFunc : 0,
+        peca: perguntas.peca ? idxPeca : 0,
+        comCaixa: perguntas.caixa && comCaixa === true,
+        bloqueado: perguntas.bloqueado && bloqueado === true,
+        faceId: !perguntas.faceId || faceId === true,
         clienteNome: cliente.trim(),
         clienteTelefone: telefone,
         desejado: querNovo ? nomeNovo : undefined,
         precoDesejado: querNovo ? precoDesejado : undefined,
       })
       setResultado(salvo)
-      setEtapa(ETAPAS.length - 1)
+      setEtapa(etapas.length - 1)
       listarLaudos().then(setLaudos).catch(() => undefined)
     } catch {
       setErro("Não consegui salvar a avaliação no servidor. Confira a conexão e tente de novo.")
@@ -242,30 +270,16 @@ export default function CalculadoraUpgrade() {
   })()
   const link = linkPublico(servidor.publicToken) + (lojaAtual ? `?loja=${encodeURIComponent(lojaAtual)}` : "")
 
-  async function copiarLink() {
+  function enviarLink() {
     if (!link) {
       setErro("O link ainda está carregando. Tente de novo em instantes.")
       return
     }
-    try {
-      await navigator.clipboard.writeText(link)
-    } catch {
-      const campo = document.createElement("textarea")
-      campo.value = link
-      campo.style.position = "fixed"
-      campo.style.opacity = "0"
-      document.body.appendChild(campo)
-      campo.select()
-      const copiou = document.execCommand("copy")
-      campo.remove()
-      if (!copiou) {
-        setErro("Não consegui copiar o link neste aparelho.")
-        return
-      }
-    }
     setErro("")
-    setCopiado(true)
-    window.setTimeout(() => setCopiado(false), 3000)
+    // Copia em silêncio também, sem aviso na tela.
+    void navigator.clipboard?.writeText(link).catch(() => undefined)
+    const texto = encodeURIComponent(`Simule quanto pagamos no seu aparelho na troca: ${link}`)
+    window.open(`https://wa.me/?text=${texto}`, "_blank", "noopener,noreferrer")
   }
   const validadeTexto = resultado
     ? new Date(resultado.validoAte).toLocaleDateString("pt-BR")
@@ -275,7 +289,7 @@ export default function CalculadoraUpgrade() {
       "Avaliação de troca",
       "",
       `Aparelho: ${aparelho?.nome || "—"}`,
-      bloqueado ? "Aparelho bloqueado: a loja não pega na troca." : `Valor de troca: ${brl(valor)}`,
+      bloqueadoFinal ? "Aparelho bloqueado: a loja não pega na troca." : `Valor de troca: ${brl(valor)}`,
       `Proposta válida até ${validadeTexto}, sujeita à conferência na loja.`,
       cliente ? `Cliente: ${cliente}` : "",
     ]
@@ -297,7 +311,7 @@ export default function CalculadoraUpgrade() {
         <div className="pdv-cad-actions">
           <button type="button" className={aba === "calculadora" ? "pdv-cad-btn on" : "pdv-cad-btn"} onClick={() => setAba("calculadora")}>Calculadora</button>
           <button type="button" className={aba === "laudos" ? "pdv-cad-btn on" : "pdv-cad-btn"} onClick={() => setAba("laudos")}>Avaliações realizadas</button>
-          <button type="button" className="pdv-cad-btn" onClick={() => navigate("/client/ferramentas/precos")}>Preços</button>
+          <button type="button" className="pdv-cad-btn" onClick={() => navigate("/client/ferramentas/precos")}>Configuração</button>
         </div>
 
         {aba === "laudos" ? (
@@ -337,12 +351,11 @@ export default function CalculadoraUpgrade() {
                 Avaliar aparelho agora
                 <small>O cliente está na loja: passo a passo na tela</small>
               </button>
-              <button type="button" className="up-interna-caminho" onClick={() => void copiarLink()}>
-                {copiado ? "Link copiado ✓" : "Enviar link ao cliente"}
-                <small>{copiado ? "Cole onde quiser para enviar" : "Copia o link: ele simula sozinho pelo celular dele"}</small>
+              <button type="button" className="up-interna-caminho" onClick={enviarLink}>
+                Enviar link ao cliente
+                <small>Abre o WhatsApp para enviar: ele simula sozinho pelo celular dele</small>
               </button>
             </div>
-            {copiado ? <p className="pdv-bi-nota" role="status">Link copiado. Cole onde quiser — nada é enviado automaticamente.</p> : null}
             {erro && !popupAberto ? <p className="pdv-up-erro" role="alert">{erro}</p> : null}
           </>
         )}
@@ -352,18 +365,18 @@ export default function CalculadoraUpgrade() {
         <div className="up-popup-fundo up-interna" role="dialog" aria-modal="true" aria-label="Avaliar aparelho na troca" onClick={() => setPopupAberto(false)}>
           <section className="up-popup" onClick={(event) => event.stopPropagation()}>
             <div className="up-popup-topo">
-              <p className="pdv-up-passo">Passo {etapa + 1} de {ETAPAS.length}</p>
+              <p className="pdv-up-passo">Passo {etapa + 1} de {etapas.length}</p>
               <button type="button" className="up-popup-fechar" aria-label="Fechar" onClick={() => setPopupAberto(false)}>×</button>
             </div>
-            <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / ETAPAS.length) * 100}%` }} /></div>
+            <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / etapas.length) * 100}%` }} /></div>
             <div className="up-popup-corpo">
-              {ETAPAS[etapa] === "tipo" ? (
+              {etapaAtual === "tipo" ? (
                 <>
                   <h2>O que o cliente trouxe?</h2>
                   <p className="pdv-bi-nota">Escolha o tipo que o cliente trouxe.</p>
                   <div className="up-publico-chips up-interna-tipos">
                     {tipos.map(({ id, nome, texto }) => (
-                      <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setErro(""); setEtapa(1) }}>
+                      <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setIdxTela(-1); setIdxBateria(-1); setIdxCarcaca(-1); setIdxFunc(-1); setIdxPeca(-1); setBloqueado(null); setFaceId(null); setComCaixa(null); setErro(""); setEtapa(1) }}>
                         {nome}
                         <small>{texto}</small>
                       </button>
@@ -372,7 +385,7 @@ export default function CalculadoraUpgrade() {
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "modelo" ? (
+              {etapaAtual === "modelo" ? (
                 <>
                   <h2>{modo === "macbook" ? "Qual MacBook?" : modo === "ipad" ? "Qual iPad?" : modo === "watch" ? "Qual Apple Watch?" : modo === "android" ? "Qual Android?" : "Qual iPhone?"}</h2>
                   {catalogo.map((grupo) => (
@@ -395,7 +408,7 @@ export default function CalculadoraUpgrade() {
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "capacidade" ? (
+              {etapaAtual === "capacidade" ? (
                 <>
                   <h2>{modo === "watch" ? "Qual o tamanho" : "Qual a capacidade"} do {modelo?.nome || "aparelho"}?</h2>
                   <div className="up-publico-chips up-interna-tipos">
@@ -421,40 +434,40 @@ export default function CalculadoraUpgrade() {
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "bloqueado" ? (
+              {etapaAtual === "bloqueado" ? (
                 <>
                   <h2>Está bloqueado?</h2>
                   <SimNao titulo="Bloqueio de iCloud / operadora" valor={bloqueado} onEscolher={(valor) => { setBloqueado(valor); setErro(""); setEtapa((atual) => atual + 1) }} />
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "faceid" ? (
+              {etapaAtual === "faceid" ? (
                 <>
                   <h2>Face ID / biometria funciona?</h2>
                   <SimNao titulo="Face ID / biometria" valor={faceId} onEscolher={(valor) => { setFaceId(valor); setErro(""); setEtapa((atual) => atual + 1) }} />
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "defeitos1" ? (
+              {etapaAtual === "defeitos1" ? (
                 <>
-                  <h2>Defeitos: tela e bateria</h2>
-                  <p className="pdv-bi-nota">Duas perguntas nesta tela — todas obrigatórias.</p>
-                  <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} onEscolher={setIdxTela} />
-                  <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} onEscolher={setIdxBateria} />
+                  <h2>Defeitos</h2>
+                  <p className="pdv-bi-nota">Perguntas desta tela — todas obrigatórias.</p>
+                  {perguntas.tela ? <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} onEscolher={setIdxTela} /> : null}
+                  {perguntas.bateria ? <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} onEscolher={setIdxBateria} /> : null}
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "defeitos2" ? (
+              {etapaAtual === "defeitos2" ? (
                 <>
-                  <h2>Defeitos: carcaça e funcionamento</h2>
-                  <p className="pdv-bi-nota">Três perguntas nesta tela — todas obrigatórias.</p>
-                  <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} onEscolher={setIdxCarcaca} />
-                  <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} onEscolher={setIdxFunc} />
-                  <Estado titulo="Peça não genuína" opcoes={config.opcoesPecaTrocada} indice={idxPeca} onEscolher={setIdxPeca} />
+                  <h2>Defeitos</h2>
+                  <p className="pdv-bi-nota">Perguntas desta tela — todas obrigatórias.</p>
+                  {perguntas.carcaca ? <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} onEscolher={setIdxCarcaca} /> : null}
+                  {perguntas.funcionamento ? <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} onEscolher={setIdxFunc} /> : null}
+                  {perguntas.peca ? <Estado titulo="Peça não genuína" opcoes={config.opcoesPecaTrocada} indice={idxPeca} onEscolher={setIdxPeca} /> : null}
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "caixa" ? (
+              {etapaAtual === "caixa" ? (
                 <>
                   <h2>Acompanha caixa, nota e acessórios originais?</h2>
                   <div className="up-publico-chips up-interna-tipos">
@@ -467,7 +480,7 @@ export default function CalculadoraUpgrade() {
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "cliente" ? (
+              {etapaAtual === "cliente" ? (
                 <>
                   <h2>Para quem é a avaliação?</h2>
                   <label className="up-publico-campo">Nome<input value={cliente} onChange={(event) => setCliente(event.target.value)} /></label>
@@ -493,19 +506,19 @@ export default function CalculadoraUpgrade() {
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "resultado" ? (
-                <div className={`up-publico-resultado ${bloqueado ? "up-resultado-nao-pega" : "up-resultado-pega"}`}>
+              {etapaAtual === "resultado" ? (
+                <div className={`up-publico-resultado ${bloqueadoFinal ? "up-resultado-nao-pega" : "up-resultado-pega"}`}>
                   <p>{aparelho?.nome || "Aparelho"}</p>
-                  {bloqueado ? (
+                  {bloqueadoFinal ? (
                     <strong>Aparelho bloqueado — a loja não pega na troca.</strong>
                   ) : (
                     <strong>{brl(valor)}</strong>
                   )}
-                  {!bloqueado && config.mostrarMargem ? (
+                  {!bloqueadoFinal && config.mostrarMargem ? (
                     <span>Margem de negociação: {brl(minimo)} a {brl(maximo)}</span>
                   ) : null}
                   <span>Proposta válida até {validadeTexto}, sujeita à conferência na loja.</span>
-                  {querNovo && precoDesejado > 0 && !bloqueado ? (
+                  {querNovo && precoDesejado > 0 && !bloqueadoFinal ? (
                     <span>{nomeNovo || "Aparelho desejado"}: {diferenca >= 0 ? `diferença ${brl(diferenca)}` : `crédito ${brl(Math.abs(diferenca))}`}{parcela ? ` · ${parcela.parcelas}x de ${brl(parcela.valorParcela)}` : ""}</span>
                   ) : null}
                   {calculo?.descontos.map((item) => (
@@ -543,14 +556,14 @@ export default function CalculadoraUpgrade() {
               {erro ? <p className="pdv-up-erro">{erro}</p> : null}
             </div>
             <div className="up-popup-rodape">
-              {aparelho && ETAPAS[etapa] !== "resultado" ? <p className="pdv-up-agora">{aparelho.nome}</p> : null}
+              {aparelho && etapaAtual !== "resultado" ? <p className="pdv-up-agora">{aparelho.nome}</p> : null}
               <div className="pdv-cad-actions">
-                {etapa > 0 && ETAPAS[etapa] !== "resultado" ? (
+                {etapa > 0 && etapaAtual !== "resultado" ? (
                   <button type="button" className="pdv-cad-btn" onClick={() => { setErro(""); setEtapa((atual) => Math.max(0, atual - 1)) }}>Voltar</button>
                 ) : null}
-                {ETAPAS[etapa] === "cliente" ? (
+                {etapaAtual === "cliente" ? (
                   <button type="button" className="pdv-up-seguir" onClick={gravar}>Salvar e ver resultado</button>
-                ) : ETAPAS[etapa] !== "tipo" && ETAPAS[etapa] !== "resultado" ? (
+                ) : etapaAtual !== "tipo" && etapaAtual !== "resultado" ? (
                   <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar</button>
                 ) : null}
               </div>
