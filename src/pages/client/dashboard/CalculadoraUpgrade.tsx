@@ -21,6 +21,7 @@ import {
   type ResultadoAvaliacao,
 } from "./upgrade/guardar"
 import { baixarPdfProposta } from "./upgrade/pdf"
+import "./upgrade-publico.css"
 
 const ETAPAS = ["tipo", "modelo", "estado", "caixa", "cliente", "resultado"] as const
 
@@ -223,7 +224,7 @@ export default function CalculadoraUpgrade() {
   ]
 
   return (
-    <div className="pdv-up pdv-upgrade pdv-cad-page pdv-cli-page pdv-padrao-lista">
+    <div className="pdv-up pdv-upgrade pdv-cad-page pdv-cli-page pdv-padrao-lista up-interna">
       <div className="pdv-cad-actions">
         <button type="button" className={aba === "calculadora" ? "pdv-cad-btn on" : "pdv-cad-btn"} onClick={() => setAba("calculadora")}>Calculadora</button>
         <button type="button" className={aba === "laudos" ? "pdv-cad-btn on" : "pdv-cad-btn"} onClick={() => setAba("laudos")}>Avaliações realizadas</button>
@@ -288,9 +289,10 @@ export default function CalculadoraUpgrade() {
 
           {ETAPAS[etapa] === "tipo" ? (
             <>
+              <h1>Quanto pagamos no aparelho do cliente na troca?</h1>
               <h2>O que o cliente trouxe?</h2>
               <p className="pdv-bi-nota">Na troca a loja pega iPhone, MacBook e iPad{config.androidAtivo ? " e Android" : ""}.</p>
-              <div className="pdv-up-tipos pdv-up-tipos-aparelho">
+              <div className="up-publico-chips up-interna-tipos">
                 {tipos.map(([id, nome, texto]) => (
                   <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setEtapa(1) }}>
                     {nome}
@@ -305,30 +307,28 @@ export default function CalculadoraUpgrade() {
             <>
               <h2>{modo === "macbook" ? "Qual MacBook?" : modo === "ipad" ? "Qual iPad?" : modo === "android" ? "Qual Android?" : "Qual iPhone?"}</h2>
               {catalogo.map((grupo) => (
-                <div key={grupo.geracao} className="pdv-up-geracao">
-                  <span>{grupo.geracao}</span>
-                  <div className="pdv-bi-chips">
-                    {grupo.modelos.map((item) => (
-                      <button key={item.chave} type="button" className={chave === item.chave ? "on" : ""} onClick={() => { setChave(item.chave); setGb(0); setPrecoManual("") }}>{item.nome.replace(/^iPhone /, "")}</button>
-                    ))}
+                <div key={grupo.geracao}>
+                  <p className="up-publico-grupo">{grupo.geracao}</p>
+                  <div className="up-publico-chips">
+                    {grupo.modelos
+                      .flatMap((item) => item.gbs.map((capacidade) => ({ item, capacidade, preco: precoDoModelo(precos, item.chave, capacidade) })))
+                      .sort((a, b) => Number(Boolean(b.preco)) - Number(Boolean(a.preco)))
+                      .map(({ item, capacidade, preco }) => (
+                        <button
+                          key={`${item.chave}-${capacidade}`}
+                          type="button"
+                          className={chave === item.chave && gb === capacidade ? "on" : ""}
+                          onClick={() => { setChave(item.chave); setGb(capacidade); setPrecoManual("") }}
+                        >
+                          {item.nome.replace(/^iPhone /, "")} {rotuloGb(capacidade)}
+                          <small>{preco ? brl(preco.precoBase) : "sem preço"}</small>
+                        </button>
+                      ))}
                   </div>
                 </div>
               ))}
-              {modelo ? (
-                <div className="pdv-bi-chips">
-                  {modelo.gbs.map((item) => {
-                    const preco = precoDoModelo(precos, modelo.chave, item)
-                    return (
-                      <button key={item} type="button" className={gb === item ? "on" : ""} onClick={() => setGb(item)}>
-                        {rotuloGb(item)}
-                        <small>{preco ? brl(preco.precoBase) : "sem preço"}</small>
-                      </button>
-                    )
-                  })}
-                </div>
-              ) : null}
               {modelo && gb && !cadastrado ? (
-                <label className="pdv-up-campo">
+                <label className="up-publico-campo">
                   Valor base deste laudo
                   <input value={precoManual} inputMode="decimal" onChange={(event) => setPrecoManual(event.target.value)} placeholder="0,00" />
                 </label>
@@ -340,14 +340,14 @@ export default function CalculadoraUpgrade() {
             <>
               <h2>Como está o aparelho?</h2>
               <p className="pdv-bi-nota">Todas as perguntas são obrigatórias — é com elas que sai o resultado.</p>
-              <label className="pdv-up-campo">
+              <label className="up-publico-campo">
                 IMEI / número de série
                 <input value={imei} inputMode="numeric" onChange={(event) => setImei(event.target.value)} placeholder="Confira no aparelho" />
               </label>
               <SimNao titulo="Está bloqueado (iCloud / operadora)?" valor={bloqueado} onEscolher={setBloqueado} />
               <SimNao titulo="Face ID / biometria funciona?" valor={faceId} onEscolher={setFaceId} />
               <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} modo={config.modoDesconto} onEscolher={setIdxTela} />
-              <label className="pdv-up-campo">
+              <label className="up-publico-campo">
                 Saúde da bateria (% exata)
                 <input value={bateriaPct} inputMode="numeric" onChange={(event) => setBateriaPct(event.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="Ex.: 87" />
               </label>
@@ -361,7 +361,7 @@ export default function CalculadoraUpgrade() {
           {ETAPAS[etapa] === "caixa" ? (
             <>
               <h2>Acompanha caixa, nota e acessórios originais?</h2>
-              <div className="pdv-up-tipos">
+              <div className="up-publico-chips up-interna-tipos">
                 <button type="button" className={comCaixa === true ? "on" : ""} onClick={() => setComCaixa(true)}>Sim</button>
                 <button type="button" className={comCaixa === false ? "on" : ""} onClick={() => setComCaixa(false)}>Não</button>
               </div>
@@ -372,17 +372,17 @@ export default function CalculadoraUpgrade() {
           {ETAPAS[etapa] === "cliente" ? (
             <>
               <h2>Para quem é a avaliação?</h2>
-              <label className="pdv-up-campo">Nome<input value={cliente} onChange={(event) => setCliente(event.target.value)} /></label>
-              <label className="pdv-up-campo">Telefone<input value={telefone} inputMode="tel" onChange={(event) => setTelefone(event.target.value)} placeholder="(27) 99999-9999" /></label>
+              <label className="up-publico-campo">Nome<input value={cliente} onChange={(event) => setCliente(event.target.value)} /></label>
+              <label className="up-publico-campo">Telefone<input value={telefone} inputMode="tel" onChange={(event) => setTelefone(event.target.value)} placeholder="(27) 99999-9999" /></label>
               <label className="pdv-up-check">
                 <input type="checkbox" checked={querNovo} onChange={(event) => setQuerNovo(event.target.checked)} />
                 Cliente já quer trocar por um aparelho específico
               </label>
               {querNovo ? (
                 <>
-                  <label className="pdv-up-campo">Aparelho desejado<input value={nomeNovo} onChange={(event) => setNomeNovo(event.target.value)} /></label>
-                  <label className="pdv-up-campo">Preço do desejado<input value={precoNovo} inputMode="decimal" onChange={(event) => setPrecoNovo(event.target.value)} /></label>
-                  <div className="pdv-bi-chips">
+                  <label className="up-publico-campo">Aparelho desejado<input value={nomeNovo} onChange={(event) => setNomeNovo(event.target.value)} /></label>
+                  <label className="up-publico-campo">Preço do desejado<input value={precoNovo} inputMode="decimal" onChange={(event) => setPrecoNovo(event.target.value)} /></label>
+                  <div className="up-publico-chips">
                     {config.taxas.map((item) => (
                       <button key={item.parcelas} type="button" className={parcelas === item.parcelas ? "on" : ""} onClick={() => setParcelas(item.parcelas)}>
                         {item.parcelas}x
@@ -396,7 +396,7 @@ export default function CalculadoraUpgrade() {
           ) : null}
 
           {ETAPAS[etapa] === "resultado" ? (
-            <div className="pdv-up-resultado">
+            <div className="up-publico-resultado">
               <p>{aparelho?.nome || "Aparelho"}</p>
               {bloqueado ? (
                 <strong>Aparelho bloqueado — a loja não pega na troca.</strong>
@@ -458,9 +458,9 @@ export default function CalculadoraUpgrade() {
 
 function SimNao({ titulo, valor, onEscolher }: { titulo: string; valor: boolean | null; onEscolher: (valor: boolean) => void }) {
   return (
-    <div className="pdv-up-estado">
+    <div className="up-publico-pergunta">
       <b>{titulo}</b>
-      <div className="pdv-bi-chips">
+      <div className="up-publico-chips">
         <button type="button" className={valor === true ? "on" : ""} onClick={() => onEscolher(true)}>Sim</button>
         <button type="button" className={valor === false ? "on" : ""} onClick={() => onEscolher(false)}>Não</button>
       </div>
@@ -482,9 +482,9 @@ function Estado({
   onEscolher: (indice: number) => void
 }) {
   return (
-    <div className="pdv-up-estado">
+    <div className="up-publico-pergunta">
       <b>{titulo}</b>
-      <div className="pdv-bi-chips">
+      <div className="up-publico-chips">
         {opcoes.map((opcao, item) => (
           <button key={opcao.label} type="button" className={indice === item ? "on" : ""} onClick={() => onEscolher(item)}>
             {opcao.label}

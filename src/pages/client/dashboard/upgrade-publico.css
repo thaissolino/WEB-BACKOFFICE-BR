@@ -98,3 +98,19 @@
   cursor: pointer;
 }
 .up-publico-acoes button + button { background: #fff; color: #241d12; }
+
+/* Calculadora interna com a mesma cara do link público: botões grandes e fluidos. */
+.up-interna { box-sizing: border-box; width: 100%; max-width: 100%; overflow-x: hidden; padding-top: calc(env(safe-area-inset-top) + clamp(12px, 3vw, 24px)); }
+.up-interna *, .up-interna *::before, .up-interna *::after { box-sizing: border-box; }
+.up-interna .pdv-bi-card { width: min(720px, 100%); margin-inline: auto; }
+.up-interna h1 { font-size: clamp(24px, 6vw, 36px); line-height: 1.15; margin: 8px 0; overflow-wrap: anywhere; }
+.up-interna h2 { font-size: clamp(17px, 4.5vw, 21px); margin: 26px 0 10px; overflow-wrap: anywhere; }
+.up-interna .up-publico-chips button { min-height: 56px; padding: 12px 18px; font-size: 17px; }
+.up-interna .up-interna-tipos button { min-height: 64px; padding: 14px 22px; font-size: 18px; font-weight: 700; }
+.up-interna .pdv-cad-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.up-interna .pdv-cad-btn, .up-interna .pdv-up-seguir { min-height: 52px; padding: 12px 18px; font-size: 16px; max-width: 100%; }
+.up-interna table { max-width: 100%; }
+@media (max-width: 560px) {
+  .up-interna .up-publico-chips button { flex: 1 1 calc(50% - 8px); }
+  .up-interna .up-interna-tipos button { flex: 1 1 calc(50% - 8px); }
+}
