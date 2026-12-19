@@ -73,7 +73,28 @@ function clienteGuardado(): ClientUser | null {
   }
 }
 
+function limparCachesDoPainel() {
+  // Cache de entrada é por lojista: nada de logo/loja/vendas de outro no aparelho.
+  try {
+    const apagar: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const chave = localStorage.key(i);
+      if (!chave) continue;
+      if (
+        chave.startsWith("gv-painel-inicial:") ||
+        chave.startsWith("gv-ui-config:") ||
+        chave.startsWith("gv-painel-vendas:") ||
+        chave.startsWith("pdv-store-logo:") ||
+        chave.startsWith("pdv-store-marca:") ||
+        chave.startsWith("pdv-store-nome:")
+      ) apagar.push(chave);
+    }
+    apagar.forEach((chave) => localStorage.removeItem(chave));
+  } catch { /* segue o logout */ }
+}
+
 function limparLojaDaSessao() {
+  limparCachesDoPainel();
   try {
     const apagar: string[] = [];
     for (let i = 0; i < sessionStorage.length; i += 1) {

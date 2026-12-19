@@ -16344,3 +16344,16 @@ body > .nf-emitir-veil .nf-emitir button.nf-emitir-ok {
     padding-top: calc(max(59px, env(safe-area-inset-top, 0px)) + clamp(12px, 3.5vw, 18px));
   }
 }
+
+/* Respiro superior maior no PDV/cadastros mobile (19/12/2026): título
+   "PDV – Caixa" e botões bem abaixo da barra de status do iPhone. */
+@media (max-width: 720px) {
+  .cx-pdv {
+    padding-top: calc(env(safe-area-inset-top, 0px) + clamp(26px, 7vw, 36px));
+  }
+}
+@media (max-width: 720px) and (display-mode: standalone) {
+  .cx-pdv {
+    padding-top: calc(max(59px, env(safe-area-inset-top, 0px)) + clamp(26px, 7vw, 36px));
+  }
+}

@@ -142,7 +142,7 @@ function FerramentasHome({ onIr, onTaxas }: { onIr: (href: string) => void; onTa
               else onIr(item.href);
             }}
           >
-            <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" onError={arteQuebrou} />
+            <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" loading="lazy" decoding="async" onError={arteQuebrou} />
             <span className="pdv-home-atalho-marca">{SHORTCUT_ICONS[item.id]}</span>
             <span className="pdv-home-shortcut-label">{item.titulo}</span>
             <span className="pdv-home-shortcut-copy">{item.texto}</span>
@@ -512,7 +512,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
         <nav className="pdv-home-shortcuts" aria-label="Atalhos do painel">
           <p className="pdv-home-shortcuts-title">Acesso rápido</p>
           <div className="pdv-home-shortcuts-grid">
-            {shortcuts.map((item) => {
+            {shortcuts.map((item, indice) => {
               const lado = item.id === "meus-pedidos" ? "esq" : item.id === "pdv" ? "dir" : "";
               const aviso = bloqueioDaRota(item.href);
               const evento = aviso ? textoDoEventoBloqueado(item.href) : "";
@@ -530,7 +530,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
                     navigate(item.href);
                   }}
                 >
-                  {ARTES[item.id] ? <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" onError={arteQuebrou} /> : null}
+                  {ARTES[item.id] ? <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" loading={indice < 4 ? "eager" : "lazy"} fetchPriority={indice < 4 ? "high" : "low"} decoding="async" onError={arteQuebrou} /> : null}
                   <span className="pdv-home-atalho-marca" aria-hidden="true">
                     {SHORTCUT_ICONS[item.id]}
                   </span>

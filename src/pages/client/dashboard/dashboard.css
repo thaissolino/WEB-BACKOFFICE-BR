@@ -6543,3 +6543,26 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Respiro superior maior em todas as telas mobile (19/12/2026): título/logo
+   nunca borrados atrás da barra de status do iPhone. Regra final, vence as
+   anteriores que deixavam só o safe-area. Desktop inalterado. */
+@media (max-width: 720px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header,
+  .pdv-root.loja-vitrine .pdv-header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + clamp(20px, 5.5vw, 28px));
+  }
+  .pdv-root .pdv-main {
+    padding-top: clamp(10px, 3vw, 18px);
+  }
+}
+@media (max-width: 720px) and (display-mode: standalone) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header,
+  .pdv-root.loja-vitrine .pdv-header {
+    padding-top: calc(max(59px, env(safe-area-inset-top, 0px)) + clamp(20px, 5.5vw, 28px));
+  }
+}

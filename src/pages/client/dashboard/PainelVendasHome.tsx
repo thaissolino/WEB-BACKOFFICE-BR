@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { listPainelVendas, type LojaPdvPayment, type LojaPdvSale } from "../movimentacoes/LojaVendasPainel"
 import { usePainelVendas } from "../cadastros/usuarios/useVerCusto"
 import { usePdvSession } from "./PdvShell"
+import { useClientAuth } from "../../../hooks/clientAuth"
 
 const PERIODOS = ["hoje", "ontem", "7", "mes", "passado", "30", "ano"] as const
 const ROTULO: Record<(typeof PERIODOS)[number], string> = {
@@ -163,30 +164,47 @@ export default function PainelVendasHome() {
   const verRanking = acesso?.ranking === true || verPainel
   const soRanking = verRanking && !verPainel
   const { storeName, stores } = usePdvSession()
+  const { client } = useClientAuth()
+  const cacheChave = client?.id ? "gv-painel-vendas:" + client.id : ""
+  const guardado = useMemo(() => {
+    try {
+      if (!cacheChave) return null
+      const cru = JSON.parse(localStorage.getItem(cacheChave) || "") as { em?: number; sales?: LojaPdvSale[]; lojas?: Array<{ id: string; name: string }> }
+      if (!cru?.em || Date.now() - cru.em > 24 * 60 * 60 * 1000 || !Array.isArray(cru.sales)) return null
+      return cru
+    } catch { return null }
+  }, [cacheChave])
   const [periodo, setPeriodo] = useState<(typeof PERIODOS)[number]>("mes")
   const [categoria, setCategoria] = useState<"todas" | (typeof CATEGORIAS)[number]>("todas")
-  const [vendas, setVendas] = useState<LojaPdvSale[]>([])
-  const [lojasPainel, setLojasPainel] = useState<Array<{ id: string; name: string }>>([])
-  const [estado, setEstado] = useState<"carregando" | "ok" | "erro">("carregando")
+  const [vendas, setVendas] = useState<LojaPdvSale[]>(() => guardado?.sales || [])
+  const [lojasPainel, setLojasPainel] = useState<Array<{ id: string; name: string }>>(() => guardado?.lojas || [])
+  const [estado, setEstado] = useState<"carregando" | "ok" | "erro">(() => (guardado ? "ok" : "carregando"))
 
   useEffect(() => {
     if (!acesso || (!acesso.painel && !acesso.ranking)) return
     let vivo = true
-    setEstado("carregando")
+    // Com cache, mostra na hora e revalida em segundo plano sem piscar.
+    if (!guardado) setEstado("carregando")
     listPainelVendas()
       .then((painel) => {
         if (!vivo) return
         setVendas(painel.sales)
         setLojasPainel(painel.lojas)
         setEstado("ok")
+        try {
+          if (cacheChave) {
+            const texto = JSON.stringify({ em: Date.now(), sales: painel.sales, lojas: painel.lojas })
+            if (texto.length < 1500000) localStorage.setItem(cacheChave, texto)
+          }
+        } catch { /* sem espaço; segue sem cache */ }
       })
       .catch(() => {
-        if (vivo) setEstado("erro")
+        if (vivo && !guardado) setEstado("erro")
       })
     return () => {
       vivo = false
     }
-  }, [acesso])
+  }, [acesso, cacheChave])
 
   const resumo = useMemo(() => {
     const { inicio, fim } = intervalo(periodo)

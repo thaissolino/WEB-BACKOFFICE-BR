@@ -91,8 +91,34 @@ function readStoredStoreId() {
 }
 
 const LOJAS_CACHE = "gv-lojas-painel";
+const PAINEL_CACHE = "gv-painel-inicial:";
+
+type PainelGuardado = { storeId: string; stores: StoreOption[] };
+
+function painelGuardado(clientId: string): PainelGuardado {
+  if (!clientId || typeof localStorage === "undefined") return { storeId: "", stores: [] };
+  try {
+    const cru = JSON.parse(localStorage.getItem(PAINEL_CACHE + clientId) || "") as PainelGuardado;
+    const stores = Array.isArray(cru?.stores) ? cru.stores.filter((item) => item?.id) : [];
+    const storeId = stores.some((item) => item.id === cru?.storeId) ? cru.storeId : stores[0]?.id || "";
+    return { storeId, stores };
+  } catch {
+    return { storeId: "", stores: [] };
+  }
+}
+
+function guardarPainel(clientId: string, storeId: string, lista: StoreOption[]) {
+  if (!clientId || !lista.length || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(PAINEL_CACHE + clientId, JSON.stringify({ storeId, stores: lista }));
+  } catch {
+    /* sem espaço; a lista segue na memória */
+  }
+}
 
 function lojasGuardadas(clientId: string): StoreOption[] {
+  const painel = painelGuardado(clientId);
+  if (painel.stores.length) return painel.stores;
   if (!clientId || typeof sessionStorage === "undefined") return [];
   try {
     const cru = JSON.parse(sessionStorage.getItem(LOJAS_CACHE) || "") as { clientId?: string; stores?: StoreOption[] };
@@ -103,13 +129,24 @@ function lojasGuardadas(clientId: string): StoreOption[] {
   }
 }
 
-function guardarLojas(clientId: string, lista: StoreOption[]) {
+function guardarLojas(clientId: string, lista: StoreOption[], storeId = "") {
   if (!clientId || typeof sessionStorage === "undefined") return;
   try {
     sessionStorage.setItem(LOJAS_CACHE, JSON.stringify({ clientId, stores: lista }));
   } catch {
     /* a sessão encheu; a lista segue na memória */
   }
+  guardarPainel(clientId, storeId || painelGuardado(clientId).storeId, lista);
+}
+
+/** Aquecimento fora do caminho crítico: só depois da primeira tela pintar. */
+function quandoOcioso(fn: () => void, espera = 1400) {
+  const timer = window.setTimeout(() => {
+    const idle = (window as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
+    if (idle) idle(fn);
+    else fn();
+  }, espera);
+  return () => window.clearTimeout(timer);
 }
 
 function documentoLoja(value: string) {
@@ -395,13 +432,13 @@ function guardarMarca(storeId: string, nome: string, codigo = "") {
 }
 
 function nomeGuardado(storeId: string) {
-  if (!storeId || typeof sessionStorage === "undefined") return "";
-  return sessionStorage.getItem(NOME_STORAGE + storeId) || "";
+  if (!storeId || typeof localStorage === "undefined") return "";
+  return localStorage.getItem(NOME_STORAGE + storeId) || "";
 }
 
 function guardarNome(storeId: string, nome: string) {
-  if (!storeId || !nome || typeof sessionStorage === "undefined") return;
-  sessionStorage.setItem(NOME_STORAGE + storeId, nome);
+  if (!storeId || !nome || typeof localStorage === "undefined") return;
+  try { localStorage.setItem(NOME_STORAGE + storeId, nome); } catch { /* segue sem cache */ }
 }
 
 function rememberLogo(storeId: string): StoredLogo | null {
@@ -559,14 +596,19 @@ function PdvShellView({
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef<HTMLFormElement>(null);
   const menuHits = useMemo(() => searchMenus(query), [query]);
-  const [storeId, setStoreId] = useState(readStoredStoreId);
+  const [storeId, setStoreId] = useState(() => readStoredStoreId() || painelGuardado(client?.id || "").storeId);
   const [stores, setStores] = useState<StoreOption[]>(() => lojasGuardadas(client?.id || ""));
   const [pendingStoreId, setPendingStoreId] = useState<string | null>(null);
   const [chromeModal, setChromeModal] = useState<"config" | "support" | "logo" | null>(null);
   const bank = useBankSwitch();
-  const [uiConfig, setUiConfig] = useState<PdvUiConfig>(EMPTY_PDV_UI_CONFIG);
+  const [uiConfig, setUiConfig] = useState<PdvUiConfig>(() => {
+    try {
+      const cru = client?.id ? localStorage.getItem("gv-ui-config:" + client.id) : "";
+      return cru ? normalizePdvUiConfig(JSON.parse(cru)) : EMPTY_PDV_UI_CONFIG;
+    } catch { return EMPTY_PDV_UI_CONFIG; }
+  });
   const [logoSrc, setLogoSrc] = useState<string | null>(() => {
-    const id = readStoredStoreId();
+    const id = readStoredStoreId() || painelGuardado(client?.id || "").storeId;
     const lista = lojasGuardadas(client?.id || "");
     if (!id || !lista.some((item) => item.id === id)) return null;
     return rememberLogoUrl(id);
@@ -581,19 +623,23 @@ function PdvShellView({
   const [nomeUsuario, setNomeUsuario] = useState("");
 
   useEffect(() => {
-    aquecerCatalogoPedido();
-    void aquecerCatalogo("payment", true);
-    void aquecerCatalogo("user", true);
-    return observarEventos(() => setEventoTick((value) => value + 1));
+    const parar = quandoOcioso(() => {
+      aquecerCatalogoPedido();
+      void aquecerCatalogo("payment", true);
+      void aquecerCatalogo("user", true);
+    });
+    const desobservar = observarEventos(() => setEventoTick((value) => value + 1));
+    return () => { parar(); desobservar(); };
   }, []);
 
   useEffect(() => {
-    if (storeId) {
+    if (!storeId) return;
+    return quandoOcioso(() => {
       void aquecerTransferencias(storeId);
       void aquecerCaixas(true, storeId);
       void aquecerCaixas(undefined, storeId);
       void import("../movimentacoes/LojaVendasPainel").then((mod) => mod.aquecerVendasLoja(storeId));
-    }
+    }, 900);
   }, [storeId]);
 
   useEffect(() => {
@@ -602,15 +648,18 @@ function PdvShellView({
       aquecerFinanceiroPedido("");
       return;
     }
-    if (storeId) aquecerFinanceiroPedido(storeId);
+    if (!storeId) return;
+    return quandoOcioso(() => aquecerFinanceiroPedido(storeId), 1800);
   }, [client, soCompras, storeId]);
 
   useEffect(() => {
-    for (const loja of stores) {
-      if (!loja.id || loja.id === storeId) continue;
-      void aquecerCaixas(true, loja.id);
-      void aquecerCaixas(undefined, loja.id);
-    }
+    return quandoOcioso(() => {
+      for (const loja of stores) {
+        if (!loja.id || loja.id === storeId) continue;
+        void aquecerCaixas(true, loja.id);
+        void aquecerCaixas(undefined, loja.id);
+      }
+    }, 2600);
   }, [stores, storeId]);
 
   useEffect(() => {
@@ -678,8 +727,8 @@ function PdvShellView({
   useEffect(() => {
     let active = true;
     const guardadas = lojasGuardadas(client?.id || "");
-    setStores(guardadas);
-    setStoreId((current) => (guardadas.some((item) => item.id === current) ? current : ""));
+    if (guardadas.length) setStores(guardadas);
+    setStoreId((current) => (guardadas.some((item) => item.id === current) ? current : painelGuardado(client?.id || "").storeId));
     setLojasProntas(false);
     api
       .get("/clients/stores")
@@ -698,7 +747,9 @@ function PdvShellView({
           if (current && list.some((item) => item.id === current)) return current;
           return list[0]?.id ?? "";
         });
-        const named = await Promise.all(list.map(async (item) => {
+        const ordenadas = [...list].sort((a, b) => Number(b.id === storeId) - Number(a.id === storeId));
+        const named = await Promise.all(ordenadas.map(async (item, indice) => {
+          if (indice > 0) await new Promise((resolve) => window.setTimeout(resolve, 1200));
           try {
             const loja = await api.get(`/clients/stores/${item.id}/loja`);
             const fantasia = String(loja.data?.store?.dados?.geral?.fantasia || "").trim();
@@ -716,7 +767,8 @@ function PdvShellView({
       })
       .catch(() => {
         if (active) {
-          setStores([]);
+          // Sem rede/API, mantém lojas e logo do cache em vez de esvaziar a tela.
+          if (!lojasGuardadas(client?.id || "").length) setStores([]);
           setLojasProntas(true);
         }
       });
@@ -727,11 +779,12 @@ function PdvShellView({
 
   useEffect(() => {
     if (storeId) sessionStorage.setItem(STORE_STORAGE_KEY, storeId);
+    if (storeId && client?.id && stores.length) guardarPainel(client.id, storeId, stores);
     if (storeId && currentStore?.name) {
       guardarNome(storeId, currentStore.name);
       guardarMarca(storeId, currentStore.name, currentStore.code);
     }
-  }, [storeId, currentStore?.name, currentStore?.code]);
+  }, [storeId, currentStore?.name, currentStore?.code, client?.id, stores]);
 
   useEffect(() => {
     function onStoreName(event: Event) {
@@ -811,10 +864,11 @@ function PdvShellView({
           if (!active) return;
           loaded = true;
           setUiConfig(normalizePdvUiConfig(data));
+          try { if (client?.id) localStorage.setItem("gv-ui-config:" + client.id, JSON.stringify(data)); } catch { /* segue */ }
         })
         .catch(() => {
+          // Mantém a configuração do cache; só usa o padrão sem cache.
           if (!active || loaded) return;
-          setUiConfig(EMPTY_PDV_UI_CONFIG);
         });
     }
 
@@ -831,7 +885,7 @@ function PdvShellView({
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", applyFromDb);
     };
-  }, []);
+  }, [client?.id]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -1038,7 +1092,7 @@ function PdvShellView({
                 data-aguardando={!logoVisivel && !mostrarVazio ? "true" : undefined}
                 onClick={onLogoClick}
               >
-                {logoVisivel ? <img className="pdv-store-logo-img" src={logoVisivel} alt="" onError={() => setLogoQuebrado(logoVisivel)} /> : mostrarVazio ? <span className="pdv-store-logo-empty">Coloque sua<br />logo aqui</span> : <span className="pdv-store-logo-text">{storeName || "GestorVix"}</span>}
+                {logoVisivel ? <img className="pdv-store-logo-img" src={logoVisivel} alt="" fetchPriority="high" decoding="async" onError={() => setLogoQuebrado(logoVisivel)} /> : mostrarVazio ? <span className="pdv-store-logo-empty">Coloque sua<br />logo aqui</span> : <span className="pdv-store-logo-text">{storeName || "GestorVix"}</span>}
               </button>
             </div>
             {showMenu ? <MenuBar uiConfig={uiConfig} /> : null}
