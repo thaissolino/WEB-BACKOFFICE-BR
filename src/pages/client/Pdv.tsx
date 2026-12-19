@@ -13,6 +13,7 @@ import {
   Printer,
   Receipt,
   Battery,
+  Camera,
   Search,
   ShoppingCart,
   Trash2,
@@ -858,6 +859,64 @@ function guardarTelaPdv(tela: TelaPdvGuardada | null) {
   }
 }
 
+function LeitorCamera({ onLer, onFechar }: { onLer: (codigo: string) => void; onFechar: () => void }) {
+  const [erro, setErro] = useState("")
+  const lidoRef = useRef(false)
+  const onLerRef = useRef(onLer)
+  onLerRef.current = onLer
+
+  useEffect(() => {
+    let ativo = true
+    let leitor: { stop: () => Promise<void>; clear: () => void } | null = null
+    void (async () => {
+      try {
+        const { Html5Qrcode } = await import("html5-qrcode")
+        if (!ativo) return
+        const instancia = new Html5Qrcode("cx-camera-reader")
+        leitor = instancia
+        await instancia.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 260, height: 160 } },
+          (texto) => {
+            if (lidoRef.current) return
+            lidoRef.current = true
+            onLerRef.current(texto)
+          },
+          () => undefined,
+        )
+      } catch {
+        if (ativo) setErro("Não consegui abrir a câmera. Permita o acesso à câmera neste aparelho e tente de novo.")
+      }
+    })()
+    return () => {
+      ativo = false
+      const atual = leitor
+      if (atual) {
+        atual.stop().catch(() => undefined).finally(() => {
+          try { atual.clear() } catch { /* leitor já parado */ }
+        })
+      }
+    }
+  }, [])
+
+  return createPortal(
+    <div className="cx-camera-fundo" role="dialog" aria-modal="true" aria-label="Ler código com a câmera" onClick={onFechar}>
+      <div className="cx-camera-card" onClick={(event) => event.stopPropagation()}>
+        <div className="cx-camera-head">
+          <strong>Ler código ou IMEI</strong>
+          <button type="button" aria-label="Fechar câmera" onClick={onFechar}>
+            <X size={20} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        </div>
+        <p>Aponte a câmera para o código de barras ou para o IMEI do aparelho.</p>
+        {erro ? <p className="cx-camera-erro">{erro}</p> : <div id="cx-camera-reader" className="cx-camera-reader" />}
+        <button type="button" className="cx-camera-fechar" onClick={onFechar}>Cancelar</button>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 function PdvBoard() {
   const { client } = useClientAuth()
   const { storeId, storeName } = usePdvSession()
@@ -872,6 +931,7 @@ function PdvBoard() {
   const [clientPickerOpen, setClientPickerOpen] = useState(false)
   const clientSearchRef = useRef<HTMLInputElement>(null)
   const [productSearchOpen, setProductSearchOpen] = useState(false)
+  const [cameraOpen, setCameraOpen] = useState(false)
   const [pickerQuery, setPickerQuery] = useState("")
   const [pickerHits, setPickerHits] = useState<PdvProduct[]>([])
   const [outrasLojas, setOutrasLojas] = useState<Record<string, Array<{ id: string; name: string; quantity: number }>>>({})
@@ -1457,10 +1517,15 @@ function PdvBoard() {
     return Math.max(0, Math.floor(line.lojaStock) - blocked - inCart)
   }
 
-  function addProduct(product: PdvProduct) {
+  function addProduct(product: PdvProduct, imeiInfo?: { imei: string; bateria: number | null; observacao?: string }) {
     if (actionLock.current) return
     if (obrigarVendedor && !seller.trim()) {
       flashToast("Selecione o vendedor.")
+      return
+    }
+    const imeiNovo = imeiInfo ? imeiLimpo(imeiInfo.imei) : ""
+    if (imeiNovo && cart.some((line) => line.serials.some((serial) => imeiLimpo(serial) === imeiNovo))) {
+      flashToast("Este IMEI já está nesta venda.")
       return
     }
     const lojaStock = Number(product.lojaStock) || 0
@@ -1482,17 +1547,27 @@ function PdvBoard() {
     window.setTimeout(() => { actionLock.current = false }, 120)
     const categoryId = product.categoryId || ""
     const category = product.category || ""
-    const requireSerial = serialObrigatorio(serialFlagsRef.current, categoryId, category)
+    const requireSerial = imeiNovo ? true : serialObrigatorio(serialFlagsRef.current, categoryId, category)
+    const antes = cart
+    let depois: CartLine[] = cart
     setCart((current) => {
       const existing = current.find((line) => line.id === product.id)
       if (existing) {
-        return current.map((line) =>
-          line.id === product.id
-            ? { ...line, qty: line.qty + 1, stock: Math.max(0, available - 1), categoryId, category, requireSerial }
-            : line,
-        )
+        depois = current.map((line) => {
+          if (line.id !== product.id) return line
+          const serials = line.serials.slice()
+          const baterias = line.baterias.slice()
+          if (imeiNovo) {
+            const vazio = serials.findIndex((serial, index) => index < line.qty && !serial.trim())
+            const pos = vazio >= 0 ? vazio : line.qty
+            serials[pos] = imeiNovo
+            baterias[pos] = seminovo(line.name, line.category) ? (imeiInfo?.bateria ?? null) : null
+          }
+          return { ...line, qty: line.qty + 1, stock: Math.max(0, available - 1), categoryId, category, requireSerial, serials, baterias }
+        })
+        return depois
       }
-      return [
+      depois = [
         ...current,
         {
           id: product.id,
@@ -1507,13 +1582,15 @@ function PdvBoard() {
           categoryId,
           category,
           requireSerial,
-          serials: [],
-          baterias: [],
+          serials: imeiNovo ? [imeiNovo] : [],
+          baterias: imeiNovo ? [seminovo(lojaProductName(product), category) ? (imeiInfo?.bateria ?? null) : null] : [],
           seller,
           sellerCustom: false,
         },
       ]
+      return depois
     })
+    if (imeiNovo) void seguirObservacaoDosImeis(antes, depois, imeiNovo, imeiInfo?.observacao || "")
     setQuery("")
     setHits([])
     setProductSearchOpen(false)
@@ -1537,6 +1614,58 @@ function PdvBoard() {
       const stock = freeStock(productId, line.lojaStock)
       return current.map((row) => (row.id === productId ? { ...row, qty: nextQty, stock, serials: row.serials.slice(0, nextQty), baterias: row.baterias.slice(0, nextQty) } : row))
     })
+  }
+
+  async function buscarPorImei(codigo: string) {
+    const imei = imeiLimpo(codigo)
+    if (imei.length < 8) return false
+    try {
+      const { data } = await api.get("/clients/products/por-imei", {
+        params: { imei, storeId, exceto: finishingSaleId || rascunhoId.current || undefined },
+      })
+      const product = data?.product as PdvProduct | undefined
+      if (!product?.id) return false
+      addProduct(product, {
+        imei: String(data.imei || imei),
+        bateria: typeof data.bateria === "number" ? data.bateria : null,
+        observacao: String(data.observacao || ""),
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async function buscarCodigoLido(codigoBruto: string) {
+    const codigo = codigoBruto.trim()
+    if (!codigo) return
+    if (obrigarVendedor && !seller.trim()) {
+      flashToast("Selecione o vendedor.")
+      return
+    }
+    setConsulting(true)
+    try {
+      const { data } = await api.get("/clients/products", { params: { search: codigo, ativo: "1", rapido: "1", storeId } })
+      const products = (Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id)
+      const q = codigo.toLowerCase()
+      const exact = products.find((item) => String(item.code || "").toLowerCase() === q || String(item.barcode || "").toLowerCase() === q)
+      if (exact) {
+        addProduct(exact)
+        return
+      }
+      if (await buscarPorImei(codigo)) return
+      if (products.length === 1) {
+        addProduct(products[0])
+        return
+      }
+      setQuery(codigo)
+      setHits(products.slice(0, 8))
+      flashToast("Código não encontrado. Confira ou busque pelo nome.")
+    } catch {
+      flashToast("Não foi possível pesquisar o código lido.")
+    } finally {
+      setConsulting(false)
+    }
   }
 
   function consult(event?: FormEvent) {
@@ -1566,10 +1695,13 @@ function PdvBoard() {
         if (hit) addProduct(hit)
         else if (products.length === 1) addProduct(products[0])
         else {
-          setPickerQuery(query.trim())
-          setPickerHits(products)
-          setProductSearchOpen(true)
-          if (!products.length) flashToast("Nenhum produto encontrado.")
+          void buscarPorImei(query.trim()).then((achou) => {
+            if (achou) return
+            setPickerQuery(query.trim())
+            setPickerHits(products)
+            setProductSearchOpen(true)
+            if (!products.length) flashToast("Nenhum produto ou IMEI encontrado no estoque.")
+          })
         }
       })
       .catch(() => flashToast("Não foi possível pesquisar produtos."))
@@ -2422,6 +2554,15 @@ function PdvBoard() {
 
   return (
     <section className="cx-pdv">
+      {cameraOpen ? (
+        <LeitorCamera
+          onFechar={() => setCameraOpen(false)}
+          onLer={(codigo) => {
+            setCameraOpen(false)
+            void buscarCodigoLido(codigo)
+          }}
+        />
+      ) : null}
       <header className="cx-head">
         <div className="cx-brand">
           <button type="button" className="cx-open-sales" onClick={() => void showOpenSales()}>
@@ -2513,11 +2654,20 @@ function PdvBoard() {
                 id="cx-produto"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Código ou nome do produto"
+                placeholder="Código, nome ou IMEI do produto"
                 autoComplete="off"
                 autoFocus
                 disabled={consulting}
               />
+              <button
+                className="cx-camera-btn"
+                type="button"
+                aria-label="Ler código ou IMEI com a câmera"
+                title="Ler código ou IMEI com a câmera"
+                onClick={() => setCameraOpen(true)}
+              >
+                <Camera size={20} strokeWidth={2.1} aria-hidden="true" />
+              </button>
             </span>
           </label>
         </form>
