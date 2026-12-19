@@ -6,7 +6,6 @@ import {
   Headphones,
   Home,
   LogOut,
-  Image,
   Menu,
   Search,
   Settings,
@@ -1040,18 +1039,6 @@ function PdvShellView({
                 onClick={onLogoClick}
               >
                 {logoVisivel ? <img className="pdv-store-logo-img" src={logoVisivel} alt="" onError={() => setLogoQuebrado(logoVisivel)} /> : mostrarVazio ? <span className="pdv-store-logo-empty">Coloque sua<br />logo aqui</span> : <span className="pdv-store-logo-text">{storeName || "GestorVix"}</span>}
-              </button>
-              <button
-                className="pdv-logo-edit"
-                type="button"
-                aria-label="Alterar logo da loja"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setChromeModal("logo");
-                }}
-              >
-                <Image size={14} strokeWidth={2.2} aria-hidden="true" />
-                Alterar logo da loja
               </button>
             </div>
             {showMenu ? <MenuBar uiConfig={uiConfig} /> : null}
