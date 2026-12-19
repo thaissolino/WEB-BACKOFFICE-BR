@@ -321,3 +321,41 @@
 @media (max-width: 560px) {
   .up-publico-chips button { flex: 1 1 calc(50% - 6px); }
 }
+
+/* Link público igual ao popup do sistema: card passo a passo, logo no
+   topo, uma pergunta por vez e rodapé Voltar/Continuar. */
+.up-publico-popup {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
+  min-height: 0;
+  overflow: hidden;
+}
+.up-publico-popup .pdv-up-passo { font-weight: 700; color: #6b5d45; margin: 8px 0 0; }
+.up-publico-popup .pdv-bi-trilho { height: 6px; border-radius: 999px; background: #efe6d2; overflow: hidden; margin: 6px 0 2px; flex: 0 0 auto; }
+.up-publico-popup .pdv-bi-trilho i { display: block; height: 100%; background: #8a6d3b; border-radius: 999px; }
+.up-publico-popup .up-popup-corpo { overflow-y: auto; overflow-x: hidden; min-height: 0; }
+.up-publico-popup .up-interna-tipos button { min-height: 52px; padding: 10px 14px; font-size: 16px; font-weight: 700; }
+.up-publico-popup .pdv-up-agora { font-weight: 700; margin: 0 0 6px; overflow-wrap: anywhere; }
+.up-publico-popup .pdv-cad-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+.up-publico-popup .pdv-cad-btn, .up-publico-popup .pdv-up-seguir {
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1px solid #d8c9a8;
+  background: #fff;
+  color: #241d12;
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  max-width: 100%;
+}
+.up-publico-popup .pdv-up-seguir { background: #241d12; border-color: #241d12; color: #fff7e8; }
+.up-publico-popup .pdv-up-seguir:disabled { opacity: 0.6; }
+@media (max-width: 560px) {
+  .up-publico-popup .up-interna-tipos button { flex: 1 1 calc(50% - 6px); }
+}

@@ -10,7 +10,14 @@ import "./upgrade-publico.css"
  * Link público de simulação: o cliente responde sozinho e vê quanto a
  * loja paga no aparelho dele. Sem login, sem tabela de preços e sem
  * margem — o cálculo é feito no servidor.
+ *
+ * Mesmo passo a passo do popup da calculadora interna: uma pergunta
+ * por vez até os defeitos (3 por tela), modelo e capacidade separados,
+ * botões compactos. Só mudam os textos para o cliente e o que ele não
+ * pode ver: margem e valores de desconto nunca aparecem aqui.
  */
+
+const ETAPAS = ["tipo", "modelo", "capacidade", "imei", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "cliente", "resultado"] as const
 
 type Publico = {
   lojaNome: string
@@ -28,10 +35,13 @@ export default function UpgradePublico() {
   const { token } = useParams()
   const [dados, setDados] = useState<Publico | null>(null)
   const [erro, setErro] = useState("")
+  const [etapa, setEtapa] = useState(0)
   const [modo, setModo] = useState<TipoTroca>("iphone")
-  const [aparelho, setAparelho] = useState("")
+  const [chave, setChave] = useState("")
+  const [gb, setGb] = useState(0)
   const [respostas, setRespostas] = useState<Record<string, number>>({})
   const [bateriaPct, setBateriaPct] = useState("")
+  const [imei, setImei] = useState("")
   const [bloqueado, setBloqueado] = useState<boolean | null>(null)
   const [faceId, setFaceId] = useState<boolean | null>(null)
   const [comCaixa, setComCaixa] = useState<boolean | null>(null)
@@ -87,15 +97,40 @@ export default function UpgradePublico() {
 
   const tipos = TIPOS_TROCA.filter((item) => dados.tiposAtivos?.[item.id] !== false)
   const catalogo = catalogoDaTroca(modo)
+  const modelo = catalogo.flatMap((grupo) => grupo.modelos).find((item) => item.chave === chave) || null
+  const aparelho = modelo && gb ? `${modelo.nome} ${rotuloVariante(modelo.chave, gb)}` : ""
   const normalizar = (valor: string) =>
     valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")
   const nomesDaTabela = new Set(dados.modelos.map((item) => normalizar(item.nome)))
+  const temPreco = (nomeModelo: string, capacidade: number, chaveModelo: string) =>
+    nomesDaTabela.has(normalizar(`${nomeModelo} ${rotuloVariante(chaveModelo, capacidade)}`))
+
+  function avancar() {
+    setErro("")
+    setEtapa((atual) => Math.min(atual + 1, ETAPAS.length - 1))
+  }
+
+  function seguir() {
+    setErro("")
+    if (ETAPAS[etapa] === "modelo" && !modelo) return setErro("Escolha o modelo.")
+    if (ETAPAS[etapa] === "capacidade" && !aparelho) return setErro("Escolha a capacidade.")
+    if (ETAPAS[etapa] === "bloqueado" && bloqueado === null) return setErro("Responda se está bloqueado.")
+    if (ETAPAS[etapa] === "faceid" && faceId === null) return setErro("Responda se o Face ID / biometria funciona.")
+    if (ETAPAS[etapa] === "defeitos1" && (respostas.tela === undefined || bateriaPct.trim() === "" || respostas.bateria === undefined)) {
+      return setErro("Responda tela, saúde da bateria e bateria — é com elas que sai o resultado.")
+    }
+    if (ETAPAS[etapa] === "defeitos2" && (respostas.carcaca === undefined || respostas.funcionamento === undefined || respostas.peca === undefined)) {
+      return setErro("Responda carcaça, funcionamento e peça não genuína — é com elas que sai o resultado.")
+    }
+    if (ETAPAS[etapa] === "caixa" && comCaixa === null) return setErro("Informe se acompanha caixa e acessórios.")
+    avancar()
+  }
 
   async function simular() {
     setErro("")
     const obrigatorias = ["tela", "bateria", "carcaca", "funcionamento", "peca"]
     if (!aparelho) return setErro("Escolha o seu aparelho.")
-    if (obrigatorias.some((chave) => respostas[chave] === undefined) || !bateriaPct || bloqueado === null || faceId === null || comCaixa === null) {
+    if (obrigatorias.some((chaveResposta) => respostas[chaveResposta] === undefined) || !bateriaPct || bloqueado === null || faceId === null || comCaixa === null) {
       return setErro("Responda todas as perguntas — é com elas que sai o valor.")
     }
     setEnviando(true)
@@ -117,6 +152,7 @@ export default function UpgradePublico() {
         site,
       })
       setResultado(data as Resultado)
+      setEtapa(ETAPAS.length - 1)
       window.scrollTo({ top: 0, behavior: "smooth" })
     } catch (falha: unknown) {
       const status = (falha as { response?: { status?: number } })?.response?.status
@@ -126,154 +162,249 @@ export default function UpgradePublico() {
     }
   }
 
-  const perguntas: Array<[string, string]> = [
-    ["tela", "Como está a tela?"],
-    ["bateria", "Como está a bateria?"],
-    ["carcaca", "Como está a carcaça?"],
-    ["funcionamento", "Está tudo funcionando?"],
-    ["peca", "Tem peça não genuína?"],
+  function novo() {
+    setEtapa(0)
+    setChave("")
+    setGb(0)
+    setRespostas({})
+    setBateriaPct("")
+    setImei("")
+    setBloqueado(null)
+    setFaceId(null)
+    setComCaixa(null)
+    setResultado(null)
+    setErro("")
+  }
+
+  const perguntas: Array<[keyof Publico["perguntas"], string]> = [
+    ["tela", "Tela"],
+    ["bateria", "Bateria"],
+    ["carcaca", "Carcaça"],
+    ["funcionamento", "Funcionamento"],
+    ["peca", "Peça não genuína"],
   ]
+  const logo = arquivoDaMarca(dados.lojaLogoChave || "") || logoDaMarca(dados.lojaNome)
 
   return (
     <main className="up-publico">
-      <section className="up-publico-card">
+      <section className="up-publico-card up-publico-popup">
         <div className="up-publico-marca">
-          {(arquivoDaMarca(dados.lojaLogoChave || "") || logoDaMarca(dados.lojaNome)) && (
-            <img
-              className="up-publico-logo"
-              src={arquivoDaMarca(dados.lojaLogoChave || "") || logoDaMarca(dados.lojaNome)}
-              alt={dados.lojaNome}
-            />
-          )}
+          {logo ? <img className="up-publico-logo" src={logo} alt={dados.lojaNome} /> : null}
           <p className="up-publico-loja">{dados.lojaNome}</p>
         </div>
-        <h1>Quanto pagamos no seu aparelho na troca?</h1>
-        <p className="up-publico-nota">Responda as perguntas e veja o valor na hora. A proposta vale {dados.validadeDias} dias, sujeita à conferência do aparelho na loja.</p>
+        <div className="up-popup-topo">
+          <p className="pdv-up-passo">Passo {etapa + 1} de {ETAPAS.length}</p>
+        </div>
+        <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / ETAPAS.length) * 100}%` }} /></div>
 
-        {resultado ? (
-          <div className="up-publico-resultado">
-            <p>{aparelho}</p>
-            {resultado.bloqueado ? (
-              <strong>Aparelho bloqueado — não pegamos na troca.</strong>
-            ) : (
-              <>
-                <span>Pagamos na troca</span>
-                <strong>{brl(resultado.valorTroca)}</strong>
-              </>
-            )}
-            <span>Proposta válida até {new Date(resultado.validoAte).toLocaleDateString("pt-BR")}.</span>
-            <div className="up-publico-acoes">
-              <button
-                type="button"
-                onClick={() =>
-                  baixarPdfProposta({
-                    lojaNome: resultado.lojaNome,
-                    clienteNome: nome,
-                    aparelho,
-        tipo: modo,
-                    valorTroca: resultado.valorTroca,
-                    validoAte: resultado.validoAte,
-                    criterios: perguntas.map(([chave, titulo]) => ({
-                      criterio: titulo.replace("?", ""),
-                      label: dados.perguntas[chave as keyof Publico["perguntas"]][respostas[chave]]?.label || "",
-                    })),
-                  })
-                }
-              >
-                Baixar PDF da proposta
-              </button>
-              <button type="button" onClick={() => setResultado(null)}>Simular outro aparelho</button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <h2>O que você tem para trocar?</h2>
-            <div className="up-publico-chips">
-              {tipos.map(({ id, nome: nomeTipo }) => (
-                <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setAparelho("") }}>
-                  {nomeTipo}
-                </button>
+        <div className="up-popup-corpo">
+          {ETAPAS[etapa] === "tipo" ? (
+            <>
+              <h2>Quanto pagamos no seu aparelho na troca?</h2>
+              <p className="up-publico-nota">Responda as perguntas e veja o valor na hora. A proposta vale {dados.validadeDias} dias, sujeita à conferência do aparelho na loja.</p>
+              <p className="up-publico-nota">O que você tem para trocar? Modelo sem preço na tabela não pegamos.</p>
+              <div className="up-publico-chips up-interna-tipos">
+                {tipos.map(({ id, nome: nomeTipo, texto }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={modo === id ? "on" : ""}
+                    onClick={() => { setModo(id); setChave(""); setGb(0); avancar() }}
+                  >
+                    {nomeTipo}
+                    <small>{texto}</small>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          {ETAPAS[etapa] === "modelo" ? (
+            <>
+              <h2>{modo === "macbook" ? "Qual MacBook?" : modo === "ipad" ? "Qual iPad?" : modo === "watch" ? "Qual Apple Watch?" : modo === "android" ? "Qual Android?" : "Qual iPhone?"}</h2>
+              {catalogo.map((grupo) => (
+                <div key={grupo.geracao}>
+                  <p className="up-publico-grupo">{grupo.geracao}</p>
+                  <div className="up-publico-chips up-interna-tipos">
+                    {grupo.modelos.map((item) => (
+                      <button
+                        key={item.chave}
+                        type="button"
+                        className={chave === item.chave ? "on" : ""}
+                        onClick={() => { setChave(item.chave); setGb(0); avancar() }}
+                      >
+                        {item.nome.replace(/^iPhone /, "")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
-            </div>
+            </>
+          ) : null}
 
-            <h2>Qual é o modelo?</h2>
-            {catalogo.map((grupo) => (
-              <div key={grupo.geracao}>
-                <p className="up-publico-grupo">{grupo.geracao}</p>
-                <div className="up-publico-chips">
-                  {grupo.modelos.flatMap((modelo) =>
-                    modelo.gbs.map((gb) => {
-                      const nomeCompleto = `${modelo.nome} ${rotuloVariante(modelo.chave, gb)}`
-                      const temPreco = nomesDaTabela.has(normalizar(nomeCompleto))
-                      return (
-                        <button
-                          key={nomeCompleto}
-                          type="button"
-                          disabled={!temPreco}
-                          className={aparelho === nomeCompleto ? "on" : ""}
-                          onClick={() => setAparelho(nomeCompleto)}
-                        >
-                          {modelo.nome.replace(/^iPhone /, "")} {rotuloVariante(modelo.chave, gb)}
-                          {!temPreco ? <small>não pegamos</small> : null}
-                        </button>
-                      )
-                    }),
-                  )}
-                </div>
-              </div>
-            ))}
-
-            <h2>Como está o aparelho?</h2>
-            <SimNao titulo="Está bloqueado (iCloud / operadora)?" valor={bloqueado} onEscolher={setBloqueado} />
-            <SimNao titulo="Face ID / biometria funciona?" valor={faceId} onEscolher={setFaceId} />
-            <label className="up-publico-campo">
-              Saúde da bateria (%)
-              <input value={bateriaPct} inputMode="numeric" onChange={(event) => setBateriaPct(event.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="Ex.: 87" />
-            </label>
-            {perguntas.map(([chave, titulo]) => (
-              <div key={chave} className="up-publico-pergunta">
-                <b>{titulo}</b>
-                <div className="up-publico-chips">
-                  {dados.perguntas[chave as keyof Publico["perguntas"]].map((opcao, indice) => (
+          {ETAPAS[etapa] === "capacidade" ? (
+            <>
+              <h2>{modo === "watch" ? "Qual o tamanho" : "Qual a capacidade"} do {modelo?.nome || "aparelho"}?</h2>
+              <div className="up-publico-chips up-interna-tipos">
+                {(modelo?.gbs || []).map((capacidade) => {
+                  const pegamos = modelo ? temPreco(modelo.nome, capacidade, modelo.chave) : false
+                  return (
                     <button
-                      key={opcao.label}
+                      key={capacidade}
                       type="button"
-                      className={respostas[chave] === indice ? "on" : ""}
-                      onClick={() => setRespostas((atual) => ({ ...atual, [chave]: indice }))}
+                      className={gb === capacidade ? "on" : ""}
+                      disabled={!pegamos}
+                      onClick={() => { setGb(capacidade); avancar() }}
                     >
-                      {opcao.label}
+                      {modelo ? rotuloVariante(modelo.chave, capacidade) : capacidade}
+                      {!pegamos ? <small>não pegamos</small> : null}
                     </button>
-                  ))}
-                </div>
+                  )
+                })}
               </div>
-            ))}
-            <SimNao titulo="Acompanha caixa, nota e acessórios originais?" valor={comCaixa} onEscolher={setComCaixa} />
+            </>
+          ) : null}
 
-            <h2>Seus dados (opcional)</h2>
-            <label className="up-publico-campo">
-              Nome
-              <input value={nome} onChange={(event) => setNome(event.target.value)} autoComplete="name" />
-            </label>
-            <label className="up-publico-campo">
-              Telefone / WhatsApp
-              <input value={telefone} inputMode="tel" onChange={(event) => setTelefone(event.target.value)} placeholder="(27) 99999-9999" autoComplete="tel" />
-            </label>
-            {/* Campo-armadilha anti-robô: fica escondido para pessoas. */}
-            <input
-              value={site}
-              onChange={(event) => setSite(event.target.value)}
-              tabIndex={-1}
-              autoComplete="off"
-              aria-hidden="true"
-              style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }}
-            />
+          {ETAPAS[etapa] === "imei" ? (
+            <>
+              <h2>Qual o IMEI / número de série?</h2>
+              <label className="up-publico-campo">
+                IMEI / número de série
+                <input value={imei} inputMode="numeric" onChange={(event) => setImei(event.target.value)} placeholder="Confira no aparelho" />
+              </label>
+            </>
+          ) : null}
 
-            {erro ? <p className="up-publico-erro">{erro}</p> : null}
-            <button type="button" className="up-publico-simular" disabled={enviando} onClick={simular}>
-              {enviando ? "Simulando…" : "Ver quanto pagam no meu aparelho"}
-            </button>
-          </>
-        )}
+          {ETAPAS[etapa] === "bloqueado" ? (
+            <>
+              <h2>Está bloqueado?</h2>
+              <SimNao titulo="Bloqueio de iCloud / operadora" valor={bloqueado} onEscolher={(valor) => { setBloqueado(valor); avancar() }} />
+            </>
+          ) : null}
+
+          {ETAPAS[etapa] === "faceid" ? (
+            <>
+              <h2>Face ID / biometria funciona?</h2>
+              <SimNao titulo="Face ID / biometria" valor={faceId} onEscolher={(valor) => { setFaceId(valor); avancar() }} />
+            </>
+          ) : null}
+
+          {ETAPAS[etapa] === "defeitos1" ? (
+            <>
+              <h2>Defeitos: tela e bateria</h2>
+              <p className="up-publico-nota">Três perguntas nesta tela — todas obrigatórias.</p>
+              <Estado titulo="Tela" opcoes={dados.perguntas.tela} indice={respostas.tela} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, tela: indice }))} />
+              <label className="up-publico-campo">
+                Saúde da bateria (% exata)
+                <input value={bateriaPct} inputMode="numeric" onChange={(event) => setBateriaPct(event.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="Ex.: 87" />
+              </label>
+              <Estado titulo="Bateria" opcoes={dados.perguntas.bateria} indice={respostas.bateria} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, bateria: indice }))} />
+            </>
+          ) : null}
+
+          {ETAPAS[etapa] === "defeitos2" ? (
+            <>
+              <h2>Defeitos: carcaça e funcionamento</h2>
+              <p className="up-publico-nota">Três perguntas nesta tela — todas obrigatórias.</p>
+              <Estado titulo="Carcaça" opcoes={dados.perguntas.carcaca} indice={respostas.carcaca} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, carcaca: indice }))} />
+              <Estado titulo="Funcionamento" opcoes={dados.perguntas.funcionamento} indice={respostas.funcionamento} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, funcionamento: indice }))} />
+              <Estado titulo="Peça não genuína" opcoes={dados.perguntas.peca} indice={respostas.peca} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, peca: indice }))} />
+            </>
+          ) : null}
+
+          {ETAPAS[etapa] === "caixa" ? (
+            <>
+              <h2>Acompanha caixa, nota e acessórios originais?</h2>
+              <div className="up-publico-chips up-interna-tipos">
+                <button type="button" className={comCaixa === true ? "on" : ""} onClick={() => { setComCaixa(true); avancar() }}>Sim</button>
+                <button type="button" className={comCaixa === false ? "on" : ""} onClick={() => { setComCaixa(false); avancar() }}>Não</button>
+              </div>
+            </>
+          ) : null}
+
+          {ETAPAS[etapa] === "cliente" ? (
+            <>
+              <h2>Seus dados (opcional)</h2>
+              <label className="up-publico-campo">
+                Nome
+                <input value={nome} onChange={(event) => setNome(event.target.value)} autoComplete="name" />
+              </label>
+              <label className="up-publico-campo">
+                Telefone / WhatsApp
+                <input value={telefone} inputMode="tel" onChange={(event) => setTelefone(event.target.value)} placeholder="(27) 99999-9999" autoComplete="tel" />
+              </label>
+              {/* Campo-armadilha anti-robô: fica escondido para pessoas. */}
+              <input
+                value={site}
+                onChange={(event) => setSite(event.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }}
+              />
+            </>
+          ) : null}
+
+          {ETAPAS[etapa] === "resultado" && resultado ? (
+            <div className="up-publico-resultado">
+              <p>{aparelho}</p>
+              {resultado.bloqueado ? (
+                <strong>Aparelho bloqueado — não pegamos na troca.</strong>
+              ) : (
+                <>
+                  <span>Pagamos na troca</span>
+                  <strong>{brl(resultado.valorTroca)}</strong>
+                </>
+              )}
+              <span>Proposta válida até {new Date(resultado.validoAte).toLocaleDateString("pt-BR")}, sujeita à conferência na loja.</span>
+              {perguntas.map(([chavePergunta, titulo]) => (
+                <small key={chavePergunta}>
+                  {titulo}: {dados.perguntas[chavePergunta][respostas[chavePergunta]]?.label || ""}
+                </small>
+              ))}
+              <div className="up-publico-acoes">
+                <button
+                  type="button"
+                  onClick={() =>
+                    baixarPdfProposta({
+                      lojaNome: resultado.lojaNome,
+                      clienteNome: nome,
+                      aparelho,
+                      tipo: modo,
+                      valorTroca: resultado.valorTroca,
+                      validoAte: resultado.validoAte,
+                      criterios: perguntas.map(([chavePergunta, titulo]) => ({
+                        criterio: titulo,
+                        label: dados.perguntas[chavePergunta][respostas[chavePergunta]]?.label || "",
+                      })),
+                    })
+                  }
+                >
+                  Baixar PDF da proposta
+                </button>
+                <button type="button" onClick={novo}>Simular outro aparelho</button>
+              </div>
+            </div>
+          ) : null}
+
+          {erro ? <p className="up-publico-erro">{erro}</p> : null}
+        </div>
+
+        <div className="up-popup-rodape">
+          {aparelho && ETAPAS[etapa] !== "resultado" ? <p className="pdv-up-agora">{aparelho}</p> : null}
+          <div className="pdv-cad-actions">
+            {etapa > 0 && ETAPAS[etapa] !== "resultado" ? (
+              <button type="button" className="pdv-cad-btn" onClick={() => { setErro(""); setEtapa((atual) => Math.max(0, atual - 1)) }}>Voltar</button>
+            ) : null}
+            {ETAPAS[etapa] === "cliente" ? (
+              <button type="button" className="pdv-up-seguir" disabled={enviando} onClick={simular}>
+                {enviando ? "Simulando…" : "Ver quanto pagam no meu aparelho"}
+              </button>
+            ) : ETAPAS[etapa] !== "tipo" && ETAPAS[etapa] !== "resultado" ? (
+              <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar</button>
+            ) : null}
+          </div>
+        </div>
       </section>
     </main>
   )
@@ -286,6 +417,31 @@ function SimNao({ titulo, valor, onEscolher }: { titulo: string; valor: boolean 
       <div className="up-publico-chips">
         <button type="button" className={valor === true ? "on" : ""} onClick={() => onEscolher(true)}>Sim</button>
         <button type="button" className={valor === false ? "on" : ""} onClick={() => onEscolher(false)}>Não</button>
+      </div>
+    </div>
+  )
+}
+
+function Estado({
+  titulo,
+  opcoes,
+  indice,
+  onEscolher,
+}: {
+  titulo: string
+  opcoes: Array<{ label: string }>
+  indice: number | undefined
+  onEscolher: (indice: number) => void
+}) {
+  return (
+    <div className="up-publico-pergunta">
+      <b>{titulo}</b>
+      <div className="up-publico-chips">
+        {opcoes.map((opcao, item) => (
+          <button key={opcao.label} type="button" className={indice === item ? "on" : ""} onClick={() => onEscolher(item)}>
+            {opcao.label}
+          </button>
+        ))}
       </div>
     </div>
   )
