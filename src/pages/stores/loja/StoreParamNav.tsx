@@ -54,7 +54,7 @@ export function StoreParamStub({
       <StoreParamNav basePath={basePath} current={current} />
       <section className="loja-stub">
         <h1>{title}</h1>
-        <p>em breve</p>
+        <p role="status">Em construção: esta função ainda não está ligada aos dados da loja.</p>
       </section>
     </div>
   )

@@ -18,7 +18,7 @@ function StubBoard({ title }: { title: string }) {
           </button>
         </div>
         <p className="pdv-caixa-kicker">Loja atual: {storeLabel}</p>
-        <p>em breve</p>
+        <p role="status">Em construção: esta função ainda não está ligada aos dados da loja.</p>
       </div>
     </section>
   );
