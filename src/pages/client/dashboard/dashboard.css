@@ -6163,3 +6163,234 @@
     overflow-x: hidden;
   }
 }
+
+/* Layout fluido autoajustável (19/12/2026): shell, dashboard e PDV se
+   adaptam a qualquer tela — celular pequeno, iPhone, tablet, notebook e
+   monitor grande — sem overflow horizontal nem corte lateral/no topo.
+   Larguras em %, minmax() e clamp(); nada de largura fixa estourando a
+   viewport. Desktop mantém o visual, só ganha respiro em telas grandes. */
+.pdv-root {
+  width: 100%;
+  max-width: 100dvw;
+  overflow-x: clip;
+  --gutter: clamp(10px, 2.5vw, 32px);
+}
+.pdv-root .pdv-header,
+.pdv-root .pdv-strip,
+.pdv-root .pdv-main {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.pdv-root .pdv-main {
+  overflow-x: clip;
+}
+.pdv-root .pdv-main > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.pdv-root img,
+.pdv-root video,
+.pdv-root canvas,
+.pdv-root svg {
+  max-width: 100%;
+}
+
+/* Cabeçalho reflui: logo, menus, busca e ícones quebram de linha em vez
+   de empurrar a tela para fora. */
+.pdv-root .pdv-header {
+  flex-wrap: wrap;
+  padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+.pdv-root .pdv-header .pdv-brand {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.pdv-root .pdv-header .pdv-menubar {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: clamp(0px, 2vw, 28px);
+}
+.pdv-root .pdv-header .pdv-dd,
+.pdv-root .pdv-header .pdv-dd-trigger {
+  min-width: 0;
+  max-width: 100%;
+}
+.pdv-root .pdv-header .pdv-search {
+  flex: 1 1 min(17.5rem, 100%);
+  width: auto;
+  min-width: 0;
+  max-width: min(100%, 26rem);
+}
+.pdv-root .pdv-header .pdv-search-row,
+.pdv-root .pdv-header .pdv-search-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.pdv-root .pdv-header-side {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+}
+.pdv-root .pdv-header-side .pdv-icons {
+  flex-wrap: wrap;
+  width: auto;
+  max-width: 100%;
+}
+.pdv-root .pdv-header-side .pdv-shop {
+  width: auto;
+  max-width: 100%;
+}
+.pdv-root .pdv-header .pdv-logo-wrap {
+  max-width: 100%;
+  min-width: 0;
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"] {
+  max-width: min(100%, 18rem);
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+  min-width: clamp(7.5rem, 38vw, 10rem) !important;
+  max-width: min(100%, 16rem);
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"] img,
+.pdv-root .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-img {
+  max-width: 100% !important;
+}
+
+/* Grades de cards (atalhos, Abrir caixa/Novo caixa) reflui por minmax. */
+.pdv-root .pdv-home-shortcuts-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+@media (min-width: 900px) {
+  .pdv-root .pdv-home-shortcuts-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+}
+.pdv-root .pdv-home-shortcut {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Tabelas nunca empurram a página: rolam dentro do próprio contêiner. */
+.pdv-root .pdv-cad-table-wrap,
+.pdv-root [class*="table-wrap"] {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Tablet e abaixo: busca ocupa a linha inteira, menus em grade fluida. */
+@media (max-width: 1100px) {
+  .pdv-root .pdv-header .pdv-search {
+    flex-basis: 100%;
+    max-width: 100%;
+    order: 3;
+  }
+  .pdv-root .pdv-header-side {
+    order: 2;
+  }
+}
+
+/* Celular (320–720px): tudo dentro da largura, safe-area no topo,
+   ícones e menus inteiros visíveis. */
+@media (max-width: 720px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    width: 100%;
+    max-width: 100dvw;
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    overflow-x: clip;
+  }
+  .pdv-root[data-layout="premium"] .pdv-header {
+    grid-template-columns: minmax(0, clamp(6.5rem, 34vw, 8.75rem)) minmax(0, 1fr);
+    column-gap: clamp(8px, 3vw, 12px);
+  }
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-logo-wrap {
+    width: 100%;
+    max-width: 100%;
+  }
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"]:not([data-has-logo]),
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: 100%;
+    min-width: 0 !important;
+    max-width: 100%;
+    height: clamp(4.2rem, 22vw, 6.5rem);
+    min-height: 0 !important;
+    max-height: none;
+  }
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-img {
+    width: auto !important;
+    height: auto !important;
+    max-width: calc(100% - 12px) !important;
+    max-height: calc(100% - 12px) !important;
+    object-fit: contain !important;
+  }
+  .pdv-root .pdv-header .pdv-search {
+    flex-basis: 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .pdv-root .pdv-header-side,
+  .pdv-root .pdv-header-side .pdv-icons,
+  .pdv-root .pdv-header-side .pdv-shop {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .pdv-root .pdv-header-side .pdv-icons {
+    justify-content: space-between;
+    gap: clamp(2px, 1.5vw, 8px);
+  }
+  .pdv-root .pdv-header .pdv-ico {
+    flex: 0 1 auto;
+    min-width: clamp(36px, 11vw, 44px);
+  }
+  .pdv-root .pdv-header .pdv-menubar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    width: 100%;
+    max-width: 100%;
+    margin-left: 0;
+    gap: clamp(6px, 2vw, 10px);
+  }
+  .pdv-root .pdv-header .pdv-dd-trigger {
+    width: 100%;
+    justify-content: space-between;
+    padding-inline: clamp(10px, 3vw, 16px);
+    font-size: clamp(0.72rem, 3.4vw, 0.85rem);
+    white-space: nowrap;
+  }
+  .pdv-root .pdv-main {
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .pdv-root .pdv-home-shortcuts-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: clamp(8px, 2.5vw, 12px);
+  }
+}
+
+/* Celular pequeno (até 400px): menus empilham, nada corta na lateral. */
+@media (max-width: 400px) {
+  .pdv-root .pdv-header .pdv-menubar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pdv-root .pdv-home-shortcuts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
