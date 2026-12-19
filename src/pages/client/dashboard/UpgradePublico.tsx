@@ -3,7 +3,6 @@ import { useParams } from "react-router-dom"
 import { api } from "../../../services/api"
 import { brl, catalogoDaTroca, rotuloGb, type TipoTroca } from "./upgrade/calculo"
 import { baixarPdfProposta } from "./upgrade/pdf"
-import { arquivoDaMarca, logoDaMarca } from "./logos"
 import "./upgrade-publico.css"
 
 /**
@@ -14,7 +13,6 @@ import "./upgrade-publico.css"
 
 type Publico = {
   lojaNome: string
-  lojaLogoChave?: string
   androidAtivo: boolean
   validadeDias: number
   modelos: Array<{ nome: string; tipo: string }>
@@ -39,10 +37,6 @@ export default function UpgradePublico() {
   const [site, setSite] = useState("")
   const [enviando, setEnviando] = useState(false)
   const [resultado, setResultado] = useState<Resultado | null>(null)
-
-  useEffect(() => {
-    if (dados?.lojaNome) document.title = `Quanto vale seu aparelho na troca? | ${dados.lojaNome}`
-  }, [dados?.lojaNome])
 
   useEffect(() => {
     let vivo = true
@@ -86,40 +80,10 @@ export default function UpgradePublico() {
     ["ipad", "iPad"],
     ...(dados.androidAtivo ? [["android", "Android"] as [TipoTroca, string]] : []),
   ]
-  // A tabela guarda "iPhone 16 128GB" e o catálogo monta
-  // "iPhone 16 128 GB": comparar o texto exato desativava até modelo
-  // com preço. A comparação é normalizada (sem espaço/acento/caixa),
-  // igual ao cálculo no servidor.
-  const normalizarNome = (valor: string) =>
-    valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")
-  const nomesDaTabela = new Set(dados.modelos.map((item) => normalizarNome(item.nome)))
-  const temPrecoNome = (nomeCompleto: string) => nomesDaTabela.has(normalizarNome(nomeCompleto))
-  // Grupos/modelos com preço primeiro: o cliente vê de cara o que dá
-  // para simular; os sem preço ficam depois, como "consultar na loja".
   const catalogo = catalogoDaTroca(modo)
-    .map((grupo) => {
-      const modelos = grupo.modelos
-        .map((modelo) => ({
-          ...modelo,
-          gbs: [...modelo.gbs].sort(
-            (a, b) =>
-              Number(temPrecoNome(`${modelo.nome} ${rotuloGb(b)}`)) -
-              Number(temPrecoNome(`${modelo.nome} ${rotuloGb(a)}`)),
-          ),
-        }))
-        .sort(
-          (a, b) =>
-            Number(b.gbs.some((gb) => temPrecoNome(`${b.nome} ${rotuloGb(gb)}`))) -
-            Number(a.gbs.some((gb) => temPrecoNome(`${a.nome} ${rotuloGb(gb)}`))),
-        )
-      return { ...grupo, modelos }
-    })
-    .sort(
-      (a, b) =>
-        Number(b.modelos.some((m) => m.gbs.some((gb) => temPrecoNome(`${m.nome} ${rotuloGb(gb)}`)))) -
-        Number(a.modelos.some((m) => m.gbs.some((gb) => temPrecoNome(`${m.nome} ${rotuloGb(gb)}`)))),
-    )
-  const logoLoja = arquivoDaMarca(dados.lojaLogoChave || "") || logoDaMarca(dados.lojaNome)
+  const normalizar = (valor: string) =>
+    valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")
+  const nomesDaTabela = new Set(dados.modelos.map((item) => normalizar(item.nome)))
 
   async function simular() {
     setErro("")
@@ -166,9 +130,6 @@ export default function UpgradePublico() {
   return (
     <main className="up-publico">
       <section className="up-publico-card">
-        {logoLoja ? (
-          <img className="up-publico-logo" src={logoLoja} alt={dados.lojaNome} />
-        ) : null}
         <p className="up-publico-loja">{dados.lojaNome}</p>
         <h1>Quanto pagamos no seu aparelho na troca?</h1>
         <p className="up-publico-nota">Responda as perguntas e veja o valor na hora. A proposta vale {dados.validadeDias} dias, sujeita à conferência do aparelho na loja.</p>
@@ -219,7 +180,6 @@ export default function UpgradePublico() {
             </div>
 
             <h2>Qual é o modelo?</h2>
-            <p className="up-publico-nota">Modelos apagados ainda não têm valor online — para esses, consulte na loja.</p>
             {catalogo.map((grupo) => (
               <div key={grupo.geracao}>
                 <p className="up-publico-grupo">{grupo.geracao}</p>
@@ -227,7 +187,7 @@ export default function UpgradePublico() {
                   {grupo.modelos.flatMap((modelo) =>
                     modelo.gbs.map((gb) => {
                       const nomeCompleto = `${modelo.nome} ${rotuloGb(gb)}`
-                      const temPreco = temPrecoNome(nomeCompleto)
+                      const temPreco = nomesDaTabela.has(normalizar(nomeCompleto))
                       return (
                         <button
                           key={nomeCompleto}
