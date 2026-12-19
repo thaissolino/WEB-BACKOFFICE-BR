@@ -2,6 +2,7 @@ import { Component, createContext, FormEvent, ReactNode, useContext, useEffect, 
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  Bell,
   ChevronDown,
   Headphones,
   Home,
@@ -263,18 +264,48 @@ function NovaLojaDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+function SinoAvisos() {
+  const [total, setTotal] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    const carregar = () => {
+      api.get("/clients/avisos")
+        .then(({ data }) => { if (vivo) setTotal(Array.isArray(data?.avisos) ? data.avisos.length : 0); })
+        .catch(() => undefined);
+    };
+    carregar();
+    window.addEventListener("focus", carregar);
+    return () => { vivo = false; window.removeEventListener("focus", carregar); };
+  }, []);
+  return (
+    <PdvTip label="Avisos">
+      <button
+        className="pdv-ico pdv-ico-bell"
+        type="button"
+        aria-label={total > 0 ? `Avisos: ${total} pendente${total > 1 ? "s" : ""}` : "Avisos"}
+        onClick={() => window.dispatchEvent(new Event("focus"))}
+      >
+        <Bell size={22} strokeWidth={2.2} aria-hidden="true" />
+        {total > 0 ? <span className="pdv-bell-badge">{total > 9 ? "9+" : total}</span> : null}
+      </button>
+    </PdvTip>
+  );
+}
+
 function StoreCluster({
   stores,
   value,
   onChange,
   onHome,
   home = true,
+  nomeUsuario = "",
 }: {
   stores: StoreOption[];
   value: string;
   onChange: (id: string) => void;
   onHome: () => void;
   home?: boolean;
+  nomeUsuario?: string;
 }) {
   const { client } = useClientAuth();
   const [podeNovaLoja, setPodeNovaLoja] = useState(() =>
@@ -361,7 +392,17 @@ function StoreCluster({
               if (podeAbrir) setOpen((current) => !current);
             }}
           >
-            <span>{selected?.name || "Lista de lojas"}</span>
+            {nomeUsuario ? (
+              <>
+                <span className="pdv-user-avatar" aria-hidden="true">{nomeUsuario.trim().charAt(0).toUpperCase()}</span>
+                <span className="pdv-user-text">
+                  <strong>Olá, {nomeUsuario.trim().split(/\s+/)[0]}</strong>
+                  <small>{selected?.name || "Lista de lojas"}</small>
+                </span>
+              </>
+            ) : (
+              <span>{selected?.name || "Lista de lojas"}</span>
+            )}
             {podeAbrir ? <ChevronDown className="pdv-shop-caret" size={16} strokeWidth={2} aria-hidden="true" /> : null}
           </button>
         </PdvTip>
@@ -1152,6 +1193,7 @@ function PdvShellView({
           </form>
 
           <div className="pdv-header-side">
+          <SinoAvisos />
           <nav className="pdv-icons" aria-label="Atalhos">
             <PdvTip label={soCompras ? "Gestão de pedidos" : "Voltar ao painel"}>
               <button
@@ -1236,6 +1278,8 @@ function PdvShellView({
               value={storeId}
               onChange={requestStoreChange}
               onHome={handleHome}
+              home={false}
+              nomeUsuario={nomeUsuario}
             />
           ) : null}
           </div>
