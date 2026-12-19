@@ -23,7 +23,7 @@ import {
 import { baixarPdfProposta } from "./upgrade/pdf"
 import "./upgrade-publico.css"
 
-const ETAPAS = ["tipo", "modelo", "capacidade", "estado", "caixa", "cliente", "resultado"] as const
+const ETAPAS = ["tipo", "modelo", "capacidade", "estado1", "estado2", "estado3", "caixa", "cliente", "resultado"] as const
 
 function telefoneValido(valor: string) {
   return valor.replace(/\D/g, "").length >= 10
@@ -102,10 +102,6 @@ export default function CalculadoraUpgrade() {
     return { nome: `${modelo.nome} ${rotuloGb(gb)}`, precoBase: base }
   }, [modelo, gb, cadastrado, precoManual])
 
-  const estadoCompleto =
-    idxTela >= 0 && idxBateria >= 0 && idxCarcaca >= 0 && idxFunc >= 0 && idxPeca >= 0 &&
-    bateriaPct.trim() !== "" && bloqueado !== null && faceId !== null
-
   const calculo =
     aparelho && idxTela >= 0 && idxBateria >= 0 && idxCarcaca >= 0 && idxFunc >= 0 && idxPeca >= 0
       ? calcularTroca({
@@ -141,8 +137,16 @@ export default function CalculadoraUpgrade() {
       setErro("Escolha a capacidade e um valor base.")
       return
     }
-    if (ETAPAS[etapa] === "estado" && !estadoCompleto) {
-      setErro("Responda todas as perguntas do estado do aparelho — é com elas que sai o resultado.")
+    if (ETAPAS[etapa] === "estado1" && (bloqueado === null || faceId === null)) {
+      setErro("Responda se está bloqueado e se o Face ID / biometria funciona.")
+      return
+    }
+    if (ETAPAS[etapa] === "estado2" && (idxTela < 0 || bateriaPct.trim() === "" || idxBateria < 0)) {
+      setErro("Responda tela, saúde da bateria e bateria — é com elas que sai o resultado.")
+      return
+    }
+    if (ETAPAS[etapa] === "estado3" && (idxCarcaca < 0 || idxFunc < 0 || idxPeca < 0)) {
+      setErro("Responda carcaça, funcionamento e peça trocada — é com elas que sai o resultado.")
       return
     }
     if (ETAPAS[etapa] === "caixa" && comCaixa === null) {
@@ -384,22 +388,34 @@ export default function CalculadoraUpgrade() {
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "estado" ? (
+              {ETAPAS[etapa] === "estado1" ? (
                 <>
                   <h2>Como está o aparelho?</h2>
-                  <p className="pdv-bi-nota">Todas as perguntas são obrigatórias — é com elas que sai o resultado.</p>
+                  <p className="pdv-bi-nota">Poucas perguntas por tela — todas obrigatórias.</p>
                   <label className="up-publico-campo">
                     IMEI / número de série
                     <input value={imei} inputMode="numeric" onChange={(event) => setImei(event.target.value)} placeholder="Confira no aparelho" />
                   </label>
                   <SimNao titulo="Está bloqueado (iCloud / operadora)?" valor={bloqueado} onEscolher={setBloqueado} />
                   <SimNao titulo="Face ID / biometria funciona?" valor={faceId} onEscolher={setFaceId} />
+                </>
+              ) : null}
+
+              {ETAPAS[etapa] === "estado2" ? (
+                <>
+                  <h2>Tela e bateria</h2>
                   <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} modo={config.modoDesconto} onEscolher={setIdxTela} />
                   <label className="up-publico-campo">
                     Saúde da bateria (% exata)
                     <input value={bateriaPct} inputMode="numeric" onChange={(event) => setBateriaPct(event.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="Ex.: 87" />
                   </label>
                   <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} modo={config.modoDesconto} onEscolher={setIdxBateria} />
+                </>
+              ) : null}
+
+              {ETAPAS[etapa] === "estado3" ? (
+                <>
+                  <h2>Carcaça e funcionamento</h2>
                   <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} modo={config.modoDesconto} onEscolher={setIdxCarcaca} />
                   <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} modo={config.modoDesconto} onEscolher={setIdxFunc} />
                   <Estado titulo="Peça trocada" opcoes={config.opcoesPecaTrocada} indice={idxPeca} modo={config.modoDesconto} onEscolher={setIdxPeca} />
@@ -410,8 +426,8 @@ export default function CalculadoraUpgrade() {
                 <>
                   <h2>Acompanha caixa, nota e acessórios originais?</h2>
                   <div className="up-publico-chips up-interna-tipos">
-                    <button type="button" className={comCaixa === true ? "on" : ""} onClick={() => { setComCaixa(true); setErro(""); setEtapa(5) }}>Sim</button>
-                    <button type="button" className={comCaixa === false ? "on" : ""} onClick={() => { setComCaixa(false); setErro(""); setEtapa(5) }}>Não</button>
+                    <button type="button" className={comCaixa === true ? "on" : ""} onClick={() => { setComCaixa(true); setErro(""); setEtapa((atual) => atual + 1) }}>Sim</button>
+                    <button type="button" className={comCaixa === false ? "on" : ""} onClick={() => { setComCaixa(false); setErro(""); setEtapa((atual) => atual + 1) }}>Não</button>
                   </div>
                   <p className="pdv-bi-nota">Com caixa e acessórios soma {Math.round(config.bonusAcessorios * 100)}%.</p>
                 </>
