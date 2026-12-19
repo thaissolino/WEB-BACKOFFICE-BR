@@ -38,6 +38,22 @@ export const CATEGORIAS_ANDROID = [
 ]
 
 export type OpcaoEstado = { label: string; desconto: number; valor?: number }
+
+/**
+ * Descontos em R$ de uma linha de aparelhos (ex.: todos os iPhone 13):
+ * um valor para cada estado de cada pergunta da simulação.
+ * Face ID e caixa são sim/não: vale o desconto quando não funciona /
+ * quando não acompanha caixa e acessórios.
+ */
+export type DescontosLinha = {
+  tela: number[]
+  bateria: number[]
+  faceId: number
+  carcaca: number[]
+  funcionamento: number[]
+  peca: number[]
+  semCaixa: number
+}
 export type CategoriaAndroid = { chave: string; nome: string; teto: number }
 
 export type AvaliacaoConfig = {
@@ -64,6 +80,11 @@ export type AvaliacaoConfig = {
   editores: string[]
   /** Loja exibida no link público (página e prévia do WhatsApp). */
   marcaPublicaNome: string
+  /**
+   * Descontos por linha, chave "tipo:linha" (ex.: "iphone:iphone13").
+   * Linha sem desconto configurado usa os descontos gerais acima.
+   */
+  descontosPorLinha: Record<string, DescontosLinha>
 }
 
 export const CONFIG_PADRAO: AvaliacaoConfig = {
@@ -92,6 +113,7 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   validadeDias: 7,
   editores: [],
   marcaPublicaNome: "",
+  descontosPorLinha: {},
 }
 
 export const TAXAS_CARTAO = [
@@ -338,6 +360,96 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     validadeDias: Math.min(90, Math.max(1, Math.round(Number(salvo.validadeDias) || CONFIG_PADRAO.validadeDias))),
     editores: Array.isArray(salvo.editores) ? salvo.editores : [],
     marcaPublicaNome: String(salvo.marcaPublicaNome || ""),
+    descontosPorLinha: sanitizarDescontosPorLinha(salvo.descontosPorLinha),
+  }
+}
+
+function numeroDesconto(valor: unknown) {
+  return Math.max(0, Number(valor) || 0)
+}
+
+function sanitizarDescontosPorLinha(bruto: unknown): Record<string, DescontosLinha> {
+  if (!bruto || typeof bruto !== "object") return {}
+  const lista = (valor: unknown) => (Array.isArray(valor) ? valor.slice(0, 12).map(numeroDesconto) : [])
+  const resultado: Record<string, DescontosLinha> = {}
+  for (const [chave, item] of Object.entries(bruto as Record<string, Partial<DescontosLinha>>)) {
+    if (!item || typeof item !== "object") continue
+    resultado[String(chave).slice(0, 80)] = {
+      tela: lista(item.tela),
+      bateria: lista(item.bateria),
+      faceId: numeroDesconto(item.faceId),
+      carcaca: lista(item.carcaca),
+      funcionamento: lista(item.funcionamento),
+      peca: lista(item.peca),
+      semCaixa: numeroDesconto(item.semCaixa),
+    }
+  }
+  return resultado
+}
+
+/** Tipo do aparelho pelo nome, quando a tabela não diz. */
+export function tipoDoNome(nome: string, tipo?: string): TipoTroca {
+  if (tipo === "macbook" || tipo === "ipad" || tipo === "watch" || tipo === "android" || tipo === "iphone") return tipo
+  const n = normalizar(nome || "")
+  if (n.startsWith("macbook")) return "macbook"
+  if (n.startsWith("ipad")) return "ipad"
+  if (n.startsWith("applewatch") || n.startsWith("watch")) return "watch"
+  if (/galaxy|redmi|poco|xiaomi|moto|android/.test(n)) return "android"
+  return "iphone"
+}
+
+/**
+ * Linha do aparelho: todos os iPhone 13 (base, Pro e Pro Max) são a
+ * mesma linha; nos outros tipos a linha é o modelo sem a capacidade
+ * (MacBook Air M2, iPad Air M2, Apple Watch S11, Galaxy S...).
+ */
+export function linhaDoModelo(nome: string, tipo?: string): { chave: string; nome: string; tipo: TipoTroca } {
+  const tipoFinal = tipoDoNome(nome, tipo)
+  const limpo = String(nome || "").trim()
+  let linha = limpo.replace(/\s+\d+\s*(GB|TB|mm)$/i, "").trim()
+  if (tipoFinal === "iphone") {
+    const geracao = limpo.match(/iphone\s*(\d+)/i)
+    if (geracao) linha = `iPhone ${geracao[1]}`
+  }
+  if (!linha) linha = limpo || "Novo modelo"
+  return { chave: `${tipoFinal}:${normalizar(linha)}`, nome: linha, tipo: tipoFinal }
+}
+
+/** Descontos gerais atuais: é o padrão inicial de cada linha. */
+export function descontosPadraoLinha(config: AvaliacaoConfig): DescontosLinha {
+  const valores = (opcoes: OpcaoEstado[]) => opcoes.map((opcao) => Math.max(0, opcao.valor || 0))
+  return {
+    tela: valores(config.opcoesTela),
+    bateria: valores(config.opcoesBateria),
+    faceId: 0,
+    carcaca: valores(config.opcoesCarcaca),
+    funcionamento: valores(config.opcoesFuncionamento),
+    peca: valores(config.opcoesPecaTrocada),
+    semCaixa: 0,
+  }
+}
+
+/**
+ * Opções de desconto que valem para o aparelho: as da linha dele;
+ * estado sem valor na linha cai no desconto geral atual.
+ */
+export function configDaLinha(config: AvaliacaoConfig, aparelho: string, tipo?: string) {
+  const linha = linhaDoModelo(aparelho, tipo)
+  const daLinha = config.descontosPorLinha?.[linha.chave]
+  const aplicar = (opcoes: OpcaoEstado[], valores?: number[]) =>
+    opcoes.map((opcao, indice) =>
+      daLinha && valores && indice < valores.length ? { ...opcao, valor: valores[indice] } : opcao,
+    )
+  return {
+    linha,
+    configurada: Boolean(daLinha),
+    opcoesTela: aplicar(config.opcoesTela, daLinha?.tela),
+    opcoesBateria: aplicar(config.opcoesBateria, daLinha?.bateria),
+    opcoesCarcaca: aplicar(config.opcoesCarcaca, daLinha?.carcaca),
+    opcoesFuncionamento: aplicar(config.opcoesFuncionamento, daLinha?.funcionamento),
+    opcoesPecaTrocada: aplicar(config.opcoesPecaTrocada, daLinha?.peca),
+    descontoFaceId: daLinha ? daLinha.faceId : 0,
+    descontoSemCaixa: daLinha ? daLinha.semCaixa : 0,
   }
 }
 
@@ -394,26 +506,39 @@ export function calcularTroca(entrada: {
   modoDesconto?: "percentual" | "valor"
   bloqueado?: boolean
   aparelho?: string
+  tipo?: string
+  /** Face ID / biometria funciona? Sem resposta, não desconta. */
+  faceId?: boolean | null
+  /** Desconto em R$ da linha quando o Face ID não funciona. */
+  descontoFaceId?: number
+  /** Desconto em R$ da linha quando não acompanha caixa/acessórios. */
+  descontoSemCaixa?: number
 }) {
   if (entrada.bloqueado) return { valorTroca: 0, bonus: 0, descontos: [] }
   // Bateria só pela faixa escolhida (sem digitar % exata): abaixo de 85%
   // desconta o valor da lista; 16/17 Pro Max também descontam na faixa 85-89%.
   const proMaxNovo = /iphone1[67]promax/.test(normalizar(entrada.aparelho || ""))
   const faixa = normalizar(entrada.bateria.label || "")
-  const bateriaDesconta = faixa.includes("abaixo de 85") || (proMaxNovo && faixa.includes("85"))
-  const bateria = { ...entrada.bateria, valor: bateriaDesconta ? (entrada.bateria.valor || 350) : 0 }
+  const bateriaDesconta = faixa.includes("abaixode85") || (proMaxNovo && faixa.includes("85"))
+  const bateria = { ...entrada.bateria, valor: bateriaDesconta ? (entrada.bateria.valor ?? 350) : 0 }
   const criterios = [
     { criterio: "Tela", item: entrada.tela },
     { criterio: "Bateria", item: bateria },
+    ...(entrada.faceId === false && (entrada.descontoFaceId || 0) > 0
+      ? [{ criterio: "Face ID", item: { label: "Não funciona", desconto: 0, valor: entrada.descontoFaceId } }]
+      : []),
     { criterio: "Carcaça", item: entrada.carcaca },
     { criterio: "Funcionamento", item: entrada.funcionamento },
     { criterio: "Peça não genuína", item: entrada.peca },
+    ...(!entrada.comAcessorios && (entrada.descontoSemCaixa || 0) > 0
+      ? [{ criterio: "Caixa e acessórios", item: { label: "Sem caixa/acessórios", desconto: 0, valor: entrada.descontoSemCaixa } }]
+      : []),
   ]
   const descontos = criterios.filter((item) => (item.item.valor || 0) > 0)
   const somaValor = criterios.reduce((total, item) => total + (item.item.valor || 0), 0)
   let valor = entrada.precoBase - Math.min(somaValor, entrada.precoBase * entrada.descontoMaximo)
   let bonus = 0
-  if (entrada.comAcessorios) {
+  if (entrada.comAcessorios && !(entrada.descontoSemCaixa && entrada.descontoSemCaixa > 0)) {
     bonus = entrada.precoBase * entrada.bonusAcessorios
     valor += bonus
   }

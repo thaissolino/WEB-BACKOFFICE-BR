@@ -6,6 +6,7 @@ import {
   brl,
   calcularTroca,
   catalogoDaTroca,
+  configDaLinha,
   parcelaComTaxa,
   precoDoModelo,
   rotuloGb,
@@ -114,22 +115,28 @@ export default function CalculadoraUpgrade() {
     return { nome: `${modelo.nome} ${rotuloVariante(modelo.chave, gb)}`, precoBase: base }
   }, [modelo, gb, cadastrado, precoManual])
 
+  // Descontos da linha do aparelho escolhido (ex.: linha iPhone 13);
+  // linha sem desconto configurado usa o desconto geral.
+  const daLinha = aparelho ? configDaLinha(config, aparelho.nome, modo) : null
   const calculo =
-    aparelho && idxTela >= 0 && idxBateria >= 0 && idxCarcaca >= 0 && idxFunc >= 0 && idxPeca >= 0
+    aparelho && daLinha && idxTela >= 0 && idxBateria >= 0 && idxCarcaca >= 0 && idxFunc >= 0 && idxPeca >= 0
       ? calcularTroca({
           precoBase: aparelho.precoBase,
-          tela: config.opcoesTela[idxTela],
-          bateria: config.opcoesBateria[idxBateria],
-          carcaca: config.opcoesCarcaca[idxCarcaca],
-          funcionamento: config.opcoesFuncionamento[idxFunc],
-          peca: config.opcoesPecaTrocada[idxPeca],
+          tela: daLinha.opcoesTela[idxTela],
+          bateria: daLinha.opcoesBateria[idxBateria],
+          carcaca: daLinha.opcoesCarcaca[idxCarcaca],
+          funcionamento: daLinha.opcoesFuncionamento[idxFunc],
+          peca: daLinha.opcoesPecaTrocada[idxPeca],
           comAcessorios: comCaixa === true,
           bonusAcessorios: config.bonusAcessorios,
           descontoMaximo: config.descontoMaximo,
           modoDesconto: "valor",
           bloqueado: bloqueado === true,
           aparelho: aparelho.nome,
-        tipo: modo,
+          tipo: modo,
+          faceId,
+          descontoFaceId: daLinha.descontoFaceId,
+          descontoSemCaixa: daLinha.descontoSemCaixa,
         })
       : null
   const valor = resultado?.valorTroca ?? calculo?.valorTroca ?? 0
@@ -454,7 +461,9 @@ export default function CalculadoraUpgrade() {
                     <button type="button" className={comCaixa === true ? "on" : ""} onClick={() => { setComCaixa(true); setErro(""); setEtapa((atual) => atual + 1) }}>Sim</button>
                     <button type="button" className={comCaixa === false ? "on" : ""} onClick={() => { setComCaixa(false); setErro(""); setEtapa((atual) => atual + 1) }}>Não</button>
                   </div>
-                  <p className="pdv-bi-nota">Com caixa e acessórios soma {Math.round(config.bonusAcessorios * 100)}%.</p>
+                  {daLinha && daLinha.descontoSemCaixa > 0 ? null : (
+                    <p className="pdv-bi-nota">Com caixa e acessórios soma {Math.round(config.bonusAcessorios * 100)}%.</p>
+                  )}
                 </>
               ) : null}
 
