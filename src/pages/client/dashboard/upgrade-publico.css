@@ -371,3 +371,31 @@
 .up-publico-resultado.up-resultado-pega strong { color: #0f7a34; }
 .up-publico-resultado.up-resultado-nao-pega { background: #fdecec; border-color: #d92d20; }
 .up-publico-resultado.up-resultado-nao-pega strong { color: #b42318; font-size: clamp(26px, 7vw, 40px); }
+
+/* Cards de opção das telas de defeitos todos no mesmo padrão:
+   grade de 2 colunas e altura fixa, para o Funcionamento (rótulos
+   longos) não ficar mais grosso/alto que Carcaça e Peça. Vale igual
+   no popup interno e no link público, compacto sem rolar. */
+.up-publico-pergunta .up-publico-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.up-publico-pergunta .up-publico-chips button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: 52px;
+  max-height: 52px;
+  padding: 6px 10px;
+  font-size: 14px;
+  line-height: 1.15;
+  text-align: center;
+  overflow: hidden;
+}
+.up-publico-pergunta .up-publico-chips button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
