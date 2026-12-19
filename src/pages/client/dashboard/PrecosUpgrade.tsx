@@ -116,26 +116,31 @@ export default function PrecosUpgrade() {
     )
   }
 
-  /** Colunas de desconto ao lado do preço: um valor para cada estado. */
+  /**
+   * Colunas de desconto ao lado do preço: só os estados que descontam.
+   * O primeiro estado de cada pergunta é o perfeito (sem desconto), então
+   * ele não vira coluna; o índice original é preservado para salvar certo.
+   */
+  const estadosQueDescontam = (opcoes: Array<{ label: string }>) =>
+    opcoes.slice(1).map((opcao, indice) => ({ rotulo: opcao.label, indice: indice + 1 }))
   const colunasDesconto: Array<{
     titulo: string
     campo: "tela" | "bateria" | "carcaca" | "funcionamento" | "peca" | "faceId" | "semCaixa"
-    rotulos: string[]
+    rotulos: Array<{ rotulo: string; indice: number }>
   }> = [
-    { titulo: "Bateria", campo: "bateria", rotulos: config.opcoesBateria.map((opcao) => opcao.label) },
-    { titulo: "Tela", campo: "tela", rotulos: config.opcoesTela.map((opcao) => opcao.label) },
-    { titulo: "Face ID", campo: "faceId", rotulos: ["Não funciona"] },
-    { titulo: "Carcaça", campo: "carcaca", rotulos: config.opcoesCarcaca.map((opcao) => opcao.label) },
-    { titulo: "Funcionamento", campo: "funcionamento", rotulos: config.opcoesFuncionamento.map((opcao) => opcao.label) },
-    { titulo: "Peça não genuína", campo: "peca", rotulos: config.opcoesPecaTrocada.map((opcao) => opcao.label) },
-    { titulo: "Caixa", campo: "semCaixa", rotulos: ["Sem caixa/acessórios"] },
+    { titulo: "Bateria", campo: "bateria", rotulos: estadosQueDescontam(config.opcoesBateria) },
+    { titulo: "Tela", campo: "tela", rotulos: estadosQueDescontam(config.opcoesTela) },
+    { titulo: "Face ID", campo: "faceId", rotulos: [{ rotulo: "Não funciona", indice: 0 }] },
+    { titulo: "Carcaça", campo: "carcaca", rotulos: estadosQueDescontam(config.opcoesCarcaca) },
+    { titulo: "Funcionamento", campo: "funcionamento", rotulos: estadosQueDescontam(config.opcoesFuncionamento) },
+    { titulo: "Peça não genuína", campo: "peca", rotulos: estadosQueDescontam(config.opcoesPecaTrocada) },
+    { titulo: "Caixa", campo: "semCaixa", rotulos: [{ rotulo: "Sem caixa/acessórios", indice: 0 }] },
   ]
 
   function atualizarDesconto(
     chave: string,
     campo: (typeof colunasDesconto)[number]["campo"],
     indice: number,
-    rotulos: string[],
     valor: number,
   ) {
     const atuais = config.descontosPorLinha[chave] ?? descontosPadraoLinha(config)
@@ -144,7 +149,7 @@ export default function PrecosUpgrade() {
         ? { ...atuais, [campo]: valor }
         : {
             ...atuais,
-            [campo]: rotulos.map((_, i) => (i === indice ? valor : atuais[campo][i] ?? 0)),
+            [campo]: atuais[campo].map((atual, i) => (i === indice ? valor : atual)),
           }
     setConfig({
       ...config,
@@ -165,70 +170,135 @@ export default function PrecosUpgrade() {
   return (
     <div className="pdv-up pdv-precos pdv-cad-page pdv-cli-page pdv-padrao-lista">
       <style>{`
-        .pdv-precos { width: 100%; max-width: 100%; box-sizing: border-box; }
-        .pdv-precos .pdv-bi-card, .pdv-precos .pdv-cad-sheet { width: 100%; max-width: 100%; box-sizing: border-box; }
-        .pdv-precos-modelos { max-width: 100%; }
-        .pdv-precos-grupo {
-          border: 1px solid rgba(0,0,0,.1); border-radius: 16px;
-          margin: 0 0 10px; overflow: hidden; max-width: 100%; box-sizing: border-box;
+        .pdv-precos {
+          width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+          display: grid; gap: 14px; color: #1a1511;
         }
-        .pdv-precos-grupo-cabeca {
+        .pdv-precos *, .pdv-precos *::before, .pdv-precos *::after { box-sizing: border-box; }
+        .pdv-precos > section {
+          width: 100%; max-width: 100%; min-width: 0; margin: 0;
+          background: #fffdf8; border: 1px solid #ddd4c6; border-radius: 22px;
+          padding: clamp(14px, 2vw, 22px); box-shadow: none;
+        }
+        .pdv-precos .pdv-bi-card { display: grid; gap: 12px; }
+        .pdv-precos .pdv-cad-head { margin: 0 0 8px; }
+        .pdv-precos h1 { margin: 0; font-size: clamp(1.35rem, 2.4vw, 1.75rem); line-height: 1.15; letter-spacing: -.03em; }
+        .pdv-precos h2 { margin: 0; font-size: 1.08rem; line-height: 1.25; letter-spacing: -.02em; }
+        .pdv-precos .pdv-bi-nota { margin: 0; color: #6f6252; line-height: 1.5; overflow-wrap: anywhere; }
+        .pdv-precos .pdv-cad-actions {
+          display: flex; flex-wrap: wrap; gap: 8px; margin: 0; min-width: 0;
+        }
+        .pdv-precos .pdv-cad-actions .pdv-cad-btn,
+        .pdv-precos .pdv-bi-chips button,
+        .pdv-precos button.pdv-up-seguir {
+          min-height: 40px !important; height: auto !important;
+          padding: 8px 16px !important; border-radius: 999px !important;
+          font-size: .88rem !important; font-weight: 700 !important;
+          white-space: normal; max-width: 100%;
+        }
+        .pdv-precos .pdv-bi-chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+        .pdv-precos input, .pdv-precos select, .pdv-precos textarea {
+          max-width: 100%; min-width: 0; min-height: 40px;
+          border: 1px solid #cfc6b8; border-radius: 10px;
+          background: #fff; color: #1a1511; font: inherit; font-weight: 650;
+          padding: 7px 10px;
+        }
+        .pdv-precos textarea { width: 100%; resize: vertical; line-height: 1.45; }
+        .pdv-precos input:focus, .pdv-precos select:focus, .pdv-precos textarea:focus {
+          outline: 2px solid rgba(196,165,116,.45); outline-offset: 1px; border-color: #c4a574;
+        }
+        .pdv-precos-grupo {
+          border: 1px solid #e6dfd4; border-radius: 16px; background: #fff;
+          margin: 0; overflow: hidden; max-width: 100%; min-width: 0;
+        }
+        .pdv-precos-grupo + .pdv-precos-grupo { margin-top: 10px; }
+        .pdv-precos-grupo-cabeca, .pdv-precos-secao-cabeca {
           width: 100%; min-height: 52px; display: flex; align-items: center;
           justify-content: space-between; gap: 12px; padding: 10px 14px;
-          background: transparent; border: 0; font: inherit; font-weight: 800;
-          text-align: left; cursor: pointer; box-sizing: border-box;
+          background: #f7f4ef; border: 0; color: #1a1511; font: inherit;
+          font-weight: 800; text-align: left; cursor: pointer;
         }
-        .pdv-precos-grupo-cabeca small { font-weight: 600; opacity: .65; white-space: nowrap; }
-        .pdv-precos-secao-cabeca {
-          width: 100%; min-height: 52px; display: flex; align-items: center;
-          justify-content: space-between; gap: 12px; padding: 0;
-          background: transparent; border: 0; font: inherit; text-align: left;
-          cursor: pointer; box-sizing: border-box;
+        .pdv-precos-secao-cabeca { padding: 0; background: transparent; }
+        .pdv-precos-grupo-cabeca:hover { background: #f3e6d0; }
+        .pdv-precos-grupo-cabeca:focus-visible, .pdv-precos-secao-cabeca:focus-visible {
+          outline: 2px solid #c4a574; outline-offset: -2px;
+        }
+        .pdv-precos-grupo-cabeca small, .pdv-precos-secao-cabeca small {
+          color: #6f6252; font-weight: 650; white-space: nowrap;
         }
         .pdv-precos-secao-cabeca h2 { margin: 0; }
-        .pdv-precos-secao-cabeca small { font-weight: 600; opacity: .65; white-space: nowrap; }
-        .pdv-precos-grupo-corpo { padding: 0 12px 12px; box-sizing: border-box; max-width: 100%; }
-        .pdv-precos-modelos { overflow-x: auto; max-width: 100%; }
-        .pdv-precos-modelos table { min-width: 1960px; }
+        .pdv-precos-grupo-corpo { display: grid; gap: 10px; padding: 12px; min-width: 0; }
+        .pdv-precos .pdv-cad-table-wrap {
+          width: 100%; max-width: 100%; min-width: 0; overflow-x: auto;
+          border: 1px solid #e6dfd4; border-radius: 16px; background: #fff;
+          -webkit-overflow-scrolling: touch;
+        }
+        .pdv-precos .pdv-cad-table { width: 100%; border-collapse: collapse; }
+        .pdv-precos .pdv-cad-table th {
+          background: #f4efe6; color: #1a1511; font-size: .78rem;
+          line-height: 1.3; padding: 10px; vertical-align: bottom;
+        }
+        .pdv-precos .pdv-cad-table td { padding: 8px 10px; vertical-align: middle; }
+        .pdv-precos-modelos table { min-width: 1480px; }
         .pdv-precos-modelos th.pdv-precos-grupo-col { text-align: center; }
         .pdv-precos-modelos th.pdv-precos-estado-col {
-          font-size: 11px; line-height: 1.25; white-space: normal;
-          min-width: 82px; max-width: 104px; vertical-align: bottom;
+          font-size: 11px; white-space: normal; overflow-wrap: anywhere;
+          min-width: 72px; max-width: 96px;
         }
-        .pdv-precos-modelos td.pdv-precos-desconto input {
-          width: 76px; min-height: 44px; box-sizing: border-box;
+        .pdv-precos-modelos td.pdv-precos-desconto input { width: 64px; text-align: center; }
+        .pdv-precos-modelos td.pdv-precos-modelo input { width: 100%; min-width: 180px; }
+        .pdv-precos-modelos td.pdv-precos-tipo select { width: 100%; min-width: 108px; }
+        .pdv-precos-modelos td.pdv-precos-preco input { width: 84px; text-align: center; }
+        .pdv-precos .pdv-up-regras {
+          display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+          gap: 12px; min-width: 0;
         }
-        .pdv-precos-modelos td.pdv-precos-modelo input { min-width: 190px; }
-        .pdv-precos-modelos td.pdv-precos-tipo select { min-width: 116px; }
-        .pdv-precos-modelos td.pdv-precos-preco input { width: 92px; }
+        .pdv-precos .pdv-up-regras label, .pdv-precos .pdv-up-campo, .pdv-precos .pdv-up-estado {
+          display: grid; gap: 8px; margin: 0; min-width: 0;
+          color: #1a1511; font-weight: 700; font-size: .88rem;
+        }
+        .pdv-precos .pdv-up-regras span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .pdv-precos .pdv-up-regras input { width: 100%; text-align: center; }
+        .pdv-precos .pdv-cad-table td input { width: 100%; text-align: center; }
+        .pdv-precos .pdv-prod-off {
+          width: 40px; height: 40px; min-height: 40px; display: inline-grid; place-items: center;
+        }
         @media (max-width: 720px) {
-          .pdv-precos-modelos { overflow: visible; }
-          .pdv-precos-modelos table, .pdv-precos-modelos tbody { display: block; width: 100%; }
+          .pdv-precos { gap: 10px; }
+          .pdv-precos > section { border-radius: 18px; padding: 14px; }
+          .pdv-precos h1 { font-size: 1.35rem; }
+          .pdv-precos h2 { font-size: 1.02rem; }
+          .pdv-precos .pdv-cad-actions .pdv-cad-btn,
+          .pdv-precos button.pdv-up-seguir { flex: 1 1 150px; }
+          .pdv-precos .pdv-bi-chips button { flex: 1 1 calc(50% - 4px); }
+          .pdv-precos-grupo-corpo { padding: 10px; }
+          .pdv-precos-modelos { overflow: visible; border: 0; border-radius: 0; background: transparent; }
+          .pdv-precos-modelos table, .pdv-precos-modelos tbody { display: block; width: 100%; min-width: 0; }
           .pdv-precos-modelos thead { display: none; }
           .pdv-precos-modelos tbody tr {
             display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-            gap: 8px; align-items: end; width: 100%; box-sizing: border-box;
-            padding: 10px; margin: 0 0 8px; border: 1px solid rgba(0,0,0,.08);
-            border-radius: 14px;
+            gap: 10px 8px; align-items: end; width: 100%;
+            padding: 12px; margin: 0 0 10px; border: 1px solid #e6dfd4;
+            border-radius: 16px; background: #fff;
           }
-          .pdv-precos-modelos td { display: block; width: auto !important; min-width: 0; padding: 0 !important; border: 0 !important; }
+          .pdv-precos-modelos td {
+            display: block; width: auto !important; min-width: 0;
+            padding: 0 !important; border: 0 !important;
+          }
           .pdv-precos-modelos td[data-rotulo]::before {
-            content: attr(data-rotulo); display: block; margin: 0 0 4px;
-            font-size: 11px; font-weight: 700; letter-spacing: .04em;
-            text-transform: uppercase; opacity: .65;
+            content: attr(data-rotulo); display: block; margin: 0 0 5px;
+            color: #6f6252; font-size: 11px; font-weight: 750;
+            letter-spacing: .035em; text-transform: uppercase; overflow-wrap: anywhere;
           }
           .pdv-precos-modelos .pdv-precos-modelo { grid-column: 1 / -1; }
-          .pdv-precos-modelos input, .pdv-precos-modelos select {
-            width: 100% !important; min-width: 0; box-sizing: border-box;
-          }
-          .pdv-precos-modelos .pdv-precos-modelo input { font-weight: 700; }
+          .pdv-precos-modelos input, .pdv-precos-modelos select { width: 100% !important; }
+          .pdv-precos-modelos .pdv-precos-modelo input { font-weight: 750; }
           .pdv-precos-modelos .pdv-precos-remover { grid-column: 1 / -1; justify-self: end; }
-          .pdv-precos-modelos .pdv-precos-remover button {
-            width: 44px; height: 44px; min-height: 44px;
-          }
-          .pdv-precos-modelos table { min-width: 0; }
-          .pdv-precos-modelos td.pdv-precos-desconto input,
-          .pdv-precos-modelos td.pdv-precos-preco input { width: 100%; }
+          .pdv-precos-modelos .pdv-precos-remover button { width: 44px; height: 44px; min-height: 44px; }
+        }
+        @media (max-width: 420px) {
+          .pdv-precos .pdv-bi-chips button { flex-basis: 100%; }
+          .pdv-precos-grupo-cabeca, .pdv-precos-secao-cabeca { align-items: flex-start; }
         }
       `}</style>
       {!podeEditar ? (
@@ -301,7 +371,7 @@ export default function PrecosUpgrade() {
                           </tr>
                           <tr>
                             {colunasDesconto.flatMap((coluna) =>
-                              coluna.rotulos.map((rotulo) => (
+                              coluna.rotulos.map(({ rotulo }) => (
                                 <th key={`${coluna.campo}-${rotulo}`} className="pdv-col-num pdv-precos-estado-col" title={`${coluna.titulo}: ${rotulo} (desconto R$)`}>
                                   {rotulo}
                                 </th>
@@ -366,7 +436,7 @@ export default function PrecosUpgrade() {
                               {colunasDesconto.flatMap((coluna) => {
                                 const valoresLinha =
                                   config.descontosPorLinha[linhaDesconto.chave] ?? descontosPadraoLinha(config)
-                                return coluna.rotulos.map((rotulo, indiceEstado) => {
+                                return coluna.rotulos.map(({ rotulo, indice: indiceEstado }) => {
                                   const valor =
                                     coluna.campo === "faceId" || coluna.campo === "semCaixa"
                                       ? valoresLinha[coluna.campo]
@@ -388,7 +458,6 @@ export default function PrecosUpgrade() {
                                             linhaDesconto.chave,
                                             coluna.campo,
                                             indiceEstado,
-                                            coluna.rotulos,
                                             Number(event.target.value.replace(",", ".")) || 0,
                                           )
                                         }
