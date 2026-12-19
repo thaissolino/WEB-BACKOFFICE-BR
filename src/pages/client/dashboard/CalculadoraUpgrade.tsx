@@ -24,7 +24,7 @@ import {
 import { baixarPdfProposta } from "./upgrade/pdf"
 import "./upgrade-publico.css"
 
-const ETAPAS = ["tipo", "modelo", "capacidade", "estado1", "estado2", "estado3", "caixa", "cliente", "resultado"] as const
+const ETAPAS = ["tipo", "modelo", "capacidade", "imei", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "cliente", "resultado"] as const
 
 function telefoneValido(valor: string) {
   return valor.replace(/\D/g, "").length >= 10
@@ -140,15 +140,19 @@ export default function CalculadoraUpgrade() {
       setErro("Escolha a capacidade e um valor base.")
       return
     }
-    if (ETAPAS[etapa] === "estado1" && (bloqueado === null || faceId === null)) {
-      setErro("Responda se está bloqueado e se o Face ID / biometria funciona.")
+    if (ETAPAS[etapa] === "bloqueado" && bloqueado === null) {
+      setErro("Responda se está bloqueado.")
       return
     }
-    if (ETAPAS[etapa] === "estado2" && (idxTela < 0 || bateriaPct.trim() === "" || idxBateria < 0)) {
+    if (ETAPAS[etapa] === "faceid" && faceId === null) {
+      setErro("Responda se o Face ID / biometria funciona.")
+      return
+    }
+    if (ETAPAS[etapa] === "defeitos1" && (idxTela < 0 || bateriaPct.trim() === "" || idxBateria < 0)) {
       setErro("Responda tela, saúde da bateria e bateria — é com elas que sai o resultado.")
       return
     }
-    if (ETAPAS[etapa] === "estado3" && (idxCarcaca < 0 || idxFunc < 0 || idxPeca < 0)) {
+    if (ETAPAS[etapa] === "defeitos2" && (idxCarcaca < 0 || idxFunc < 0 || idxPeca < 0)) {
       setErro("Responda carcaça, funcionamento e peça não genuína — é com elas que sai o resultado.")
       return
     }
@@ -390,22 +394,34 @@ export default function CalculadoraUpgrade() {
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "estado1" ? (
+              {ETAPAS[etapa] === "imei" ? (
                 <>
-                  <h2>Como está o aparelho?</h2>
-                  <p className="pdv-bi-nota">Poucas perguntas por tela — todas obrigatórias.</p>
+                  <h2>Qual o IMEI / número de série?</h2>
                   <label className="up-publico-campo">
                     IMEI / número de série
                     <input value={imei} inputMode="numeric" onChange={(event) => setImei(event.target.value)} placeholder="Confira no aparelho" />
                   </label>
-                  <SimNao titulo="Está bloqueado (iCloud / operadora)?" valor={bloqueado} onEscolher={setBloqueado} />
-                  <SimNao titulo="Face ID / biometria funciona?" valor={faceId} onEscolher={setFaceId} />
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "estado2" ? (
+              {ETAPAS[etapa] === "bloqueado" ? (
                 <>
-                  <h2>Tela e bateria</h2>
+                  <h2>Está bloqueado?</h2>
+                  <SimNao titulo="Bloqueio de iCloud / operadora" valor={bloqueado} onEscolher={(valor) => { setBloqueado(valor); setErro(""); setEtapa((atual) => atual + 1) }} />
+                </>
+              ) : null}
+
+              {ETAPAS[etapa] === "faceid" ? (
+                <>
+                  <h2>Face ID / biometria funciona?</h2>
+                  <SimNao titulo="Face ID / biometria" valor={faceId} onEscolher={(valor) => { setFaceId(valor); setErro(""); setEtapa((atual) => atual + 1) }} />
+                </>
+              ) : null}
+
+              {ETAPAS[etapa] === "defeitos1" ? (
+                <>
+                  <h2>Defeitos: tela e bateria</h2>
+                  <p className="pdv-bi-nota">Três perguntas nesta tela — todas obrigatórias.</p>
                   <Estado titulo="Tela" opcoes={config.opcoesTela} indice={idxTela} modo={config.modoDesconto} onEscolher={setIdxTela} />
                   <label className="up-publico-campo">
                     Saúde da bateria (% exata)
@@ -415,9 +431,10 @@ export default function CalculadoraUpgrade() {
                 </>
               ) : null}
 
-              {ETAPAS[etapa] === "estado3" ? (
+              {ETAPAS[etapa] === "defeitos2" ? (
                 <>
-                  <h2>Carcaça e funcionamento</h2>
+                  <h2>Defeitos: carcaça e funcionamento</h2>
+                  <p className="pdv-bi-nota">Três perguntas nesta tela — todas obrigatórias.</p>
                   <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} modo={config.modoDesconto} onEscolher={setIdxCarcaca} />
                   <Estado titulo="Funcionamento" opcoes={config.opcoesFuncionamento} indice={idxFunc} modo={config.modoDesconto} onEscolher={setIdxFunc} />
                   <Estado titulo="Peça não genuína" opcoes={config.opcoesPecaTrocada} indice={idxPeca} modo={config.modoDesconto} onEscolher={setIdxPeca} />
