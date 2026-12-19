@@ -1,0 +1,198 @@
+# Deploy: Backoffice admin
+# Domínio produção: backoffice.vilablackrabbit.com.br  →  Nginx  →  127.0.0.1:4173  →  PM2 backoffice-front
+# NÃO mexe em outros PM2 nem reinicia nginx (reload global removido por segurança).
+# Governança (19/12/2026): só a branch edson-indev publica; ver DEPLOY.md.
+
+name: Deploy Backoffice VPS (backoffice.vilablackrabbit.com.br)
+
+on:
+  push:
+    branches:
+      - edson-indev
+  workflow_dispatch:
+
+# Um deploy por vez; nunca cancelar um deploy no meio da troca na VPS.
+concurrency:
+  group: deploy-backoffice-producao
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # workflow_dispatch de outra branch não publica em produção.
+    if: github.ref == 'refs/heads/edson-indev'
+    runs-on: ubuntu-latest
+    environment: Production
+
+    env:
+      VPS_APP_DIR: ${{ vars.VPS_APP_DIR || '/root/backoffice-black-rabbit' }}
+      VPS_APP_PORT: ${{ vars.VPS_APP_PORT || '4173' }}
+      PM2_APP_NAME: ${{ vars.PM2_APP_NAME || 'backoffice-front' }}
+      PRODUCTION_DOMAIN: ${{ vars.PRODUCTION_DOMAIN || 'backoffice.vilablackrabbit.com.br' }}
+      # .env vem de SECRET (mascarado). O fallback para variável é transitório:
+      # criar o secret DOTENV_FILE e depois apagar a variável de mesmo nome.
+      DOTENV_FILE: ${{ secrets.DOTENV_FILE || vars.DOTENV_FILE }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Criar .env temporario (secret) e validar URL da API
+        run: |
+          if [ -z "$DOTENV_FILE" ]; then
+            echo "DOTENV_FILE vazio: crie o secret DOTENV_FILE (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          printf '%s\n' "$DOTENV_FILE" > .env
+          if ! grep -Eq '^(REACT_APP_API_URL|VITE_API_URL)=.+[^[:space:]]' .env; then
+            echo "URL da API ausente no .env (REACT_APP_API_URL/VITE_API_URL): build abortado."
+            exit 1
+          fi
+          if grep -Eq '^(REACT_APP_API_URL|VITE_API_URL)=.*localhost' .env; then
+            echo "URL da API aponta para localhost: build de producao abortado."
+            exit 1
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+      # Typecheck ainda não bloqueia: há erros pré-existentes a limpar.
+      # Quando zerar, remover o continue-on-error para virar trava.
+      - name: Typecheck (tsc, nao bloqueante por enquanto)
+        continue-on-error: true
+        run: npx tsc --noEmit
+
+      - name: Build Vite (no runner, evita OOM na VPS)
+        env:
+          NODE_OPTIONS: "--max-old-space-size=8192"
+        run: npm run build
+
+      - name: Validar artefato antes de enviar
+        run: |
+          test -f dist/index.html
+          grep -q '<div id="root"' dist/index.html
+
+      - name: Compactar dist
+        run: tar -czf build.tar.gz -C dist .
+
+      - name: Configurar chave SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          sed -i 's/\r$//' ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Enviar artefatos para VPS
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 5
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: |
+            SSH_PORT="${{ secrets.PORT }}"
+            [ -z "$SSH_PORT" ] && SSH_PORT="22"
+            ssh -o StrictHostKeyChecking=no -o ConnectTimeout=60 -i ~/.ssh/deploy_key -p "$SSH_PORT" \
+              "${{ secrets.USERNAME }}@${{ secrets.HOST }}" 'mkdir -p /tmp/br-backoffice-deploy'
+            scp -o StrictHostKeyChecking=no -o ConnectTimeout=60 -i ~/.ssh/deploy_key -P "$SSH_PORT" \
+              build.tar.gz ${{ secrets.USERNAME }}@${{ secrets.HOST }}:/tmp/br-backoffice-deploy/
+            scp -o StrictHostKeyChecking=no -o ConnectTimeout=60 -i ~/.ssh/deploy_key -P "$SSH_PORT" \
+              .env ${{ secrets.USERNAME }}@${{ secrets.HOST }}:/tmp/br-backoffice-deploy/
+
+      - name: Deploy na VPS (somente backoffice-front, com rollback)
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          port: ${{ secrets.PORT }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 20m
+          script: |
+            set -euo pipefail
+
+            export PATH="/root/.local/share/fnm:/root/.local/share/fnm/current/bin:$PATH"
+            eval "$(/root/.local/share/fnm/fnm env)"
+            fnm use --install-if-missing 22
+
+            APP_DIR="${{ env.VPS_APP_DIR }}"
+            APP_PORT="${{ env.VPS_APP_PORT }}"
+            PM2_NAME="${{ env.PM2_APP_NAME }}"
+            DOMAIN="${{ env.PRODUCTION_DOMAIN }}"
+
+            # Serializa deploys na VPS mesmo se dois runs escaparem do concurrency.
+            exec 9>/tmp/br-backoffice-deploy.lock
+            flock 9
+
+            if ss -lntp | grep -q ":${APP_PORT} "; then
+              if pm2 describe "${PM2_NAME}" >/dev/null 2>&1; then
+                echo "Porta ${APP_PORT} em uso por ${PM2_NAME} — redeploy seguro"
+              else
+                echo "Porta ${APP_PORT} ocupada por OUTRO processo (nao e ${PM2_NAME}):"
+                ss -lntp | grep ":${APP_PORT} " || true
+                exit 1
+              fi
+            fi
+
+            # Extrai e valida a versao nova ANTES de trocar a que esta no ar.
+            rm -rf "${APP_DIR}/dist.new"
+            mkdir -p "${APP_DIR}/dist.new"
+            tar -xzf /tmp/br-backoffice-deploy/build.tar.gz -C "${APP_DIR}/dist.new"
+            if [ ! -f "${APP_DIR}/dist.new/index.html" ]; then
+              echo "dist.new/index.html nao encontrado; versao atual mantida"
+              rm -rf "${APP_DIR}/dist.new"
+              exit 1
+            fi
+
+            # Guarda a versao anterior para rollback manual/automatico.
+            rm -rf "${APP_DIR}/dist.prev"
+            if [ -d "${APP_DIR}/dist" ]; then
+              mv "${APP_DIR}/dist" "${APP_DIR}/dist.prev"
+            fi
+            mv "${APP_DIR}/dist.new" "${APP_DIR}/dist"
+            if [ -f /tmp/br-backoffice-deploy/.env ]; then
+              cp -f /tmp/br-backoffice-deploy/.env "${APP_DIR}/.env"
+            fi
+            rm -rf /tmp/br-backoffice-deploy
+
+            cd "${APP_DIR}"
+            reiniciar() {
+              pm2 delete "${PM2_NAME}" >/dev/null 2>&1 || true
+              for i in $(seq 1 15); do
+                if ! ss -lntp | grep -q ":${APP_PORT} "; then
+                  break
+                fi
+                sleep 1
+              done
+              pm2 start "npx serve@14 -s dist -l ${APP_PORT} --no-clipboard" --name "${PM2_NAME}"
+              pm2 save
+            }
+            saude() {
+              for i in $(seq 1 30); do
+                if curl -sf "http://127.0.0.1:${APP_PORT}/" | grep -q '<div id="root"'; then
+                  echo "Health check OK (tentativa ${i})"
+                  return 0
+                fi
+                sleep 2
+              done
+              return 1
+            }
+
+            reiniciar
+            if ! saude; then
+              echo "Health check falhou; voltando para dist.prev"
+              pm2 logs "${PM2_NAME}" --lines 30 --nostream || true
+              if [ -d "${APP_DIR}/dist.prev" ]; then
+                rm -rf "${APP_DIR}/dist.failed"
+                mv "${APP_DIR}/dist" "${APP_DIR}/dist.failed"
+                mv "${APP_DIR}/dist.prev" "${APP_DIR}/dist"
+                reiniciar
+                saude || true
+              fi
+              exit 1
+            fi
+            echo "Deploy OK: ${DOMAIN} ja aponta nginx -> 127.0.0.1:${APP_PORT}"
+            pm2 list | grep "${PM2_NAME}" || true
