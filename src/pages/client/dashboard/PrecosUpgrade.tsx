@@ -62,6 +62,34 @@ export default function PrecosUpgrade() {
 
   return (
     <div className="pdv-up pdv-precos pdv-cad-page pdv-cli-page pdv-padrao-lista">
+      <style>{`
+        .pdv-precos-modelos { max-width: 100%; }
+        @media (max-width: 720px) {
+          .pdv-precos-modelos { overflow: visible; }
+          .pdv-precos-modelos table, .pdv-precos-modelos tbody { display: block; width: 100%; }
+          .pdv-precos-modelos thead { display: none; }
+          .pdv-precos-modelos tbody tr {
+            display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+            gap: 8px; align-items: end; width: 100%; box-sizing: border-box;
+            padding: 10px; margin: 0 0 8px; border: 1px solid rgba(0,0,0,.08);
+            border-radius: 14px;
+          }
+          .pdv-precos-modelos td { display: block; width: auto !important; min-width: 0; padding: 0 !important; border: 0 !important; }
+          .pdv-precos-modelos td[data-rotulo]::before {
+            content: attr(data-rotulo); display: block; margin: 0 0 4px;
+            font-size: 11px; font-weight: 700; letter-spacing: .04em;
+            text-transform: uppercase; opacity: .65;
+          }
+          .pdv-precos-modelos .pdv-precos-modelo { grid-column: 1 / -1; }
+          .pdv-precos-modelos input, .pdv-precos-modelos select {
+            width: 100% !important; min-width: 0; box-sizing: border-box;
+          }
+          .pdv-precos-modelos .pdv-precos-modelo input { font-weight: 700; }
+          .pdv-precos-modelos .pdv-precos-remover button {
+            width: 44px; height: 44px; min-height: 44px;
+          }
+        }
+      `}</style>
       {!podeEditar ? (
         <section className="pdv-bi-card">
           <p className="pdv-bi-nota">Você está vendo a tabela. Só o lojista e os supervisores autorizados editam preços e regras.</p>
@@ -74,7 +102,7 @@ export default function PrecosUpgrade() {
         <div className="pdv-cad-actions">
           <button type="button" className="pdv-cad-btn" disabled={!podeEditar} onClick={() => setLista((atual) => [...atual, { nome: "", precoBase: 0, tipo: "iphone" }])}>Adicionar modelo</button>
         </div>
-        <div className="pdv-cad-table-wrap">
+        <div className="pdv-cad-table-wrap pdv-precos-modelos">
           <table className="pdv-cad-table">
             <thead>
               <tr>
@@ -87,7 +115,7 @@ export default function PrecosUpgrade() {
             <tbody>
               {lista.map((item, indice) => (
                 <tr key={`${item.nome}-${indice}`}>
-                  <td className="pdv-col-texto">
+                  <td className="pdv-col-texto pdv-precos-modelo" data-rotulo="Modelo">
                     <input
                       value={item.nome}
                       disabled={!podeEditar}
@@ -95,7 +123,7 @@ export default function PrecosUpgrade() {
                       onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, nome: event.target.value } : linha))}
                     />
                   </td>
-                  <td className="pdv-col-texto">
+                  <td className="pdv-col-texto pdv-precos-tipo" data-rotulo="Tipo">
                     <select
                       value={item.tipo || "iphone"}
                       disabled={!podeEditar}
@@ -108,7 +136,7 @@ export default function PrecosUpgrade() {
                       <option value="android">Android</option>
                     </select>
                   </td>
-                  <td className="pdv-col-num">
+                  <td className="pdv-col-num pdv-precos-preco" data-rotulo="Preço (R$)">
                     <input
                       value={item.precoBase || ""}
                       disabled={!podeEditar}
@@ -117,7 +145,7 @@ export default function PrecosUpgrade() {
                       onChange={(event) => setLista((atual) => atual.map((linha, i) => i === indice ? { ...linha, precoBase: Number(event.target.value.replace(",", ".")) || 0 } : linha))}
                     />
                   </td>
-                  <td className="pdv-col-num">
+                  <td className="pdv-col-num pdv-precos-remover">
                     <button type="button" className="pdv-prod-off" disabled={!podeEditar} aria-label="Remover" onClick={() => setLista((atual) => atual.filter((_, i) => i !== indice))}>
                       <Ban size={15} aria-hidden="true" />
                     </button>
