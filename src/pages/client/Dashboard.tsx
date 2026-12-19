@@ -2,20 +2,15 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import {
   Activity,
-  BadgeCheck,
   Banknote,
   Cake,
   ChevronDown,
   Clock,
   CreditCard,
   MapPin,
-  Newspaper,
   Package,
   PackageMinus,
-  Play,
-  Share2,
   ShieldAlert,
-  Star,
   Users,
   Truck,
   ShoppingBag,
@@ -28,12 +23,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useClientAuth, type ClientUser } from "../../hooks/clientAuth";
-import {
-  NEWS,
-  PLAN,
-  SOCIAL_VIDEOS,
-  periodLabels,
-} from "./dashboard/mockData";
+import { periodLabels } from "./dashboard/mockData";
 import { DASHBOARD_SHORTCUTS } from "./dashboard/menuData";
 import { bloqueioDaRota, textoDoEventoBloqueado } from "./cadastros/usuarios/acessoEvento";
 import PdvShell, { PdvLoading, usePdvSession, usePdvUiConfig } from "./dashboard/PdvShell";
@@ -156,8 +146,6 @@ function FerramentasHome({ onIr, onTaxas }: { onIr: (href: string) => void; onTa
 }
 
 const MODULES = [
-  "Novidades do Sistema",
-  "Meu Plano",
   "Aniversariante do Dia",
   "Estoque mínimo",
   "Clientes que mais compraram nos últimos 30 dias",
@@ -169,7 +157,6 @@ const MODULES = [
   "Faturamento",
   "Localização de Todos os Clientes",
   "Atividades",
-  "MÍDIAS SOCIAIS",
 ] as const;
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -239,33 +226,6 @@ function MoreLink({ label }: { label: string }) {
     <button className="pdv-more" type="button">
       ▶ {label}
     </button>
-  );
-}
-
-function Ring({ color, label }: { color: string; label: string }) {
-  return (
-    <div className="pdv-ring">
-      <svg viewBox="0 0 80 80" aria-hidden="true">
-        <circle cx="40" cy="40" r="30" fill="none" stroke="#e8e0d4" strokeWidth="8" />
-        <circle
-          cx="40"
-          cy="40"
-          r="30"
-          fill="none"
-          stroke={color}
-          strokeWidth="8"
-          strokeLinecap="round"
-          transform="rotate(-90 40 40)"
-        />
-        <text x="40" y="45" textAnchor="middle" fontSize="13" fontWeight="700" fill="#1c1814">
-          ∞
-        </text>
-      </svg>
-      <span>
-        <i className="pdv-dot" style={{ background: color }} />
-        {label}
-      </span>
-    </div>
   );
 }
 
@@ -554,75 +514,6 @@ function DashboardBoard({ client }: { client: ClientUser }) {
         ) : (
           <div className="pdv-modules" ref={boardRef}>
             <Module
-              id="pdv-news"
-              icon={<Newspaper size={20} />}
-              title="Novidades do Sistema"
-              visible={visible["Novidades do Sistema"]}
-            >
-              <ul className="pdv-zebra">
-                {NEWS.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              <MoreLink label="Ver todas" />
-            </Module>
-
-            <Module
-              id="pdv-plan"
-              icon={<BadgeCheck size={20} />}
-              title="Meu Plano"
-              visible={visible["Meu Plano"]}
-              tone="ok"
-            >
-              <div className="pdv-plan">
-                <div className="pdv-rings">
-                  <Ring color="#ea7a2f" label="Produto" />
-                  <Ring color="#7dd3fc" label="Usuário" />
-                  <Ring color="#a3e635" label="PDV" />
-                </div>
-                <ul className="pdv-facts">
-                  <li>
-                    <span>Código da loja para suporte</span>
-                    <strong>{PLAN.storeCode}</strong>
-                  </li>
-                  <li>
-                    <span>Plano</span>
-                    <strong>{PLAN.name}</strong>
-                  </li>
-                  <li>
-                    <span>Produto</span>
-                    <strong>{PLAN.product}</strong>
-                  </li>
-                  <li>
-                    <span>Usuário</span>
-                    <strong>{PLAN.user}</strong>
-                  </li>
-                  <li>
-                    <span>PDV</span>
-                    <strong>{PLAN.pdv}</strong>
-                  </li>
-                  <li>
-                    <span>Armazenamento</span>
-                    <strong>{PLAN.storage}</strong>
-                  </li>
-                  <li>
-                    <span>Arquivos</span>
-                    <strong>{PLAN.files}</strong>
-                  </li>
-                  <li>
-                    <span>Ultimo Pagto</span>
-                    <strong>{PLAN.lastPayment}</strong>
-                  </li>
-                  <li>
-                    <span>Mensalidade</span>
-                    <strong>{PLAN.monthly}</strong>
-                  </li>
-                </ul>
-                <MoreLink label="Saiba Mais" />
-              </div>
-            </Module>
-
-            <Module
               id="pdv-birthdays"
               icon={<Cake size={20} />}
               title="Aniversariante do Dia"
@@ -783,41 +674,6 @@ function DashboardBoard({ client }: { client: ClientUser }) {
               visible={visible.Atividades}
             >
               <ActivitiesCalendar />
-            </Module>
-
-            <Module
-              id="pdv-social"
-              icon={<Share2 size={20} />}
-              title="MÍDIAS SOCIAIS"
-              visible={visible["MÍDIAS SOCIAIS"]}
-            >
-              <div className="pdv-social-grid">
-                <section className="pdv-social-block">
-                  <h4>
-                    <Star size={16} aria-hidden="true" />
-                    Vídeo Destaque do nosso Canal
-                  </h4>
-                  <div className="pdv-video">
-                    <div className="pdv-thumb">
-                      <span className="pdv-play" aria-hidden="true">
-                        <Play size={22} fill="currentColor" />
-                      </span>
-                    </div>
-                    <p>{SOCIAL_VIDEOS.featured}</p>
-                  </div>
-                </section>
-                <section className="pdv-social-block">
-                  <h4>Últimos vídeos do nosso Canal</h4>
-                  <div className="pdv-video">
-                    <div className="pdv-thumb">
-                      <span className="pdv-play" aria-hidden="true">
-                        <Play size={22} fill="currentColor" />
-                      </span>
-                    </div>
-                    <p>{SOCIAL_VIDEOS.latest}</p>
-                  </div>
-                </section>
-              </div>
             </Module>
           </div>
         ))}

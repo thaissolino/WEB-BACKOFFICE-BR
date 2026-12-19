@@ -30,27 +30,6 @@ export function toStoreOption(store: {
   };
 }
 
-export const NEWS = [
-  "Novos filtros nos Relatórios de Clientes",
-  "Editor de Etiquetas",
-  "Defina Sua Etiqueta Padrão e Ganhe Agilidade",
-  "Gere XMLs de Todas as Suas Lojas com um Só Clique!",
-  "Estoque Compartilhado para TrayCommerce",
-  "Gestão Inteligente de Entregas e Transferências",
-];
-
-export const PLAN = {
-  storeCode: "1598",
-  name: "GestorVix COR...",
-  product: "Ilimitado",
-  user: "Ilimitado",
-  pdv: "Ilimitado",
-  storage: "1,53 MB",
-  files: "75",
-  lastPayment: "—",
-  monthly: "Em dia",
-};
-
 export function periodLabels(now = new Date()) {
   const months = [
     "JANEIRO",
@@ -76,11 +55,6 @@ export function periodLabels(now = new Date()) {
     month: `ESTE MÊS ${months[now.getMonth()]} DE ${now.getFullYear()}`,
   };
 }
-
-export const SOCIAL_VIDEOS = {
-  featured: "GestorVix SISTEMA ERP | NOTAS FISCAIS...",
-  latest: "Entenda o GestorVix | Sistema online...",
-};
 
 export const NENHUM_CAIXA = "Nenhum >>";
 
