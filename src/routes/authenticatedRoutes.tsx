@@ -6,6 +6,7 @@ import { SessionExpiredBackoffice } from "../pages/backoffice/SessionExpiredBack
 import { useAuthBackoffice } from "../hooks/authBackoffice";
 import { Logout } from "../pages/backoffice/Logout";
 import GuardedRoute from "./GuardedRoute";
+import PaginaNaoEncontrada from "./PaginaNaoEncontrada";
 import { JSX, useEffect } from "react";
 import Dashboard from "../pages/dashboard";
 import AvisosPage from "../pages/backoffice/Avisos/AvisosPage";
@@ -70,7 +71,6 @@ import {
 import PdvConfig from "../pages/backoffice/PdvConfig";
 import { PdvModuleRoutes } from "../pages/client/PdvModuleRoutes";
 import { aquecerCompras } from "../pages/client/movimentacoes/LojaCompras";
-import { BuscarImei, BuscarImeiVenda } from "../pages/client/movimentacoes/BuscarImei";
 import CreateStore from "../pages/stores/CreateStore";
 import StoresList from "../pages/stores/StoresList";
 import StoreDetail from "../pages/stores/StoreDetail";
@@ -279,10 +279,8 @@ export function Router() {
         <Route path="client/produtos/lotes" element={<LotePage />} />
         <Route path="client/produtos/tray" element={<TrayDownloadPage />} />
         <Route path="client/produtos/etiquetas" element={<EditorEtiquetasPage />} />
-        <Route path="client/relatorios/imei" element={<BuscarImei escopo="tudo" />} />
-        <Route path="client/movimentacoes/vendas/imei" element={<BuscarImeiVenda />} />
         {PdvModuleRoutes()}
-        <Route path="client/*" element={<Navigate to="/client/dashboard" replace />} />
+        <Route path="client/*" element={<PaginaNaoEncontrada voltarPara="/client/dashboard" rotuloVoltar="Voltar para o painel da loja" />} />
       </Route>
 
       <Route
@@ -443,10 +441,25 @@ export function Router() {
             <Route path="/backoffice/config/operators/list" element={<ListOperators />} /> */}
 
           <Route path="logout" element={<Logout />} />
+          <Route path="*" element={<PaginaNaoEncontrada voltarPara="/backoffice" rotuloVoltar="Voltar para o backoffice" />} />
           {/* <Route path="/backoffice/tax" element={<TaxBackoffice />} />
             <Route path="/backoffice/support" element={<SupportBackoffice />} /> */}
         </Route>
       </Route>
+      <Route
+        path="*"
+        element={
+          <PaginaNaoEncontrada
+            voltarPara={
+              isClientAuthenticated
+                ? "/client/dashboard"
+                : isAuthenticated
+                  ? "/backoffice"
+                  : "/signin/lojista"
+            }
+          />
+        }
+      />
       {/* <Route path="/logs/transactions/one" element={<LostTransactionsOneHour />} />
         <Route path="/logs/transactions/six" element={<LostTransactionsSixHours />} /> */}
     </Routes>
