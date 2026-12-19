@@ -139,7 +139,7 @@
   padding: 16px 20px;
   border-radius: 18px;
   border: 1px solid #241d12;
-  background: #241d12;
+  background: #241d12 !important;
   color: #fff7e8 !important;
   -webkit-text-fill-color: #fff7e8 !important;
   font-size: 19px;
@@ -157,14 +157,14 @@
   -webkit-text-fill-color: #e7dcc8 !important;
 }
 .up-interna-caminho + .up-interna-caminho {
-  background: #fff;
+  background: #fff !important;
   color: #241d12 !important;
   -webkit-text-fill-color: #241d12 !important;
   border-color: #d8c9a8;
 }
 .up-interna-caminho + .up-interna-caminho small {
-  color: #8a7a5c !important;
-  -webkit-text-fill-color: #8a7a5c !important;
+  color: #6b5d45 !important;
+  -webkit-text-fill-color: #6b5d45 !important;
 }
 .up-interna-link { margin-top: 6px; }
 
