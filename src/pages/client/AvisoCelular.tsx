@@ -5,6 +5,25 @@ import { api } from "../../services/api"
 import "../backoffice/Avisos/avisos.css"
 
 const GRAVADO = "gv-notificacao"
+const SILENCIO = "gv-notificacao-silencio"
+const SILENCIO_MS = 7 * 24 * 60 * 60 * 1000
+
+function emSilencio() {
+  try {
+    const ate = Number(localStorage.getItem(SILENCIO) || 0)
+    return Number.isFinite(ate) && ate > Date.now()
+  } catch {
+    return false
+  }
+}
+
+function jaGravado() {
+  try {
+    return localStorage.getItem(GRAVADO) === "ok"
+  } catch {
+    return false
+  }
+}
 
 function noIphone() {
   if (typeof navigator === "undefined") return false
@@ -84,6 +103,10 @@ export default function AvisoCelular() {
       return
     }
     if (window.self !== window.top) return
+    if (emSilencio()) {
+      setModo("oculto")
+      return
+    }
     if (!naTelaDeInicio()) {
       setModo("instalar")
       return
@@ -96,7 +119,9 @@ export default function AvisoCelular() {
     if (Notification.permission !== "granted") {
       localStorage.removeItem(GRAVADO)
       setModo("pedir")
-    } else if (iphone) {
+    } else if (iphone && !jaGravado()) {
+      // Só pede "Receber na central" se este aparelho ainda não concluiu a
+      // inscrição; quem já aceitou não vê o aviso de novo a cada abertura.
       setModo("receber")
     }
     let vivo = true
@@ -108,6 +133,9 @@ export default function AvisoCelular() {
         if (atual && (await guardar(atual).catch(() => false))) {
           localStorage.setItem(GRAVADO, "ok")
           setModo("oculto")
+        } else if (iphone && Notification.permission === "granted" && !emSilencio()) {
+          localStorage.removeItem(GRAVADO)
+          setModo("receber")
         }
       })
       .catch(() => undefined)
@@ -123,6 +151,11 @@ export default function AvisoCelular() {
       return
     }
     localStorage.setItem(GRAVADO, "ok")
+    try {
+      localStorage.removeItem(SILENCIO)
+    } catch {
+      /* ok */
+    }
     setModo("oculto")
   }
 
@@ -139,12 +172,13 @@ export default function AvisoCelular() {
     setModo("receber")
   }
 
-  function inscrever() {
-    const base = pronto.current
+  async function inscrever() {
+    const base = pronto.current ?? (await preparar().catch(() => null))
     if (!base) {
-      setModo("receber")
+      setModo("falhou")
       return
     }
+    pronto.current = base
     void base.registro.pushManager
       .subscribe({ userVisibleOnly: true, applicationServerKey: base.chave })
       .then((aparelho) => concluir(aparelho))
@@ -180,13 +214,24 @@ export default function AvisoCelular() {
           onClick={() => {
             if (modo === "instalar") setModo("oculto")
             else if (modo === "pedir") void permitir()
-            else inscrever()
+            else void inscrever()
           }}
         >
           {rotulo}
         </button>
         {modo === "instalar" ? null : (
-          <button type="button" className="aviso-celular-depois" onClick={() => setModo("oculto")}>
+          <button
+            type="button"
+            className="aviso-celular-depois"
+            onClick={() => {
+              try {
+                localStorage.setItem(SILENCIO, String(Date.now() + SILENCIO_MS))
+              } catch {
+                /* sem armazenamento: esconde só nesta sessão */
+              }
+              setModo("oculto")
+            }}
+          >
             Agora não
           </button>
         )}
