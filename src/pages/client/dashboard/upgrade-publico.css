@@ -18,6 +18,8 @@
   padding: clamp(18px, 5vw, 36px);
   box-shadow: 0 12px 40px rgba(60, 45, 15, 0.08);
 }
+.up-publico-marca { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-width: 0; }
+.up-publico-marca .up-publico-logo { margin-bottom: 0; max-width: min(180px, 55%); max-height: 84px; }
 .up-publico-loja { margin: 0; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #8a6d3b; }
 .up-publico-logo {
   display: block;

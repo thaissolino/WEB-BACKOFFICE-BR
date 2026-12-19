@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom"
 import { api } from "../../../services/api"
 import { brl, catalogoDaTroca, rotuloGb, type TipoTroca } from "./upgrade/calculo"
 import { baixarPdfProposta } from "./upgrade/pdf"
+import { arquivoDaMarca, logoDaMarca } from "./logos"
 import "./upgrade-publico.css"
 
 /**
@@ -13,6 +14,7 @@ import "./upgrade-publico.css"
 
 type Publico = {
   lojaNome: string
+  lojaLogoChave?: string
   androidAtivo: boolean
   validadeDias: number
   modelos: Array<{ nome: string; tipo: string }>
@@ -130,7 +132,16 @@ export default function UpgradePublico() {
   return (
     <main className="up-publico">
       <section className="up-publico-card">
-        <p className="up-publico-loja">{dados.lojaNome}</p>
+        <div className="up-publico-marca">
+          {(arquivoDaMarca(dados.lojaLogoChave || "") || logoDaMarca(dados.lojaNome)) && (
+            <img
+              className="up-publico-logo"
+              src={arquivoDaMarca(dados.lojaLogoChave || "") || logoDaMarca(dados.lojaNome)}
+              alt={dados.lojaNome}
+            />
+          )}
+          <p className="up-publico-loja">{dados.lojaNome}</p>
+        </div>
         <h1>Quanto pagamos no seu aparelho na troca?</h1>
         <p className="up-publico-nota">Responda as perguntas e veja o valor na hora. A proposta vale {dados.validadeDias} dias, sujeita à conferência do aparelho na loja.</p>
 
