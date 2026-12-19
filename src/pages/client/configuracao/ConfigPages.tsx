@@ -16,7 +16,6 @@ import { avisarSalvo } from "../avisoSalvo"
 import { garantirTextosRecibo } from "../pdv/ReciboNota"
 import { AtivoToggle } from "../cadastros/produtos/QuickCadWindows"
 import { usePdvSession } from "../dashboard/PdvShell"
-import { PLAN } from "../dashboard/mockData"
 
 const ACTIVITY_ICONS = ["phone", "envelope", "comment", "calendar", "user", "star"] as const
 const LETTER_TYPES = ["Carta", "Impressão", "Página"]
@@ -878,44 +877,7 @@ export function MeuPlanoPage() {
       <section className="pdv-cad-page" aria-labelledby="pdv-meu-plano">
         <div className="pdv-cad-sheet">
           <h1 id="pdv-meu-plano">MEU PLANO, MENSALIDADES E CONTRATO</h1>
-          <ul className="pdv-facts">
-            <li>
-              <span>Código da loja para suporte</span>
-              <strong>{PLAN.storeCode}</strong>
-            </li>
-            <li>
-              <span>Plano</span>
-              <strong>{PLAN.name}</strong>
-            </li>
-            <li>
-              <span>Produto</span>
-              <strong>{PLAN.product}</strong>
-            </li>
-            <li>
-              <span>Usuário</span>
-              <strong>{PLAN.user}</strong>
-            </li>
-            <li>
-              <span>PDV</span>
-              <strong>{PLAN.pdv}</strong>
-            </li>
-            <li>
-              <span>Armazenamento</span>
-              <strong>{PLAN.storage}</strong>
-            </li>
-            <li>
-              <span>Arquivos</span>
-              <strong>{PLAN.files}</strong>
-            </li>
-            <li>
-              <span>Ultimo Pagto</span>
-              <strong>{PLAN.lastPayment}</strong>
-            </li>
-            <li>
-              <span>Mensalidade</span>
-              <strong>{PLAN.monthly}</strong>
-            </li>
-          </ul>
+          <ThirdHint>As informações do plano e do contrato ainda não estão disponíveis nesta tela.</ThirdHint>
           <h2 className="pdv-cad-sub">Mensalidades</h2>
           <div className="pdv-cad-table-wrap">
             <table className="pdv-cad-table">
