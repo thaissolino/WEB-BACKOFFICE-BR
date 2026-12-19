@@ -490,7 +490,7 @@ export default function CalculadoraUpgrade() {
               ) : null}
 
               {ETAPAS[etapa] === "resultado" ? (
-                <div className="up-publico-resultado">
+                <div className={`up-publico-resultado ${bloqueado ? "up-resultado-nao-pega" : "up-resultado-pega"}`}>
                   <p>{aparelho?.nome || "Aparelho"}</p>
                   {bloqueado ? (
                     <strong>Aparelho bloqueado — a loja não pega na troca.</strong>

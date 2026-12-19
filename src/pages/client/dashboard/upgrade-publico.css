@@ -359,3 +359,15 @@
 @media (max-width: 560px) {
   .up-publico-popup .up-interna-tipos button { flex: 1 1 calc(50% - 6px); }
 }
+
+/* Resultado final no estilo consulta iCloud: verde quando sai preco
+   e a loja pega, vermelho quando nao pega (ex.: bloqueado). */
+.up-publico-resultado.up-resultado-pega, .up-publico-resultado.up-resultado-nao-pega {
+  border-radius: 16px;
+  padding: clamp(16px, 4vw, 24px);
+  border: 2px solid;
+}
+.up-publico-resultado.up-resultado-pega { background: #e7f6ec; border-color: #1e9e4a; }
+.up-publico-resultado.up-resultado-pega strong { color: #0f7a34; }
+.up-publico-resultado.up-resultado-nao-pega { background: #fdecec; border-color: #d92d20; }
+.up-publico-resultado.up-resultado-nao-pega strong { color: #b42318; font-size: clamp(26px, 7vw, 40px); }

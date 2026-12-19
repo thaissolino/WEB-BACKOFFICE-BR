@@ -346,7 +346,7 @@ export default function UpgradePublico() {
           ) : null}
 
           {ETAPAS[etapa] === "resultado" && resultado ? (
-            <div className="up-publico-resultado">
+            <div className={`up-publico-resultado ${resultado.bloqueado ? "up-resultado-nao-pega" : "up-resultado-pega"}`}>
               <p>{aparelho}</p>
               {resultado.bloqueado ? (
                 <strong>Aparelho bloqueado — não pegamos na troca.</strong>
