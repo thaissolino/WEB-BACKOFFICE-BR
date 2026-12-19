@@ -573,6 +573,7 @@ function PdvShellView({
     return rememberLogoUrl(id);
   });
   const [logoConsulta, setLogoConsulta] = useState<"buscando" | "fim">("buscando");
+  const [logoQuebrado, setLogoQuebrado] = useState("");
   const [logoTick, setLogoTick] = useState(0);
   const layoutMode = usePdvLayoutMode((state) => state.mode);
   const isClassic = layoutMode === "classic";
@@ -976,8 +977,9 @@ function PdvShellView({
 
   const lojaDestaConta = stores.some((item) => item.id === storeId);
   const marca = storeName && lojaDestaConta ? logoDaMarca(storeName, storeCode) : lojaDestaConta ? marcaGuardada(storeId) : "";
-  const logoVisivel = marca || logoSrc;
-  const mostrarVazio = !logoVisivel && lojasProntas && logoConsulta === "fim";
+  const logoCandidato = marca || logoSrc;
+  const logoVisivel = logoCandidato && logoCandidato !== logoQuebrado ? logoCandidato : "";
+  const mostrarVazio = !logoVisivel && logoConsulta === "fim";
   const onDashboard = location.pathname === "/client/dashboard";
   const onSale = location.pathname === "/client/pdv" || location.pathname === "/client/movimentacoes/vendas/pdv" || location.pathname.startsWith("/client/movimentacoes/compras/nova");
   const showMenu = showStrip && !isClassic && !onSale;
@@ -1037,7 +1039,7 @@ function PdvShellView({
                 data-aguardando={!logoVisivel && !mostrarVazio ? "true" : undefined}
                 onClick={onLogoClick}
               >
-                {logoVisivel ? <img className="pdv-store-logo-img" src={logoVisivel} alt="" /> : mostrarVazio ? <span className="pdv-store-logo-empty">Coloque sua<br />logo aqui</span> : null}
+                {logoVisivel ? <img className="pdv-store-logo-img" src={logoVisivel} alt="" onError={() => setLogoQuebrado(logoVisivel)} /> : mostrarVazio ? <span className="pdv-store-logo-empty">Coloque sua<br />logo aqui</span> : <span className="pdv-store-logo-text">{storeName || "GestorVix"}</span>}
               </button>
               <button
                 className="pdv-logo-edit"
