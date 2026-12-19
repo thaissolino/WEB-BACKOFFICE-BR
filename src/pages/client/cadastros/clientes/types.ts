@@ -16,6 +16,10 @@ export type StoreCustomer = {
   complement: string;
   document: string;
   email?: string;
+  mobile?: string;
+  birthDate?: string;
+  legacyCode?: string;
+  legacySource?: string;
   financialCode: string;
   lastProduct?: string;
   active: boolean;

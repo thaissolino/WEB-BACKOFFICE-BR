@@ -14,6 +14,8 @@ const EMPTY = {
   responsible: "",
   portfolio: "",
   phone: "",
+  mobile: "",
+  birthDate: "",
   email: "",
   classification: "",
   city: "",
@@ -34,6 +36,8 @@ function formDoCliente(customer: Partial<typeof EMPTY> | null | undefined) {
     responsible: customer.responsible || "",
     portfolio: customer.portfolio || "",
     phone: customer.phone || "",
+    mobile: customer.mobile || "",
+    birthDate: customer.birthDate || "",
     email: customer.email || "",
     classification: customer.classification || "",
     city: customer.city || "",
@@ -258,6 +262,14 @@ export default function ClienteForm({ criar = false }: { criar?: boolean }) {
                   <label>
                     Telefone
                     <input value={form.phone} onChange={(event) => setField("phone", formatPhoneBr(event.target.value))} inputMode="tel" maxLength={PHONE_BR_MAX_LENGTH} />
+                  </label>
+                  <label>
+                    Celular
+                    <input value={form.mobile} onChange={(event) => setField("mobile", formatPhoneBr(event.target.value))} inputMode="tel" maxLength={PHONE_BR_MAX_LENGTH} />
+                  </label>
+                  <label>
+                    Data de nascimento
+                    <input value={form.birthDate} onChange={(event) => setField("birthDate", event.target.value)} type="date" />
                   </label>
                   <label className="cli-edit-span">
                     E-mail

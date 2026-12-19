@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Calendar, Plus, RefreshCw, Search, UserRound, X } from "lucide-react";
 import { api, parseError } from "../../../../services/api";
@@ -32,19 +32,10 @@ const EMPTY_FILTERS = {
   pageSize: "500",
 };
 
-function matchesSearch(haystack: string, needle: string, type: string) {
-  const h = haystack.toLowerCase();
-  const n = needle.toLowerCase();
-  if (!n) return true;
-  if (type === "Início") return h.startsWith(n);
-  return h.includes(n);
-}
-
 export default function ClientesList({ inactive = false }: { inactive?: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const returnedCode = String((location.state as { returnedCustomerCode?: string } | null)?.returnedCustomerCode || "");
-  const [onlyCode, setOnlyCode] = useState(returnedCode);
   const returnedRef = useRef<HTMLTableRowElement>(null);
   const isInactive = inactive || location.pathname.endsWith("/inativos");
   const [draft, setDraft] = useState(EMPTY_FILTERS);
@@ -62,12 +53,46 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
   const [acting, setActing] = useState(false);
   const [buscou, setBuscou] = useState(false);
   const [buscando, setBuscando] = useState(false);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
     setCustomers([]);
     setSelected({});
     setBuscou(false);
+    setTotal(0);
+    setPage(1);
+    setTotalPages(1);
   }, [isInactive]);
+
+  // Voltando do cadastro/edição, busca só aquele código no servidor
+  // em vez de baixar a base para filtrar no navegador.
+  useEffect(() => {
+    if (!returnedCode) return;
+    let ativo = true;
+    const storeId = sessionStorage.getItem("pdv-store-id") || "";
+    api
+      .get("/clients/customers", {
+        params: { ativo: isInactive ? "0" : "1", storeId, search: returnedCode, page: 1, pageSize: 20 },
+      })
+      .then(({ data }) => {
+        if (!ativo) return;
+        const encontrados = ((data.customers as StoreCustomer[]) ?? []).filter(
+          (item) => item.code === returnedCode,
+        );
+        setCustomers(encontrados);
+        setTotal(encontrados.length);
+        setPage(1);
+        setTotalPages(1);
+        setBuscou(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      ativo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnedCode]);
 
   useEffect(() => {
     if (!returnedCode || !customers.length) return;
@@ -96,47 +121,50 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
       });
   }, []);
 
-  const rows = useMemo(() => {
-    if (onlyCode) return customers.filter((item) => item.code === onlyCode);
-    const limit = Number(applied.pageSize) || 500;
-    return customers
-      .filter((item) => {
-        if (applied.name && !matchesSearch(item.name, applied.name, applied.searchType)) return false;
-        if (applied.document && !item.document.includes(applied.document.replace(/\D/g, ""))) return false;
-        if (applied.cep && !item.cep.replace(/\D/g, "").includes(applied.cep.replace(/\D/g, ""))) return false;
-        if (applied.state && item.state !== applied.state) return false;
-        if (applied.city && item.city !== applied.city) return false;
-        if (applied.phone && !item.phone.replace(/\D/g, "").includes(applied.phone.replace(/\D/g, ""))) return false;
-        if (applied.mobile && !item.phone.replace(/\D/g, "").includes(applied.mobile.replace(/\D/g, ""))) return false;
-        if (applied.code && !item.code.includes(applied.code.trim())) return false;
-        if (applied.portfolio !== "Todas" && item.portfolio !== applied.portfolio) return false;
-        if (classApplied.length > 0) {
-          const none = classApplied.includes("NENHUM") && !item.classification;
-          const named = classApplied.some((label) => {
-            if (label === "NENHUM") return false;
-            return item.classification && label.startsWith(item.classification);
-          });
-          if (!none && !named) return false;
-        }
-        return true;
-      })
-      .slice(0, limit);
-  }, [applied, classApplied, customers, onlyCode]);
+  // Filtro e paginação são do servidor: aqui só entra a página recebida.
+  const rows = customers;
 
   const allSelected = rows.length > 0 && rows.every((item) => selected[item.id]);
   const cities = draft.state ? CITIES_BY_UF[draft.state] ?? [] : [];
 
-  async function onFilter(event: FormEvent) {
-    event.preventDefault();
-    setOnlyCode("");
-    setApplied(draft);
-    setClassApplied(classDraft);
+  async function buscarPagina(
+    pagina: number,
+    filtros = applied,
+    classes = classApplied,
+  ) {
     setBuscando(true);
     setError("");
     try {
       const storeId = sessionStorage.getItem("pdv-store-id") || "";
-      const { data } = await api.get("/clients/customers", { params: { ativo: isInactive ? "0" : "1", storeId } });
+      const pageSize = Math.min(500, Math.max(1, Number(filtros.pageSize) || 500));
+      const classification = classes
+        .map((label) => label.replace(/Desconto por Categoria$/, ""))
+        .join(",");
+      const params: Record<string, string | number> = {
+        ativo: isInactive ? "0" : "1",
+        storeId,
+        page: pagina,
+        pageSize,
+      };
+      if (filtros.name) {
+        params.name = filtros.name;
+        params.searchType = filtros.searchType;
+      }
+      if (filtros.document) params.document = filtros.document.replace(/\D/g, "");
+      if (filtros.cep) params.cep = filtros.cep.replace(/\D/g, "");
+      if (filtros.state) params.state = filtros.state;
+      if (filtros.city) params.city = filtros.city;
+      if (filtros.phone) params.phone = filtros.phone.replace(/\D/g, "");
+      if (filtros.mobile) params.mobile = filtros.mobile.replace(/\D/g, "");
+      if (filtros.code) params.code = filtros.code.trim();
+      if (filtros.portfolio !== "Todas") params.portfolio = filtros.portfolio;
+      if (classification) params.classification = classification;
+      const { data } = await api.get("/clients/customers", { params });
       setCustomers((data.customers as StoreCustomer[]) ?? []);
+      setTotal(Number(data.total) || 0);
+      setPage(Number(data.page) || pagina);
+      setTotalPages(Number(data.totalPages) || 1);
+      setSelected({});
       setBuscou(true);
     } catch (err) {
       const parsed = parseError(err);
@@ -144,6 +172,13 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
     } finally {
       setBuscando(false);
     }
+  }
+
+  async function onFilter(event: FormEvent) {
+    event.preventDefault();
+    setApplied(draft);
+    setClassApplied(classDraft);
+    await buscarPagina(1, draft, classDraft);
   }
 
   function toggleAll(checked: boolean) {
@@ -168,9 +203,8 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
           ? api.delete(`/clients/customers/${item.code}`, { params: { storeId: sessionStorage.getItem("pdv-store-id") || "" } })
           : api.put(`/clients/customers/${item.code}`, { active: action === "reativar" }, { params: { storeId: sessionStorage.getItem("pdv-store-id") || "" } })
       )));
-      const gone = new Set(picked.map((item) => item.id));
-      setCustomers((current) => current.filter((item) => !gone.has(item.id)));
       setSelected({});
+      await buscarPagina(page);
       avisarSalvo(action === "excluir" ? "Cliente excluído." : action === "reativar" ? "Cliente reativado." : "Cliente inativado.");
     } catch (err) {
       const parsed = parseError(err);
@@ -185,7 +219,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
       <section className="pdv-cad-page pdv-cli-page pdv-cli-list pdv-padrao-lista" aria-labelledby="pdv-cad-clientes-title">
         <div className="pdv-cad-sheet">
           <h1 id="pdv-cad-clientes-title">CLIENTES</h1>
-          {buscou ? <p className="pdv-cad-hint">Total de clientes: <b>{customers.length}</b></p> : null}
+          {buscou ? <p className="pdv-cad-hint">Total de clientes: <b>{total}</b></p> : null}
           <div className="pdv-cad-actions">
             <button
               className="pdv-cad-btn pdv-cad-btn-green"
@@ -459,6 +493,32 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
               </tbody>
             </table>
           </div> : null}
+          {buscou && totalPages > 1 ? (
+            <div
+              className="pdv-cad-actions"
+              style={{ flexWrap: "wrap", alignItems: "center", gap: 8 }}
+            >
+              <button
+                className="pdv-cad-btn"
+                type="button"
+                disabled={buscando || page <= 1}
+                onClick={() => void buscarPagina(page - 1)}
+              >
+                Anterior
+              </button>
+              <span>
+                Página <b>{page}</b> de <b>{totalPages}</b>
+              </span>
+              <button
+                className="pdv-cad-btn"
+                type="button"
+                disabled={buscando || page >= totalPages}
+                onClick={() => void buscarPagina(page + 1)}
+              >
+                Próxima
+              </button>
+            </div>
+          ) : null}
           <p className="pdv-sr" aria-live="polite">
             {toast}
           </p>
