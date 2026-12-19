@@ -16609,7 +16609,8 @@ body > .nf-emitir-veil .nf-emitir button.nf-emitir-ok {
 /* ===== PDV: camerazinha no campo Produto (19/12/2026) =====
    Botão de toque confortável e modal de leitura fluido, sem corte
    lateral nem no topo, do celular ao monitor grande. */
-.cx-pdv .cx-camera-btn {
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv button.cx-camera-btn,
+.cx-pdv .cx-input button.cx-camera-btn {
   flex: 0 0 44px;
   width: 44px;
   min-width: 44px;
@@ -16618,11 +16619,15 @@ body > .nf-emitir-veil .nf-emitir button.nf-emitir-ok {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  margin-right: -8px;
   padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: #f3eadd;
-  color: #6f5a3e;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: #6f675f !important;
+  -webkit-text-fill-color: #6f675f !important;
   cursor: pointer;
 }
 .cx-camera-fundo {
