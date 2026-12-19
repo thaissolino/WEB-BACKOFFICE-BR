@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Calendar, Plus, RefreshCw, Search, UserRound, X } from "lucide-react";
+import { Calendar, Plus, RefreshCw, Search, Upload, UserRound, X } from "lucide-react";
 import { api, parseError } from "../../../../services/api";
 import { avisarSalvo } from "../../avisoSalvo";
 import { formatCep, formatCpfCnpj, formatPhoneBr, PHONE_BR_MAX_LENGTH } from "../../../../utils/brMasks";
@@ -56,6 +56,14 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [importAberto, setImportAberto] = useState(false);
+  const [importArquivo, setImportArquivo] = useState("");
+  const [importPayload, setImportPayload] = useState<{ batchId?: string; customers: unknown[] } | null>(null);
+  const [importBatchId, setImportBatchId] = useState("");
+  const [importDryRun, setImportDryRun] = useState(true);
+  const [importando, setImportando] = useState(false);
+  const [importErro, setImportErro] = useState("");
+  const [importRelatorio, setImportRelatorio] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
     setCustomers([]);
@@ -214,6 +222,56 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
     }
   }
 
+  async function escolherArquivoImportacao(file: File | undefined) {
+    setImportErro("");
+    setImportRelatorio(null);
+    setImportPayload(null);
+    setImportArquivo(file?.name || "");
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text()) as unknown;
+      const obj = (Array.isArray(parsed) ? { customers: parsed } : parsed) as { batchId?: unknown; customers?: unknown };
+      if (!obj || !Array.isArray(obj.customers) || !obj.customers.length) {
+        throw new Error("Arquivo sem lista de clientes (customers).");
+      }
+      setImportPayload({ batchId: typeof obj.batchId === "string" ? obj.batchId : undefined, customers: obj.customers });
+      if (typeof obj.batchId === "string" && obj.batchId) setImportBatchId(obj.batchId);
+    } catch (err) {
+      setImportErro(err instanceof Error ? err.message : "Não foi possível ler o arquivo JSON.");
+    }
+  }
+
+  async function executarImportacao() {
+    if (!importPayload || importando) return;
+    const batchId = importBatchId.trim();
+    if (!batchId) { setImportErro("Informe o batchId do lote."); return; }
+    if (!importDryRun && !window.confirm(`Importar de verdade ${importPayload.customers.length} cliente(s) do lote ${batchId}?`)) return;
+    setImportando(true);
+    setImportErro("");
+    setImportRelatorio(null);
+    try {
+      const { data } = await api.post("/clients/customers/import", {
+        batchId,
+        dryRun: importDryRun,
+        customers: importPayload.customers,
+      });
+      setImportRelatorio(data as Record<string, unknown>);
+      if (!importDryRun) avisarSalvo("Importação de clientes concluída.");
+    } catch (err) {
+      const parsed = parseError(err);
+      setImportErro(parsed.friend || parsed.message || "Não foi possível importar os clientes.");
+    } finally {
+      setImportando(false);
+    }
+  }
+
+  const importItens = Array.isArray(importRelatorio?.itens) ? (importRelatorio.itens as Array<Record<string, unknown>>) : [];
+  const importMotivos = importItens.reduce<Record<string, number>>((acc, item) => {
+    const motivo = String(item.motivo || item.status || "sem_motivo");
+    acc[motivo] = (acc[motivo] || 0) + 1;
+    return acc;
+  }, {});
+
   return (
     <CadastroShell>
       <section className="pdv-cad-page pdv-cli-page pdv-cli-list pdv-padrao-lista" aria-labelledby="pdv-cad-clientes-title">
@@ -228,6 +286,14 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
             >
               <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
               Cadastrar Cliente
+            </button>
+            <button
+              className="pdv-cad-btn pdv-cad-btn-blue"
+              type="button"
+              onClick={() => setImportAberto((v) => !v)}
+            >
+              <Upload size={16} strokeWidth={2.4} aria-hidden="true" />
+              Importar clientes
             </button>
             {isInactive ? (
               <button
@@ -265,6 +331,43 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
               Excluir
             </button>
           </div>
+
+          {importAberto ? (
+            <div style={{ width: "100%", boxSizing: "border-box", border: "1px solid #d8cbb8", borderRadius: 16, padding: "clamp(12px, 3vw, 20px)", margin: "12px 0", display: "grid", gap: 12, background: "#fffdf8" }}>
+              <strong>Importar clientes (arquivo JSON)</strong>
+              <span style={{ fontSize: 14 }}>Escolha o arquivo do bloco, confira em simulação (dry-run) e só depois importe de verdade com o mesmo batchId.</span>
+              <label style={{ display: "grid", gap: 6 }}>
+                Arquivo JSON
+                <input type="file" accept=".json,application/json" style={{ width: "100%", minHeight: 44 }} onChange={(e) => void escolherArquivoImportacao(e.target.files?.[0])} />
+              </label>
+              {importArquivo ? <span style={{ fontSize: 14, overflowWrap: "anywhere" }}>{importArquivo}{importPayload ? ` — ${importPayload.customers.length} cliente(s)` : ""}</span> : null}
+              <label style={{ display: "grid", gap: 6 }}>
+                batchId do lote
+                <input value={importBatchId} onChange={(e) => setImportBatchId(e.target.value)} autoComplete="off" style={{ width: "100%", minHeight: 44, boxSizing: "border-box" }} />
+              </label>
+              <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
+                <input type="checkbox" checked={importDryRun} onChange={(e) => setImportDryRun(e.target.checked)} />
+                Simulação (dry-run) — não grava nada
+              </label>
+              <button className="pdv-cad-btn pdv-cad-btn-blue" type="button" disabled={!importPayload || importando} onClick={() => void executarImportacao()} style={{ minHeight: 48, width: "100%" }}>
+                {importando ? "Importando..." : importDryRun ? "Simular importação" : "Importar de verdade"}
+              </button>
+              {importErro ? <p role="alert" style={{ color: "#b3261e", margin: 0 }}>{importErro}</p> : null}
+              {importRelatorio ? (
+                <div style={{ display: "grid", gap: 6, fontSize: 15 }}>
+                  <strong>{importDryRun ? "Resultado da simulação" : "Resultado da importação"}</strong>
+                  <span>Total: <b>{String(importRelatorio.total ?? importItens.length)}</b></span>
+                  <span>{importDryRun ? "Importaria" : "Importados"}: <b>{String(importRelatorio.importados ?? importItens.filter((i) => i.status === "importaria" || i.status === "importado").length)}</b></span>
+                  <span>Duplicados/ignorados: <b>{String(importRelatorio.ignorados ?? 0)}</b></span>
+                  <span>Rejeitados: <b>{String(importRelatorio.rejeitados ?? 0)}</b></span>
+                  {importRelatorio.jaProcessados != null ? <span>Já processados neste lote: <b>{String(importRelatorio.jaProcessados)}</b></span> : null}
+                  {Object.entries(importMotivos).map(([motivo, qtd]) => (
+                    <span key={motivo} style={{ overflowWrap: "anywhere" }}>{motivo}: <b>{qtd}</b></span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           <form className="pdv-cad-filters" onSubmit={onFilter}>
             <label>
