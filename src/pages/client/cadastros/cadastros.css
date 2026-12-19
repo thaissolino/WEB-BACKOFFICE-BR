@@ -16575,3 +16575,33 @@ body > .nf-emitir-veil .nf-emitir button.nf-emitir-ok {
     grid-row: 1;
   }
 }
+
+/* ===== Produtos listar: ajuste fino mobile (19/12/2026) =====
+   "Cód 174" cortava na esquerda: as células herdavam a largura em %
+   da tabela desktop (código 6%, nome 22%, foto 6%) dentro do card.
+   E o campo de busca do topo ficava borrado atrás da barra de status.
+   Desktop não muda. */
+@media (max-width: 719px) {
+  .pdv-prod-page {
+    padding-top: calc(env(safe-area-inset-top, 0px) + clamp(20px, 5.5vw, 28px));
+    box-sizing: border-box;
+  }
+  .pdv-prod-page .pdv-cad-table td {
+    width: auto !important;
+    max-width: 100%;
+  }
+  .pdv-prod-page .pdv-cad-table td.pdv-prod-code {
+    padding-left: 2px;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .pdv-prod-page .pdv-cad-table td.gestao-prod-name {
+    padding-left: 2px;
+  }
+}
+@media (max-width: 719px) and (display-mode: standalone) {
+  .pdv-prod-page {
+    padding-top: calc(max(59px, env(safe-area-inset-top, 0px)) + clamp(20px, 5.5vw, 28px));
+  }
+}
