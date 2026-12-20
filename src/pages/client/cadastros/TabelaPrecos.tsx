@@ -758,6 +758,8 @@ function TabelaPrecosConteudo() {
   const [iaChave, setIaChave] = useState("");
   const [iaSalvando, setIaSalvando] = useState(false);
   const [iaGerando, setIaGerando] = useState(false);
+  // Arte com IA vem desmarcada: só gera/cobra se marcar ou tocar no botão.
+  const [iaMarcada, setIaMarcada] = useState(false);
   const [fundoIA, setFundoIA] = useState("");
   const [iaAviso, setIaAviso] = useState("");
   const blobsRef = useRef<Blob[]>([]);
@@ -1313,7 +1315,7 @@ function TabelaPrecosConteudo() {
       }
 
       const tituloImagem = tituloEfetivo.trim() || (ehPanfleto ? "Panfleto de ofertas" : categoria?.name || "Tabela de preços");
-      const fundo = fundoIA || (iaConfigurada ? await gerarArteIa() : "");
+      const fundo = iaMarcada ? (fundoIA || (iaConfigurada ? await gerarArteIa() : "")) : "";
       const fundoImg = fundo ? await carregarImagem(fundo) : null;
       const blobs: Blob[] = [];
       for (let i = 0; i < paginas.length; i += 1) {
@@ -1467,11 +1469,21 @@ function TabelaPrecosConteudo() {
             )}
 
             <div className="tabela-precos-ia">
-              <strong>Arte com IA</strong>
+              <label className="tabela-precos-check">
+                <input
+                  type="checkbox"
+                  checked={iaMarcada}
+                  onChange={(event) => {
+                    setIaMarcada(event.target.checked);
+                    if (!event.target.checked) { setFundoIA(""); setIaAviso(""); }
+                  }}
+                />
+                <strong>Arte com IA</strong>
+              </label>
               {iaConfigurada ? (
                 <>
                   <p>Escreva acima como quer a tabela e gere o fundo/arte. Logo, produtos e preços o sistema escreve por cima, todos numa imagem só.</p>
-                  <button type="button" className="tabela-precos-adicionar" disabled={iaGerando || acesso !== "ok"} onClick={() => void gerarArteIa()}>
+                  <button type="button" className="tabela-precos-adicionar" disabled={iaGerando || acesso !== "ok"} onClick={() => { setIaMarcada(true); void gerarArteIa(); }}>
                     {iaGerando ? "Gerando arte…" : fundoIA ? "Gerar outra arte com IA" : "Gerar arte com IA"}
                   </button>
                 </>
