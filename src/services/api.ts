@@ -21,6 +21,25 @@ interface ResponseError {
 export function parseError(err: any): ResponseError {
   const error = err as AxiosError;
 
+  // 502/504 do proxy ou queda de rede vêm sem JSON: a tela precisa de uma
+  // mensagem clara, e não de um erro vazio que vira texto genérico.
+  const status = error.response?.status;
+  const dados = error.response?.data as any;
+  if (!error.response) {
+    return {
+      code: "sem_conexao",
+      message: "Não consegui falar com o servidor. Confira a internet e tente de novo.",
+      friend: "Não consegui falar com o servidor. Confira a internet e tente de novo.",
+    }
+  }
+  if ((status === 502 || status === 503 || status === 504) && !dados?.message) {
+    return {
+      code: "servidor_instavel",
+      message: `O servidor não respondeu agora (${status}). Tente de novo em instantes.`,
+      friend: `O servidor não respondeu agora (${status}). Tente de novo em instantes.`,
+    }
+  }
+
   if (error.response?.data) {
     const dataError = error.response.data as any;
     if (dataError?.message === 'Validation failed') {
@@ -40,6 +59,14 @@ export function parseError(err: any): ResponseError {
         code: dataError.code || "",
         message: dataError.message || "",
         friend: dataError.friend || "",
+      }
+    }
+
+    if (typeof dataError !== "object") {
+      return {
+        code: "",
+        message: "O servidor respondeu de um jeito inesperado. Tente de novo.",
+        friend: "O servidor respondeu de um jeito inesperado. Tente de novo.",
       }
     }
 

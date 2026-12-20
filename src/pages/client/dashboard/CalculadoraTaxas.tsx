@@ -382,10 +382,21 @@ export default function CalculadoraTaxas({ valorInicial = "" }: { valorInicial?:
     setGerado(null)
     setAvisoGerar("")
     try {
-      const { data } = await api.post(`/clients/stores/${storeId}/pagbank/link`, {
+      const corpo = {
         valor: Math.round(total * 100) / 100,
         parcelas,
-      })
+      }
+      let data: any
+      try {
+        data = (await api.post(`/clients/stores/${storeId}/pagbank/link`, corpo)).data
+      } catch (err: any) {
+        // 502/504 do proxy ou queda de rede: uma nova tentativa resolve o
+        // tropeço passageiro. Recusa do PagBank (422/429) não repete.
+        const status = err?.response?.status
+        if (err?.response && status !== 502 && status !== 503 && status !== 504) throw err
+        await new Promise((resolve) => setTimeout(resolve, 800))
+        data = (await api.post(`/clients/stores/${storeId}/pagbank/link`, corpo)).data
+      }
       if (typeof data?.link !== "string") throw new Error("sem link")
       setGerado({
         link: data.link,
