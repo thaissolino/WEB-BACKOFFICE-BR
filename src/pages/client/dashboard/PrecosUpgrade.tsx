@@ -647,8 +647,8 @@ export default function PrecosUpgrade() {
                     ) : (
                       <p className="pdv-bi-nota">
                         Descontos em R$ da linha {linhaDesconto.nome}, nas colunas ao lado do preço: editar em
-                        qualquer modelo vale para a linha inteira. Bateria abaixo de 85% desconta o valor da faixa;
-                        16 Pro Max e 17 Pro Max também descontam na faixa de 85% a 89%.
+                        qualquer modelo vale para a linha inteira. Bateria em três faixas (abaixo de 85%,
+                        entre 85% e 89% e entre 90% e 100%): só abaixo de 85% desconta o valor da coluna.
                       </p>
                     )}
                   </div>
