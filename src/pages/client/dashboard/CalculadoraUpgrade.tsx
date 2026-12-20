@@ -429,7 +429,6 @@ export default function CalculadoraUpgrade() {
           <section className="up-popup up-popup-inline" role="dialog" aria-label="Avaliar aparelho na troca">
             <div className="up-popup-topo">
               <p className="pdv-up-passo">Passo {etapa + 1} de {etapas.length}</p>
-              <button type="button" className="up-popup-fechar" aria-label="Fechar" onClick={() => setPopupAberto(false)}>×</button>
             </div>
             <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / etapas.length) * 100}%` }} /></div>
             {aparelho && etapaAtual !== "resultado" ? <p className="up-avaliando">Avaliando seu {aparelho.nome}</p> : null}
