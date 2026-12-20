@@ -5624,11 +5624,11 @@
 .pdv-dv-var.neutro { color: #8a7d70; font-weight: 600; }
 
 .pdv-dv-painel { margin-top: 12px; }
-.pdv-dv-painel h3 { margin: 14px 0 8px; font-weight: 800; }
+.pdv-dv-painel h3 { margin: 14px 0 8px; }
 .pdv-dv-painel h3:first-child { margin-top: 0; }
 
 @media (min-width: 900px) {
-  .pdv-dv-painel h3 { font-weight: 700; }
+  .pdv-dv-painel h3 { font-weight: 800; }
 }
 
 .pdv-dv-grafico svg { display: block; width: 100%; height: 190px; }
@@ -7022,7 +7022,7 @@
 .pdv-dv-painel.tom-vendidos h3,
 .pdv-dv-painel.tom-trocas h3,
 .pdv-dv-painel.tom-clientes h3,
-.pdv-dv-painel.tom-evolucao h3 { color: #1a1511; font-weight: 800; }
+.pdv-dv-painel.tom-evolucao h3 { color: #1a1511; }
 .pdv-dv-painel.tom-lucro-painel span,
 .pdv-dv-painel.tom-lucro-painel b { color: #1a1511; }
 .pdv-dv-painel.tom-lucro-painel b.desce { color: #c0392b; }
