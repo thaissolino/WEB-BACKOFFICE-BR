@@ -324,6 +324,9 @@ export default function CalculadoraUpgrade() {
 
   return (
     <div className="pdv-up pdv-upgrade pdv-cad-page pdv-cli-page pdv-padrao-lista up-interna">
+      {/* Passo a passo substitui a tela de escolha no mesmo popup/pagina:
+          a anterior nao fica embaixo. Fechar o passo volta para ela. */}
+      {!popupAberto ? (
       <section className="pdv-cad-sheet up-interna-folha">
         <div className="pdv-cad-head">
           <h1>Calculadora de upgrade</h1>
@@ -394,10 +397,10 @@ export default function CalculadoraUpgrade() {
           </>
         )}
       </section>
+      ) : null}
 
-      {popupAberto ? createPortal(
-        <div className="up-popup-fundo up-interna" role="dialog" aria-modal="true" aria-label="Avaliar aparelho na troca" onClick={() => setPopupAberto(false)}>
-          <section className="up-popup" onClick={(event) => event.stopPropagation()}>
+      {popupAberto ? (
+          <section className="up-popup up-popup-inline" role="dialog" aria-label="Avaliar aparelho na troca">
             <div className="up-popup-topo">
               <p className="pdv-up-passo">Passo {etapa + 1} de {etapas.length}</p>
               <button type="button" className="up-popup-fechar" aria-label="Fechar" onClick={() => setPopupAberto(false)}>×</button>
@@ -617,8 +620,6 @@ export default function CalculadoraUpgrade() {
               </div>
             </div>
           </section>
-        </div>,
-        document.body,
       ) : null}
       {fotoAberta ? createPortal(
         <div className="up-foto-aberta" role="dialog" aria-modal="true" aria-label="Foto do aparelho" onClick={() => setFotoAberta("")}>

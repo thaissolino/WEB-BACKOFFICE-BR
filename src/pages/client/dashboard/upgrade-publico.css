@@ -227,6 +227,25 @@
   box-shadow: 0 18px 50px rgba(36, 29, 18, 0.3);
   overflow: hidden;
 }
+/* Passo a passo no lugar da tela de escolha, dentro do mesmo popup:
+   sem portal empilhado e sem a tela anterior aparecendo embaixo. */
+.up-popup-inline {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 132px);
+}
+.up-popup-inline .up-publico-chips button.on {
+  background: #241d12 !important;
+  border-color: #241d12 !important;
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.up-popup-inline .up-publico-chips button.on *,
+.up-popup-inline .up-publico-chips button.on small {
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
 .up-popup-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .up-popup-topo .pdv-up-passo { margin: 0; }
 .up-popup-fechar {
