@@ -36,68 +36,124 @@ export type CatalogItem = {
 const catalogoMemoria = new Map<string, CatalogItem[]>()
 const catalogoVoos = new Map<string, Promise<CatalogItem[]>>()
 const CATALOGO_DISCO = "gv-catalogo"
+const CATALOGO_VALIDADE_MS = 12 * 60 * 60 * 1000
+let legadoMigrado = false
 
 function chaveCatalogo(kind: CatalogKind, ativo?: boolean) {
   return `${clientIdDoLojista()}:${kind}:${ativo === undefined ? "*" : ativo ? "1" : "0"}`
 }
 
-function chaveCatalogoDisco() {
-  const id = clientIdDoLojista()
-  return id ? `${CATALOGO_DISCO}:${id}` : ""
+/** Uma chave por tipo no disco: gravar um tipo nao le nem reescreve o catalogo inteiro. */
+function chaveDisco(chave: string) {
+  return chave ? `${CATALOGO_DISCO}:${chave}` : ""
 }
 
-function lerCatalogoDisco() {
+/** Foto grande fica so na memoria e na chave propria dela; no disco do catalogo ela pesava ~1 MB. */
+function semFotoPesada(items: CatalogItem[]) {
+  return items.map((item) => {
+    const foto = item.payload?.foto
+    if (typeof foto !== "string" || foto.length <= 2048) return item
+    return { ...item, payload: { ...item.payload, foto: "" } }
+  })
+}
+
+function gravarDisco(chave: string, items: CatalogItem[]) {
+  if (!chave || chave.startsWith(":")) return
   try {
-    const chave = chaveCatalogoDisco()
-    if (!chave) return {} as Record<string, CatalogItem[]>
-    const raw = localStorage.getItem(chave)
-    if (!raw) return {} as Record<string, CatalogItem[]>
-    const data = JSON.parse(raw) as Record<string, CatalogItem[]>
-    return data && typeof data === "object" ? data : {}
+    localStorage.setItem(chaveDisco(chave), JSON.stringify({ em: Date.now(), items: semFotoPesada(items) }))
   } catch {
-    return {} as Record<string, CatalogItem[]>
+    /* sem espaco; a lista segue na memoria */
+  }
+}
+
+/** O formato antigo guardava todos os tipos num bloco so. Migra uma vez e apaga o bloco. */
+function migrarLegado() {
+  if (legadoMigrado) return
+  legadoMigrado = true
+  try {
+    const id = clientIdDoLojista()
+    if (!id) return
+    const raw = localStorage.getItem(`${CATALOGO_DISCO}:${id}`)
+    if (!raw) return
+    const data = JSON.parse(raw) as Record<string, CatalogItem[]>
+    if (data && typeof data === "object") {
+      for (const [chave, items] of Object.entries(data)) {
+        if (Array.isArray(items) && !localStorage.getItem(chaveDisco(chave))) gravarDisco(chave, items)
+      }
+    }
+    localStorage.removeItem(`${CATALOGO_DISCO}:${id}`)
+  } catch {
+    /* formato antigo ilegivel: a busca nova repovoa */
+  }
+}
+
+function lerDisco(chave: string) {
+  if (!chave || chave.startsWith(":")) return null
+  try {
+    migrarLegado()
+    const raw = localStorage.getItem(chaveDisco(chave))
+    if (!raw) return null
+    const data = JSON.parse(raw) as { em?: number; items?: CatalogItem[] }
+    if (!Array.isArray(data?.items)) return null
+    if (typeof data.em === "number" && Date.now() - data.em > CATALOGO_VALIDADE_MS) return null
+    return data.items
+  } catch {
+    return null
   }
 }
 
 function gravarCatalogo(chave: string, items: CatalogItem[]) {
   catalogoMemoria.set(chave, items)
-  try {
-    const discoChave = chaveCatalogoDisco()
-    if (!discoChave) return
-    const disco = lerCatalogoDisco()
-    disco[chave] = items
-    localStorage.setItem(discoChave, JSON.stringify(disco))
-  } catch {
-    /* sem espaço; a lista segue na memória */
+  gravarDisco(chave, items)
+}
+
+/** Depois de criar/editar/excluir, o guardado daquele tipo sai e volta fresco em segundo plano. */
+function esquecerCatalogo(kind: CatalogKind) {
+  const prefixo = `${clientIdDoLojista()}:${kind}:`
+  const variantes: Array<boolean | undefined> = []
+  for (const chave of Array.from(catalogoMemoria.keys())) {
+    if (!chave.startsWith(prefixo)) continue
+    catalogoMemoria.delete(chave)
+    try { localStorage.removeItem(chaveDisco(chave)) } catch { /* segue */ }
+    const sufixo = chave.slice(prefixo.length)
+    variantes.push(sufixo === "*" ? undefined : sufixo === "1")
   }
+  for (const sufixo of ["*", "1", "0"]) {
+    try { localStorage.removeItem(chaveDisco(`${prefixo}${sufixo}`)) } catch { /* segue */ }
+  }
+  for (const ativo of variantes) void listCatalog(kind, ativo).catch(() => undefined)
 }
 
 export function catalogoPronto(kind: CatalogKind, ativo?: boolean) {
   const chave = chaveCatalogo(kind, ativo)
   const memoria = catalogoMemoria.get(chave)
   if (memoria) return memoria
-  const disco = lerCatalogoDisco()[chave]
-  if (!Array.isArray(disco)) return null
+  const disco = lerDisco(chave)
+  if (!disco) return null
   catalogoMemoria.set(chave, disco)
   return disco
 }
 
 export function aquecerCatalogo(kind: CatalogKind, ativo?: boolean) {
+  return listCatalog(kind, ativo)
+}
+
+/** Chamadas iguais ao mesmo tempo dividem a mesma busca, em vez de repetir na rede. */
+export function listCatalog(kind: CatalogKind, ativo?: boolean) {
   const chave = chaveCatalogo(kind, ativo)
   const voo = catalogoVoos.get(chave)
   if (voo) return voo
-  const novo = listCatalog(kind, ativo).finally(() => catalogoVoos.delete(chave))
+  const novo = api.get(`/clients/catalog/${kind}`, {
+    params: ativo === undefined ? undefined : { ativo: ativo ? "1" : "0" },
+  }).then(({ data }) => {
+    const items = (data.items as CatalogItem[]) ?? []
+    gravarCatalogo(chave, items)
+    return items
+  }).finally(() => {
+    if (catalogoVoos.get(chave) === novo) catalogoVoos.delete(chave)
+  })
   catalogoVoos.set(chave, novo)
   return novo
-}
-
-export async function listCatalog(kind: CatalogKind, ativo?: boolean) {
-  const { data } = await api.get(`/clients/catalog/${kind}`, {
-    params: ativo === undefined ? undefined : { ativo: ativo ? "1" : "0" },
-  })
-  const items = (data.items as CatalogItem[]) ?? []
-  gravarCatalogo(chaveCatalogo(kind, ativo), items)
-  return items
 }
 
 export async function getCatalog(kind: CatalogKind, code: number) {
@@ -110,11 +166,13 @@ export async function createCatalog(
   body: { name: string; active?: boolean; payload?: Record<string, unknown> },
 ) {
   const { data } = await api.post(`/clients/catalog/${kind}`, body)
+  esquecerCatalogo(kind)
   return data.item as CatalogItem
 }
 
 export async function deleteCatalog(kind: CatalogKind, codes: number[]) {
   await api.post(`/clients/catalog/${kind}/delete`, { codes })
+  esquecerCatalogo(kind)
 }
 
 export async function updateCatalog(
@@ -123,6 +181,7 @@ export async function updateCatalog(
   body: { name?: string; active?: boolean; payload?: Record<string, unknown> },
 ) {
   const { data } = await api.put(`/clients/catalog/${kind}/${code}`, body)
+  esquecerCatalogo(kind)
   return data.item as CatalogItem
 }
 

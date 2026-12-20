@@ -1386,14 +1386,18 @@ function PdvBoard() {
       setHits([])
       return
     }
+    let ativo = true
     const timer = window.setTimeout(() => {
       api
         .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1", storeId } })
-        .then(({ data }) => setHits((Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id).slice(0, 8)))
-        .catch(() => flashToast("Não foi possível pesquisar produtos."))
+        .then(({ data }) => {
+          // Resposta de busca antiga nao sobrescreve preco/estoque da busca atual.
+          if (ativo) setHits((Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id).slice(0, 8))
+        })
+        .catch(() => { if (ativo) flashToast("Não foi possível pesquisar produtos.") })
     }, 250)
-    return () => window.clearTimeout(timer)
-  }, [query])
+    return () => { ativo = false; window.clearTimeout(timer) }
+  }, [query, storeId])
 
   useEffect(() => {
     if (!trocaOpen) return
@@ -1465,14 +1469,17 @@ function PdvBoard() {
       setPickerHits([])
       return
     }
+    let ativo = true
     const timer = window.setTimeout(() => {
       api
         .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1", storeId } })
-        .then(({ data }) => setPickerHits((Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id).slice(0, 8)))
-        .catch(() => flashToast("Não foi possível pesquisar produtos."))
+        .then(({ data }) => {
+          if (ativo) setPickerHits((Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id).slice(0, 8))
+        })
+        .catch(() => { if (ativo) flashToast("Não foi possível pesquisar produtos.") })
     }, 250)
-    return () => window.clearTimeout(timer)
-  }, [pickerQuery, productSearchOpen])
+    return () => { ativo = false; window.clearTimeout(timer) }
+  }, [pickerQuery, productSearchOpen, storeId])
 
   useEffect(() => {
     if (!productSearchOpen || !storeId || pickerHits.length === 0) {

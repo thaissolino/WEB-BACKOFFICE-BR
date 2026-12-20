@@ -2544,7 +2544,16 @@ export function TransferenciasList({ title }: { title: string }) {
     return () => {
       ativo = false
     }
-  }, [recebidas, faixa, storeId, semLista])
+    // Trocar de aba/faixa so reaplica o pacote guardado; nao refaz as 7 buscas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeId, semLista])
+
+  useEffect(() => {
+    if (!storeId || semLista) return
+    const pronto = pacoteDaLoja(storeId)
+    if (pronto) aplicarPacote(pronto)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recebidas, faixa])
 
   useEffect(() => {
     openRef.current = null

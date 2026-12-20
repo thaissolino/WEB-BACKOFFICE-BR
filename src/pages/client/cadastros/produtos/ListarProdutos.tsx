@@ -315,7 +315,7 @@ function ProdutosBoard() {
     setMarcados([]);
     setPage(nextPage);
     api
-      .get("/clients/products", { params: { ...productFilterParams(filters, nextPage, "loja", { order: sortRef.current, categoryOptions: categoryOptionsRef.current, categoryNames: categoriaNomeRef.current ? [categoriaNomeRef.current] : [] }), storeId: lojaId } })
+      .get("/clients/products", { params: { ...productFilterParams(filters, nextPage, "loja", { order: sortRef.current, categoryOptions: categoryOptionsRef.current, categoryNames: categoriaNomeRef.current ? [categoriaNomeRef.current] : [] }), storeId: lojaId, soma: "1" } })
       .then(async ({ data }) => {
         if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
         const products = (Array.isArray(data?.products) ? data.products : []).filter((item: PdvProduct) => item && item.id);
@@ -323,7 +323,13 @@ function ProdutosBoard() {
         setTotal(totalNum);
         const pagina = somaLojaVazia();
         for (const item of products) somarItemLoja(pagina, item);
-        if (totalNum <= products.length) {
+        const somaServidor = data?.soma as Partial<SomaLoja> | undefined;
+        if (somaServidor && ["estoque", "manutencao", "fixo", "venda", "compra", "peso"].every((campo) => Number.isFinite(Number(somaServidor[campo as keyof SomaLoja])))) {
+          // Total de todos os filtrados vem somado do servidor, numa chamada so.
+          const geral = somaLojaVazia();
+          for (const campo of Object.keys(geral) as Array<keyof SomaLoja>) geral[campo] = Number(somaServidor[campo]) || 0;
+          setSomaLista({ geral, pagina, completo: true });
+        } else if (totalNum <= products.length) {
           setSomaLista({ geral: { ...pagina }, pagina, completo: true });
         } else {
           setSomaLista(null);
@@ -353,9 +359,9 @@ function ProdutosBoard() {
         }
         if (data.facets && Array.isArray(data.facets.brands)) setFacets(data.facets as ProductFacets);
         setError("");
-        await loadGrid(products.map((item: PdvProduct) => String(item.id)));
-        if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
+        // A lista aparece ja; a grade de precos chega atras sem segurar a tela.
         setRows(products);
+        await loadGrid(products.map((item: PdvProduct) => String(item.id)));
       })
       .catch((err) => {
         if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;

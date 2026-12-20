@@ -12,7 +12,9 @@ export type PacoteTransferencias = {
 
 const CHAVE = "br-transferencias-loja"
 const memoria = new Map<string, PacoteTransferencias>()
+const memoriaEm = new Map<string, number>()
 const voos = new Map<string, Promise<PacoteTransferencias | null>>()
+const VALIDADE_MS = 15_000
 
 function vazio(): PacoteTransferencias {
   return {
@@ -83,6 +85,7 @@ function baixar(storeId: string) {
       enviadasConcluidas,
     }
     memoria.set(storeId, pacote)
+    memoriaEm.set(storeId, Date.now())
     gravarDisco()
     return pacote
   })
@@ -90,6 +93,9 @@ function baixar(storeId: string) {
 
 export function aquecerTransferencias(storeId?: string) {
   if (!storeId) return Promise.resolve(null)
+  // Recem-baixado nao baixa as 7 listas de novo a cada clique/aba.
+  const pronto = memoria.get(storeId)
+  if (pronto && Date.now() - (memoriaEm.get(storeId) || 0) < VALIDADE_MS) return Promise.resolve(pronto)
   const voo = voos.get(storeId)
   if (voo) return voo
   const novo = baixar(storeId)

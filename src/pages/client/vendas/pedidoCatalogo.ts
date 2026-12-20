@@ -8,6 +8,9 @@ const historico = new Map<string, Bruto[]>();
 const conta = new Map<string, Bruto[]>();
 let voo: Promise<void> | null = null;
 let geracao = 0;
+let sequenciaCatalogo = 0;
+let catalogoEm = 0;
+const CATALOGO_VALIDADE_MS = 10 * 60 * 1000;
 const voosHist = new Map<string, Promise<Bruto[]>>();
 const voosConta = new Map<string, Promise<Bruto[]>>();
 const HISTORICO = "gv:pedido-historico";
@@ -26,16 +29,39 @@ function lerSessao(chave: string) {
   }
 }
 
+/** Guardado com hora: preco/estoque velho nao volta como se fosse de agora. */
+function lerSessaoComHora(chave: string) {
+  try {
+    const bruto = sessionStorage.getItem(chave);
+    if (!bruto) return null;
+    const dados = JSON.parse(bruto) as { em?: number; lista?: unknown } | unknown[];
+    if (Array.isArray(dados)) return dados as Bruto[];
+    if (!Array.isArray(dados?.lista)) return null;
+    if (typeof dados.em === "number" && Date.now() - dados.em > CATALOGO_VALIDADE_MS) return null;
+    return dados.lista as Bruto[];
+  } catch {
+    return null;
+  }
+}
+
+function guardarComHora(chave: string, lista: Bruto[]) {
+  try {
+    sessionStorage.setItem(chave, JSON.stringify({ em: Date.now(), lista }));
+  } catch {
+    /* a lista da memória segue */
+  }
+}
+
 export function lerProdutosPedido() {
   if (produtos.lista) return produtos.lista;
-  const salva = lerSessao(PRODUTOS);
+  const salva = lerSessaoComHora(PRODUTOS);
   if (salva) produtos.lista = salva;
   return salva;
 }
 
 export function lerCategoriasPedido() {
   if (categorias.lista) return categorias.lista;
-  const salva = lerSessao(CATEGORIAS);
+  const salva = lerSessaoComHora(CATEGORIAS);
   if (salva) categorias.lista = salva;
   return salva;
 }
@@ -43,9 +69,12 @@ export function lerCategoriasPedido() {
 export function esquecerCatalogoPedido() {
   geracao += 1;
   voo = null;
+  catalogoEm = 0;
   categorias.lista = null;
+  produtos.lista = null;
   try {
     sessionStorage.removeItem(CATEGORIAS);
+    sessionStorage.removeItem(PRODUTOS);
   } catch {
     /* a próxima abertura busca de novo */
   }
@@ -55,7 +84,7 @@ export function esquecerCatalogoPedido() {
 export function marcarCategoriaPedido(code: number, mostra: boolean) {
   geracao += 1;
   voo = null;
-  const atual = categorias.lista || lerSessao(CATEGORIAS);
+  const atual = categorias.lista || lerSessaoComHora(CATEGORIAS);
   if (atual) {
     const next = atual.map((item) => {
       if (Number(item.code) !== code) return item;
@@ -63,7 +92,7 @@ export function marcarCategoriaPedido(code: number, mostra: boolean) {
       return { ...item, payload };
     });
     categorias.lista = next;
-    guardar(CATEGORIAS, next);
+    guardarComHora(CATEGORIAS, next);
   }
   window.dispatchEvent(new CustomEvent("gv-categorias-pedido"));
 }
@@ -79,7 +108,7 @@ function guardar(chave: string, lista: Bruto[]) {
 function guardarCategorias(itens: Bruto[], marca: number) {
   if (marca !== geracao) return;
   categorias.lista = itens;
-  guardar(CATEGORIAS, itens);
+  guardarComHora(CATEGORIAS, itens);
   window.dispatchEvent(new CustomEvent("gv-categorias-pedido"));
 }
 
@@ -94,6 +123,7 @@ export function carregarCategoriasPedido() {
 export function carregarCatalogoPedido(fresco = false) {
   if (!fresco && voo) return voo;
   const marca = geracao;
+  const sequencia = ++sequenciaCatalogo;
   const categoriasPedido = api.get("/clients/catalog/product_category", { params: { ativo: "1" } }).then(({ data }) => {
     const itens = Array.isArray(data?.items) ? (data.items as Bruto[]) : [];
     guardarCategorias(itens, marca);
@@ -103,9 +133,12 @@ export function carregarCatalogoPedido(fresco = false) {
     categoriasPedido,
   ])
     .then(([produtosRes]) => {
+      // Busca antiga nao escreve por cima da mais nova.
+      if (sequencia !== sequenciaCatalogo || marca !== geracao) return;
       const lista = Array.isArray(produtosRes.data?.products) ? (produtosRes.data.products as Bruto[]) : [];
       produtos.lista = lista;
-      guardar(PRODUTOS, lista);
+      catalogoEm = Date.now();
+      guardarComHora(PRODUTOS, lista);
     })
     .finally(() => {
       if (voo === pedido) voo = null;
@@ -148,6 +181,7 @@ export function carregarHistoricoPedido(storeId?: string, fresco = false) {
     .get("/clients/pre-vendas/fechadas", { params: pedida ? { storeId: pedida } : {} })
     .then(({ data }) => {
       const lista = Array.isArray(data?.orders) ? (data.orders as Bruto[]) : [];
+      if (voosHist.get(loja) !== pedido) return lista;
       historico.set(loja, lista);
       guardar(`${HISTORICO}:${loja}`, lista);
       return lista;
@@ -159,8 +193,9 @@ export function carregarHistoricoPedido(storeId?: string, fresco = false) {
   return pedido;
 }
 
-/** Começa o catálogo no menu do lojista, antes de abrir a página. */
+/** Começa o catálogo no menu do lojista, antes de abrir a página. Recem-baixado nao baixa de novo. */
 export function aquecerCatalogoPedido() {
+  if (produtos.lista && Date.now() - catalogoEm < 60_000) return;
   void carregarCatalogoPedido().catch(() => undefined);
 }
 
@@ -187,6 +222,7 @@ export function carregarContaPedido(storeId?: string, fresco = false) {
     .get("/clients/conta", { params: pedida ? { storeId: pedida } : {} })
     .then(({ data }) => {
       const lista = Array.isArray(data?.lines) ? (data.lines as Bruto[]) : [];
+      if (voosConta.get(loja) !== pedido) return lista;
       conta.set(loja, lista);
       guardar(`${CONTA}:${loja}`, lista);
       return lista;
