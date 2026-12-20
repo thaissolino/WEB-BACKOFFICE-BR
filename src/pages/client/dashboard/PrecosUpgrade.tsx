@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Ban } from "lucide-react"
 import {
   CONFIG_PADRAO,
+  PERGUNTAS_SIMPLES,
   PERGUNTAS_TROCA,
   TIPOS_TROCA,
   perguntasDoTipo,
@@ -10,6 +11,7 @@ import {
   type AvaliacaoConfig,
   type DescontosLinha,
   type ModeloPreco,
+  type PerguntaSimples,
 } from "./upgrade/calculo"
 import { lerUpgrade, linkPublico, salvarUpgrade, upgradeEmCache } from "./upgrade/guardar"
 
@@ -218,7 +220,7 @@ export default function PrecosUpgrade() {
     guardarTabela("Grupo excluído e guardado.")
   }
 
-  /** Modelos do tipo agrupados por linha: todos os iPhone 13 num bloco. */
+  /** Modelos do tipo agrupados por linha: cada modelo num bloco (iPhone 13 Pro, iPhone 14 Plus...). */
   function gruposDaSecao(tipo: string) {
     const mapa = new Map<string, { chave: string; nome: string; itens: Array<{ item: ModeloPreco; indice: number }> }>()
     lista.forEach((item, indice) => {
@@ -244,16 +246,18 @@ export default function PrecosUpgrade() {
     opcoes.slice(1).map((opcao, indice) => ({ rotulo: opcao.label, indice: indice + 1 }))
   const colunasDesconto: Array<{
     titulo: string
-    campo: "tela" | "bateria" | "carcaca" | "peca" | "faceId" | "semCaixa" | "camera" | "dockAudio" | "botaoVolume"
+    campo: "tela" | "bateria" | "carcaca" | "peca" | "faceId" | "semCaixa" | PerguntaSimples
     rotulos: Array<{ rotulo: string; indice: number }>
   }> = [
     { titulo: "Bateria", campo: "bateria", rotulos: [{ rotulo: "Abaixo de 85%", indice: 2 }] },
     // Riscos leves não descontam: só profundos e trincada/com defeito viram coluna.
     { titulo: "Tela", campo: "tela", rotulos: estadosQueDescontam(config.opcoesTela).filter((item) => item.indice >= 2) },
     { titulo: "Face ID", campo: "faceId", rotulos: [{ rotulo: "Não funciona", indice: 0 }] },
-    { titulo: "Câmera", campo: "camera", rotulos: [{ rotulo: "Com defeito", indice: 0 }] },
-    { titulo: "Dock de áudio", campo: "dockAudio", rotulos: [{ rotulo: "Com defeito", indice: 0 }] },
-    { titulo: "Botão de volume", campo: "botaoVolume", rotulos: [{ rotulo: "Com defeito", indice: 0 }] },
+    ...PERGUNTAS_SIMPLES.map((item) => ({
+      titulo: item.nome,
+      campo: item.id,
+      rotulos: [{ rotulo: "Com defeito", indice: 0 }],
+    })),
     { titulo: "Carcaça", campo: "carcaca", rotulos: estadosQueDescontam(config.opcoesCarcaca) },
     { titulo: "Peça não genuína", campo: "peca", rotulos: estadosQueDescontam(config.opcoesPecaTrocada) },
     { titulo: "Caixa", campo: "semCaixa", rotulos: [{ rotulo: "Sem caixa/acessórios", indice: 0 }] },
@@ -267,7 +271,7 @@ export default function PrecosUpgrade() {
   ) {
     const atuais = config.descontosPorLinha[chave] ?? descontosPadraoLinha(config)
     const valores: DescontosLinha =
-      campo === "faceId" || campo === "semCaixa" || campo === "camera" || campo === "dockAudio" || campo === "botaoVolume"
+      campo === "faceId" || campo === "semCaixa" || PERGUNTAS_SIMPLES.some((item) => item.id === campo)
         ? { ...atuais, [campo]: valor }
         : {
             ...atuais,
@@ -462,7 +466,7 @@ export default function PrecosUpgrade() {
         <div className="pdv-cad-head">
           <h1>Configuração</h1>
         </div>
-        <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Toque numa linha (ex.: iPhone 13) para abrir: dentro, ao lado do preço de cada aparelho, ficam as colunas de desconto de cada peça/estado daquela linha (editar numa linha vale para a linha inteira). Só aparece na simulação o modelo com preço configurado aqui. Esta tabela é só deste lojista e não altera a de outras lojas.</p>
+        <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Toque num modelo (ex.: iPhone 13 Pro) para abrir: dentro, ao lado do preço de cada aparelho, ficam as colunas de desconto de cada peça/estado daquele modelo (editar numa capacidade vale para o modelo inteiro). Modelo sem preço fica na base, desabilitado na simulação, até pôr preço aqui. Esta tabela é só deste lojista e não altera a de outras lojas.</p>
       </section>
 
       {secoes.map((secao) => {
@@ -600,7 +604,7 @@ export default function PrecosUpgrade() {
                                   config.descontosPorLinha[linhaDesconto.chave] ?? descontosPadraoLinha(config)
                                 return coluna.rotulos.map(({ rotulo, indice: indiceEstado }) => {
                                   const valor =
-                                    coluna.campo === "faceId" || coluna.campo === "semCaixa" || coluna.campo === "camera" || coluna.campo === "dockAudio" || coluna.campo === "botaoVolume"
+                                    coluna.campo === "faceId" || coluna.campo === "semCaixa" || PERGUNTAS_SIMPLES.some((item) => item.id === coluna.campo)
                                       ? valoresLinha[coluna.campo]
                                       : valoresLinha[coluna.campo][indiceEstado] ?? 0
                                   return (
