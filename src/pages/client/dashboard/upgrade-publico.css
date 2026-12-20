@@ -892,3 +892,161 @@
     min-height: 48px;
   }
 }
+
+/* Bateria nas três faixas: 3 colunas iguais numa linha só, igual no
+   popup interno e no link público, sem scroll nem botão torto. */
+:is(.up-popup, .up-publico-popup) .up-pagina .up-pergunta-bateria .up-publico-chips {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-pergunta-bateria .up-publico-chips > button {
+  min-height: 48px;
+  padding: 8px 6px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+@media (max-width: 560px) {
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-pergunta-bateria .up-publico-chips > button {
+    min-height: 46px;
+    padding: 7px 4px;
+    font-size: 13px;
+  }
+}
+
+/* Revisão página por página + interação (popup interno e link público
+   iguais, visual creme/dourado aprovado, sem etapa nova):
+   toque com resposta visual, selecionado com marca, aparelho avaliando
+   em pílula fixa no topo, avanço claro e resultado bem apresentado. */
+:is(.up-popup, .up-publico-popup) .pdv-bi-trilho i {
+  transition: width 0.25s ease;
+}
+:is(.up-popup, .up-publico-popup) .up-avaliando {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 10px 0 0;
+  padding: 7px 14px;
+  border: 1px solid #e7dcc8;
+  border-radius: 999px;
+  background: #f6f1e7;
+  font-size: clamp(15px, 4vw, 18px);
+  text-align: left;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button {
+  position: relative;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button:active {
+  transform: scale(0.98);
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button.on::after {
+  content: "✓";
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #c9a44a;
+  color: #241d12;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+/* Tipo e capacidade: botão não estica a tela inteira quando há poucos. */
+:is(.up-popup, .up-publico-popup) .up-pagina-tipo .up-publico-chips {
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 280px));
+  justify-content: start;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-capacidade .up-publico-chips {
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 200px));
+  justify-content: start;
+}
+/* Modelo: grade compacta para caber mais grupos sem rolar. */
+:is(.up-popup, .up-publico-popup) .up-pagina-modelo .up-publico-chips > button,
+:is(.up-popup, .up-publico-popup) .up-pagina-capacidade .up-publico-chips > button {
+  min-height: 48px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-modelo .up-publico-grupo {
+  margin: 10px 0 5px;
+}
+/* Rodapé com um botão só (bloqueio): não estica a largura toda. */
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button:only-child {
+  width: min(220px, 100%);
+  justify-self: start;
+}
+/* Erro da página como aviso legível, sem quebrar o alinhamento. */
+:is(.up-popup, .up-publico-popup) .pdv-up-erro,
+:is(.up-popup, .up-publico-popup) .up-publico-erro {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #f0c9c4;
+  border-radius: 12px;
+  background: #fdecec;
+  color: #a33;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+/* Fotos: grade contida para caber sem scroll no computador e celular. */
+:is(.up-popup, .up-publico-popup) .up-fotos {
+  max-width: 600px;
+  margin-inline: auto;
+}
+:is(.up-popup, .up-publico-popup) .up-fotos-espaco {
+  aspect-ratio: 16 / 10;
+}
+/* Resultado: valor em destaque, validade e defeitos em linhas
+   alinhadas à esquerda, ações em colunas iguais. */
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado {
+  gap: 10px;
+  padding: clamp(16px, 4vw, 24px);
+  text-align: center;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > p {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado strong {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > span {
+  line-height: 1.4;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* Telas de defeitos em aparelho baixo: compacta antes de rolar. */
+@media (max-height: 780px) {
+  :is(.up-popup, .up-publico-popup) .up-defeitos-compactos { gap: 8px; }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta { padding: 9px 10px; }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta .up-publico-chips > button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.up-popup, .up-publico-popup) .pdv-bi-trilho i,
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button {
+    transition: none;
+  }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button:active {
+    transform: none;
+  }
+}
