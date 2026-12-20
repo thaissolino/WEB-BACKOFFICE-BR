@@ -74,3 +74,29 @@
 .tabela-precos-mini-linha span { overflow-wrap: anywhere; }
 @media (max-width: 820px) { .tabela-precos-panfleto { grid-template-columns: minmax(0, 1fr); } }
 .tabela-precos-card button:focus-visible, .tabela-precos-card input:focus-visible, .tabela-precos-card select:focus-visible, .tabela-precos-card textarea:focus-visible { outline: 2px solid #8a6d1f; outline-offset: 2px; }
+.tabela-precos-sheet { max-width: 1520px; }
+.tabela-precos-grid { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr) minmax(280px, 360px); }
+.tabela-precos-campanhas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+.tabela-precos-campanhas > span { font-weight: 800; color: #8a6d1f; }
+.tabela-precos-campanhas button { min-height: 42px; border: 1px solid #cfc6b8; border-radius: 999px; padding: 8px 14px; background: #fffdf8; color: #1a1511; font: inherit; font-weight: 700; cursor: pointer; }
+.tabela-precos-campanhas button.ativo { background: linear-gradient(135deg, #f6ecd2, #ead9ae); border-color: #8a6d1f; box-shadow: inset 0 0 0 1px #8a6d1f; }
+.tabela-precos-previa { position: sticky; top: 16px; display: grid; gap: 10px; min-width: 0; }
+.tabela-precos-previa h2 { margin: 0; font-size: 18px; }
+.tabela-precos-logo { max-width: 120px; max-height: 56px; object-fit: contain; }
+.tabela-precos-item { grid-template-columns: minmax(0, 1fr) 108px 108px auto; }
+.tabela-precos-colunas { grid-template-columns: minmax(0, 1fr) 108px 108px auto; }
+.tabela-precos-cores { display: block; color: #8a6d1f; font-weight: 700; }
+.tabela-precos-abrir-cores { min-height: 40px; border: 1px solid #8a6d1f; border-radius: 10px; padding: 6px 10px; background: #fffdf8; color: #8a6d1f; font: inherit; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.tabela-precos-cor { background: #fbf7ee; padding-left: 34px; grid-template-columns: minmax(0, 1fr) auto; }
+.tabela-precos-separada { display: flex !important; align-items: center; gap: 8px; font-weight: 700 !important; white-space: nowrap; }
+.tabela-precos-separada input { width: 20px; height: 20px; min-height: 20px; accent-color: #8a6d1f; }
+@media (max-width: 1180px) {
+  .tabela-precos-grid { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
+  .tabela-precos-previa { grid-column: 1 / -1; position: static; }
+}
+@media (max-width: 820px) {
+  .tabela-precos-grid { grid-template-columns: minmax(0, 1fr); }
+  .tabela-precos-item { grid-template-columns: minmax(0, 1fr) 96px 96px; }
+  .tabela-precos-abrir-cores { grid-column: 1 / -1; justify-self: start; }
+  .tabela-precos-cor { grid-template-columns: minmax(0, 1fr); padding-left: 18px; }
+}

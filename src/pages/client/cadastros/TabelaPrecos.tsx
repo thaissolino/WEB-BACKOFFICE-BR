@@ -79,6 +79,40 @@ function nomeProduto(produto: PdvProduct) {
   return lojaProductTitle(produto).main.trim();
 }
 
+const CORES = [
+  "azul titanio", "titanio azul", "titanio natural", "titanio preto", "titanio branco", "titanio deserto",
+  "preto", "branco", "azul", "vermelho", "verde", "rosa", "roxo", "lilas", "cinza", "prata", "dourado",
+  "grafite", "titanio", "laranja", "amarelo", "marrom", "bege", "creme", "vinho", "coral", "turquesa",
+  "midnight", "starlight", "silver", "gold", "black", "white", "blue", "red", "green", "pink", "purple",
+  "gray", "grey", "orange", "yellow", "natural", "desert", "ultramarine", "teal", "sierra", "alpine",
+  "pacific", "deep", "space", "cosmic", "cosmico", "profundo", "escuro", "claro", "estelar", "neve", "areia", "laranja cosmico", "azul profundo", "verde azulado",
+];
+
+function semAcento(texto: string) {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/** Nome sem a cor: "iPhone 17 Pro Max 256GB Titânio" vira "iPhone 17 Pro Max 256GB". */
+function nomeSemCor(nome: string) {
+  let limpo = ` ${nome.trim()} `;
+  for (const cor of CORES) {
+    const padrao = new RegExp(`\\b${cor.replace(/ /g, "\\s+")}\\b`, "gi");
+    limpo = limpo.replace(padrao, " ");
+    // Versão acentuada da mesma cor (titânio, lilás, cósmico).
+    limpo = limpo.split(" ").filter((parte) => semAcento(parte.replace(/[^a-zA-ZÀ-ÿ]/g, "")) !== cor).join(" ");
+  }
+  return limpo
+    .replace(/\(\s*\)/g, " ")
+    .replace(/\s*[-–—|/]\s*$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([-–—|/])\s+/g, " ")
+    .trim() || nome.trim();
+}
+
+function chaveGrupo(produto: PdvProduct) {
+  return `${semAcento(nomeSemCor(nomeProduto(produto)))}|${precoVista(produto).toFixed(2)}`;
+}
+
 function carregarImagem(src: string, cors = false) {
   return new Promise<HTMLImageElement | null>((resolve) => {
     if (!src) return resolve(null);
@@ -427,6 +461,12 @@ function TabelaPrecosConteudo() {
   const [marcados, setMarcados] = useState<Record<string, boolean>>({});
   const [busca, setBusca] = useState("");
   const [carregando, setCarregando] = useState(false);
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const [coresUnificadas, setCoresUnificadas] = useState(true);
+  const [coresSeparadas, setCoresSeparadas] = useState<Record<string, boolean>>({});
+  const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({});
+  const [logoUrl, setLogoUrl] = useState("");
+  const cacheProdutosRef = useRef(new Map<string, PdvProduct[]>());
   const [temaId, setTemaId] = useState(temaInicial);
   const [titulo, setTitulo] = useState("");
   const [chamadaLivre, setChamadaLivre] = useState("");
@@ -480,6 +520,26 @@ function TabelaPrecosConteudo() {
     return () => { vivo = false; };
   }, [client, storeId]);
 
+  // Logo da loja aberta: prévia e imagem/PDF usam a mesma, trocando junto com a loja.
+  useEffect(() => {
+    if (acesso !== "ok" || !storeId) { setLogoUrl(""); return; }
+    let vivo = true;
+    let url = "";
+    (async () => {
+      try {
+        const resposta = await api.get("/clients/store-logo/current", {
+          params: { storeKey: storeId },
+          responseType: "blob",
+        });
+        const blob = resposta.data as Blob;
+        if (!vivo || resposta.status === 204 || !blob?.size) return;
+        url = URL.createObjectURL(blob);
+        setLogoUrl(url);
+      } catch { if (vivo) setLogoUrl(""); }
+    })();
+    return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
+  }, [acesso, storeId]);
+
   useEffect(() => {
     if (acesso !== "ok") return;
     let vivo = true;
@@ -492,9 +552,20 @@ function TabelaPrecosConteudo() {
   useEffect(() => {
     if (acesso !== "ok" || !categoriaId) { setProdutos([]); setMarcados({}); return; }
     const token = ++buscaRef.current;
-    setCarregando(true);
     setErro("");
     setPreviews([]);
+    const chaveCache = `${storeId || ""}|${categoriaId}`;
+    const emCache = cacheProdutosRef.current.get(chaveCache);
+    if (emCache) {
+      setProdutos(emCache);
+      setMarcados(Object.fromEntries(emCache.map((item) => [item.id, precoVista(item) > 0])));
+      setFixos({});
+      setCarregando(false);
+      setCarregandoMais(false);
+      return;
+    }
+    setCarregando(true);
+    setCarregandoMais(false);
     (async () => {
       const ids = new Set<string>([categoriaId]);
       let mudou = true;
@@ -506,31 +577,61 @@ function TabelaPrecosConteudo() {
       }
       const nomes = categorias.filter((item) => ids.has(item.id)).map((item) => item.name);
       const filtros = [...ids, ...nomes].join(",");
-      const todos: PdvProduct[] = [];
-      const vistos = new Set<string>();
-      for (let pagina = 1; pagina <= 20; pagina += 1) {
+      const buscarPagina = async (pagina: number) => {
         const { data } = await api.get("/clients/products", {
           params: { ativo: "1", page: pagina, limit: 200, stockField: "loja", order: "name", categorias: filtros, storeId: storeId || undefined },
         });
-        if (token !== buscaRef.current) return;
-        const lote = (Array.isArray(data?.products) ? data.products : []) as PdvProduct[];
-        for (const item of lote) {
-          if (item?.id && !vistos.has(item.id)) { vistos.add(item.id); todos.push(item); }
+        return {
+          lote: (Array.isArray(data?.products) ? data.products : []) as PdvProduct[],
+          total: Number(data?.total) || 0,
+        };
+      };
+      const juntar = (lotes: PdvProduct[][]) => {
+        const vistos = new Set<string>();
+        const todos: PdvProduct[] = [];
+        for (const lote of lotes) {
+          for (const item of lote) {
+            if (item?.id && !vistos.has(item.id)) { vistos.add(item.id); todos.push(item); }
+          }
         }
-        const total = Number(data?.total) || todos.length;
-        if (!lote.length || todos.length >= total) break;
-      }
+        todos.sort((a, b) => nomeProduto(a).localeCompare(nomeProduto(b), "pt-BR"));
+        return todos;
+      };
+      const mostrar = (todos: PdvProduct[], completa: boolean) => {
+        if (token !== buscaRef.current) return;
+        setProdutos(todos);
+        setMarcados((atual) => ({
+          ...Object.fromEntries(todos.map((item) => [item.id, precoVista(item) > 0])),
+          ...(completa ? {} : atual),
+        }));
+        if (completa) {
+          cacheProdutosRef.current.set(chaveCache, todos);
+          setFixos({});
+        }
+      };
+      // Primeira página já aparece; o restante vem em paralelo, sem esperar tudo.
+      const primeira = await buscarPagina(1);
       if (token !== buscaRef.current) return;
-      todos.sort((a, b) => nomeProduto(a).localeCompare(nomeProduto(b), "pt-BR"));
-      setProdutos(todos);
-      setMarcados(Object.fromEntries(todos.map((item) => [item.id, precoVista(item) > 0])));
-      setFixos({});
+      const total = primeira.total || primeira.lote.length;
+      const paginas = Math.min(20, Math.max(1, Math.ceil(total / 200)));
+      if (paginas <= 1 || !primeira.lote.length) {
+        mostrar(juntar([primeira.lote]), true);
+        return;
+      }
+      mostrar(juntar([primeira.lote]), false);
+      setCarregando(false);
+      setCarregandoMais(true);
+      const resto = await Promise.all(
+        Array.from({ length: paginas - 1 }, (_, i) => buscarPagina(i + 2).then((r) => r.lote).catch(() => [] as PdvProduct[])),
+      );
+      if (token !== buscaRef.current) return;
+      mostrar(juntar([primeira.lote, ...resto]), true);
     })().catch((err) => {
       if (token !== buscaRef.current) return;
       setErro(parseError(err).friend || parseError(err).message || "Não consegui carregar os produtos da categoria.");
       setProdutos([]);
     }).finally(() => {
-      if (token === buscaRef.current) setCarregando(false);
+      if (token === buscaRef.current) { setCarregando(false); setCarregandoMais(false); }
     });
   }, [acesso, categoriaId, categorias, storeId]);
 
@@ -544,6 +645,22 @@ function TabelaPrecosConteudo() {
     () => produtos.filter((item) => marcados[item.id] && precoVista(item) > 0),
     [produtos, marcados],
   );
+
+  const gruposVisiveis = useMemo(() => {
+    const grupos: { chave: string; nome: string; produtos: PdvProduct[] }[] = [];
+    const porChave = new Map<string, { chave: string; nome: string; produtos: PdvProduct[] }>();
+    for (const produto of visiveis) {
+      const chave = coresUnificadas ? chaveGrupo(produto) : produto.id;
+      const existente = porChave.get(chave);
+      if (existente) existente.produtos.push(produto);
+      else {
+        const grupo = { chave, nome: coresUnificadas ? nomeSemCor(nomeProduto(produto)) : nomeProduto(produto), produtos: [produto] };
+        porChave.set(chave, grupo);
+        grupos.push(grupo);
+      }
+    }
+    return grupos;
+  }, [visiveis, coresUnificadas]);
 
   const totalPanfleto = blocos.reduce((soma, bloco) => soma + bloco.produtos.length, 0);
 
@@ -644,6 +761,30 @@ function TabelaPrecosConteudo() {
     return precoCartaoTaxas(vista, taxa10x);
   }
 
+  /** Cores unificadas: mesmo modelo/capacidade/preço vira uma linha; cor separada sai sozinha. */
+  function linhasDeProdutos(lista: PdvProduct[]): LinhaTabela[] {
+    if (!coresUnificadas) {
+      return lista.map((produto) => ({ nome: nomeProduto(produto), vista: precoVista(produto), cartao: cartaoDoProduto(produto) }));
+    }
+    const linhas: LinhaTabela[] = [];
+    const grupos = new Map<string, PdvProduct[]>();
+    for (const produto of lista) {
+      if (coresSeparadas[produto.id]) {
+        linhas.push({ nome: nomeProduto(produto), vista: precoVista(produto), cartao: cartaoDoProduto(produto) });
+        continue;
+      }
+      const chave = chaveGrupo(produto);
+      const grupo = grupos.get(chave);
+      if (grupo) grupo.push(produto);
+      else { grupos.set(chave, [produto]); linhas.push({ nome: nomeSemCor(nomeProduto(produto)), vista: precoVista(produto), cartao: cartaoDoProduto(produto) }); }
+    }
+    return linhas;
+  }
+
+  const linhasPrevia: LinhaTabela[] = modo === "panfleto"
+    ? blocos.flatMap((bloco) => [{ nome: "", vista: 0, cartao: 0, secao: bloco.titulo }, ...linhasDeProdutos(bloco.produtos)])
+    : linhasDeProdutos(selecionados);
+
   async function gerar() {
     const ehPanfleto = modo === "panfleto";
     if (ehPanfleto ? !totalPanfleto : (!categoria || !selecionados.length)) return;
@@ -653,23 +794,15 @@ function TabelaPrecosConteudo() {
       const linhas: LinhaTabela[] = ehPanfleto
         ? blocos.flatMap((bloco) => [
             { nome: "", vista: 0, cartao: 0, secao: bloco.titulo },
-            ...bloco.produtos.map((produto) => ({
-              nome: nomeProduto(produto),
-              vista: precoVista(produto),
-              cartao: cartaoDoProduto(produto),
-            })),
+            ...linhasDeProdutos(bloco.produtos),
           ])
-        : selecionados.map((produto) => ({
-            nome: nomeProduto(produto),
-            vista: precoVista(produto),
-            cartao: cartaoDoProduto(produto),
-          }));
+        : linhasDeProdutos(selecionados);
       if (comCartao && linhas.some((linha) => !linha.secao && !(linha.cartao > 0))) {
         throw new Error("Confira o preço fixo em 10x dos produtos marcados.");
       }
 
-      let logo: HTMLImageElement | null = null;
-      if (storeId) {
+      let logo: HTMLImageElement | null = logoUrl ? await carregarImagem(logoUrl) : null;
+      if (!logo && storeId) {
         try {
           const resposta = await api.get("/clients/store-logo/current", {
             params: { storeKey: storeId },
@@ -784,6 +917,21 @@ function TabelaPrecosConteudo() {
 
         {erro ? <p className="pdv-cad-error" role="alert">{erro}</p> : null}
 
+        <div className="tabela-precos-campanhas" role="group" aria-label="Campanhas predefinidas">
+          <span>Campanhas</span>
+          {TEMAS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={temaId === item.id}
+              className={temaId === item.id ? "ativo" : ""}
+              onClick={() => setTemaId(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
         <div className="tabela-precos-grid">
           <div className="tabela-precos-card">
             <div className="tabela-precos-modo" role="group" aria-label="Tipo de material">
@@ -838,6 +986,11 @@ function TabelaPrecosConteudo() {
             <label className="tabela-precos-check">
               <input type="checkbox" checked={comCartao} onChange={(event) => setComCartao(event.target.checked)} />
               Colocar também o preço do cartão
+            </label>
+
+            <label className="tabela-precos-check">
+              <input type="checkbox" checked={coresUnificadas} onChange={(event) => setCoresUnificadas(event.target.checked)} />
+              Cores unificadas (mesmo modelo vira uma linha só)
             </label>
 
             {comCartao ? (
@@ -945,37 +1098,83 @@ function TabelaPrecosConteudo() {
             </div>
 
             {carregando ? <p>Carregando produtos da categoria…</p> : null}
+            {carregandoMais ? <p>Produtos já na tela, trazendo o restante da categoria…</p> : null}
             {!carregando && categoria && !visiveis.length ? <p>Nenhum produto ativo nesta categoria.</p> : null}
             {!categoria ? <p>Os produtos da categoria aparecem aqui, já com os preços do sistema.</p> : null}
 
             <div className="tabela-precos-lista">
-              {visiveis.map((produto) => {
-                const vista = precoVista(produto);
+              {gruposVisiveis.map((grupo) => {
+                const representante = grupo.produtos[0];
+                const vista = precoVista(representante);
+                const unificado = coresUnificadas && grupo.produtos.length > 1;
+                const todosMarcados = grupo.produtos.every((item) => marcados[item.id]);
+                const algumMarcado = grupo.produtos.some((item) => marcados[item.id]);
+                const aberto = Boolean(gruposAbertos[grupo.chave]);
                 return (
-                  <div className="tabela-precos-item" key={produto.id}>
-                    <label className="tabela-precos-item-nome">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(marcados[produto.id])}
-                        disabled={!(vista > 0)}
-                        onChange={(event) => setMarcados((atual) => ({ ...atual, [produto.id]: event.target.checked }))}
-                      />
-                      <span>{nomeProduto(produto) || produto.code}</span>
-                    </label>
-                    <span className="tabela-precos-preco">{vista > 0 ? formatMoneyRs(vista) : "sem preço"}</span>
-                    {comCartao && origemCartao === "fixo" ? (
-                      <input
-                        className="tabela-precos-fixo"
-                        inputMode="decimal"
-                        aria-label={`Preço fixo em 10x de ${nomeProduto(produto)}`}
-                        value={fixos[produto.id] ?? (vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)).replace("R$ ", "") : "")}
-                        onChange={(event) => setFixos((atual) => ({ ...atual, [produto.id]: event.target.value }))}
-                      />
-                    ) : comCartao ? (
-                      <span className="tabela-precos-preco tabela-precos-cartao">
-                        {vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)) : "—"}
-                      </span>
-                    ) : null}
+                  <div key={grupo.chave}>
+                    <div className="tabela-precos-item">
+                      <label className="tabela-precos-item-nome">
+                        <input
+                          type="checkbox"
+                          checked={todosMarcados}
+                          ref={(el) => { if (el) el.indeterminate = algumMarcado && !todosMarcados; }}
+                          disabled={!(vista > 0)}
+                          onChange={(event) => setMarcados((atual) => ({
+                            ...atual,
+                            ...Object.fromEntries(grupo.produtos.map((item) => [item.id, event.target.checked && precoVista(item) > 0])),
+                          }))}
+                        />
+                        <span>
+                          {grupo.nome || representante.code}
+                          {unificado ? <small className="tabela-precos-cores">{grupo.produtos.length} cores unificadas</small> : null}
+                        </span>
+                      </label>
+                      <span className="tabela-precos-preco">{vista > 0 ? formatMoneyRs(vista) : "sem preço"}</span>
+                      {comCartao && origemCartao === "fixo" ? (
+                        <input
+                          className="tabela-precos-fixo"
+                          inputMode="decimal"
+                          aria-label={`Preço fixo em 10x de ${grupo.nome}`}
+                          value={fixos[representante.id] ?? (vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)).replace("R$ ", "") : "")}
+                          onChange={(event) => setFixos((atual) => ({ ...atual, [representante.id]: event.target.value }))}
+                        />
+                      ) : comCartao ? (
+                        <span className="tabela-precos-preco tabela-precos-cartao">
+                          {vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)) : "—"}
+                        </span>
+                      ) : null}
+                      {unificado ? (
+                        <button
+                          type="button"
+                          className="tabela-precos-abrir-cores"
+                          aria-expanded={aberto}
+                          onClick={() => setGruposAbertos((atual) => ({ ...atual, [grupo.chave]: !aberto }))}
+                        >
+                          {aberto ? "Fechar cores" : "Abrir cores"}
+                        </button>
+                      ) : null}
+                    </div>
+                    {unificado && aberto ? grupo.produtos.map((produto) => (
+                      <div className="tabela-precos-item tabela-precos-cor" key={produto.id}>
+                        <label className="tabela-precos-item-nome">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(marcados[produto.id])}
+                            disabled={!(precoVista(produto) > 0)}
+                            onChange={(event) => setMarcados((atual) => ({ ...atual, [produto.id]: event.target.checked }))}
+                          />
+                          <span>{nomeProduto(produto)}</span>
+                        </label>
+                        <label className="tabela-precos-separada">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(coresSeparadas[produto.id])}
+                            onChange={(event) => setCoresSeparadas((atual) => ({ ...atual, [produto.id]: event.target.checked }))}
+                          />
+                          Separar esta cor
+                        </label>
+                      </div>
+                    )) : null}
                   </div>
                 );
               })}
@@ -986,6 +1185,29 @@ function TabelaPrecosConteudo() {
               </p>
             ) : null}
           </div>
+
+          <aside className="tabela-precos-previa" aria-label="Prévia ao vivo da campanha">
+            <h2>Prévia da campanha</h2>
+            <div className="tabela-precos-mini" style={{ background: tema.faixa, color: tema.textoFaixa }}>
+              <div className="tabela-precos-mini-topo" style={{ background: tema.fundo, color: "#1a1511" }}>
+                {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
+                <span style={{ background: tema.destaque, color: "#fff" }}>{tema.chamada} {tema.titulo}</span>
+                <strong>{lojaApi || storeName}</strong>
+              </div>
+              <h3>{(titulo.trim() || (modo === "panfleto" ? "Panfleto de ofertas" : categoria?.name || "Tabela de preços")).toUpperCase()}</h3>
+              {chamadaLivre.trim() ? <p>{chamadaLivre.trim()}</p> : null}
+              {linhasPrevia.map((linha, i) => linha.secao ? (
+                <h4 key={`secao-${i}`} style={{ color: tema.enfeite }}>{linha.secao.toUpperCase()}</h4>
+              ) : (
+                <div className="tabela-precos-mini-linha" key={`${linha.nome}-${i}`}>
+                  <span>{linha.nome.toUpperCase()}</span>
+                  <strong>{formatMoneyRs(linha.vista)}</strong>
+                  {comCartao ? <strong>{formatMoneyRs(linha.cartao)}</strong> : null}
+                </div>
+              ))}
+              {!linhasPrevia.length ? <p>Marque produtos para ver a campanha montando aqui.</p> : null}
+            </div>
+          </aside>
         </div>
 
         {modo === "panfleto" ? (
@@ -1051,6 +1273,7 @@ function TabelaPrecosConteudo() {
             </div>
             <div className="tabela-precos-mini" style={{ background: tema.faixa, color: tema.textoFaixa }} aria-label="Prévia do panfleto">
               <div className="tabela-precos-mini-topo" style={{ background: tema.fundo, color: "#1a1511" }}>
+                {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
                 <span style={{ background: tema.destaque, color: "#fff" }}>{tema.chamada} {tema.titulo}</span>
                 <strong>{lojaApi || storeName}</strong>
               </div>
@@ -1059,11 +1282,11 @@ function TabelaPrecosConteudo() {
               {blocos.map((bloco) => (
                 <div key={bloco.id}>
                   <h4 style={{ color: tema.enfeite }}>{bloco.titulo.toUpperCase()}</h4>
-                  {bloco.produtos.map((produto) => (
-                    <div className="tabela-precos-mini-linha" key={produto.id}>
-                      <span>{nomeProduto(produto).toUpperCase()}</span>
-                      <strong>{formatMoneyRs(precoVista(produto))}</strong>
-                      {comCartao ? <strong>{formatMoneyRs(cartaoDoProduto(produto))}</strong> : null}
+                  {linhasDeProdutos(bloco.produtos).map((linha, i) => (
+                    <div className="tabela-precos-mini-linha" key={`${linha.nome}-${i}`}>
+                      <span>{linha.nome.toUpperCase()}</span>
+                      <strong>{formatMoneyRs(linha.vista)}</strong>
+                      {comCartao ? <strong>{formatMoneyRs(linha.cartao)}</strong> : null}
                     </div>
                   ))}
                 </div>
