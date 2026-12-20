@@ -183,6 +183,19 @@ export function ParametrosFiscais() {
                 <strong>Autorizador NFC-e (65) para {config.uf}:</strong> {config.sefazInfo.nfceAuthorizer}
               </div>
               <div>
+                <strong>Prontidão desta loja:</strong>{" "}
+                {config.prontidao?.nfcePodeEmitir ? (
+                  <span style={{ color: "#059669", fontWeight: 700 }}>
+                    NF-e e NFC-e prontas{config.prontidao.producao ? "" : " (homologação)"}
+                  </span>
+                ) : (
+                  <span style={{ color: "#b45309", fontWeight: 700 }}>
+                    Pendente: {(config.prontidao?.pendenciasNfce || []).join(", ") || "configurar"}
+                  </span>
+                )}
+                {config.herdada ? <span> · usando a configuração geral do lojista</span> : null}
+              </div>
+              <div>
                 <strong>Certificado A1:</strong>{" "}
                 {config.certificado.installed ? (
                   config.certificado.expired ? (

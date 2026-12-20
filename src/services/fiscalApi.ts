@@ -1,4 +1,5 @@
 import { api, parseError } from "./api"
+import { lojaAberta } from "../pages/client/lojaAberta"
 
 export type FiscalAmbiente = "1" | "2"
 export type FiscalModelo = "55" | "65"
@@ -47,6 +48,15 @@ export type FiscalConfig = {
     supportedUfs: string[]
   }
   updatedAt: string | null
+  storeId?: string
+  herdada?: boolean
+  prontidao?: {
+    nfePodeEmitir: boolean
+    nfcePodeEmitir: boolean
+    producao: boolean
+    pendencias: string[]
+    pendenciasNfce: string[]
+  }
 }
 
 export type SaveFiscalConfigPayload = {
@@ -90,6 +100,7 @@ export type SefazStatusResult = {
 
 export type NotaFiscalItem = {
   id: string
+  storeId?: string
   saleId: string | null
   saleCode: string | null
   modelo: FiscalModelo
@@ -114,6 +125,7 @@ export type NotaFiscalItem = {
 
 export type EmitirNotaPayload = {
   modelo: FiscalModelo
+  storeId?: string
   saleId?: string
   naturezaOperacao?: string
   observacao?: string
@@ -134,13 +146,13 @@ export type EmitirNotaPayload = {
 }
 
 export async function getFiscalConfig(storeId?: string): Promise<FiscalConfig> {
-  const loja = (storeId || "").trim()
+  const loja = (storeId || lojaAberta()).trim()
   const { data } = await api.get("/clients/fiscal/config", { params: loja ? { storeId: loja } : {} })
   return data.config as FiscalConfig
 }
 
 export async function saveFiscalConfig(payload: SaveFiscalConfigPayload, storeId?: string): Promise<FiscalConfig> {
-  const loja = (storeId || "").trim()
+  const loja = (storeId || lojaAberta()).trim()
   const { data } = await api.put("/clients/fiscal/config", loja ? { ...payload, storeId: loja } : payload)
   return data.config as FiscalConfig
 }
@@ -152,7 +164,7 @@ export async function uploadFiscalCertificate(file: File, password: string, stor
     reader.onerror = () => reject(new Error("Não foi possível ler o arquivo do certificado."))
     reader.readAsDataURL(file)
   })
-  const loja = (storeId || "").trim()
+  const loja = (storeId || lojaAberta()).trim()
   const { data } = await api.post("/clients/fiscal/certificado", {
     pfxBase64: base64,
     password,
@@ -161,19 +173,23 @@ export async function uploadFiscalCertificate(file: File, password: string, stor
   return data.config as FiscalConfig
 }
 
-export async function removeFiscalCertificate(): Promise<FiscalConfig> {
-  const { data } = await api.delete("/clients/fiscal/certificado")
+export async function removeFiscalCertificate(storeId?: string): Promise<FiscalConfig> {
+  const loja = (storeId || lojaAberta()).trim()
+  const { data } = await api.delete("/clients/fiscal/certificado", {
+    params: loja ? { storeId: loja } : {},
+  })
   return data.config as FiscalConfig
 }
 
 export async function testarSefaz(modelo: FiscalModelo, storeId?: string): Promise<SefazStatusResult> {
-  const loja = (storeId || "").trim()
+  const loja = (storeId || lojaAberta()).trim()
   const { data } = await api.post("/clients/fiscal/testar-sefaz", { modelo, ...(loja ? { storeId: loja } : {}) })
   return data.result as SefazStatusResult
 }
 
 export async function emitirNotaFiscal(payload: EmitirNotaPayload): Promise<NotaFiscalItem> {
-  const { data } = await api.post("/clients/fiscal/emitir", payload)
+  const loja = (payload.storeId || lojaAberta()).trim()
+  const { data } = await api.post("/clients/fiscal/emitir", loja ? { ...payload, storeId: loja } : payload)
   return data.nota as NotaFiscalItem
 }
 
@@ -182,8 +198,12 @@ export async function listarNotasFiscais(params?: {
   status?: string
   search?: string
   saleId?: string
+  storeId?: string
 }): Promise<NotaFiscalItem[]> {
-  const { data } = await api.get("/clients/fiscal/notas", { params })
+  const loja = (params?.storeId || lojaAberta()).trim()
+  const { data } = await api.get("/clients/fiscal/notas", {
+    params: { ...params, ...(loja ? { storeId: loja } : {}) },
+  })
   return (data.notas || []) as NotaFiscalItem[]
 }
 
