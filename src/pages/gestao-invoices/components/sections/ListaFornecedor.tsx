@@ -41,9 +41,32 @@ function resumoModelo(modelo: string) {
     .replace(/\s+/g, " ")
     .trim();
   const capacidade = (base.match(/\d+(?:gb|tb)/) || [""])[0];
-  const geracao = base.match(/\b1[1-8]e?\b/)?.[0] || (/\bultra\s*4\b/.test(base) ? "ultra 4" : "");
+  const relogio = /\bwatch\b/.test(base)
+    ? [
+        /\bultra\s*(\d)\b/.test(base) ? `ultra ${base.match(/\bultra\s*(\d)\b/)?.[1]}` : /\bultra\b/.test(base) ? "ultra" : "",
+        /\b(?:series|serie|s)\s*(\d{1,2})\b/.test(base) ? `series ${base.match(/\b(?:series|serie|s)\s*(\d{1,2})\b/)?.[1]}` : "",
+        /\bse\b/.test(base) ? "se" : "",
+        base.match(/\b(3\d|4\d)\s*mm\b/)?.[1] || "",
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : "";
+  const chip = base.match(/\b(m[1-9](?:\s*(?:pro|max|ultra))?|a1[0-9][a-z]?)\b/)?.[1] || "";
+  const geracao = relogio || base.match(/\b1[1-8]e?\b/)?.[0] || chip;
   const familia = base.match(/\b(iphone|ipad|imac|macbook|airpods|watch)\b/)?.[0] || "";
-  const linha = /\bpro max\b/.test(base) ? "pro max" : /\bpro\b/.test(base) ? "pro" : /\bplus\b/.test(base) ? "plus" : /\bair\b/.test(base) ? "air" : "";
+  const linha = /\bduo\b/.test(base)
+    ? "duo"
+    : /\bpro max\b/.test(base)
+      ? "pro max"
+      : /\bmini\b/.test(base)
+        ? "mini"
+        : /\bpro\b/.test(base)
+          ? "pro"
+          : /\bplus\b/.test(base)
+            ? "plus"
+            : /\bair\b/.test(base)
+              ? "air"
+              : "";
   const ativado = /\bativado\b/.test(base) ? "ativado" : "";
   const cpo = /\bcpo\b/.test(base) ? "cpo" : "";
   const resumo = `${familia} ${geracao} ${linha} ${capacidade} ${ativado} ${cpo}`.replace(/\s+/g, " ").trim();

@@ -621,13 +621,17 @@ function montarCotacoes(
           continue;
         }
         const automaticos = produtosDaLista(produtos, bloco.modelo, item.cor, bloco.secao);
-        const ligados = new Set(automaticos.map((produto) => produto.id));
-        if (manual && !ligados.has(manual)) {
+        if (manual) {
+          // Vínculo manual manda: o preço vai só para o produto escolhido,
+          // não também para o que o automático casaria.
           const apontado = produtos.find((produto) => produto.id === manual);
           const seminovoRuim = Boolean(
             apontado && ((bloco.secao === "seminovos" && !ehSeminovo(apontado)) || (bloco.secao !== "seminovos" && ehSeminovo(apontado))),
           );
-          if (apontado && !seminovoRuim) saida.push({ produtoId: manual, lista: nome, preco: item.preco });
+          if (apontado && !seminovoRuim) {
+            saida.push({ produtoId: manual, lista: nome, preco: item.preco });
+            continue;
+          }
         }
         for (const produto of automaticos) {
           saida.push({ produtoId: produto.id, lista: nome, preco: item.preco });
@@ -699,11 +703,13 @@ async function carregarPainel() {
     const paraguai = Array.isArray(paraguaiApi?.modelos)
       ? paraguaiApi
       : (await arquivoJson("/paraguai-precos.json")) || { modelos: [] };
+    const vinculos = data?.vinculos && typeof data.vinculos === "object" ? data.vinculos : null;
     const temLista = Array.isArray(listas?.listas) && listas.listas.length > 0;
     const temCotacao = Array.isArray(melhores?.cotacoes) && melhores.cotacoes.length > 0;
     const temParaguai = Array.isArray(paraguai?.modelos) && paraguai.modelos.length > 0;
     if (temLista || temCotacao || temParaguai) {
       return {
+        vinculos,
         melhores: melhores || { cotacoes: [] },
         listas: listas || { listas: [] },
         paraguai,
@@ -718,6 +724,7 @@ async function carregarPainel() {
     arquivoJson("/paraguai-precos.json"),
   ]);
   return {
+    vinculos: null,
     melhores: melhores || { cotacoes: [] },
     listas: listas || { listas: [] },
     paraguai: paraguai || { modelos: [] },
@@ -738,6 +745,7 @@ type CachePainel = {
 };
 
 type PainelCarregado = {
+  vinculos?: { excluidos?: string[]; vinculos?: Record<string, string> } | null;
   melhores?: { cotacoes?: CotacaoBruta[]; atualizadoEm?: string };
   listas?: { listas?: ListaFornecedorDados[]; atualizadoEm?: string; fechadas?: boolean };
   paraguai?: PainelParaguai;
@@ -1112,7 +1120,27 @@ export function MelhoresPrecos() {
       .catch(() => undefined);
     carregarPainel()
       .then((painel) => {
-        if (!cancel) receberPainel.current(painel);
+        if (cancel) return;
+        receberPainel.current(painel);
+        const doServidor = painel.vinculos;
+        if (doServidor && (Array.isArray(doServidor.excluidos) || doServidor.vinculos)) {
+          setPreferencia((atual) => {
+            const mesclada: PreferenciaLista = {
+              excluidos: [
+                ...new Set([
+                  ...(doServidor.excluidos || []).filter((item) => typeof item === "string").map(migrarChaveVinculo),
+                  ...atual.excluidos,
+                ]),
+              ],
+              vinculos: { ...atual.vinculos, ...(doServidor.vinculos || {}) },
+            };
+            localStorage.setItem("@gestorvix:lista-vinculos", JSON.stringify(mesclada));
+            if (JSON.stringify(mesclada) !== JSON.stringify(doServidor)) {
+              api.put("/backoffice/painel-precos/vinculos", mesclada).catch(() => undefined);
+            }
+            return mesclada;
+          });
+        }
       })
       .catch(() => undefined);
     api
@@ -1211,10 +1239,15 @@ export function MelhoresPrecos() {
     setEditandoFrete(false);
   }
 
+  const gravarServidor = useRef(0);
   function gravarPreferencia(receita: (atual: PreferenciaLista) => PreferenciaLista) {
     setPreferencia((atual) => {
       const proxima = receita(atual);
       localStorage.setItem("@gestorvix:lista-vinculos", JSON.stringify(proxima));
+      window.clearTimeout(gravarServidor.current);
+      gravarServidor.current = window.setTimeout(() => {
+        api.put("/backoffice/painel-precos/vinculos", proxima).catch(() => undefined);
+      }, 600);
       return proxima;
     });
   }
@@ -1279,8 +1312,8 @@ export function MelhoresPrecos() {
   }, [linhasDaCategoria, busca]);
 
   const cotacoes = useMemo(
-    () => (visao === "estoque" ? montarCotacoes(linhasDaCategoria, brutasHoje, listasHoje, preferencia) : []),
-    [visao, linhasDaCategoria, brutasHoje, listasHoje, preferencia],
+    () => (visao === "estoque" ? montarCotacoes(produtos, brutasHoje, listasHoje, preferencia) : []),
+    [visao, produtos, brutasHoje, listasHoje, preferencia],
   );
 
   const precoDe = useMemo(() => {
