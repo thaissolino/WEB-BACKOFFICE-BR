@@ -100,3 +100,8 @@
   .tabela-precos-abrir-cores { grid-column: 1 / -1; justify-self: start; }
   .tabela-precos-cor { grid-template-columns: minmax(0, 1fr); padding-left: 18px; }
 }
+
+.tabela-precos-entendido { box-sizing: border-box; background: linear-gradient(135deg, #f6ecd2, #ead9ae); border: 1px solid #8a6d1f; border-radius: 12px; padding: 10px 12px; color: #1a1511; font-weight: 600; overflow-wrap: anywhere; }
+.tabela-precos-entendido strong { color: #8a6d1f; }
+.tabela-precos-ajuda { margin: 0; color: #5c5245; font-size: 14px; overflow-wrap: anywhere; }
+.tabela-precos-mini.destaque-preco .tabela-precos-mini-vista { font-size: 20px; }

@@ -57,6 +57,136 @@ function temaInicial() {
   return "sem-data";
 }
 
+
+type PedidoTabela = {
+  tema?: Tema;
+  temaIdCampanha?: string;
+  comCartao?: boolean;
+  destaquePreco: boolean;
+  colorido: boolean;
+  tituloPedido: string;
+  chamadaPedido: string;
+  entendidos: string[];
+};
+
+function semAcento(texto: string) {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+const CAMPANHAS_PEDIDO: Array<{ id: string; rotulo: string; palavras: string[] }> = [
+  { id: "black-friday", rotulo: "Black Friday", palavras: ["black friday", "blackfriday"] },
+  { id: "ano-novo", rotulo: "Ano Novo", palavras: ["ano novo", "reveillon"] },
+  { id: "maes", rotulo: "Dia das Mães", palavras: ["dia das maes", "das maes", "maes"] },
+  { id: "pais", rotulo: "Dia dos Pais", palavras: ["dia dos pais", "dos pais", "pais"] },
+  { id: "namorados", rotulo: "Dia dos Namorados", palavras: ["dia dos namorados", "namorados"] },
+  { id: "pascoa", rotulo: "Páscoa", palavras: ["pascoa"] },
+  { id: "sao-joao", rotulo: "São João", palavras: ["sao joao", "arraia", "festa junina"] },
+  { id: "natal", rotulo: "Natal", palavras: ["natal"] },
+];
+
+const CORES_PEDIDO: Array<{ rotulo: string; palavras: string[]; cores: Pick<Tema, "fundo" | "faixa" | "faixa2" | "destaque" | "enfeite" | "textoFaixa"> }> = [
+  { rotulo: "colorida/maluca", palavras: ["maluca", "maluco", "colorida", "colorido", "arco-iris", "arco iris", "carnaval"], cores: { fundo: "#fff7e6", faixa: "#6d28d9", faixa2: "#db2777", destaque: "#f59e0b", enfeite: "#22c55e", textoFaixa: "#ffffff" } },
+  { rotulo: "preto e dourado", palavras: ["preto e dourado", "preta e dourada", "preto com dourado", "dourado", "dourada", "preto", "preta"], cores: { fundo: "#f4f1ea", faixa: "#111111", faixa2: "#2a2118", destaque: "#b8860b", enfeite: "#e7c65a", textoFaixa: "#ffffff" } },
+  { rotulo: "azul", palavras: ["azul"], cores: { fundo: "#eef6ff", faixa: "#123a6d", faixa2: "#1d5fa8", destaque: "#0284c7", enfeite: "#93c5fd", textoFaixa: "#ffffff" } },
+  { rotulo: "verde", palavras: ["verde"], cores: { fundo: "#eefaf0", faixa: "#14532d", faixa2: "#15803d", destaque: "#d97706", enfeite: "#86efac", textoFaixa: "#ffffff" } },
+  { rotulo: "vermelho", palavras: ["vermelho", "vermelha"], cores: { fundo: "#fff1f2", faixa: "#7f1d1d", faixa2: "#b91c1c", destaque: "#d97706", enfeite: "#fca5a5", textoFaixa: "#ffffff" } },
+  { rotulo: "rosa", palavras: ["rosa", "pink"], cores: { fundo: "#fdf2f8", faixa: "#9d174d", faixa2: "#db2777", destaque: "#d97706", enfeite: "#f9a8d4", textoFaixa: "#ffffff" } },
+  { rotulo: "roxo", palavras: ["roxo", "roxa", "lilas"], cores: { fundo: "#f5f0ff", faixa: "#4c1d95", faixa2: "#7c3aed", destaque: "#db2777", enfeite: "#c4b5fd", textoFaixa: "#ffffff" } },
+  { rotulo: "laranja", palavras: ["laranja"], cores: { fundo: "#fff7ed", faixa: "#9a3412", faixa2: "#ea580c", destaque: "#b45309", enfeite: "#fdba74", textoFaixa: "#ffffff" } },
+];
+
+function limparPedido(texto: string, campanha?: { palavras: string[] }) {
+  let limpo = ` ${texto.trim()} `;
+  const tirar = [
+    /sem\s+(o\s+)?pre[çc]o\s+do\s+cart[ãa]o/gi,
+    /sem\s+cart[ãa]o/gi,
+    /s[óo]\s+[àa]\s+vista/gi,
+    /com\s+(o\s+)?pre[çc]o\s+do\s+cart[ãa]o/gi,
+    /com\s+cart[ãa]o/gi,
+    /colocar\s+(o\s+)?cart[ãa]o/gi,
+    /destaque\s+(no\s+)?pre[çc]o/gi,
+    /destacar\s+(o\s+)?pre[çc]o/gi,
+    /pre[çc]o\s+(grande|maior|destacado|chamativo)/gi,
+    /pre[çc]os\s+(grandes|maiores|destacados|chamativos)/gi,
+  ];
+  for (const regra of tirar) limpo = limpo.replace(regra, " ");
+  if (campanha) {
+    for (const palavra of campanha.palavras) {
+      const escapada = palavra.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      limpo = limpo.replace(new RegExp(`\\b${escapada}\\b`, "gi"), " ");
+    }
+  }
+  const comandos = new Set([
+    "azul", "verde", "vermelho", "vermelha", "rosa", "pink", "roxo", "roxa", "lilas",
+    "laranja", "preto", "preta", "dourado", "dourada",
+    ...(campanha ? campanha.palavras.flatMap((palavra) => palavra.split(" ")) : []),
+  ]);
+  limpo = limpo
+    .split(/\s+/)
+    .filter((palavra) => palavra && !comandos.has(semAcento(palavra).replace(/[^a-z0-9]/g, "")))
+    .join(" ");
+  limpo = limpo.replace(/\s+/g, " ").replace(/\s+([,.;:!?])/g, "$1").replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "").replace(/\s+(com|sem|e)$/i, "").trim();
+  return ["e", "com", "sem", "de", "do", "da"].includes(semAcento(limpo)) ? "" : limpo;
+}
+
+/**
+ * Interpretador local e gratuito do campo "Como você quer essa tabela?".
+ * Sem API de IA externa e sem custo: só regras simples em português,
+ * aplicadas na prévia e na imagem/PDF.
+ */
+function interpretarPedido(textoBruto: string, temaSelecionado: Tema): PedidoTabela {
+  const texto = textoBruto.trim();
+  const normal = semAcento(texto);
+  const entendidos: string[] = [];
+  if (!texto) {
+    return { destaquePreco: false, colorido: false, tituloPedido: "", chamadaPedido: "", entendidos };
+  }
+
+  const campanha = CAMPANHAS_PEDIDO.find((item) => item.palavras.some((palavra) => normal.includes(palavra)));
+  const temaBase = campanha ? TEMAS.find((item) => item.id === campanha.id) || temaSelecionado : temaSelecionado;
+  if (campanha) entendidos.push(`campanha de ${campanha.rotulo}`);
+
+  const cor = CORES_PEDIDO.find((item) => item.palavras.some((palavra) => normal.includes(palavra)));
+  const colorido = cor?.rotulo === "colorida/maluca";
+  if (cor) entendidos.push(`cores ${cor.rotulo}`);
+  const tema = cor ? { ...temaBase, ...cor.cores } : campanha ? temaBase : undefined;
+
+  let comCartao: boolean | undefined;
+  if (/(sem\s+(o\s+)?(preco\s+do\s+)?cartao|so\s+a\s+vista|nao\s+colocar\s+(o\s+)?cartao)/.test(normal)) {
+    comCartao = false;
+    entendidos.push("sem preço do cartão");
+  } else if (/(com\s+(o\s+)?(preco\s+do\s+)?cartao|colocar\s+(o\s+)?cartao|preco\s+do\s+cartao|10x)/.test(normal)) {
+    comCartao = true;
+    entendidos.push("com preço do cartão");
+  }
+
+  const destaquePreco = colorido || /(destaque|destacar|preco\s+(grande|maior|destacado|chamativo)|precos\s+(grandes|maiores|destacados|chamativos)|chamativa|chamativo)/.test(normal);
+  if (destaquePreco) entendidos.push("preço em destaque");
+
+  const semDataFestiva = !campanha && temaSelecionado.id === "sem-data";
+  const limpo = limparPedido(texto, campanha);
+  let tituloPedido = "";
+  let chamadaPedido = "";
+  if (semDataFestiva && limpo) {
+    tituloPedido = limpo.charAt(0).toUpperCase() + limpo.slice(1);
+    entendidos.push("título usando o seu texto");
+  } else if (limpo) {
+    chamadaPedido = limpo;
+    entendidos.push("chamada usando o seu texto");
+  }
+
+  return {
+    tema,
+    temaIdCampanha: campanha?.id,
+    comCartao,
+    destaquePreco,
+    colorido,
+    tituloPedido,
+    chamadaPedido,
+    entendidos,
+  };
+}
+
 function precoVista(produto: PdvProduct) {
   return productSalePrice(produto);
 }
@@ -238,6 +368,8 @@ async function desenharPagina(opcoes: {
   titulo: string;
   chamadaLivre: string;
   comCartao: boolean;
+  destaquePreco?: boolean;
+  colorido?: boolean;
   linhas: LinhaTabela[];
   pagina: number;
   paginas: number;
@@ -333,6 +465,18 @@ async function desenharPagina(opcoes: {
   }
   ctx.restore();
 
+  if (opcoes.colorido) {
+    const coresConfete = ["#f59e0b", "#22c55e", "#38bdf8", "#f472b6", "#facc15", "#ffffff"];
+    for (let i = 0; i < 90; i += 1) {
+      ctx.beginPath();
+      ctx.fillStyle = coresConfete[i % coresConfete.length];
+      ctx.globalAlpha = 0.55;
+      ctx.arc(((i * 127) % W) + 12, 430 + ((i * 89) % 820), 5 + (i % 4) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   ctx.fillStyle = tema.textoFaixa;
   ctx.textAlign = "left";
   const titulo = caber(ctx, (opcoes.titulo || opcoes.categoria).toUpperCase(), opcoes.foto ? 620 : 940, 800, 64);
@@ -389,8 +533,11 @@ async function desenharPagina(opcoes: {
       const nome = caber(ctx, linha.nome.toUpperCase(), Math.max(160, xVista - 64 - 150), 600, 25);
       ctx.fillText(nome, 64, yy);
       ctx.textAlign = "right";
-      fonte(ctx, 800, 25);
+      fonte(ctx, 800, opcoes.destaquePreco ? 30 : 25);
+      if (opcoes.destaquePreco) ctx.fillStyle = tema.enfeite;
       ctx.fillText(formatMoneyRs(linha.vista), xVista, yy);
+      ctx.fillStyle = tema.textoFaixa;
+      fonte(ctx, 800, 25);
       if (opcoes.comCartao) ctx.fillText(formatMoneyRs(linha.cartao), 1016, yy);
     });
   } else {
@@ -426,8 +573,11 @@ async function desenharPagina(opcoes: {
       const nome = caber(ctx, linha.nome.toUpperCase(), Math.max(120, nomeLargura), 600, duasColunas ? 21 : 27);
       ctx.fillText(nome, x0, yy);
       ctx.textAlign = "right";
-      fonte(ctx, 800, duasColunas ? 21 : 27);
+      fonte(ctx, 800, opcoes.destaquePreco ? (duasColunas ? 25 : 33) : duasColunas ? 21 : 27);
+      if (opcoes.destaquePreco) ctx.fillStyle = tema.enfeite;
       ctx.fillText(formatMoneyRs(linha.vista), xVista, yy);
+      ctx.fillStyle = tema.textoFaixa;
+      fonte(ctx, 800, duasColunas ? 21 : 27);
       if (opcoes.comCartao) ctx.fillText(formatMoneyRs(linha.cartao), xCartao, yy);
     });
   });
@@ -485,6 +635,10 @@ function TabelaPrecosConteudo() {
   const buscaRef = useRef(0);
 
   const tema = TEMAS.find((item) => item.id === temaId) || TEMAS[TEMAS.length - 1];
+  const pedido = useMemo(() => interpretarPedido(chamadaLivre, tema), [chamadaLivre, tema]);
+  const temaEfetivo = pedido.tema || tema;
+  const comCartaoEfetivo = pedido.comCartao ?? comCartao;
+  const tituloEfetivo = pedido.tituloPedido || titulo;
   const categoria = categorias.find((item) => String(item.code) === categoriaId);
 
   function trocarCategoria(valor: string) {
@@ -837,7 +991,7 @@ function TabelaPrecosConteudo() {
             ...linhasDeProdutos(bloco.produtos),
           ])
         : linhasDeProdutos(selecionados);
-      if (comCartao && linhas.some((linha) => !linha.secao && !(linha.cartao > 0))) {
+      if (comCartaoEfetivo && linhas.some((linha) => !linha.secao && !(linha.cartao > 0))) {
         throw new Error("Confira o preço fixo em 10x dos produtos marcados.");
       }
 
@@ -876,16 +1030,18 @@ function TabelaPrecosConteudo() {
         paginas.push(pagina);
       }
 
-      const tituloImagem = titulo.trim() || (ehPanfleto ? "Panfleto de ofertas" : categoria?.name || "Tabela de preços");
+      const tituloImagem = tituloEfetivo.trim() || (ehPanfleto ? "Panfleto de ofertas" : categoria?.name || "Tabela de preços");
       const blobs: Blob[] = [];
       for (let i = 0; i < paginas.length; i += 1) {
         blobs.push(await desenharPagina({
-          tema,
+          tema: temaEfetivo,
           loja: lojaApi || storeName,
           categoria: ehPanfleto ? tituloImagem : categoria?.name || tituloImagem,
           titulo: tituloImagem,
-          chamadaLivre,
-          comCartao,
+          chamadaLivre: pedido.chamadaPedido,
+          comCartao: comCartaoEfetivo,
+          destaquePreco: pedido.destaquePreco,
+          colorido: pedido.colorido,
           linhas: paginas[i],
           pagina: i + 1,
           paginas: paginas.length,
@@ -897,7 +1053,7 @@ function TabelaPrecosConteudo() {
       previews.forEach((url) => URL.revokeObjectURL(url));
       setPreviews(blobs.map((blob) => URL.createObjectURL(blob)));
 
-      const baseNome = `${ehPanfleto ? "panfleto" : "tabela"}-${ehPanfleto ? tituloImagem : categoria?.name || ""}-${tema.label}`
+      const baseNome = `${ehPanfleto ? "panfleto" : "tabela"}-${ehPanfleto ? tituloImagem : categoria?.name || ""}-${temaEfetivo.label}`
         .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tabela-precos";
       if (formato === "imagem" || formato === "ambos") {
@@ -963,8 +1119,8 @@ function TabelaPrecosConteudo() {
             <button
               key={item.id}
               type="button"
-              aria-pressed={temaId === item.id}
-              className={temaId === item.id ? "ativo" : ""}
+              aria-pressed={temaEfetivo.id === item.id}
+              className={temaEfetivo.id === item.id ? "ativo" : ""}
               onClick={() => setTemaId(item.id)}
             >
               {item.label}
@@ -997,7 +1153,7 @@ function TabelaPrecosConteudo() {
 
             <label>
               Data festiva
-              <select value={temaId} onChange={(event) => setTemaId(event.target.value)}>
+              <select value={temaEfetivo.id} onChange={(event) => setTemaId(event.target.value)}>
                 {TEMAS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
             </label>
@@ -1017,14 +1173,24 @@ function TabelaPrecosConteudo() {
               <textarea
                 value={chamadaLivre}
                 onChange={(event) => setChamadaLivre(event.target.value)}
-                placeholder="Escreva a chamada que vai na imagem. Ex.: Ofertas de Natal, aproveite!"
+                placeholder="Escreva como quer. Ex.: uma tabela maluca, azul sem cartão, natal com preço grande"
                 maxLength={140}
                 rows={3}
               />
             </label>
+            {chamadaLivre.trim() ? (
+              <div className="tabela-precos-entendido" role="status">
+                <strong>Entendi:</strong>{" "}
+                {pedido.entendidos.length ? pedido.entendidos.join(" · ") : "vou usar esse texto como chamada da tabela"}
+              </div>
+            ) : (
+              <p className="tabela-precos-ajuda">
+                Sem data festiva, escreva do seu jeito: “uma tabela maluca”, “azul sem cartão”, “preto e dourado com preço grande”.
+              </p>
+            )}
 
             <label className="tabela-precos-check">
-              <input type="checkbox" checked={comCartao} onChange={(event) => setComCartao(event.target.checked)} />
+              <input type="checkbox" checked={comCartaoEfetivo} onChange={(event) => setComCartao(event.target.checked)} />
               Colocar também o preço do cartão
             </label>
 
@@ -1033,7 +1199,7 @@ function TabelaPrecosConteudo() {
               Cores unificadas (mesmo modelo vira uma linha só)
             </label>
 
-            {comCartao ? (
+            {comCartaoEfetivo ? (
               <fieldset className="tabela-precos-origem">
                 <legend>Origem do preço do cartão</legend>
                 <label>
@@ -1170,7 +1336,7 @@ function TabelaPrecosConteudo() {
                         </span>
                       </label>
                       <span className="tabela-precos-preco">{vista > 0 ? formatMoneyRs(vista) : "sem preço"}</span>
-                      {comCartao && origemCartao === "fixo" ? (
+                      {comCartaoEfetivo && origemCartao === "fixo" ? (
                         <input
                           className="tabela-precos-fixo"
                           inputMode="decimal"
@@ -1178,7 +1344,7 @@ function TabelaPrecosConteudo() {
                           value={fixos[representante.id] ?? (vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)).replace("R$ ", "") : "")}
                           onChange={(event) => setFixos((atual) => ({ ...atual, [representante.id]: event.target.value }))}
                         />
-                      ) : comCartao ? (
+                      ) : comCartaoEfetivo ? (
                         <span className="tabela-precos-preco tabela-precos-cartao">
                           {vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)) : "—"}
                         </span>
@@ -1219,7 +1385,7 @@ function TabelaPrecosConteudo() {
                 );
               })}
             </div>
-            {comCartao ? (
+            {comCartaoEfetivo ? (
               <p className="tabela-precos-colunas">
                 <span>Produto</span><span>À vista</span><span>10x cartão</span>
               </p>
@@ -1228,21 +1394,21 @@ function TabelaPrecosConteudo() {
 
           <aside className="tabela-precos-previa" aria-label="Prévia ao vivo da campanha">
             <h2>Prévia da campanha</h2>
-            <div className="tabela-precos-mini" style={{ background: tema.faixa, color: tema.textoFaixa }}>
-              <div className="tabela-precos-mini-topo" style={{ background: tema.fundo, color: "#1a1511" }}>
+            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: `linear-gradient(135deg, ${temaEfetivo.faixa2}, ${temaEfetivo.faixa})`, color: temaEfetivo.textoFaixa }}>
+              <div className="tabela-precos-mini-topo" style={{ background: temaEfetivo.fundo, color: "#1a1511" }}>
                 {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
-                <span style={{ background: tema.destaque, color: "#fff" }}>{tema.chamada} {tema.titulo}</span>
+                <span style={{ background: temaEfetivo.destaque, color: "#fff" }}>{temaEfetivo.chamada} {temaEfetivo.titulo}</span>
                 <strong>{lojaApi || storeName}</strong>
               </div>
-              <h3>{(titulo.trim() || (modo === "panfleto" && blocos.length ? "Panfleto de ofertas" : categoria?.name || (modo === "panfleto" ? "Panfleto de ofertas" : "Tabela de preços"))).toUpperCase()}</h3>
-              {chamadaLivre.trim() ? <p>{chamadaLivre.trim()}</p> : null}
+              <h3>{(tituloEfetivo.trim() || (modo === "panfleto" && blocos.length ? "Panfleto de ofertas" : categoria?.name || (modo === "panfleto" ? "Panfleto de ofertas" : "Tabela de preços"))).toUpperCase()}</h3>
+              {pedido.chamadaPedido ? <p>{pedido.chamadaPedido}</p> : null}
               {linhasPrevia.map((linha, i) => linha.secao ? (
-                <h4 key={`secao-${i}`} style={{ color: tema.enfeite }}>{linha.secao.toUpperCase()}</h4>
+                <h4 key={`secao-${i}`} style={{ color: temaEfetivo.enfeite }}>{linha.secao.toUpperCase()}</h4>
               ) : (
                 <div className="tabela-precos-mini-linha" key={`${linha.nome}-${i}`}>
                   <span>{linha.nome.toUpperCase()}</span>
-                  <strong>{formatMoneyRs(linha.vista)}</strong>
-                  {comCartao ? <strong>{formatMoneyRs(linha.cartao)}</strong> : null}
+                  <strong className="tabela-precos-mini-vista" style={pedido.destaquePreco ? { color: temaEfetivo.enfeite } : undefined}>{formatMoneyRs(linha.vista)}</strong>
+                  {comCartaoEfetivo ? <strong>{formatMoneyRs(linha.cartao)}</strong> : null}
                 </div>
               ))}
               {!linhasPrevia.length ? <p>Marque produtos para ver a campanha montando aqui.</p> : null}
@@ -1296,7 +1462,7 @@ function TabelaPrecosConteudo() {
                       <span className="tabela-precos-alca" aria-hidden="true">⠿</span>
                       <span className="tabela-precos-bloco-nome">{nomeProduto(produto)}</span>
                       <span className="tabela-precos-preco">{formatMoneyRs(precoVista(produto))}</span>
-                      {comCartao ? <span className="tabela-precos-preco tabela-precos-cartao">{formatMoneyRs(cartaoDoProduto(produto))}</span> : null}
+                      {comCartaoEfetivo ? <span className="tabela-precos-preco tabela-precos-cartao">{formatMoneyRs(cartaoDoProduto(produto))}</span> : null}
                       <button type="button" aria-label="Subir produto" onClick={() => moverItem(bloco.id, produto.id, -1)}>↑</button>
                       <button type="button" aria-label="Descer produto" onClick={() => moverItem(bloco.id, produto.id, 1)}>↓</button>
                       <button
@@ -1311,21 +1477,21 @@ function TabelaPrecosConteudo() {
                 </div>
               ))}
             </div>
-            <div className="tabela-precos-mini" style={{ background: tema.faixa, color: tema.textoFaixa }} aria-label="Prévia do panfleto">
-              <div className="tabela-precos-mini-topo" style={{ background: tema.fundo, color: "#1a1511" }}>
+            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: `linear-gradient(135deg, ${temaEfetivo.faixa2}, ${temaEfetivo.faixa})`, color: temaEfetivo.textoFaixa }} aria-label="Prévia do panfleto">
+              <div className="tabela-precos-mini-topo" style={{ background: temaEfetivo.fundo, color: "#1a1511" }}>
                 {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
-                <span style={{ background: tema.destaque, color: "#fff" }}>{tema.chamada} {tema.titulo}</span>
+                <span style={{ background: temaEfetivo.destaque, color: "#fff" }}>{temaEfetivo.chamada} {temaEfetivo.titulo}</span>
                 <strong>{lojaApi || storeName}</strong>
               </div>
-              <h3>{(titulo.trim() || (!blocos.length && categoria ? categoria.name : "Panfleto de ofertas")).toUpperCase()}</h3>
-              {chamadaLivre.trim() ? <p>{chamadaLivre.trim()}</p> : null}
+              <h3>{(tituloEfetivo.trim() || (!blocos.length && categoria ? categoria.name : "Panfleto de ofertas")).toUpperCase()}</h3>
+              {pedido.chamadaPedido ? <p>{pedido.chamadaPedido}</p> : null}
               {linhasPrevia.map((linha, i) => linha.secao ? (
-                <h4 key={`secao-${i}`} style={{ color: tema.enfeite }}>{linha.secao.toUpperCase()}</h4>
+                <h4 key={`secao-${i}`} style={{ color: temaEfetivo.enfeite }}>{linha.secao.toUpperCase()}</h4>
               ) : (
                 <div className="tabela-precos-mini-linha" key={`${linha.nome}-${i}`}>
                   <span>{linha.nome.toUpperCase()}</span>
-                  <strong>{formatMoneyRs(linha.vista)}</strong>
-                  {comCartao ? <strong>{formatMoneyRs(linha.cartao)}</strong> : null}
+                  <strong className="tabela-precos-mini-vista" style={pedido.destaquePreco ? { color: temaEfetivo.enfeite } : undefined}>{formatMoneyRs(linha.vista)}</strong>
+                  {comCartaoEfetivo ? <strong>{formatMoneyRs(linha.cartao)}</strong> : null}
                 </div>
               ))}
               {!linhasPrevia.length ? <p>Adicione categorias para ver o panfleto montando aqui.</p> : null}
