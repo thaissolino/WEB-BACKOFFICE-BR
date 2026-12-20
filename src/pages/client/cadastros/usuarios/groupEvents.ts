@@ -31,6 +31,8 @@ export const EVENTO_VER_ESTOQUE_OUTRAS = "wm10.927"
 export const EVENTO_VER_PAINEL = "wm10.933"
 export const EVENTO_VER_LUCRO_PAINEL = "wm10.934"
 export const EVENTO_VER_RANKING = "wm10.935"
+export const EVENTO_TABELA_PRECOS = "wm10.937"
+export const CODIGO_TABELA_PRECOS = "937"
 export const AVISO_ESTORNAR_COMPRA = "Para estornar a compra, ative o evento 50 — Compra: Compra Concluída >> Estornar."
 export const CODIGO_CRIAR_CAIXA = "901"
 
@@ -481,6 +483,9 @@ const SECOES: Array<[area: string, itens: Item[]]> = [
     ["933", "Dashboard: Ver o painel de vendas", EVENTO_VER_PAINEL],
     ["934", "Dashboard: Ver lucro", EVENTO_VER_LUCRO_PAINEL],
     ["935", "Dashboard: Ver ranking de vendedores", EVENTO_VER_RANKING],
+  ]],
+  ["Tabela de preços", [
+    [CODIGO_TABELA_PRECOS, "Tabela de preços: gerar tabela/panfleto e imagem/PDF", EVENTO_TABELA_PRECOS],
   ]],
   ["PDV", [
     [CODIGO_DESCONTO, "Desconto/Acréscimo no caixa", EVENTO_DESCONTO],

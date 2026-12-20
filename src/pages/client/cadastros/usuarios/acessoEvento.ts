@@ -3,6 +3,7 @@ import { EVENTO_ALTERAR_LOJA, GROUP_EVENTS, eventoPermitido, type GroupEvent } f
 
 /** Caminho da tela que já existe, do mais específico para o geral. */
 const ROTAS: Array<[prefix: string, key: string]> = [
+  ["/client/tabela-precos", "wm10.937"],
   ["/client/relatorios/imei", "wm10.904"],
   ["/client/relatorios/auditoria/autorizacao-venda", "wm10.905"],
   ["/client/relatorios/auditoria/itens-excluido", "wm10.906"],
