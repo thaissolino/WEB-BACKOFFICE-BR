@@ -298,7 +298,12 @@ function StoreCluster({
   );
   const [open, setOpen] = useState(false);
   const [novaLoja, setNovaLoja] = useState(false);
-  const [foto, setFoto] = useState("");
+  const [foto, setFoto] = useState(() => {
+    try {
+      const salva = client?.id ? localStorage.getItem("gv-foto-cabeca:" + client.id) || "" : "";
+      return salva.startsWith("data:image/") ? salva : "";
+    } catch { return ""; }
+  });
   const [usuarioFoto, setUsuarioFoto] = useState<CatalogItem | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const fotoInput = useRef<HTMLInputElement>(null);
@@ -319,7 +324,11 @@ function StoreCluster({
         const user = usuarioDaConta(users, client.email, client.username) || null;
         setUsuarioFoto(user);
         const salva = user ? String(user.payload.foto || "") : (chaveFotoLocal ? localStorage.getItem(chaveFotoLocal) || "" : "");
-        setFoto(salva.startsWith("data:image/") ? salva : "");
+        const fotoValida = salva.startsWith("data:image/") ? salva : "";
+        setFoto(fotoValida);
+        if (fotoValida && chaveFotoLocal) {
+          try { localStorage.setItem(chaveFotoLocal, fotoValida); } catch { /* segue sem cache */ }
+        }
       })
       .catch(() => {
         if (!vivo || !chaveFotoLocal) return;
@@ -338,12 +347,13 @@ function StoreCluster({
       if (usuarioFoto) {
         const salvo = await updateCatalog("user", usuarioFoto.code, { payload: { ...usuarioFoto.payload, foto: imagem } });
         setUsuarioFoto(salvo);
-      } else if (chaveFotoLocal) {
-        localStorage.setItem(chaveFotoLocal, imagem);
-      } else {
+      } else if (!chaveFotoLocal) {
         return;
       }
       setFoto(imagem);
+      if (chaveFotoLocal) {
+        try { localStorage.setItem(chaveFotoLocal, imagem); } catch { /* segue sem cache */ }
+      }
     } catch {
       /* a foto anterior continua */
     }
@@ -703,9 +713,7 @@ function PdvShellView({
   });
   const [logoSrc, setLogoSrc] = useState<string | null>(() => {
     const id = readStoredStoreId() || painelGuardado(client?.id || "").storeId;
-    const lista = lojasGuardadas(client?.id || "");
-    if (!id || !lista.some((item) => item.id === id)) return null;
-    return rememberLogoUrl(id);
+    return id ? rememberLogoUrl(id) : null;
   });
   const [logoConsulta, setLogoConsulta] = useState<"buscando" | "fim">("buscando");
   const [logoQuebrado, setLogoQuebrado] = useState("");
@@ -714,26 +722,35 @@ function PdvShellView({
   const isClassic = layoutMode === "classic";
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [eventoTick, setEventoTick] = useState(0);
-  const [nomeUsuario, setNomeUsuario] = useState("");
+  const [nomeUsuario, setNomeUsuario] = useState(() => {
+    if (!client) return "";
+    try {
+      const guardado = localStorage.getItem("gv-nome-cabeca:" + client.id) || "";
+      if (guardado) return guardado;
+    } catch { /* segue para o cache da sessão */ }
+    return sessaoDoCache(client.email, client.username)?.nome || "";
+  });
 
   useEffect(() => {
-    aquecerCatalogoPedido();
-    void aquecerCatalogo("payment", true);
-    void aquecerCatalogo("user", true);
-    void aquecerCatalogo("group", true);
-    void aquecerCatalogo("product_category", true);
     const desobservar = observarEventos(() => setEventoTick((value) => value + 1));
-    return () => { desobservar(); };
+    const cancelarAquecimento = quandoOcioso(() => {
+      aquecerCatalogoPedido();
+      void aquecerCatalogo("payment", true);
+      void aquecerCatalogo("product_category", true);
+    });
+    return () => { desobservar(); cancelarAquecimento(); };
   }, []);
 
   useEffect(() => {
     if (!storeId) return;
-    void aquecerTransferencias(storeId);
-    void aquecerCaixas(true, storeId);
-    void aquecerCaixas(undefined, storeId);
-    void import("../movimentacoes/LojaVendasPainel").then((mod) => {
-      mod.aquecerVendasLoja(storeId);
-      void mod.listPainelVendas();
+    return quandoOcioso(() => {
+      void aquecerTransferencias(storeId);
+      void aquecerCaixas(true, storeId);
+      void aquecerCaixas(undefined, storeId);
+      void import("../movimentacoes/LojaVendasPainel").then((mod) => {
+        mod.aquecerVendasLoja(storeId);
+        void mod.listPainelVendas();
+      });
     });
   }, [storeId]);
 
@@ -765,7 +782,10 @@ function PdvShellView({
       return;
     }
     const cache = sessaoDoCache(client.email, client.username);
-    if (cache) publicarSessao(cache);
+    if (cache) {
+      publicarSessao(cache);
+      if (cache.nome) setNomeUsuario(cache.nome);
+    }
     else if (!sessaoProntaPara(client.email, client.username)) {
       publicarSessao({ pronto: false, catalogo: false, eventos: null, nome: "" });
     }
@@ -774,6 +794,10 @@ function PdvShellView({
         if (!ativo) return;
         publicarSessao(proxima);
         setNomeUsuario(proxima.nome || "");
+        try {
+          if (proxima.nome) localStorage.setItem("gv-nome-cabeca:" + client.id, proxima.nome);
+          else localStorage.removeItem("gv-nome-cabeca:" + client.id);
+        } catch { /* segue sem cache */ }
       })
       .catch(() => {
         if (!ativo) return;
@@ -785,7 +809,7 @@ function PdvShellView({
           email: client.email.trim().toLowerCase(),
           login: client.username.trim().toLowerCase(),
         });
-        setNomeUsuario("");
+        // Sem rede, o nome do cache continua no cabeçalho.
       });
     return () => {
       ativo = false;
@@ -1124,7 +1148,7 @@ function PdvShellView({
   }
 
   const lojaDestaConta = stores.some((item) => item.id === storeId);
-  const marca = storeName && lojaDestaConta ? logoDaMarca(storeName, storeCode) : lojaDestaConta ? marcaGuardada(storeId) : "";
+  const marca = storeName && lojaDestaConta ? logoDaMarca(storeName, storeCode) : marcaGuardada(storeId);
   const logoCandidato = marca || logoSrc;
   const logoVisivel = logoCandidato && logoCandidato !== logoQuebrado ? logoCandidato : "";
   const mostrarVazio = !logoVisivel && logoConsulta === "fim";
@@ -1187,7 +1211,7 @@ function PdvShellView({
                 data-aguardando={!logoVisivel && !mostrarVazio ? "true" : undefined}
                 onClick={onLogoClick}
               >
-                {logoVisivel ? <img className="pdv-store-logo-img" src={logoVisivel} alt="" fetchPriority="high" decoding="async" onError={() => setLogoQuebrado(logoVisivel)} /> : mostrarVazio ? <span className="pdv-store-logo-empty">Coloque sua<br />logo aqui</span> : <span className="pdv-store-logo-text">{storeName || "GestorVix"}</span>}
+                {logoVisivel ? <img className="pdv-store-logo-img" src={logoVisivel} alt="" fetchPriority="high" decoding="sync" onError={() => setLogoQuebrado(logoVisivel)} /> : mostrarVazio ? <span className="pdv-store-logo-empty">Coloque sua<br />logo aqui</span> : <span className="pdv-store-logo-text">{storeName || "GestorVix"}</span>}
               </button>
             </div>
             {showMenu ? <MenuBar uiConfig={uiConfig} /> : null}
