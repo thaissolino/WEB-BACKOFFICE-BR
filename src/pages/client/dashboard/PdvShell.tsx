@@ -6,9 +6,11 @@ import {
   Home,
   LogOut,
   Menu,
+  Plus,
   Search,
   Settings,
   ShoppingCart,
+  Store,
 } from "lucide-react";
 import { clienteSoCompras, useClientAuth } from "../../../hooks/clientAuth";
 import { PageJumps } from "./PageJumps";
@@ -261,6 +263,70 @@ function NovaLojaDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Botão de nova loja na fileira fixa de ícones do topo, do mesmo
+    tamanho dos outros (banco, carrinho, engrenagem, sair), sem mudar
+    de lugar conforme a loja escolhida. */
+function NovaLojaButton() {
+  const { client } = useClientAuth();
+  const [podeNovaLoja, setPodeNovaLoja] = useState(() =>
+    client ? permissaoDaSessao(client.email, client.username, EVENTO_PEDIR_LOJA) === true : false,
+  );
+  const [novaLoja, setNovaLoja] = useState(false);
+
+  useEffect(() => {
+    if (!client) {
+      setPodeNovaLoja(false);
+      setNovaLoja(false);
+      return;
+    }
+    const aplicar = () => {
+      const pronto = permissaoDaSessao(client.email, client.username, EVENTO_PEDIR_LOJA);
+      if (pronto !== null) setPodeNovaLoja(pronto);
+    };
+    aplicar();
+    const parar = observarEventos(aplicar);
+    let vivo = true;
+    carregarEventos(client.email, client.username)
+      .then((sessao) => {
+        if (!vivo) return;
+        const pode = !sessao.catalogo || eventoPermitido(sessao.eventos, EVENTO_PEDIR_LOJA);
+        setPodeNovaLoja(pode);
+        if (!pode) setNovaLoja(false);
+      })
+      .catch(() => {
+        if (vivo && permissaoDaSessao(client.email, client.username, EVENTO_PEDIR_LOJA) !== true) {
+          setPodeNovaLoja(false);
+          setNovaLoja(false);
+        }
+      });
+    return () => {
+      vivo = false;
+      parar();
+    };
+  }, [client]);
+
+  if (!podeNovaLoja) return null;
+
+  return (
+    <>
+      <PdvTip label="Nova loja" title="Nova loja" text="Peça outra loja no mesmo acesso. A central libera no backoffice.">
+        <button
+          className="pdv-ico pdv-ico-nova-loja"
+          type="button"
+          aria-label="Criar outra loja"
+          onClick={() => setNovaLoja(true)}
+        >
+          <Store size={22} strokeWidth={2.2} aria-hidden="true" />
+          <span className="pdv-ico-nova-loja-mais" aria-hidden="true">
+            <Plus size={10} strokeWidth={3.2} aria-hidden="true" />
+          </span>
+        </button>
+      </PdvTip>
+      {novaLoja ? <NovaLojaDialog onClose={() => setNovaLoja(false)} /> : null}
+    </>
+  );
+}
+
 async function fotoDoArquivo(file: File) {
   const bitmap = await createImageBitmap(file);
   const lado = 160;
@@ -293,11 +359,7 @@ function StoreCluster({
   nomeUsuario?: string;
 }) {
   const { client } = useClientAuth();
-  const [podeNovaLoja, setPodeNovaLoja] = useState(() =>
-    client ? permissaoDaSessao(client.email, client.username, EVENTO_PEDIR_LOJA) === true : false,
-  );
   const [open, setOpen] = useState(false);
-  const [novaLoja, setNovaLoja] = useState(false);
   const [foto, setFoto] = useState(() => {
     try {
       const salva = client?.id ? localStorage.getItem("gv-foto-cabeca:" + client.id) || "" : "";
@@ -366,7 +428,6 @@ function StoreCluster({
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setOpen(false);
-        setNovaLoja(false);
       }
     }
     document.addEventListener("pointerdown", onPointerDown);
@@ -376,38 +437,6 @@ function StoreCluster({
       document.removeEventListener("keydown", onKey);
     };
   }, []);
-
-  useEffect(() => {
-    if (!client) {
-      setPodeNovaLoja(false);
-      setNovaLoja(false);
-      return;
-    }
-    const aplicar = () => {
-      const pronto = permissaoDaSessao(client.email, client.username, EVENTO_PEDIR_LOJA);
-      if (pronto !== null) setPodeNovaLoja(pronto);
-    };
-    aplicar();
-    const parar = observarEventos(aplicar);
-    let vivo = true;
-    carregarEventos(client.email, client.username)
-      .then((sessao) => {
-        if (!vivo) return;
-        const pode = !sessao.catalogo || eventoPermitido(sessao.eventos, EVENTO_PEDIR_LOJA);
-        setPodeNovaLoja(pode);
-        if (!pode) setNovaLoja(false);
-      })
-      .catch(() => {
-        if (vivo && permissaoDaSessao(client.email, client.username, EVENTO_PEDIR_LOJA) !== true) {
-          setPodeNovaLoja(false);
-          setNovaLoja(false);
-        }
-      });
-    return () => {
-      vivo = false;
-      parar();
-    };
-  }, [client]);
 
   return (
     <div className="pdv-shop" ref={wrapRef} data-open={open ? "true" : undefined}>
@@ -469,22 +498,6 @@ function StoreCluster({
             {podeAbrir ? <ChevronDown className="pdv-shop-caret" size={16} strokeWidth={2} aria-hidden="true" /> : null}
           </button>
         </PdvTip>
-        {podeNovaLoja ? (
-          <PdvTip label="Nova loja" title="Nova loja" text="Peça outra loja no mesmo acesso. A central libera no backoffice.">
-            <button
-              className="pdv-shop-gear"
-              type="button"
-              aria-label="Criar outra loja"
-              onClick={(event) => {
-                event.stopPropagation();
-                setOpen(false);
-                setNovaLoja(true);
-              }}
-            >
-              <Settings size={15} strokeWidth={2.2} aria-hidden="true" />
-            </button>
-          </PdvTip>
-        ) : null}
       </div>
       {open && podeAbrir ? (
         <ul className="pdv-shop-list" role="listbox" aria-label="Lista de lojas">
@@ -506,7 +519,6 @@ function StoreCluster({
           ))}
         </ul>
       ) : null}
-      {novaLoja ? <NovaLojaDialog onClose={() => setNovaLoja(false)} /> : null}
     </div>
   );
 }
@@ -1282,6 +1294,7 @@ function PdvShellView({
             />
           ) : null}
           <nav className="pdv-icons" aria-label="Atalhos">
+            {showMenu || isClassic ? <NovaLojaButton /> : null}
             <BankSwitchButton onClick={() => { if (!travarAcesso()) bank.goToBank(); }} />
             {!isClassic ? (
               <>

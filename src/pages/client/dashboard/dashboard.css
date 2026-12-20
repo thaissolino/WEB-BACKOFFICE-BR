@@ -891,6 +891,32 @@
   -webkit-text-fill-color: #757575 !important;
 }
 
+.pdv-ico-nova-loja {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #8a6d1f !important;
+  -webkit-text-fill-color: #8a6d1f !important;
+}
+
+.pdv-ico-nova-loja-mais {
+  position: absolute;
+  right: 2px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #fffdf8;
+  border-radius: 50%;
+  background: #8a6d1f;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  box-sizing: border-box;
+}
+
 .pdv-ico-headset {
   color: #00897b !important;
   -webkit-text-fill-color: #00897b !important;
@@ -7919,30 +7945,67 @@
     font-size: 0.85rem;
   }
 
-  .pdv-root .pdv-header .pdv-shop button.pdv-shop-gear {
-    flex-basis: 28px;
-    width: 28px;
-    height: 28px;
-  }
-
   .pdv-root .pdv-header .pdv-icons,
   .pdv-root .pdv-header-side .pdv-icons {
     grid-area: icones;
     justify-content: flex-end;
     width: auto;
-    gap: 2px;
+    gap: 1px;
     padding: 0;
   }
 
   .pdv-root .pdv-header .pdv-icons .pdv-ico,
   .pdv-root .pdv-header .pdv-icons > * {
-    flex: 0 0 40px;
-    min-width: 40px;
+    flex: 0 0 34px;
+    min-width: 34px;
     min-height: 44px;
   }
 
   .pdv-root .pdv-header .pdv-icons .pdv-ico {
-    width: 40px;
+    width: 34px;
     height: 44px;
+  }
+
+  .pdv-root .pdv-header .pdv-ico-nova-loja-mais {
+    right: 0;
+  }
+}
+
+/* Celular estreito: logo e ícones um pouco menores para o bloco
+   Olá/loja continuar legível, sem corte lateral. */
+@media (max-width: 400px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+    column-gap: 6px;
+  }
+
+  .pdv-root .pdv-header .pdv-logo-wrap {
+    width: 3.25rem;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"]:not([data-has-logo]),
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: 3.25rem;
+    max-width: 3.25rem;
+  }
+
+  .pdv-root .pdv-header .pdv-user-avatar {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico,
+  .pdv-root .pdv-header .pdv-icons > * {
+    flex-basis: 32px;
+    min-width: 32px;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico {
+    width: 32px;
   }
 }
