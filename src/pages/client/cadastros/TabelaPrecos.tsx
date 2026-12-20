@@ -1225,11 +1225,19 @@ function TabelaPrecosConteudo() {
     setIaGerando(true);
     setErro("");
     try {
-      const { data } = await api.post("/clients/tabela-precos/ia/gerar", {
+      // Pedidos curtos: inicia e consulta até ficar pronta, para o
+      // proxy não cortar uma requisição longa de geração.
+      let { data } = await api.post("/clients/tabela-precos/ia/gerar", {
         temaId: temaEfetivo.id,
         pedido: chamadaLivre.trim(),
         categoria: categoria?.name || tituloEfetivo,
-      }, { timeout: 120000 });
+      }, { timeout: 30000 });
+      const inicio = Date.now();
+      while (!data?.imagem && data?.previsaoId && Date.now() - inicio < 180000) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const consulta = await api.post("/clients/tabela-precos/ia/status", { previsaoId: data.previsaoId }, { timeout: 30000 });
+        data = consulta.data;
+      }
       const imagem = String(data?.imagem || "");
       if (imagem) {
         setFundoIA(imagem);
