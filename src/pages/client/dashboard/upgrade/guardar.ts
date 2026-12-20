@@ -34,6 +34,7 @@ export type LaudoUpgrade = {
   aparelho: string
   valorTroca: number
   origem?: string
+  fotos: string[]
   laudo: Record<string, unknown>
 }
 
@@ -156,6 +157,7 @@ export type RespostasAvaliacao = {
   clienteTelefone: string
   desejado?: string
   precoDesejado?: number
+  fotos?: string[]
 }
 
 export type ResultadoAvaliacao = {
@@ -184,6 +186,7 @@ export async function listarLaudos(): Promise<LaudoUpgrade[]> {
     aparelho: String(item.aparelho || ""),
     valorTroca: Number(item.valorTroca) || 0,
     origem: String(item.origem || "loja"),
+    fotos: Array.isArray(item.fotos) ? item.fotos.filter((foto): foto is string => typeof foto === "string").slice(0, 4) : [],
     laudo: (item.payload as Record<string, unknown>) || {},
   }))
 }

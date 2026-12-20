@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom"
 import { api } from "../../../services/api"
 import { brl, catalogoDaTroca, perguntasDoTipo, rotuloVariante, TIPOS_TROCA, type PerguntaTroca, type TipoTroca } from "./upgrade/calculo"
 import { baixarPdfProposta } from "./upgrade/pdf"
+import FotosAparelho from "./upgrade/FotosAparelho"
 import { arquivoDaMarca, logoDaMarca } from "./logos"
 import "./upgrade-publico.css"
 
@@ -17,7 +18,7 @@ import "./upgrade-publico.css"
  * pode ver: margem e valores de desconto nunca aparecem aqui.
  */
 
-const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "cliente", "resultado"] as const
+const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "fotos", "cliente", "resultado"] as const
 type Etapa = (typeof ETAPAS)[number]
 
 type Publico = {
@@ -45,6 +46,7 @@ export default function UpgradePublico() {
   const [bloqueado, setBloqueado] = useState<boolean | null>(null)
   const [faceId, setFaceId] = useState<boolean | null>(null)
   const [comCaixa, setComCaixa] = useState<boolean | null>(null)
+  const [fotos, setFotos] = useState<string[]>([])
   const [nome, setNome] = useState("")
   const [telefone, setTelefone] = useState("")
   const [site, setSite] = useState("")
@@ -120,6 +122,7 @@ export default function UpgradePublico() {
     ...(perguntasAtivas.tela || perguntasAtivas.bateria ? (["defeitos1"] as Etapa[]) : []),
     ...(perguntasAtivas.carcaca || perguntasAtivas.funcionamento || perguntasAtivas.peca ? (["defeitos2"] as Etapa[]) : []),
     ...(perguntasAtivas.caixa ? (["caixa"] as Etapa[]) : []),
+    "fotos",
     "cliente",
     "resultado",
   ]
@@ -181,6 +184,7 @@ export default function UpgradePublico() {
         comCaixa: perguntasAtivas.caixa && comCaixa === true,
         bloqueado: perguntasAtivas.bloqueado && bloqueado === true,
         faceId: !perguntasAtivas.faceId || faceId === true,
+        fotos: fotos.length ? fotos : undefined,
         clienteNome: nome.trim() || undefined,
         clienteTelefone: telefone.trim() || undefined,
         site,
@@ -204,6 +208,7 @@ export default function UpgradePublico() {
     setBloqueado(null)
     setFaceId(null)
     setComCaixa(null)
+    setFotos([])
     setResultado(null)
     setErro("")
   }
@@ -336,6 +341,14 @@ export default function UpgradePublico() {
                 <button type="button" className={comCaixa === true ? "on" : ""} onClick={() => { setComCaixa(true); avancar() }}>Sim</button>
                 <button type="button" className={comCaixa === false ? "on" : ""} onClick={() => { setComCaixa(false); avancar() }}>Não</button>
               </div>
+            </>
+          ) : null}
+
+          {etapaAtual === "fotos" ? (
+            <>
+              <h2>Fotos do seu aparelho (opcional)</h2>
+              <p className="up-publico-nota">Se quiser, coloque até 4 fotos para a loja avaliar o estado do aparelho. Não é obrigatório — pode continuar sem foto.</p>
+              <FotosAparelho fotos={fotos} onChange={setFotos} />
             </>
           ) : null}
 

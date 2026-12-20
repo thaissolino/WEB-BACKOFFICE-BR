@@ -26,9 +26,10 @@ import {
   type ResultadoAvaliacao,
 } from "./upgrade/guardar"
 import { baixarPdfProposta } from "./upgrade/pdf"
+import FotosAparelho from "./upgrade/FotosAparelho"
 import "./upgrade-publico.css"
 
-const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "cliente", "resultado"] as const
+const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "fotos", "cliente", "resultado"] as const
 type Etapa = (typeof ETAPAS)[number]
 
 function telefoneValido(valor: string) {
@@ -59,6 +60,8 @@ export default function CalculadoraUpgrade() {
   const [bloqueado, setBloqueado] = useState<boolean | null>(null)
   const [faceId, setFaceId] = useState<boolean | null>(null)
   const [comCaixa, setComCaixa] = useState<boolean | null>(null)
+  const [fotos, setFotos] = useState<string[]>([])
+  const [fotoAberta, setFotoAberta] = useState("")
   const [cliente, setCliente] = useState("")
   const [telefone, setTelefone] = useState("")
   const [querNovo, setQuerNovo] = useState(false)
@@ -86,6 +89,7 @@ export default function CalculadoraUpgrade() {
     ...(perguntas.tela || perguntas.bateria ? (["defeitos1"] as Etapa[]) : []),
     ...(perguntas.carcaca || perguntas.funcionamento || perguntas.peca ? (["defeitos2"] as Etapa[]) : []),
     ...(perguntas.caixa ? (["caixa"] as Etapa[]) : []),
+    "fotos",
     "cliente",
     "resultado",
   ]
@@ -233,6 +237,7 @@ export default function CalculadoraUpgrade() {
         faceId: !perguntas.faceId || faceId === true,
         clienteNome: cliente.trim(),
         clienteTelefone: telefone,
+        fotos: fotos.length ? fotos : undefined,
         desejado: querNovo ? nomeNovo : undefined,
         precoDesejado: querNovo ? precoDesejado : undefined,
       })
@@ -257,6 +262,7 @@ export default function CalculadoraUpgrade() {
     setBloqueado(null)
     setFaceId(null)
     setComCaixa(null)
+    setFotos([])
     setCliente("")
     setTelefone("")
     setResultado(null)
@@ -338,6 +344,7 @@ export default function CalculadoraUpgrade() {
                     <tr>
                       <th className="pdv-col-texto">Cliente</th>
                       <th className="pdv-col-texto">Aparelho</th>
+                      <th className="pdv-col-texto">Fotos</th>
                       <th className="pdv-col-num">Valor</th>
                       <th className="pdv-col-num">Data</th>
                     </tr>
@@ -347,6 +354,19 @@ export default function CalculadoraUpgrade() {
                       <tr key={item.id}>
                         <td className="pdv-col-texto">{item.clienteNome || "—"}<small>{item.clienteTelefone}{item.origem === "publico" ? " · pelo link" : ""}</small></td>
                         <td className="pdv-col-texto">{item.aparelho}</td>
+                        <td className="pdv-col-texto">
+                          {item.fotos.length ? (
+                            <span className="up-laudo-fotos">
+                              {item.fotos.map((foto, indice) => (
+                                <button key={indice} type="button" aria-label={`Abrir foto ${indice + 1} de ${item.aparelho}`} onClick={() => setFotoAberta(foto)}>
+                                  <img src={foto} alt="" />
+                                </button>
+                              ))}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
                         <td className="pdv-col-num">{brl(item.valorTroca)}</td>
                         <td className="pdv-col-num">{new Date(item.criadoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
                       </tr>
@@ -494,6 +514,14 @@ export default function CalculadoraUpgrade() {
                 </>
               ) : null}
 
+              {etapaAtual === "fotos" ? (
+                <>
+                  <h2>Fotos do aparelho (opcional)</h2>
+                  <p className="pdv-bi-nota">Se quiser, coloque até 4 fotos para a loja avaliar o estado. Não é obrigatório — pode continuar sem foto.</p>
+                  <FotosAparelho fotos={fotos} onChange={setFotos} />
+                </>
+              ) : null}
+
               {etapaAtual === "cliente" ? (
                 <>
                   <h2>Para quem é a avaliação?</h2>
@@ -589,6 +617,13 @@ export default function CalculadoraUpgrade() {
               </div>
             </div>
           </section>
+        </div>,
+        document.body,
+      ) : null}
+      {fotoAberta ? createPortal(
+        <div className="up-foto-aberta" role="dialog" aria-modal="true" aria-label="Foto do aparelho" onClick={() => setFotoAberta("")}>
+          <img src={fotoAberta} alt="Foto do aparelho" />
+          <button type="button" className="up-foto-aberta-fechar" aria-label="Fechar foto" onClick={() => setFotoAberta("")}>×</button>
         </div>,
         document.body,
       ) : null}
