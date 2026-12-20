@@ -153,6 +153,9 @@ export type RespostasAvaliacao = {
   comCaixa: boolean
   bloqueado?: boolean
   faceId?: boolean
+  camera?: boolean
+  dockAudio?: boolean
+  botaoVolume?: boolean
   clienteNome: string
   clienteTelefone: string
   desejado?: string

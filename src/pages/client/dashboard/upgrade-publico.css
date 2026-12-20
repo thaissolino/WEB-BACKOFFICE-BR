@@ -573,3 +573,30 @@
   align-items: center;
   justify-content: center;
 }
+
+/* Telas de defeitos (2 a 4 perguntas): compactas para caber sem scroll
+   no celular e no computador, igual no popup e no link público. */
+.up-defeitos-compactos h2 { margin: 10px 0 2px; }
+.up-defeitos-compactos .up-publico-pergunta { margin: 10px 0; }
+.up-defeitos-compactos .up-publico-pergunta b { margin-bottom: 5px; font-size: 15px; }
+.up-defeitos-compactos .up-publico-chips { gap: 6px; }
+.up-defeitos-compactos .up-publico-chips button {
+  min-height: 44px;
+  padding: 7px 10px;
+  font-size: 15px;
+}
+.up-interna .up-defeitos-compactos .up-publico-chips button { min-height: 44px; padding: 7px 10px; font-size: 15px; }
+@media (max-height: 700px) {
+  .up-defeitos-compactos .up-publico-pergunta { margin: 7px 0; }
+  .up-defeitos-compactos .up-publico-chips button { min-height: 40px; }
+}
+
+/* Modelo avaliado como título fixo no topo de cada página do passo a passo. */
+.up-avaliando {
+  margin: 10px 0 0;
+  font-size: clamp(17px, 4.5vw, 21px);
+  font-weight: 800;
+  letter-spacing: -.01em;
+  color: #1a1511;
+  overflow-wrap: anywhere;
+}

@@ -18,7 +18,7 @@ import "./upgrade-publico.css"
  * pode ver: margem e valores de desconto nunca aparecem aqui.
  */
 
-const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "faceid", "defeitos1", "defeitos2", "caixa", "fotos", "cliente", "resultado"] as const
+const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "defeitos1", "defeitos2", "defeitos3", "fotos", "cliente", "resultado"] as const
 type Etapa = (typeof ETAPAS)[number]
 
 type Publico = {
@@ -28,6 +28,7 @@ type Publico = {
   tiposAtivos?: Partial<Record<TipoTroca, boolean>>
   perguntasPorTipo?: Partial<Record<TipoTroca, Partial<Record<PerguntaTroca, boolean>>>>
   validadeDias: number
+  aparelhoDesejadoAtivo?: boolean
   modelos: Array<{ nome: string; tipo: string }>
   perguntas: Record<"tela" | "bateria" | "carcaca" | "funcionamento" | "peca", Array<{ label: string }>>
 }
@@ -45,7 +46,14 @@ export default function UpgradePublico() {
   const [respostas, setRespostas] = useState<Record<string, number>>({})
   const [bloqueado, setBloqueado] = useState<boolean | null>(null)
   const [faceId, setFaceId] = useState<boolean | null>(null)
+  const [camera, setCamera] = useState<boolean | null>(null)
+  const [dockAudio, setDockAudio] = useState<boolean | null>(null)
+  const [botaoVolume, setBotaoVolume] = useState<boolean | null>(null)
+  const [bateriaAbaixo, setBateriaAbaixo] = useState<boolean | null>(null)
   const [comCaixa, setComCaixa] = useState<boolean | null>(null)
+  const [querNovo, setQuerNovo] = useState(false)
+  const [nomeNovo, setNomeNovo] = useState("")
+  const [precoNovo, setPrecoNovo] = useState("")
   const [fotos, setFotos] = useState<string[]>([])
   const [nome, setNome] = useState("")
   const [telefone, setTelefone] = useState("")
@@ -117,11 +125,11 @@ export default function UpgradePublico() {
     "tipo",
     "modelo",
     "capacidade",
+    // Bloqueio sozinho primeiro; depois 2 a 4 perguntas por tela, sem scroll.
     ...(perguntasAtivas.bloqueado ? (["bloqueado"] as Etapa[]) : []),
-    ...(perguntasAtivas.faceId ? (["faceid"] as Etapa[]) : []),
-    ...(perguntasAtivas.tela || perguntasAtivas.bateria ? (["defeitos1"] as Etapa[]) : []),
-    ...(perguntasAtivas.carcaca || perguntasAtivas.funcionamento || perguntasAtivas.peca ? (["defeitos2"] as Etapa[]) : []),
-    ...(perguntasAtivas.caixa ? (["caixa"] as Etapa[]) : []),
+    ...(perguntasAtivas.faceId || perguntasAtivas.tela ? (["defeitos1"] as Etapa[]) : []),
+    ...(perguntasAtivas.camera || perguntasAtivas.dockAudio || perguntasAtivas.botaoVolume || perguntasAtivas.bateria ? (["defeitos2"] as Etapa[]) : []),
+    ...(perguntasAtivas.carcaca || perguntasAtivas.peca || perguntasAtivas.caixa ? (["defeitos3"] as Etapa[]) : []),
     "fotos",
     "cliente",
     "resultado",
@@ -137,36 +145,44 @@ export default function UpgradePublico() {
     setErro("")
     if (etapaAtual === "modelo" && !modelo) return setErro("Escolha o modelo.")
     if (etapaAtual === "capacidade" && !aparelho) return setErro("Escolha a capacidade.")
-    if (etapaAtual === "bloqueado" && bloqueado === null) return setErro("Responda se está bloqueado.")
-    if (etapaAtual === "faceid" && faceId === null) return setErro("Responda se o Face ID / biometria funciona.")
-    if (
-      etapaAtual === "defeitos1" &&
-      ((perguntasAtivas.tela && respostas.tela === undefined) || (perguntasAtivas.bateria && respostas.bateria === undefined))
-    ) {
+    if (etapaAtual === "bloqueado" && bloqueado !== false) {
+      return setErro(bloqueado === null ? "Responda se está bloqueado." : "Aparelho bloqueado: não pegamos na troca.")
+    }
+    if (etapaAtual === "defeitos1" && ((perguntasAtivas.faceId && faceId === null) || (perguntasAtivas.tela && respostas.tela === undefined))) {
       return setErro("Responda as perguntas desta tela — é com elas que sai o resultado.")
     }
     if (
       etapaAtual === "defeitos2" &&
-      ((perguntasAtivas.carcaca && respostas.carcaca === undefined) ||
-        (perguntasAtivas.funcionamento && respostas.funcionamento === undefined) ||
-        (perguntasAtivas.peca && respostas.peca === undefined))
+      ((perguntasAtivas.camera && camera === null) ||
+        (perguntasAtivas.dockAudio && dockAudio === null) ||
+        (perguntasAtivas.botaoVolume && botaoVolume === null) ||
+        (perguntasAtivas.bateria && bateriaAbaixo === null))
     ) {
       return setErro("Responda as perguntas desta tela — é com elas que sai o resultado.")
     }
-    if (etapaAtual === "caixa" && comCaixa === null) return setErro("Informe se acompanha caixa e acessórios.")
+    if (
+      etapaAtual === "defeitos3" &&
+      ((perguntasAtivas.carcaca && respostas.carcaca === undefined) ||
+        (perguntasAtivas.peca && respostas.peca === undefined) ||
+        (perguntasAtivas.caixa && comCaixa === null))
+    ) {
+      return setErro("Responda as perguntas desta tela — é com elas que sai o resultado.")
+    }
     avancar()
   }
 
   async function simular() {
     setErro("")
-    const obrigatorias = (["tela", "bateria", "carcaca", "funcionamento", "peca"] as const).filter(
-      (chaveResposta) => perguntasAtivas[chaveResposta],
-    )
+    const obrigatorias = (["tela", "carcaca", "peca"] as const).filter((chaveResposta) => perguntasAtivas[chaveResposta])
     if (!aparelho) return setErro("Escolha o seu aparelho.")
     if (
       obrigatorias.some((chaveResposta) => respostas[chaveResposta] === undefined) ||
       (perguntasAtivas.bloqueado && bloqueado === null) ||
       (perguntasAtivas.faceId && faceId === null) ||
+      (perguntasAtivas.camera && camera === null) ||
+      (perguntasAtivas.dockAudio && dockAudio === null) ||
+      (perguntasAtivas.botaoVolume && botaoVolume === null) ||
+      (perguntasAtivas.bateria && bateriaAbaixo === null) ||
       (perguntasAtivas.caixa && comCaixa === null)
     ) {
       return setErro("Responda todas as perguntas — é com elas que sai o valor.")
@@ -177,13 +193,18 @@ export default function UpgradePublico() {
         aparelho,
         tipo: modo,
         tela: perguntasAtivas.tela ? respostas.tela : 0,
-        bateria: perguntasAtivas.bateria ? respostas.bateria : 0,
+        bateria: perguntasAtivas.bateria && bateriaAbaixo ? 2 : 0,
         carcaca: perguntasAtivas.carcaca ? respostas.carcaca : 0,
-        funcionamento: perguntasAtivas.funcionamento ? respostas.funcionamento : 0,
+        funcionamento: 0,
         peca: perguntasAtivas.peca ? respostas.peca : 0,
         comCaixa: perguntasAtivas.caixa && comCaixa === true,
         bloqueado: perguntasAtivas.bloqueado && bloqueado === true,
         faceId: !perguntasAtivas.faceId || faceId === true,
+        camera: perguntasAtivas.camera && camera === true,
+        dockAudio: perguntasAtivas.dockAudio && dockAudio === true,
+        botaoVolume: perguntasAtivas.botaoVolume && botaoVolume === true,
+        desejado: dados.aparelhoDesejadoAtivo && querNovo ? nomeNovo.trim() || undefined : undefined,
+        precoDesejado: dados.aparelhoDesejadoAtivo && querNovo ? Number(precoNovo.replace(/\./g, "").replace(",", ".")) || undefined : undefined,
         fotos: fotos.length ? fotos : undefined,
         clienteNome: nome.trim() || undefined,
         clienteTelefone: telefone.trim() || undefined,
@@ -207,21 +228,28 @@ export default function UpgradePublico() {
     setRespostas({})
     setBloqueado(null)
     setFaceId(null)
+    setCamera(null)
+    setDockAudio(null)
+    setBotaoVolume(null)
+    setBateriaAbaixo(null)
     setComCaixa(null)
+    setQuerNovo(false)
     setFotos([])
     setResultado(null)
     setErro("")
   }
 
-  const perguntas: Array<[keyof Publico["perguntas"], string]> = (
-    [
-      ["tela", "Tela"],
-      ["bateria", "Bateria"],
-      ["carcaca", "Carcaça"],
-      ["funcionamento", "Funcionamento"],
-      ["peca", "Peça não genuína"],
-    ] as Array<[keyof Publico["perguntas"], string]>
-  ).filter(([chavePergunta]) => perguntasAtivas[chavePergunta])
+  const resumo: Array<[string, string]> = [
+    ...(perguntasAtivas.faceId ? [["Face ID / biometria", faceId ? "Funciona" : "Não funciona"] as [string, string]] : []),
+    ...(perguntasAtivas.tela ? [["Tela", dados.perguntas.tela[respostas.tela]?.label || ""] as [string, string]] : []),
+    ...(perguntasAtivas.camera ? [["Câmera", camera ? "Com defeito" : "Sem defeito"] as [string, string]] : []),
+    ...(perguntasAtivas.dockAudio ? [["Dock de áudio", dockAudio ? "Com defeito" : "Sem defeito"] as [string, string]] : []),
+    ...(perguntasAtivas.botaoVolume ? [["Botão de volume", botaoVolume ? "Com defeito" : "Sem defeito"] as [string, string]] : []),
+    ...(perguntasAtivas.bateria ? [["Bateria", bateriaAbaixo ? "Abaixo de 85%" : "85% ou mais"] as [string, string]] : []),
+    ...(perguntasAtivas.carcaca ? [["Carcaça", dados.perguntas.carcaca[respostas.carcaca]?.label || ""] as [string, string]] : []),
+    ...(perguntasAtivas.peca ? [["Peça não genuína", dados.perguntas.peca[respostas.peca]?.label || ""] as [string, string]] : []),
+    ...(perguntasAtivas.caixa ? [["Acessórios", comCaixa ? "Acompanha" : "Não acompanha"] as [string, string]] : []),
+  ]
   const logo = arquivoDaMarca(dados.lojaLogoChave || "") || logoDaMarca(dados.lojaNome)
 
   return (
@@ -235,6 +263,7 @@ export default function UpgradePublico() {
           <p className="pdv-up-passo">Passo {etapa + 1} de {etapas.length}</p>
         </div>
         <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / etapas.length) * 100}%` }} /></div>
+        {aparelho && etapaAtual !== "resultado" ? <p className="up-avaliando">Avaliando seu {aparelho}</p> : null}
 
         <div className="up-popup-corpo">
           {etapaAtual === "tipo" ? (
@@ -248,7 +277,7 @@ export default function UpgradePublico() {
                     key={id}
                     type="button"
                     className={modo === id ? "on" : ""}
-                    onClick={() => { setModo(id); setChave(""); setGb(0); setRespostas({}); setBloqueado(null); setFaceId(null); setComCaixa(null); avancar() }}
+                    onClick={() => { setModo(id); setChave(""); setGb(0); setRespostas({}); setBloqueado(null); setFaceId(null); setCamera(null); setDockAudio(null); setBotaoVolume(null); setBateriaAbaixo(null); setComCaixa(null); avancar() }}
                   >
                     {nomeTipo}
                     <small>{texto}</small>
@@ -303,45 +332,42 @@ export default function UpgradePublico() {
 
           {etapaAtual === "bloqueado" ? (
             <>
-              <h2>Está bloqueado?</h2>
-              <SimNao titulo="Bloqueio de iCloud / operadora" valor={bloqueado} onEscolher={(valor) => { setBloqueado(valor); avancar() }} />
-            </>
-          ) : null}
-
-          {etapaAtual === "faceid" ? (
-            <>
-              <h2>Face ID / biometria funciona?</h2>
-              <SimNao titulo="Face ID / biometria" valor={faceId} onEscolher={(valor) => { setFaceId(valor); avancar() }} />
+              <h2>Bloqueio iCloud / operadora?</h2>
+              <SimNao titulo="O aparelho está bloqueado?" valor={bloqueado} onEscolher={(valor) => { setBloqueado(valor); setErro(""); if (!valor) avancar() }} />
+              {bloqueado === true ? (
+                <div className="up-publico-resultado up-resultado-nao-pega" role="alert">
+                  <strong>Aparelho bloqueado — não pegamos na troca.</strong>
+                  <span>Com bloqueio de iCloud ou operadora a loja não consegue pegar o aparelho.</span>
+                </div>
+              ) : null}
             </>
           ) : null}
 
           {etapaAtual === "defeitos1" ? (
-            <>
-              <h2>Defeitos</h2>
-              <p className="up-publico-nota">Perguntas desta tela — todas obrigatórias.</p>
+            <div className="up-defeitos-compactos">
+              <h2>Estado do aparelho</h2>
+              {perguntasAtivas.faceId ? <SimNao titulo="Face ID / biometria funciona?" valor={faceId} onEscolher={setFaceId} /> : null}
               {perguntasAtivas.tela ? <Estado titulo="Tela" opcoes={dados.perguntas.tela} indice={respostas.tela} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, tela: indice }))} /> : null}
-              {perguntasAtivas.bateria ? <Estado titulo="Bateria" opcoes={dados.perguntas.bateria} indice={respostas.bateria} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, bateria: indice }))} /> : null}
-            </>
+            </div>
           ) : null}
 
           {etapaAtual === "defeitos2" ? (
-            <>
-              <h2>Defeitos</h2>
-              <p className="up-publico-nota">Perguntas desta tela — todas obrigatórias.</p>
-              {perguntasAtivas.carcaca ? <Estado titulo="Carcaça" opcoes={dados.perguntas.carcaca} indice={respostas.carcaca} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, carcaca: indice }))} /> : null}
-              {perguntasAtivas.funcionamento ? <Estado titulo="Funcionamento" opcoes={dados.perguntas.funcionamento} indice={respostas.funcionamento} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, funcionamento: indice }))} /> : null}
-              {perguntasAtivas.peca ? <Estado titulo="Peça não genuína" opcoes={dados.perguntas.peca} indice={respostas.peca} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, peca: indice }))} /> : null}
-            </>
+            <div className="up-defeitos-compactos">
+              <h2>Estado do aparelho</h2>
+              {perguntasAtivas.camera ? <SimNao titulo="Câmera com defeito?" valor={camera} onEscolher={setCamera} /> : null}
+              {perguntasAtivas.dockAudio ? <SimNao titulo="Dock de áudio com defeito?" valor={dockAudio} onEscolher={setDockAudio} /> : null}
+              {perguntasAtivas.botaoVolume ? <SimNao titulo="Botão de volume com defeito?" valor={botaoVolume} onEscolher={setBotaoVolume} /> : null}
+              {perguntasAtivas.bateria ? <SimNao titulo="Bateria abaixo de 85%?" valor={bateriaAbaixo} onEscolher={setBateriaAbaixo} /> : null}
+            </div>
           ) : null}
 
-          {etapaAtual === "caixa" ? (
-            <>
-              <h2>Acompanha caixa, nota e acessórios originais?</h2>
-              <div className="up-publico-chips up-interna-tipos">
-                <button type="button" className={comCaixa === true ? "on" : ""} onClick={() => { setComCaixa(true); avancar() }}>Sim</button>
-                <button type="button" className={comCaixa === false ? "on" : ""} onClick={() => { setComCaixa(false); avancar() }}>Não</button>
-              </div>
-            </>
+          {etapaAtual === "defeitos3" ? (
+            <div className="up-defeitos-compactos">
+              <h2>Estado do aparelho</h2>
+              {perguntasAtivas.carcaca ? <Estado titulo="Carcaça" opcoes={dados.perguntas.carcaca} indice={respostas.carcaca} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, carcaca: indice }))} /> : null}
+              {perguntasAtivas.peca ? <Estado titulo="Peça não genuína" opcoes={dados.perguntas.peca} indice={respostas.peca} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, peca: indice }))} /> : null}
+              {perguntasAtivas.caixa ? <SimNao titulo="Acompanha acessórios?" valor={comCaixa} onEscolher={setComCaixa} /> : null}
+            </div>
           ) : null}
 
           {etapaAtual === "fotos" ? (
@@ -363,6 +389,20 @@ export default function UpgradePublico() {
                 Telefone / WhatsApp
                 <input value={telefone} inputMode="tel" onChange={(event) => setTelefone(event.target.value)} placeholder="(27) 99999-9999" autoComplete="tel" />
               </label>
+              {dados.aparelhoDesejadoAtivo ? (
+                <>
+                  <label className="pdv-up-check">
+                    <input type="checkbox" checked={querNovo} onChange={(event) => setQuerNovo(event.target.checked)} />
+                    Já quero trocar por um aparelho específico
+                  </label>
+                  {querNovo ? (
+                    <>
+                      <label className="up-publico-campo">Aparelho desejado<input value={nomeNovo} onChange={(event) => setNomeNovo(event.target.value)} /></label>
+                      <label className="up-publico-campo">Preço do desejado<input value={precoNovo} inputMode="decimal" onChange={(event) => setPrecoNovo(event.target.value)} /></label>
+                    </>
+                  ) : null}
+                </>
+              ) : null}
               {/* Campo-armadilha anti-robô: fica escondido para pessoas. */}
               <input
                 value={site}
@@ -387,9 +427,9 @@ export default function UpgradePublico() {
                 </>
               )}
               <span>Proposta válida até {new Date(resultado.validoAte).toLocaleDateString("pt-BR")}, sujeita à conferência na loja.</span>
-              {perguntas.map(([chavePergunta, titulo]) => (
-                <small key={chavePergunta}>
-                  {titulo}: {dados.perguntas[chavePergunta][respostas[chavePergunta]]?.label || ""}
+              {resumo.map(([titulo, valorResumo]) => (
+                <small key={titulo}>
+                  {titulo}: {valorResumo}
                 </small>
               ))}
               <div className="up-publico-acoes">
@@ -403,10 +443,7 @@ export default function UpgradePublico() {
                       tipo: modo,
                       valorTroca: resultado.valorTroca,
                       validoAte: resultado.validoAte,
-                      criterios: perguntas.map(([chavePergunta, titulo]) => ({
-                        criterio: titulo,
-                        label: dados.perguntas[chavePergunta][respostas[chavePergunta]]?.label || "",
-                      })),
+                      criterios: resumo.map(([titulo, valorResumo]) => ({ criterio: titulo, label: valorResumo })),
                     })
                   }
                 >
@@ -421,7 +458,6 @@ export default function UpgradePublico() {
         </div>
 
         <div className="up-popup-rodape">
-          {aparelho && etapaAtual !== "resultado" ? <p className="pdv-up-agora">{aparelho}</p> : null}
           <div className="pdv-cad-actions">
             {etapa > 0 && etapaAtual !== "resultado" ? (
               <button type="button" className="pdv-cad-btn" onClick={() => { setErro(""); setEtapa((atual) => Math.max(0, atual - 1)) }}>Voltar</button>
@@ -430,7 +466,7 @@ export default function UpgradePublico() {
               <button type="button" className="pdv-up-seguir" disabled={enviando} onClick={simular}>
                 {enviando ? "Simulando…" : "Ver quanto pagam no meu aparelho"}
               </button>
-            ) : etapaAtual !== "tipo" && etapaAtual !== "resultado" ? (
+            ) : etapaAtual !== "tipo" && etapaAtual !== "resultado" && etapaAtual !== "bloqueado" ? (
               <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar</button>
             ) : null}
           </div>

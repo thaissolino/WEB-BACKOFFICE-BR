@@ -1,8 +1,8 @@
 export const OPCOES_TELA = [
   { label: "Perfeita, sem riscos", desconto: 0, valor: 0 },
-  { label: "Micro-riscos (só com luz)", desconto: 0, valor: 80 },
-  { label: "Riscada (visível a olho nu)", desconto: 0, valor: 200 },
-  { label: "Trincada ou quebrada", desconto: 0, valor: 600 },
+  { label: "Riscos leves", desconto: 0, valor: 0 },
+  { label: "Riscos profundos", desconto: 0, valor: 200 },
+  { label: "Trincada ou com defeito", desconto: 0, valor: 600 },
 ]
 
 export const OPCOES_BATERIA = [
@@ -53,6 +53,10 @@ export type DescontosLinha = {
   funcionamento: number[]
   peca: number[]
   semCaixa: number
+  /** Câmera / dock de áudio / botão de volume com defeito: desconto em R$ da linha. */
+  camera: number
+  dockAudio: number
+  botaoVolume: number
 }
 export type CategoriaAndroid = { chave: string; nome: string; teto: number }
 
@@ -63,6 +67,8 @@ export type AvaliacaoConfig = {
   opcoesFuncionamento: OpcaoEstado[]
   opcoesPecaTrocada: OpcaoEstado[]
   bonusAcessorios: number
+  /** Aparelho desejado na avaliação: desligado por padrão; só aparece se o lojista ativar na Configuração. */
+  aparelhoDesejadoAtivo?: boolean
   descontoMaximo: number
   margemNegociacao: number
   descontoSemCaixaAndroid: number
@@ -96,7 +102,8 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   opcoesCarcaca: OPCOES_CARCACA,
   opcoesFuncionamento: OPCOES_FUNCIONAMENTO,
   opcoesPecaTrocada: OPCOES_PECA,
-  bonusAcessorios: 0.03,
+  bonusAcessorios: 0.02,
+  aparelhoDesejadoAtivo: false,
   descontoMaximo: 0.85,
   margemNegociacao: 0.05,
   descontoSemCaixaAndroid: 0.5,
@@ -107,11 +114,11 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   androidAtivo: true,
   tiposAtivos: { iphone: true, macbook: true, ipad: true, watch: true, android: true },
   perguntasPorTipo: {
-    iphone: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true },
-    macbook: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true },
-    ipad: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true },
-    watch: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true },
-    android: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true },
+    iphone: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
+    macbook: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
+    ipad: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
+    watch: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
+    android: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
   },
   tiposRestaurados: true,
   tiposRestauradosV2: true,
@@ -324,7 +331,7 @@ export const TIPOS_TROCA: Array<{ id: TipoTroca; nome: string; texto: string }> 
   { id: "android", nome: "Android", texto: "Samsung, Xiaomi e Motorola" },
 ]
 
-export type PerguntaTroca = "bloqueado" | "faceId" | "tela" | "bateria" | "carcaca" | "funcionamento" | "peca" | "caixa"
+export type PerguntaTroca = "bloqueado" | "faceId" | "tela" | "bateria" | "carcaca" | "funcionamento" | "peca" | "caixa" | "camera" | "dockAudio" | "botaoVolume"
 
 export const PERGUNTAS_TROCA: Array<{ id: PerguntaTroca; nome: string }> = [
   { id: "bloqueado", nome: "Bloqueado" },
@@ -332,7 +339,9 @@ export const PERGUNTAS_TROCA: Array<{ id: PerguntaTroca; nome: string }> = [
   { id: "tela", nome: "Tela" },
   { id: "bateria", nome: "Bateria" },
   { id: "carcaca", nome: "Carcaça" },
-  { id: "funcionamento", nome: "Funcionamento" },
+  { id: "camera", nome: "Câmera" },
+  { id: "dockAudio", nome: "Dock de áudio" },
+  { id: "botaoVolume", nome: "Botão de volume" },
   { id: "peca", nome: "Peça não genuína" },
   { id: "caixa", nome: "Caixa / acessórios" },
 ]
@@ -351,6 +360,9 @@ export function perguntasDoTipo(
     funcionamento: salvas?.funcionamento !== false,
     peca: salvas?.peca !== false,
     caixa: salvas?.caixa !== false,
+    camera: salvas?.camera !== false,
+    dockAudio: salvas?.dockAudio !== false,
+    botaoVolume: salvas?.botaoVolume !== false,
   }
 }
 
@@ -389,7 +401,16 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
   return {
     ...CONFIG_PADRAO,
     ...salvo,
-    opcoesTela: salvo.opcoesTela?.length ? salvo.opcoesTela : CONFIG_PADRAO.opcoesTela,
+    // Tela: perfeita e riscos leves nunca descontam; os rótulos novos valem
+    // mesmo em config antiga, mantendo os valores de profundos/trincada.
+    opcoesTela: (salvo.opcoesTela?.length ? salvo.opcoesTela : CONFIG_PADRAO.opcoesTela).map((opcao, indice) => ({
+      ...opcao,
+      label: CONFIG_PADRAO.opcoesTela[indice]?.label || opcao.label,
+      valor: indice < 2 ? 0 : Math.max(0, opcao.valor || 0),
+    })),
+    // Acessórios acompanhando acrescentam 2% do valor, só interno.
+    bonusAcessorios: 0.02,
+    aparelhoDesejadoAtivo: salvo.aparelhoDesejadoAtivo === true,
     opcoesBateria: salvo.opcoesBateria?.length === 3 ? salvo.opcoesBateria : CONFIG_PADRAO.opcoesBateria,
     opcoesCarcaca: salvo.opcoesCarcaca?.length ? salvo.opcoesCarcaca : CONFIG_PADRAO.opcoesCarcaca,
     opcoesFuncionamento: salvo.opcoesFuncionamento?.length ? salvo.opcoesFuncionamento : CONFIG_PADRAO.opcoesFuncionamento,
@@ -435,6 +456,9 @@ function sanitizarDescontosPorLinha(bruto: unknown): Record<string, DescontosLin
       funcionamento: lista(item.funcionamento),
       peca: lista(item.peca),
       semCaixa: numeroDesconto(item.semCaixa),
+      camera: numeroDesconto(item.camera),
+      dockAudio: numeroDesconto(item.dockAudio),
+      botaoVolume: numeroDesconto(item.botaoVolume),
     }
   }
   return resultado
@@ -479,6 +503,9 @@ export function descontosPadraoLinha(config: AvaliacaoConfig): DescontosLinha {
     funcionamento: valores(config.opcoesFuncionamento),
     peca: valores(config.opcoesPecaTrocada),
     semCaixa: 0,
+    camera: 0,
+    dockAudio: 0,
+    botaoVolume: 0,
   }
 }
 
@@ -503,6 +530,9 @@ export function configDaLinha(config: AvaliacaoConfig, aparelho: string, tipo?: 
     opcoesPecaTrocada: aplicar(config.opcoesPecaTrocada, daLinha?.peca),
     descontoFaceId: daLinha ? daLinha.faceId : 0,
     descontoSemCaixa: daLinha ? daLinha.semCaixa : 0,
+    descontoCamera: daLinha ? daLinha.camera || 0 : 0,
+    descontoDockAudio: daLinha ? daLinha.dockAudio || 0 : 0,
+    descontoBotaoVolume: daLinha ? daLinha.botaoVolume || 0 : 0,
   }
 }
 
@@ -555,6 +585,8 @@ export function calcularTroca(entrada: {
   peca: OpcaoEstado
   comAcessorios: boolean
   bonusAcessorios: number
+  /** Aparelho desejado na avaliação: desligado por padrão; só aparece se o lojista ativar na Configuração. */
+  aparelhoDesejadoAtivo?: boolean
   descontoMaximo: number
   modoDesconto?: "percentual" | "valor"
   bloqueado?: boolean
@@ -566,6 +598,12 @@ export function calcularTroca(entrada: {
   descontoFaceId?: number
   /** Desconto em R$ da linha quando não acompanha caixa/acessórios. */
   descontoSemCaixa?: number
+  camera?: boolean | null
+  dockAudio?: boolean | null
+  botaoVolume?: boolean | null
+  descontoCamera?: number
+  descontoDockAudio?: number
+  descontoBotaoVolume?: number
 }) {
   if (entrada.bloqueado) return { valorTroca: 0, bonus: 0, descontos: [] }
   // Bateria só pela faixa escolhida (sem digitar % exata): abaixo de 85%
@@ -574,14 +612,24 @@ export function calcularTroca(entrada: {
   const faixa = normalizar(entrada.bateria.label || "")
   const bateriaDesconta = faixa.includes("abaixode85") || (proMaxNovo && faixa.includes("85"))
   const bateria = { ...entrada.bateria, valor: bateriaDesconta ? (entrada.bateria.valor ?? 350) : 0 }
+  const telaLabel = normalizar(entrada.tela.label || "")
+  const tela = { ...entrada.tela, valor: telaLabel.includes("perfeita") || telaLabel.includes("riscosleves") ? 0 : entrada.tela.valor }
   const criterios = [
-    { criterio: "Tela", item: entrada.tela },
+    { criterio: "Tela", item: tela },
     { criterio: "Bateria", item: bateria },
     ...(entrada.faceId === false && (entrada.descontoFaceId || 0) > 0
       ? [{ criterio: "Face ID", item: { label: "Não funciona", desconto: 0, valor: entrada.descontoFaceId } }]
       : []),
+    ...(entrada.camera === true && (entrada.descontoCamera || 0) > 0
+      ? [{ criterio: "Câmera", item: { label: "Com defeito", desconto: 0, valor: entrada.descontoCamera } }]
+      : []),
+    ...(entrada.dockAudio === true && (entrada.descontoDockAudio || 0) > 0
+      ? [{ criterio: "Dock de áudio", item: { label: "Com defeito", desconto: 0, valor: entrada.descontoDockAudio } }]
+      : []),
+    ...(entrada.botaoVolume === true && (entrada.descontoBotaoVolume || 0) > 0
+      ? [{ criterio: "Botão de volume", item: { label: "Com defeito", desconto: 0, valor: entrada.descontoBotaoVolume } }]
+      : []),
     { criterio: "Carcaça", item: entrada.carcaca },
-    { criterio: "Funcionamento", item: entrada.funcionamento },
     { criterio: "Peça não genuína", item: entrada.peca },
     ...(!entrada.comAcessorios && (entrada.descontoSemCaixa || 0) > 0
       ? [{ criterio: "Caixa e acessórios", item: { label: "Sem caixa/acessórios", desconto: 0, valor: entrada.descontoSemCaixa } }]
@@ -591,11 +639,12 @@ export function calcularTroca(entrada: {
   const somaValor = criterios.reduce((total, item) => total + (item.item.valor || 0), 0)
   let valor = entrada.precoBase - Math.min(somaValor, entrada.precoBase * entrada.descontoMaximo)
   let bonus = 0
-  if (entrada.comAcessorios && !(entrada.descontoSemCaixa && entrada.descontoSemCaixa > 0)) {
-    bonus = entrada.precoBase * entrada.bonusAcessorios
+  if (entrada.comAcessorios) {
+    // Acompanha acessórios: acrescenta 2% do valor do aparelho (interno).
+    bonus = entrada.precoBase * 0.02
     valor += bonus
   }
-  valor = Math.max(0, Math.min(valor, entrada.precoBase))
+  valor = Math.max(0, Math.min(valor, entrada.precoBase + bonus))
   return { valorTroca: arredondar5(valor), bonus, descontos }
 }
 

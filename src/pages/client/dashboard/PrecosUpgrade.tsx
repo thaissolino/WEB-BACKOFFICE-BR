@@ -242,14 +242,17 @@ export default function PrecosUpgrade() {
     opcoes.slice(1).map((opcao, indice) => ({ rotulo: opcao.label, indice: indice + 1 }))
   const colunasDesconto: Array<{
     titulo: string
-    campo: "tela" | "bateria" | "carcaca" | "funcionamento" | "peca" | "faceId" | "semCaixa"
+    campo: "tela" | "bateria" | "carcaca" | "peca" | "faceId" | "semCaixa" | "camera" | "dockAudio" | "botaoVolume"
     rotulos: Array<{ rotulo: string; indice: number }>
   }> = [
-    { titulo: "Bateria", campo: "bateria", rotulos: estadosQueDescontam(config.opcoesBateria) },
-    { titulo: "Tela", campo: "tela", rotulos: estadosQueDescontam(config.opcoesTela) },
+    { titulo: "Bateria", campo: "bateria", rotulos: [{ rotulo: "Abaixo de 85%", indice: 2 }] },
+    // Riscos leves não descontam: só profundos e trincada/com defeito viram coluna.
+    { titulo: "Tela", campo: "tela", rotulos: estadosQueDescontam(config.opcoesTela).filter((item) => item.indice >= 2) },
     { titulo: "Face ID", campo: "faceId", rotulos: [{ rotulo: "Não funciona", indice: 0 }] },
+    { titulo: "Câmera", campo: "camera", rotulos: [{ rotulo: "Com defeito", indice: 0 }] },
+    { titulo: "Dock de áudio", campo: "dockAudio", rotulos: [{ rotulo: "Com defeito", indice: 0 }] },
+    { titulo: "Botão de volume", campo: "botaoVolume", rotulos: [{ rotulo: "Com defeito", indice: 0 }] },
     { titulo: "Carcaça", campo: "carcaca", rotulos: estadosQueDescontam(config.opcoesCarcaca) },
-    { titulo: "Funcionamento", campo: "funcionamento", rotulos: estadosQueDescontam(config.opcoesFuncionamento) },
     { titulo: "Peça não genuína", campo: "peca", rotulos: estadosQueDescontam(config.opcoesPecaTrocada) },
     { titulo: "Caixa", campo: "semCaixa", rotulos: [{ rotulo: "Sem caixa/acessórios", indice: 0 }] },
   ]
@@ -262,7 +265,7 @@ export default function PrecosUpgrade() {
   ) {
     const atuais = config.descontosPorLinha[chave] ?? descontosPadraoLinha(config)
     const valores: DescontosLinha =
-      campo === "faceId" || campo === "semCaixa"
+      campo === "faceId" || campo === "semCaixa" || campo === "camera" || campo === "dockAudio" || campo === "botaoVolume"
         ? { ...atuais, [campo]: valor }
         : {
             ...atuais,
@@ -595,7 +598,7 @@ export default function PrecosUpgrade() {
                                   config.descontosPorLinha[linhaDesconto.chave] ?? descontosPadraoLinha(config)
                                 return coluna.rotulos.map(({ rotulo, indice: indiceEstado }) => {
                                   const valor =
-                                    coluna.campo === "faceId" || coluna.campo === "semCaixa"
+                                    coluna.campo === "faceId" || coluna.campo === "semCaixa" || coluna.campo === "camera" || coluna.campo === "dockAudio" || coluna.campo === "botaoVolume"
                                       ? valoresLinha[coluna.campo]
                                       : valoresLinha[coluna.campo][indiceEstado] ?? 0
                                   return (
@@ -720,6 +723,34 @@ export default function PrecosUpgrade() {
       </section>
 
       <section className="pdv-bi-card">
+        <h2>Aparelho desejado</h2>
+        <p className="pdv-bi-nota">
+          Desligado por padrão: a opção de o cliente já querer trocar por um aparelho específico só aparece
+          na calculadora e no link do cliente se você ativar aqui, na sua base. A escolha fica guardada na hora.
+        </p>
+        <div className="pdv-bi-chips">
+          <button
+            type="button"
+            disabled={!podeEditar}
+            className={config.aparelhoDesejadoAtivo ? "on" : ""}
+            aria-pressed={Boolean(config.aparelhoDesejadoAtivo)}
+            onClick={() => guardarEscolha({ ...configRef.current, aparelhoDesejadoAtivo: true })}
+          >
+            Mostrar aparelho desejado
+          </button>
+          <button
+            type="button"
+            disabled={!podeEditar}
+            className={!config.aparelhoDesejadoAtivo ? "on" : ""}
+            aria-pressed={!config.aparelhoDesejadoAtivo}
+            onClick={() => guardarEscolha({ ...configRef.current, aparelhoDesejadoAtivo: false })}
+          >
+            Esconder (padrão)
+          </button>
+        </div>
+      </section>
+
+      <section className="pdv-bi-card">
         <h2>Marca do link público</h2>
         <p className="pdv-bi-nota">
           É o nome e o logo que o cliente vê na página de simulação e na prévia do link no WhatsApp.
@@ -791,11 +822,10 @@ export default function PrecosUpgrade() {
           <p className="pdv-bi-nota">A margem nunca aparece para o cliente no link público nem no PDF da proposta.</p>
         </div>
         <div className="pdv-up-regras">
-          <Regra rotulo="Bônus com caixa" valor={config.bonusAcessorios} disabled={!podeEditar} onChange={(valor) => setConfig({ ...config, bonusAcessorios: valor })} />
           <Regra rotulo="Desconto máximo" valor={config.descontoMaximo} disabled={!podeEditar} onChange={(valor) => setConfig({ ...config, descontoMaximo: valor })} />
           <Regra rotulo="Margem de negociação" valor={config.margemNegociacao} disabled={!podeEditar} onChange={(valor) => setConfig({ ...config, margemNegociacao: valor })} />
         </div>
-        <p className="pdv-bi-nota">O valor final sempre arredonda para múltiplo de R$ 5.</p>
+        <p className="pdv-bi-nota">Acompanha acessórios acrescenta 2% do valor do aparelho, só interno — não aparece para o cliente. O valor final sempre arredonda para múltiplo de R$ 5.</p>
       </section>
 
       <section className="pdv-bi-card">
