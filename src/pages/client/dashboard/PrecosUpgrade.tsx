@@ -11,7 +11,7 @@ import {
   type DescontosLinha,
   type ModeloPreco,
 } from "./upgrade/calculo"
-import { lerUpgrade, linkPublico, salvarUpgrade, temUpgradeDaConta, upgradeEmCache } from "./upgrade/guardar"
+import { lerUpgrade, linkPublico, salvarUpgrade, upgradeEmCache } from "./upgrade/guardar"
 
 /**
  * Tela de configuração da calculadora de upgrade.
@@ -70,7 +70,9 @@ export default function PrecosUpgrade() {
       })
       .catch(() => {
         if (!vivo) return
-        tabelaPronta.current = temUpgradeDaConta()
+        // Sem falar com o servidor não salva: a cópia do aparelho pode
+        // estar zerada e gravar por cima apagaria os preços da base.
+        tabelaPronta.current = false
         setAviso("Não consegui falar com o servidor. Mostrando a última tabela guardada neste aparelho.")
       })
     return () => {

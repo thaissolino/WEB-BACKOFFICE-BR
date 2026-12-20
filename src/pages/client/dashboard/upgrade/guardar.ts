@@ -2,6 +2,7 @@ import { api } from "../../../../services/api"
 import {
   CONFIG_PADRAO,
   PRECOS_INICIAIS,
+  completarTabelaSeminovos,
   mesclarConfig,
   type AvaliacaoConfig,
   type ModeloPreco,
@@ -67,7 +68,11 @@ function cacheLer(): UpgradeServidor | null {
     const bruto = localStorage.getItem(chave)
     if (!bruto) return null
     const dados = JSON.parse(bruto) as UpgradeServidor
-    return { ...dados, config: mesclarConfig(dados.config) }
+    const config = mesclarConfig(dados.config)
+    // Cópia antiga sem a marca pode estar zerada/sem os iPhones da
+    // tabela: completa na leitura, sem tocar em preço editado.
+    const precos = config.tabelaSeminovosV1 ? dados.precos : completarTabelaSeminovos(dados.precos)
+    return { ...dados, precos, config }
   } catch {
     return null
   }
@@ -103,9 +108,11 @@ export function upgradeEmCache(): UpgradeServidor {
 export async function lerUpgrade(): Promise<UpgradeServidor> {
   const conta = idDaConta()
   const { data } = await api.get("/clients/upgrade")
+  const config = mesclarConfig(data?.config)
+  const precosBrutos = Array.isArray(data?.precos) ? data.precos : PRECOS_INICIAIS
   const dados: UpgradeServidor = {
-    precos: Array.isArray(data?.precos) ? data.precos : PRECOS_INICIAIS,
-    config: mesclarConfig(data?.config),
+    precos: config.tabelaSeminovosV1 ? precosBrutos : completarTabelaSeminovos(precosBrutos),
+    config,
     podeEditar: data?.podeEditar === true,
     publicToken: String(data?.publicToken || ""),
     lojaNome: String(data?.lojaNome || ""),
@@ -118,9 +125,10 @@ export async function lerUpgrade(): Promise<UpgradeServidor> {
 export async function salvarUpgrade(precos: ModeloPreco[], config: AvaliacaoConfig): Promise<UpgradeServidor> {
   const conta = idDaConta()
   const { data } = await api.put("/clients/upgrade", { precos, config })
+  const configSalva = mesclarConfig(data.config)
   const dados: UpgradeServidor = {
-    precos: data.precos,
-    config: mesclarConfig(data.config),
+    precos: configSalva.tabelaSeminovosV1 ? data.precos : completarTabelaSeminovos(data.precos),
+    config: configSalva,
     podeEditar: data.podeEditar === true,
     publicToken: String(data.publicToken || ""),
     lojaNome: String(data.lojaNome || ""),

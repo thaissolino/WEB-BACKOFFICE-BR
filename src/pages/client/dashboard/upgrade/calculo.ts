@@ -89,6 +89,9 @@ export type AvaliacaoConfig = {
   perguntasPorTipo: Record<TipoTroca, Record<PerguntaTroca, boolean>>
   tiposRestaurados?: boolean
   tiposRestauradosV2?: boolean
+  /** Marca do reparo único que completa os 25 iPhones da tabela de
+   * seminovos; depois dela, modelo excluído não volta sozinho. */
+  tabelaSeminovosV1?: boolean
   taxas: { parcelas: number; taxa: number }[]
   validadeDias: number
   editores: string[]
@@ -128,6 +131,7 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   },
   tiposRestaurados: true,
   tiposRestauradosV2: true,
+  tabelaSeminovosV1: true,
   taxas: [
     { parcelas: 3, taxa: 4.9 },
     { parcelas: 6, taxa: 7.9 },
@@ -233,6 +237,35 @@ export const PRECOS_INICIAIS: ModeloPreco[] = [
   { nome: "Apple Watch S11 46mm", precoBase: 1600, tipo: "watch" },
   { nome: "Apple Watch Ultra 3 49mm", precoBase: 2250, tipo: "watch" },
 ]
+
+/**
+ * Reparo único da tabela de seminovos na leitura: iPhone da tabela que
+ * falta entra com o preço dela e o que está zerado ganha o preço; preço
+ * editado pelo lojista é preservado. Só vale antes da marca
+ * tabelaSeminovosV1 — depois dela, modelo excluído não volta.
+ */
+export function completarTabelaSeminovos(precos: ModeloPreco[]): ModeloPreco[] {
+  const normalizar = (valor: string) =>
+    valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")
+  const tabela = PRECOS_INICIAIS.filter((item) => item.tipo === "iphone")
+  const porChave = new Map<string, ModeloPreco>()
+  for (const item of tabela) {
+    porChave.set(normalizar(item.nome), item)
+    porChave.set(normalizar(item.nome).replace(/^iphone/, ""), item)
+  }
+  const presentes = new Set<string>()
+  const ajustados = (Array.isArray(precos) ? precos : []).map((item) => {
+    const chave = normalizar(String(item?.nome || ""))
+    const daTabela = porChave.get(chave) || porChave.get(chave.replace(/^iphone/, ""))
+    if (!daTabela) return item
+    presentes.add(normalizar(daTabela.nome))
+    return Number(item.precoBase) > 0 ? item : { ...item, nome: daTabela.nome, precoBase: daTabela.precoBase, tipo: "iphone" }
+  })
+  for (const item of tabela) {
+    if (!presentes.has(normalizar(item.nome))) ajustados.push({ ...item })
+  }
+  return ajustados
+}
 
 type ModeloCatalogo = { chave: string; nome: string; gbs: number[] }
 
@@ -440,6 +473,7 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     perguntasPorTipo: sanitizarPerguntasPorTipo(salvo.perguntasPorTipo),
     tiposRestaurados: salvo.tiposRestaurados === true,
     tiposRestauradosV2: salvo.tiposRestauradosV2 === true,
+    tabelaSeminovosV1: salvo.tabelaSeminovosV1 === true,
     taxas: salvo.taxas?.length ? [...salvo.taxas].sort((a, b) => a.parcelas - b.parcelas) : CONFIG_PADRAO.taxas,
     validadeDias: Math.min(90, Math.max(1, Math.round(Number(salvo.validadeDias) || CONFIG_PADRAO.validadeDias))),
     editores: Array.isArray(salvo.editores) ? salvo.editores : [],
