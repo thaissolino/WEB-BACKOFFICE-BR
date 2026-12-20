@@ -5,9 +5,11 @@ export const OPCOES_TELA = [
   { label: "Trincada ou com defeito", desconto: 0, valor: 600 },
 ]
 
+/** Três faixas de bateria: só abaixo de 85% desconta (valor da tabela
+ * de custos da linha, editável na Configuração); as outras, nada. */
 export const OPCOES_BATERIA = [
-  { label: "90% a 100%", desconto: 0, valor: 0 },
-  { label: "85% a 89%", desconto: 0, valor: 350 },
+  { label: "Entre 90% e 100%", desconto: 0, valor: 0 },
+  { label: "Entre 85% e 89%", desconto: 0, valor: 0 },
   { label: "Abaixo de 85%", desconto: 0, valor: 350 },
 ]
 
@@ -112,7 +114,7 @@ function chaveCusto(valor: string) {
   return valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")
 }
 function linhaVaziaCustos(): DescontosLinha {
-  return { tela: [0, 0, 200, 600], bateria: [0, 350, 350], faceId: 0, carcaca: [0, 60, 180, 400], funcionamento: [0, 500, 1200], peca: [0, 100, 160, 220], semCaixa: 0, camera: 0, dockAudio: 0, botaoVolume: 0, lenteCamera: 0, cameraFrontal: 0, cameraTraseira: 0, auricular: 0, flash: 0, inducao: 0, power: 0, setorCarga: 0, tampaTraseira: 0 }
+  return { tela: [0, 0, 200, 600], bateria: [0, 0, 350], faceId: 0, carcaca: [0, 60, 180, 400], funcionamento: [0, 500, 1200], peca: [0, 100, 160, 220], semCaixa: 0, camera: 0, dockAudio: 0, botaoVolume: 0, lenteCamera: 0, cameraFrontal: 0, cameraTraseira: 0, auricular: 0, flash: 0, inducao: 0, power: 0, setorCarga: 0, tampaTraseira: 0 }
 }
 export function descontosCustosPecas(atual: Record<string, DescontosLinha>): Record<string, DescontosLinha> {
   const resultado = { ...atual }
@@ -123,7 +125,7 @@ export function descontosCustosPecas(atual: Record<string, DescontosLinha>): Rec
     resultado[chave] = {
       ...base,
       tela: [0, 0, base.tela?.[2] || 200, c[0]],
-      bateria: [0, base.bateria?.[1] || 350, c[1]],
+      bateria: [0, 0, c[1]],
       carcaca: [0, base.carcaca?.[1] || 60, c[11], c[11]],
       lenteCamera: c[2], cameraFrontal: c[3], cameraTraseira: c[4], auricular: c[5] + c[9], flash: c[6],
       inducao: c[7], power: c[8], setorCarga: c[10], tampaTraseira: c[12],
@@ -565,7 +567,12 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     // Acessórios acompanhando acrescentam 2% do valor, só interno.
     bonusAcessorios: 0.02,
     aparelhoDesejadoAtivo: salvo.aparelhoDesejadoAtivo === true,
-    opcoesBateria: salvo.opcoesBateria?.length === 3 ? salvo.opcoesBateria : CONFIG_PADRAO.opcoesBateria,
+    opcoesBateria: (salvo.opcoesBateria?.length === 3 ? salvo.opcoesBateria : CONFIG_PADRAO.opcoesBateria).map((opcao, indice) => ({
+      ...opcao,
+      label: CONFIG_PADRAO.opcoesBateria[indice].label,
+      desconto: 0,
+      valor: indice < 2 ? 0 : Math.max(0, opcao.valor || 0),
+    })),
     opcoesCarcaca: salvo.opcoesCarcaca?.length ? salvo.opcoesCarcaca : CONFIG_PADRAO.opcoesCarcaca,
     opcoesFuncionamento: salvo.opcoesFuncionamento?.length ? salvo.opcoesFuncionamento : CONFIG_PADRAO.opcoesFuncionamento,
     opcoesPecaTrocada: salvo.opcoesPecaTrocada?.length ? salvo.opcoesPecaTrocada : CONFIG_PADRAO.opcoesPecaTrocada,
@@ -604,10 +611,18 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     validadeDias: Math.min(90, Math.max(1, Math.round(Number(salvo.validadeDias) || CONFIG_PADRAO.validadeDias))),
     editores: Array.isArray(salvo.editores) ? salvo.editores : [],
     marcaPublicaNome: String(salvo.marcaPublicaNome || ""),
-    descontosPorLinha:
-      salvo.custosPecasV1 === true
-        ? sanitizarDescontosPorLinha(salvo.descontosPorLinha)
-        : descontosCustosPecas(sanitizarDescontosPorLinha(salvo.descontosPorLinha)),
+    descontosPorLinha: (() => {
+      const linhas =
+        salvo.custosPecasV1 === true
+          ? sanitizarDescontosPorLinha(salvo.descontosPorLinha)
+          : descontosCustosPecas(sanitizarDescontosPorLinha(salvo.descontosPorLinha))
+      // Bateria: só abaixo de 85% desconta; faixas acima ficam zeradas
+      // mesmo em config antiga que guardava valor nelas.
+      for (const linha of Object.values(linhas)) {
+        if (Array.isArray(linha.bateria)) linha.bateria = [0, 0, Math.max(0, linha.bateria[2] || 0)]
+      }
+      return linhas
+    })(),
   }
 }
 
@@ -800,11 +815,10 @@ export function calcularTroca(entrada: {
   descontosSimples?: Partial<Record<PerguntaSimples, number>>
 }) {
   if (entrada.bloqueado) return { valorTroca: 0, bonus: 0, descontos: [] }
-  // Bateria só pela faixa escolhida (sem digitar % exata): abaixo de 85%
-  // desconta o valor da lista; 16/17 Pro Max também descontam na faixa 85-89%.
-  const proMaxNovo = /iphone1[67]promax/.test(normalizar(entrada.aparelho || ""))
+  // Bateria nas três faixas (sem digitar % exata): só abaixo de 85%
+  // desconta o valor da tabela da linha; 85-89% e 90-100%, nada.
   const faixa = normalizar(entrada.bateria.label || "")
-  const bateriaDesconta = faixa.includes("abaixode85") || (proMaxNovo && faixa.includes("85"))
+  const bateriaDesconta = faixa.includes("abaixode85")
   const bateria = { ...entrada.bateria, valor: bateriaDesconta ? (entrada.bateria.valor ?? 350) : 0 }
   const telaLabel = normalizar(entrada.tela.label || "")
   const tela = { ...entrada.tela, valor: telaLabel.includes("perfeita") || telaLabel.includes("riscosleves") ? 0 : entrada.tela.valor }
