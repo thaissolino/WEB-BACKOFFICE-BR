@@ -7388,37 +7388,51 @@
     grid-template-columns: 1fr;
   }
 }
+/* Buscar IMEI no mesmo padrão da Consulta de IMEI: creme e dourado da
+   casa, verde no botão e cores por tipo de evento. Só visual. */
 .pdv-caixa-confirm-card.cx-imei-busca {
+  display: flex;
+  flex-direction: column;
   width: min(760px, calc(100vw - 16px));
+  max-width: 100%;
+  max-height: calc(100dvh - 16px);
   padding: 0;
   overflow: hidden;
-  border: 0;
-  background: #f4f8fc;
+  border: 1px solid #d8c9a8;
+  background: linear-gradient(180deg, #fffdf8 0%, #f4f1ea 100%);
 }
 .cx-imei-busca .cx-taxa-popup-head {
+  flex: 0 0 auto;
   margin: 0;
   padding: 14px 16px;
-  background: #1d6fa5;
+  background: linear-gradient(90deg, #241d12 0%, #8a6d1f 100%);
 }
 .cx-imei-busca .cx-taxa-popup-head h2 {
-  color: #fff;
+  color: #fff7e8;
   font-size: 1.15rem;
 }
 .pdv-root[data-surface="cream"] .pdv-main .cx-imei-busca button.cx-taxa-fechar {
-  border-color: rgba(255, 255, 255, 0.45);
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff !important;
-  -webkit-text-fill-color: #fff !important;
+  border-color: rgba(255, 247, 232, 0.45);
+  background: rgba(255, 247, 232, 0.16);
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
 }
 .pdv-imei-busca-pop {
+  min-width: 0;
+  min-height: 0;
   padding: 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .pdv-imei-busca-dica {
   margin: 0 0 12px;
   padding: 10px 12px;
+  border: 1px solid #e7dcc8;
   border-radius: 14px;
-  background: #d7ebf8;
-  color: #155a86;
+  background: #faf6ec;
+  color: #6b5a48;
   font-size: 0.88rem;
   line-height: 1.4;
 }
@@ -7428,8 +7442,9 @@
   gap: 10px;
   padding: 14px;
   border-radius: 16px;
-  background: #fff;
-  border: 1px solid #b9cfe0;
+  background: #fffdf8;
+  border: 1px solid #e7dcc8;
+  box-shadow: 0 10px 24px rgba(138, 109, 31, 0.12);
 }
 .pdv-imei-busca-form label {
   display: flex;
@@ -7438,7 +7453,7 @@
   gap: 6px;
   min-width: 0;
   margin: 0;
-  color: #155a86;
+  color: #6b5a48;
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -7449,9 +7464,10 @@
   height: 42px;
   min-height: 42px;
   padding: 0 14px;
-  border: 1px solid #7eafd4;
+  min-width: 0;
+  border: 1px solid #d8c9a8;
   border-radius: 12px;
-  background: #f4f8fc;
+  background: #fffef9;
   color: #1a1511;
   font-size: 1rem;
   font-weight: 700;
@@ -7459,15 +7475,16 @@
 }
 .pdv-root .cx-imei-busca .pdv-imei-busca-form input:focus {
   outline: none;
-  border-color: #1d6fa5;
-  box-shadow: 0 0 0 3px rgba(29, 111, 165, 0.18);
+  border-color: #8a6d1f;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35);
 }
 .pdv-root[data-surface="cream"] .pdv-main .cx-imei-busca .pdv-imei-busca-form button {
-  height: 42px;
+  min-height: 44px;
   padding: 0 18px;
-  border: 0;
+  border: 1px solid #146c2e;
   border-radius: 999px;
-  background: #1d6fa5;
+  background: linear-gradient(180deg, #43a047 0%, #1b8a3a 100%);
+  box-shadow: 0 6px 14px rgba(27, 138, 58, 0.28);
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
   font-size: 0.88rem;
@@ -7476,8 +7493,8 @@
 }
 .pdv-root[data-surface="cream"] .pdv-main .cx-imei-busca .pdv-imei-busca-form button:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
-  background: #155a86;
+  box-shadow: 0 8px 16px rgba(27, 138, 58, 0.32);
+  background: linear-gradient(180deg, #388e3c 0%, #146c2e 100%);
 }
 .pdv-imei-busca-aviso {
   margin: 12px 0 0;
@@ -7491,20 +7508,20 @@
 .pdv-imei-busca-lista {
   display: grid;
   gap: 10px;
+  min-width: 0;
   margin-top: 12px;
-  max-height: min(52vh, 420px);
-  overflow: auto;
 }
 .pdv-imei-busca-item {
   padding: 12px 14px;
+  min-width: 0;
   border-radius: 14px;
-  background: #fff;
-  border: 1px solid #cfc6b8;
-  border-left: 5px solid #8a7d70;
+  background: #fffef9;
+  border: 1px solid #e7dcc8;
+  border-left: 5px solid #d8c9a8;
 }
 .pdv-imei-busca-item.tom-entra { background: #e7f6ee; border-color: #9dceb0; border-left-color: #1b8a3a; }
-.pdv-imei-busca-item.tom-transfere { background: #e7f0f8; border-color: #9bbdd6; border-left-color: #1d6fa5; }
-.pdv-imei-busca-item.tom-sai { background: #fff1e4; border-color: #e0b48a; border-left-color: #c45a22; }
+.pdv-imei-busca-item.tom-transfere { background: #f1eafa; border-color: #cdbce8; border-left-color: #6b4c9a; }
+.pdv-imei-busca-item.tom-sai { background: #fdf3e0; border-color: #e8cf9f; border-left-color: #b86e00; }
 .pdv-imei-busca-item.tom-estorno { background: #fdecea; border-color: #e3b0aa; border-left-color: #c0392b; }
 .pdv-imei-busca-item header {
   display: flex;
@@ -7514,8 +7531,8 @@
 }
 .pdv-imei-busca-item header b { font-size: 0.95rem; }
 .pdv-imei-busca-item.tom-entra header b { color: #146c2e; }
-.pdv-imei-busca-item.tom-transfere header b { color: #155a86; }
-.pdv-imei-busca-item.tom-sai header b { color: #9a4e24; }
+.pdv-imei-busca-item.tom-transfere header b { color: #6b4c9a; }
+.pdv-imei-busca-item.tom-sai header b { color: #b86e00; }
 .pdv-imei-busca-item.tom-estorno header b { color: #c0392b; }
 .pdv-imei-busca-item header small { color: #5c564e; font-weight: 700; }
 .pdv-imei-busca-item p {
@@ -7542,8 +7559,15 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 720px) {
-  .pdv-imei-busca-form { flex-wrap: wrap; }
+  .pdv-imei-busca-pop { padding: 10px; }
+  .cx-imei-busca .cx-taxa-popup-head { padding: 12px 14px; }
+  .pdv-imei-busca-form { flex-wrap: wrap; padding: 12px; }
   .pdv-imei-busca-form label { flex: 1 1 100%; }
+  .pdv-root[data-surface="cream"] .pdv-main .cx-imei-busca .pdv-imei-busca-form button {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+  .pdv-imei-busca-item header { flex-wrap: wrap; }
   .pdv-imei-busca-item dl { grid-template-columns: 1fr 1fr; }
 }
 .pdv-dv-rank-card {
