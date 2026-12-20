@@ -1050,3 +1050,157 @@
     transform: none;
   }
 }
+
+/* Renovada das telas da calculadora (popup interno e link público,
+   visual creme/dourado aprovado): cartão com respiro e sombra suave,
+   passo em pílula, barra dourada, perguntas em cartões com filete
+   dourado, opções arredondadas com resposta ao passar/tocar e página
+   entrando com leve deslize. Rodapé do passo a passo é só
+   Voltar/Continuar — Enviar link e Configuração ficam na 1ª tela. */
+:is(.up-popup, .up-publico-popup) {
+  border: 1px solid #e2d3b3;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #fffdf8 0%, #fbf5e8 100%);
+  box-shadow: 0 22px 55px rgba(60, 45, 15, 0.18);
+}
+:is(.up-popup, .up-publico-popup) .pdv-up-passo {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #e7dcc8;
+  border-radius: 999px;
+  background: #f6ecd4;
+  color: #8a6d1f;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+:is(.up-popup, .up-publico-popup) .pdv-bi-trilho {
+  height: 8px;
+  margin: 12px 0 4px;
+  background: #efe3c8;
+}
+:is(.up-popup, .up-publico-popup) .pdv-bi-trilho i {
+  background: linear-gradient(90deg, #c9a44a, #8a6d1f);
+}
+:is(.up-popup, .up-publico-popup) .up-popup-fechar {
+  border-color: #e2d3b3;
+  background: #fffdf8;
+  transition: background-color 0.15s ease, transform 0.08s ease;
+}
+:is(.up-popup, .up-publico-popup) .up-popup-fechar:hover { background: #f6ecd4; }
+:is(.up-popup, .up-publico-popup) .up-popup-fechar:active { transform: scale(0.94); }
+:is(.up-popup, .up-publico-popup) .up-avaliando {
+  border-color: #e2d3b3;
+  background: #f6ecd4;
+  color: #6d5516;
+}
+@keyframes up-pagina-entra {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+:is(.up-popup, .up-publico-popup) .up-pagina {
+  animation: up-pagina-entra 0.22s ease both;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina > h2,
+:is(.up-popup, .up-publico-popup) .up-defeitos-compactos > h2 {
+  font-size: clamp(20px, 5vw, 24px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #1a1511;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-grupo {
+  color: #8a6d1f;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button {
+  border-color: #e2d3b3;
+  border-radius: 16px;
+  background: #fffdf8;
+  box-shadow: 0 1px 3px rgba(60, 45, 15, 0.06);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease, box-shadow 0.15s ease;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button:hover {
+  border-color: #c9a44a;
+  background: #fdf6e3;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(60, 45, 15, 0.1);
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button.on {
+  background: linear-gradient(180deg, #2e2415, #241d12) !important;
+  border-color: #c9a44a !important;
+  box-shadow: 0 6px 16px rgba(36, 29, 18, 0.28);
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-tipo .up-publico-chips > button {
+  min-height: 76px;
+  border-radius: 20px;
+  font-size: 19px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta {
+  border-color: #e7dcc8;
+  border-left: 4px solid #c9a44a;
+  border-radius: 18px;
+  background: #fffdf8;
+  box-shadow: 0 1px 4px rgba(60, 45, 15, 0.05);
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta > b {
+  font-size: 16px;
+  color: #1a1511;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-campo input {
+  border-color: #e2d3b3;
+  border-radius: 16px;
+  background: #fffdf8;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-campo input:focus {
+  outline: none;
+  border-color: #c9a44a;
+  box-shadow: 0 0 0 3px rgba(201, 164, 74, 0.25);
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape {
+  border-top: 1px solid #e7dcc8;
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button {
+  border-radius: 16px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button:hover {
+  border-color: #c9a44a;
+  background: #fdf6e3;
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button.pdv-up-seguir {
+  background: linear-gradient(180deg, #2e2415, #241d12);
+  border-color: #c9a44a;
+  color: #fff7e8;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(36, 29, 18, 0.25);
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button:active {
+  transform: scale(0.98);
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado {
+  border-radius: 20px;
+  box-shadow: 0 10px 28px rgba(60, 45, 15, 0.12);
+}
+/* Primeira tela (escolha de caminho): caminhos com a mesma renovada. */
+.up-interna .up-interna-caminhos button.up-interna-caminho {
+  border-radius: 20px;
+  box-shadow: 0 6px 18px rgba(60, 45, 15, 0.1);
+  transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.up-interna .up-interna-caminhos button.up-interna-caminho:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(60, 45, 15, 0.16);
+}
+.up-interna .up-interna-caminhos button.up-interna-caminho:active {
+  transform: scale(0.99);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.up-popup, .up-publico-popup) .up-pagina { animation: none; }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button:hover,
+  .up-interna .up-interna-caminhos button.up-interna-caminho:hover { transform: none; }
+}

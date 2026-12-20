@@ -258,7 +258,7 @@ export default function UpgradePublico() {
         <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / etapas.length) * 100}%` }} /></div>
         {aparelho && etapaAtual !== "resultado" ? <p className="up-avaliando">Avaliando seu {aparelho}</p> : null}
 
-        <div className={`up-popup-corpo up-pagina up-pagina-${etapaAtual}`}>
+        <div key={etapaAtual} className={`up-popup-corpo up-pagina up-pagina-${etapaAtual}`}>
           {etapaAtual === "tipo" ? (
             <>
               <h2>Quanto pagamos no seu aparelho na troca?</h2>
@@ -457,7 +457,7 @@ export default function UpgradePublico() {
           {erro ? <p className="up-publico-erro">{erro}</p> : null}
         </div>
 
-        {etapaAtual !== "resultado" ? (
+        {etapa > 0 && etapaAtual !== "resultado" ? (
           <div className="up-popup-rodape">
             <div className="pdv-cad-actions">
               {etapa > 0 && etapaAtual !== "resultado" ? (

@@ -433,7 +433,7 @@ export default function CalculadoraUpgrade() {
             </div>
             <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / etapas.length) * 100}%` }} /></div>
             {aparelho && etapaAtual !== "resultado" ? <p className="up-avaliando">Avaliando seu {aparelho.nome}</p> : null}
-            <div className={`up-popup-corpo up-pagina up-pagina-${etapaAtual}`}>
+            <div key={etapaAtual} className={`up-popup-corpo up-pagina up-pagina-${etapaAtual}`}>
               {etapaAtual === "tipo" ? (
                 <>
                   <h2>O que o cliente trouxe?</h2>
@@ -630,15 +630,12 @@ export default function CalculadoraUpgrade() {
 
               {erro ? <p className="pdv-up-erro">{erro}</p> : null}
             </div>
-            {etapaAtual !== "resultado" ? (
+            {/* Enviar link e Configuração ficam só na primeira tela (a de
+                escolha de caminho); no passo a passo o rodapé é só
+                Voltar/Continuar, e na página do tipo nem rodapé tem. */}
+            {etapa > 0 && etapaAtual !== "resultado" ? (
               <div className="up-popup-rodape">
                 <div className="pdv-cad-actions">
-                  {etapaAtual === "tipo" ? (
-                    <>
-                      <button type="button" className="pdv-cad-btn" onClick={enviarLink}>Enviar link ao cliente</button>
-                      <button type="button" className="pdv-cad-btn" onClick={() => navigate("/client/ferramentas/precos")}>Configuração</button>
-                    </>
-                  ) : null}
                   {etapa > 0 && etapaAtual !== "resultado" ? (
                     <button type="button" className="pdv-cad-btn" onClick={() => { setErro(""); setEtapa((atual) => Math.max(0, atual - 1)) }}>Voltar</button>
                   ) : null}
