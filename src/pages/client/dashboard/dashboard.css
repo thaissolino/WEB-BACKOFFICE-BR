@@ -7874,3 +7874,77 @@
     padding-top: calc(max(59px, env(safe-area-inset-top)) + 10px);
   }
 }
+
+/* Ícones do topo ao lado do bloco usuário/loja no celular:
+   banco, carrinho, engrenagem e sair na mesma fileira de cima,
+   sem a fileira solta embaixo da busca. Só até 719px. */
+@media (max-width: 719px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "logo loja icones"
+      "busca busca busca"
+      "menu menu menu";
+    column-gap: 8px;
+  }
+
+  .pdv-root .pdv-header .pdv-logo-wrap {
+    width: 3.75rem;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"]:not([data-has-logo]),
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: 3.75rem;
+    max-width: 3.75rem;
+    height: 3rem;
+    min-height: 3rem;
+    max-height: 3rem;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-pick {
+    gap: 4px;
+    min-height: 48px;
+    padding: 4px;
+  }
+
+  .pdv-root .pdv-header .pdv-user-avatar {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+
+  .pdv-root .pdv-header .pdv-user-text strong {
+    font-size: 0.85rem;
+  }
+
+  .pdv-root .pdv-header .pdv-shop button.pdv-shop-gear {
+    flex-basis: 28px;
+    width: 28px;
+    height: 28px;
+  }
+
+  .pdv-root .pdv-header .pdv-icons,
+  .pdv-root .pdv-header-side .pdv-icons {
+    grid-area: icones;
+    justify-content: flex-end;
+    width: auto;
+    gap: 2px;
+    padding: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico,
+  .pdv-root .pdv-header .pdv-icons > * {
+    flex: 0 0 40px;
+    min-width: 40px;
+    min-height: 44px;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico {
+    width: 40px;
+    height: 44px;
+  }
+}
