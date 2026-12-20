@@ -1,6 +1,29 @@
 # Deploy — WEB-BACKOFFICE-BR (front GestorVix)
 
-Atualizado em 19/12/2026 (fase 2 da varredura).
+Atualizado em 20/12/2026 (versão única: local × GitHub × servidor).
+
+## Fonte única da verdade
+
+- **GitHub, branch `edson-indev`, é a fonte única do front.** PC, Cursor e
+  VPS são cópias de trabalho/publicação, nunca fonte paralela.
+- A sincronização VPS/PC/GitHub foi concluída na noite de 19/12/2026.
+  Depois disso, os deploys pelo GitHub publicam só o `dist` compilado:
+  **o fonte que ficou na VPS está atrasado em relação à `edson-indev`**.
+  Publicar pelo atualizador da VPS/Cursor a partir desse fonte velho
+  regride tudo o que entrou pelo GitHub desde a sincronização.
+- Regra: qualquer alteração feita fora do GitHub (Cursor/PC/VPS) só está
+  pronta depois de commit + push na `edson-indev` no mesmo dia. Sem push,
+  a próxima publicação pelo GitHub apaga a alteração — e vice-versa.
+- Conferência da versão no ar: abrir
+  `https://backoffice.vilablackrabbit.com.br/version.json` e comparar
+  `branch`/`commit` com o head da `edson-indev` no GitHub. Divergiu =
+  produção não é a branch oficial; republicar pela `edson-indev` antes de
+  qualquer outra correção. (O marcador entra no build a partir de
+  20/12/2026; antes do primeiro deploy com ele, a URL pode não existir.)
+- Conferido em 20/12/2026: na `edson-indev` só existe
+  `.github/workflows/deploy.yml`; o mirror `sync-to-personal.yml` continua
+  existindo na branch padrão (`main`), então o desligamento no repo
+  inteiro (abaixo) segue pendente.
 
 ## Branch oficial de publicação
 
