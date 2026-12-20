@@ -7,6 +7,8 @@ import {
   calcularTroca,
   catalogoDaTroca,
   configDaLinha,
+  GRUPOS_PERGUNTAS_SIMPLES,
+  PERGUNTAS_SIMPLES,
   parcelaComTaxa,
   perguntasDoTipo,
   precoDoModelo,
@@ -14,6 +16,7 @@ import {
   rotuloVariante,
   TIPOS_TROCA,
   type OpcaoEstado,
+  type PerguntaSimples,
   type TipoTroca,
 } from "./upgrade/calculo"
 import {
@@ -29,7 +32,7 @@ import { baixarPdfProposta } from "./upgrade/pdf"
 import FotosAparelho from "./upgrade/FotosAparelho"
 import "./upgrade-publico.css"
 
-const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "defeitos1", "defeitos2", "defeitos3", "fotos", "cliente", "resultado"] as const
+const ETAPAS = ["tipo", "modelo", "capacidade", "bloqueado", "defeitos1", "defeitos2", "defeitos3", "defeitos4", "defeitos5", "defeitos6", "fotos", "cliente", "resultado"] as const
 type Etapa = (typeof ETAPAS)[number]
 
 function telefoneValido(valor: string) {
@@ -58,9 +61,7 @@ export default function CalculadoraUpgrade() {
   const [idxPeca, setIdxPeca] = useState(-1)
   const [bloqueado, setBloqueado] = useState<boolean | null>(null)
   const [faceId, setFaceId] = useState<boolean | null>(null)
-  const [camera, setCamera] = useState<boolean | null>(null)
-  const [dockAudio, setDockAudio] = useState<boolean | null>(null)
-  const [botaoVolume, setBotaoVolume] = useState<boolean | null>(null)
+  const [simples, setSimples] = useState<Partial<Record<PerguntaSimples, boolean | null>>>({})
   const [comCaixa, setComCaixa] = useState<boolean | null>(null)
   const [fotos, setFotos] = useState<string[]>([])
   const [fotoAberta, setFotoAberta] = useState("")
@@ -89,8 +90,10 @@ export default function CalculadoraUpgrade() {
     // Bloqueio sozinho primeiro; depois 2 a 4 perguntas por tela, sem scroll.
     ...(perguntas.bloqueado ? (["bloqueado"] as Etapa[]) : []),
     ...(perguntas.faceId || perguntas.tela ? (["defeitos1"] as Etapa[]) : []),
-    ...(perguntas.camera || perguntas.dockAudio || perguntas.botaoVolume || perguntas.bateria ? (["defeitos2"] as Etapa[]) : []),
-    ...(perguntas.carcaca || perguntas.peca || perguntas.caixa ? (["defeitos3"] as Etapa[]) : []),
+    ...GRUPOS_PERGUNTAS_SIMPLES.filter(
+      (grupo) => grupo.ids.some((id) => perguntas[id]) || (grupo.etapa === "defeitos2" && perguntas.bateria),
+    ).map((grupo) => grupo.etapa as Etapa),
+    ...(perguntas.carcaca || perguntas.peca || perguntas.caixa ? (["defeitos6"] as Etapa[]) : []),
     "fotos",
     "cliente",
     "resultado",
@@ -169,12 +172,10 @@ export default function CalculadoraUpgrade() {
           faceId: perguntas.faceId ? faceId : null,
           descontoFaceId: perguntas.faceId ? daLinha.descontoFaceId : 0,
           descontoSemCaixa: perguntas.caixa ? daLinha.descontoSemCaixa : 0,
-          camera: perguntas.camera ? camera : null,
-          dockAudio: perguntas.dockAudio ? dockAudio : null,
-          botaoVolume: perguntas.botaoVolume ? botaoVolume : null,
-          descontoCamera: perguntas.camera ? daLinha.descontoCamera : 0,
-          descontoDockAudio: perguntas.dockAudio ? daLinha.descontoDockAudio : 0,
-          descontoBotaoVolume: perguntas.botaoVolume ? daLinha.descontoBotaoVolume : 0,
+          respostasSimples: Object.fromEntries(
+            PERGUNTAS_SIMPLES.map((item) => [item.id, perguntas[item.id] ? simples[item.id] ?? null : null]),
+          ),
+          descontosSimples: daLinha.descontosSimples,
         })
       : null
   const bloqueadoFinal = perguntas.bloqueado && bloqueado === true
@@ -206,18 +207,17 @@ export default function CalculadoraUpgrade() {
       setErro("Responda as perguntas desta tela — é com elas que sai o resultado.")
       return
     }
+    const grupoAtual = GRUPOS_PERGUNTAS_SIMPLES.find((grupo) => grupo.etapa === etapaAtual)
     if (
-      etapaAtual === "defeitos2" &&
-      ((perguntas.camera && camera === null) ||
-        (perguntas.dockAudio && dockAudio === null) ||
-        (perguntas.botaoVolume && botaoVolume === null) ||
-        (perguntas.bateria && bateriaAbaixo === null))
+      grupoAtual &&
+      (grupoAtual.ids.some((id) => perguntas[id] && simples[id] == null) ||
+        (etapaAtual === "defeitos2" && perguntas.bateria && bateriaAbaixo === null))
     ) {
       setErro("Responda as perguntas desta tela — é com elas que sai o resultado.")
       return
     }
     if (
-      etapaAtual === "defeitos3" &&
+      etapaAtual === "defeitos6" &&
       ((perguntas.carcaca && idxCarcaca < 0) || (perguntas.peca && idxPeca < 0) || (perguntas.caixa && comCaixa === null))
     ) {
       setErro("Responda as perguntas desta tela — é com elas que sai o resultado.")
@@ -244,9 +244,9 @@ export default function CalculadoraUpgrade() {
         comCaixa: perguntas.caixa && comCaixa === true,
         bloqueado: perguntas.bloqueado && bloqueado === true,
         faceId: !perguntas.faceId || faceId === true,
-        camera: perguntas.camera && camera === true,
-        dockAudio: perguntas.dockAudio && dockAudio === true,
-        botaoVolume: perguntas.botaoVolume && botaoVolume === true,
+        ...Object.fromEntries(
+          PERGUNTAS_SIMPLES.map((item) => [item.id, perguntas[item.id] && simples[item.id] === true]),
+        ),
         clienteNome: cliente.trim(),
         clienteTelefone: telefone,
         fotos: fotos.length ? fotos : undefined,
@@ -272,9 +272,7 @@ export default function CalculadoraUpgrade() {
     setIdxPeca(-1)
     setBloqueado(null)
     setFaceId(null)
-    setCamera(null)
-    setDockAudio(null)
-    setBotaoVolume(null)
+    setSimples({})
     setComCaixa(null)
     setQuerNovo(false)
     setFotos([])
@@ -429,7 +427,7 @@ export default function CalculadoraUpgrade() {
                   <p className="pdv-bi-nota">Escolha o tipo que o cliente trouxe.</p>
                   <div className="up-publico-chips up-interna-tipos">
                     {tipos.map(({ id, nome, texto }) => (
-                      <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setIdxTela(-1); setBateriaAbaixo(null); setIdxCarcaca(-1); setIdxPeca(-1); setBloqueado(null); setFaceId(null); setCamera(null); setDockAudio(null); setBotaoVolume(null); setComCaixa(null); setErro(""); setEtapa(1) }}>
+                      <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setIdxTela(-1); setBateriaAbaixo(null); setIdxCarcaca(-1); setIdxPeca(-1); setBloqueado(null); setFaceId(null); setSimples({}); setComCaixa(null); setErro(""); setEtapa(1) }}>
                         {nome}
                         <small>{texto}</small>
                       </button>
@@ -508,17 +506,24 @@ export default function CalculadoraUpgrade() {
                 </div>
               ) : null}
 
-              {etapaAtual === "defeitos2" ? (
-                <div className="up-defeitos-compactos">
+              {GRUPOS_PERGUNTAS_SIMPLES.filter((grupo) => grupo.etapa === etapaAtual).map((grupo) => (
+                <div className="up-defeitos-compactos" key={grupo.etapa}>
                   <h2>Estado do aparelho</h2>
-                  {perguntas.camera ? <SimNao titulo="Câmera com defeito?" valor={camera} onEscolher={setCamera} /> : null}
-                  {perguntas.dockAudio ? <SimNao titulo="Dock de áudio com defeito?" valor={dockAudio} onEscolher={setDockAudio} /> : null}
-                  {perguntas.botaoVolume ? <SimNao titulo="Botão de volume com defeito?" valor={botaoVolume} onEscolher={setBotaoVolume} /> : null}
-                  {perguntas.bateria ? <SimNao titulo="Bateria abaixo de 85%?" valor={bateriaAbaixo} onEscolher={setBateriaAbaixo} /> : null}
+                  {PERGUNTAS_SIMPLES.filter((item) => grupo.ids.includes(item.id) && perguntas[item.id]).map((item) => (
+                    <SimNao
+                      key={item.id}
+                      titulo={item.pergunta}
+                      valor={simples[item.id] ?? null}
+                      onEscolher={(valor) => setSimples((atual) => ({ ...atual, [item.id]: valor }))}
+                    />
+                  ))}
+                  {grupo.etapa === "defeitos2" && perguntas.bateria ? (
+                    <SimNao titulo="Bateria abaixo de 85%?" valor={bateriaAbaixo} onEscolher={setBateriaAbaixo} />
+                  ) : null}
                 </div>
-              ) : null}
+              ))}
 
-              {etapaAtual === "defeitos3" ? (
+              {etapaAtual === "defeitos6" ? (
                 <div className="up-defeitos-compactos">
                   <h2>Estado do aparelho</h2>
                   {perguntas.carcaca ? <Estado titulo="Carcaça" opcoes={config.opcoesCarcaca} indice={idxCarcaca} onEscolher={setIdxCarcaca} /> : null}
