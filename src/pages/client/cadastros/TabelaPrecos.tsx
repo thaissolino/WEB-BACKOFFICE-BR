@@ -1228,6 +1228,7 @@ function TabelaPrecosConteudo() {
       // Pedidos curtos: inicia e consulta até ficar pronta, para o
       // proxy não cortar uma requisição longa de geração.
       let { data } = await api.post("/clients/tabela-precos/ia/gerar", {
+        storeId: storeId || undefined,
         temaId: temaEfetivo.id,
         pedido: chamadaLivre.trim(),
         categoria: categoria?.name || tituloEfetivo,
@@ -1270,7 +1271,17 @@ function TabelaPrecosConteudo() {
       } else if (e?.code === "ECONNABORTED") {
         setErro("A IA demorou demais para responder. Tente de novo.");
       } else if (!e?.response) {
-        setErro("O servidor não respondeu ao pedido da arte. Confira a internet e tente de novo; se repetir, avise o suporte com o horário.");
+        // Sem resposta no gerar: diagnóstico curto diz em que etapa para
+        // (sessão, evento, chave ou Replicate), sem gerar arte.
+        try {
+          const diag = await api.post("/clients/tabela-precos/ia/diag", { storeId: storeId || undefined }, { timeout: 20000 });
+          const parou = String(diag.data?.parouEm || "");
+          setErro(parou
+            ? `A arte parou na etapa: ${parou}. Avise o suporte com esse nome e o horário.`
+            : "O servidor respondeu ao diagnóstico, mas não ao pedido da arte. Tente de novo; se repetir, avise o suporte com o horário.");
+        } catch {
+          setErro("O servidor não respondeu nem ao diagnóstico da arte. Confira a internet e tente de novo; se repetir, avise o suporte com o horário.");
+        }
       } else {
         setErro(`A IA não conseguiu gerar a arte agora (servidor respondeu ${e.response.status}). Tente de novo em instantes.`);
       }
