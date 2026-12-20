@@ -8214,3 +8214,19 @@
     padding-top: calc(max(59px, env(safe-area-inset-top, 0px)) + clamp(18px, 5vw, 26px));
   }
 }
+
+/* Popup de ferramenta por cima de tudo (20/12/2026): o popup mora dentro
+   de .pdv-main (z-index 2) e o cabecalho sticky (z-index 40) atravessava
+   o meio da tela no celular, com a faixa preta da area segura. Com popup
+   aberto, o miolo sobe acima do cabecalho e o fundo fica opaco, sem a
+   tela anterior aparecendo embaixo. Vale celular e computador. */
+.pdv-root:has(.pdv-caixa-confirm) .pdv-main {
+  z-index: 9998;
+}
+.pdv-root:has(.pdv-caixa-confirm) .pdv-header {
+  z-index: 1;
+}
+.pdv-caixa-confirm:has(.cx-upgrade-popup) {
+  background: #f4f1ea;
+  backdrop-filter: none;
+}
