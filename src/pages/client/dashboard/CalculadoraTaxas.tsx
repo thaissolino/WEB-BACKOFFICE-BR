@@ -582,7 +582,7 @@ export default function CalculadoraTaxas({ valorInicial = "" }: { valorInicial?:
               <small>
                 {pagbank.configurado
                   ? `Conectado${pagbank.ambiente === "sandbox" ? " em teste (sandbox)" : ""} · token final ${pagbank.final ?? "****"}`
-                  : "Não conectado. Gere o token no PagBank e cole aqui."}
+                  : "Não conectado. No PagBank, em Vendas > Integrações > Gerar Token, gere o token e cole aqui."}
               </small>
               <label>
                 Token PagBank
