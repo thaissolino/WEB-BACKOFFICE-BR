@@ -49,6 +49,23 @@ const EMPTY = {
   filiais: [] as string[],
   notificaEmail: false,
   inativarSemLogar: false,
+  foto: "",
+}
+
+async function fotoDoArquivo(file: File) {
+  const bitmap = await createImageBitmap(file)
+  const lado = 160
+  const canvas = document.createElement("canvas")
+  canvas.width = lado
+  canvas.height = lado
+  const ctx = canvas.getContext("2d")
+  if (!ctx) return ""
+  const escala = Math.max(lado / bitmap.width, lado / bitmap.height)
+  const largura = bitmap.width * escala
+  const altura = bitmap.height * escala
+  ctx.drawImage(bitmap, (lado - largura) / 2, (lado - altura) / 2, largura, altura)
+  bitmap.close()
+  return canvas.toDataURL("image/jpeg", 0.82)
 }
 
 export default function UsuarioForm() {
@@ -152,6 +169,7 @@ export default function UsuarioForm() {
           filiais: Array.isArray(item.payload.filiais) ? (item.payload.filiais as string[]) : [],
           notificaEmail: Boolean(item.payload.notificaEmail),
           inativarSemLogar: Boolean(item.payload.inativarSemLogar),
+          foto: String(item.payload.foto ?? ""),
         })
         const grupo = String(item.payload.grupo ?? "")
         const usuario = String(item.payload.usuario ?? "")
@@ -327,6 +345,29 @@ export default function UsuarioForm() {
             <fieldset className="cli-bloco-dados">
               <legend>Dados</legend>
               <div className="cli-edit-grid">
+                <label className="cli-edit-span cli-user-foto">
+                  Foto do ranking
+                  <span className="cli-user-foto-linha">
+                    {form.foto ? <img src={form.foto} alt="" /> : <i>{(form.nome || form.usuario || "?").slice(0, 1)}</i>}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0]
+                        event.target.value = ""
+                        if (!file) return
+                        void fotoDoArquivo(file).then((foto) => {
+                          if (foto) setForm((current) => ({ ...current, foto }))
+                        }).catch(() => setStatus("Não consegui ler essa foto."))
+                      }}
+                    />
+                    {form.foto ? (
+                      <button type="button" className="pdv-cad-btn" onClick={() => setForm((current) => ({ ...current, foto: "" }))}>
+                        Tirar foto
+                      </button>
+                    ) : null}
+                  </span>
+                </label>
                 <label className="cli-edit-span">
                   Nome{vendedor ? " *" : ""}
                   <input value={form.nome} onChange={(event) => setForm((current) => ({ ...current, nome: event.target.value.toLocaleUpperCase("pt-BR") }))} autoComplete="off" />

@@ -38,12 +38,19 @@ const catalogoVoos = new Map<string, Promise<CatalogItem[]>>()
 const CATALOGO_DISCO = "gv-catalogo"
 
 function chaveCatalogo(kind: CatalogKind, ativo?: boolean) {
-  return `${kind}:${ativo === undefined ? "*" : ativo ? "1" : "0"}`
+  return `${clientIdDoLojista()}:${kind}:${ativo === undefined ? "*" : ativo ? "1" : "0"}`
+}
+
+function chaveCatalogoDisco() {
+  const id = clientIdDoLojista()
+  return id ? `${CATALOGO_DISCO}:${id}` : ""
 }
 
 function lerCatalogoDisco() {
   try {
-    const raw = sessionStorage.getItem(CATALOGO_DISCO)
+    const chave = chaveCatalogoDisco()
+    if (!chave) return {} as Record<string, CatalogItem[]>
+    const raw = localStorage.getItem(chave)
     if (!raw) return {} as Record<string, CatalogItem[]>
     const data = JSON.parse(raw) as Record<string, CatalogItem[]>
     return data && typeof data === "object" ? data : {}
@@ -55,11 +62,13 @@ function lerCatalogoDisco() {
 function gravarCatalogo(chave: string, items: CatalogItem[]) {
   catalogoMemoria.set(chave, items)
   try {
+    const discoChave = chaveCatalogoDisco()
+    if (!discoChave) return
     const disco = lerCatalogoDisco()
     disco[chave] = items
-    sessionStorage.setItem(CATALOGO_DISCO, JSON.stringify(disco))
+    localStorage.setItem(discoChave, JSON.stringify(disco))
   } catch {
-    /* a sessão encheu; a lista segue na memória */
+    /* sem espaço; a lista segue na memória */
   }
 }
 

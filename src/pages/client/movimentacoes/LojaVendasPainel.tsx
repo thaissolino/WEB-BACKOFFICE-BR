@@ -86,6 +86,8 @@ export type LojaPdvLine = {
   discount: number
   serials?: string[]
   category?: string
+  categoryId?: string
+  seller?: string
 }
 
 export type LojaPdvPayment = {

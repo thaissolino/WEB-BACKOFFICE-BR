@@ -31,7 +31,7 @@ function LinhaResultado({ line, linhas }: { line: string; linhas: string[] }) {
   )
 }
 
-export default function HomeConsultaImei() {
+export default function HomeConsultaImei({ compacto = false }: { compacto?: boolean }) {
   const [imei, setImei] = useState("")
   const [busy, setBusy] = useState(false)
   const [erro, setErro] = useState("")
@@ -66,10 +66,14 @@ export default function HomeConsultaImei() {
         <Smartphone size={20} strokeWidth={1.75} />
       </span>
       <div className="pdv-imei-check-body">
-        <h2 id="pdv-imei-check-title" className="pdv-imei-check-title">
-          Consulta de IMEI
-        </h2>
-        <p className="pdv-imei-check-sub">iCloud, blacklist e operadora.</p>
+        {compacto ? null : (
+          <>
+            <h2 id="pdv-imei-check-title" className="pdv-imei-check-title">
+              Consulta de IMEI
+            </h2>
+            <p className="pdv-imei-check-sub">iCloud, blacklist e operadora.</p>
+          </>
+        )}
         <form className="pdv-imei-form" onSubmit={consultar}>
           <label className="pdv-imei-field">
             <span>IMEI ou serial</span>

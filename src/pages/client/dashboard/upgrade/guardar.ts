@@ -10,11 +10,12 @@ import {
 
 /**
  * Preços, regras e laudos da calculadora de upgrade ficam no servidor,
- * um conjunto por lojista (tabela única para todas as lojas dele).
- * O navegador guarda só uma cópia de leitura para abrir rápido.
+ * um conjunto por lojista. A configuração de um lojista não vale para outro.
+ * O navegador guarda só uma cópia de leitura da conta aberta, para abrir rápido.
  */
 
 const CHAVE_CACHE = "gv-upgrade-cache"
+const CHAVE_CONTA = "@client:user"
 
 export type UpgradeServidor = {
   precos: ModeloPreco[]
@@ -36,9 +37,33 @@ export type LaudoUpgrade = {
   laudo: Record<string, unknown>
 }
 
-function cacheLer(): UpgradeServidor | null {
+function idDaConta() {
   try {
-    const bruto = localStorage.getItem(CHAVE_CACHE)
+    const cru = JSON.parse(localStorage.getItem(CHAVE_CONTA) || "") as { id?: string }
+    return String(cru?.id || "").trim()
+  } catch {
+    return ""
+  }
+}
+
+function chaveCache(conta = idDaConta()) {
+  return conta ? `${CHAVE_CACHE}:${conta}` : ""
+}
+
+function apagarCacheAntigo() {
+  try {
+    localStorage.removeItem(CHAVE_CACHE)
+  } catch {
+    /* a cópia antiga não pode vazar para outra conta */
+  }
+}
+
+function cacheLer(): UpgradeServidor | null {
+  apagarCacheAntigo()
+  const chave = chaveCache()
+  if (!chave) return null
+  try {
+    const bruto = localStorage.getItem(chave)
     if (!bruto) return null
     const dados = JSON.parse(bruto) as UpgradeServidor
     return { ...dados, config: mesclarConfig(dados.config) }
@@ -47,12 +72,18 @@ function cacheLer(): UpgradeServidor | null {
   }
 }
 
-function cacheGravar(dados: UpgradeServidor) {
+function cacheGravar(dados: UpgradeServidor, conta = idDaConta()) {
+  const chave = chaveCache(conta)
+  if (!chave || idDaConta() !== conta) return
   try {
-    localStorage.setItem(CHAVE_CACHE, JSON.stringify(dados))
+    localStorage.setItem(chave, JSON.stringify(dados))
   } catch {
     /* cache é só aceleração */
   }
+}
+
+export function temUpgradeDaConta() {
+  return cacheLer() !== null
 }
 
 export function upgradeEmCache(): UpgradeServidor {
@@ -69,20 +100,22 @@ export function upgradeEmCache(): UpgradeServidor {
 }
 
 export async function lerUpgrade(): Promise<UpgradeServidor> {
+  const conta = idDaConta()
   const { data } = await api.get("/clients/upgrade")
   const dados: UpgradeServidor = {
-    precos: Array.isArray(data?.precos) && data.precos.length ? data.precos : PRECOS_INICIAIS,
+    precos: Array.isArray(data?.precos) ? data.precos : PRECOS_INICIAIS,
     config: mesclarConfig(data?.config),
     podeEditar: data?.podeEditar === true,
     publicToken: String(data?.publicToken || ""),
     lojaNome: String(data?.lojaNome || ""),
     lojas: Array.isArray(data?.lojas) ? data.lojas.map(String) : [],
   }
-  cacheGravar(dados)
+  cacheGravar(dados, conta)
   return dados
 }
 
 export async function salvarUpgrade(precos: ModeloPreco[], config: AvaliacaoConfig): Promise<UpgradeServidor> {
+  const conta = idDaConta()
   const { data } = await api.put("/clients/upgrade", { precos, config })
   const dados: UpgradeServidor = {
     precos: data.precos,
@@ -92,7 +125,7 @@ export async function salvarUpgrade(precos: ModeloPreco[], config: AvaliacaoConf
     lojaNome: String(data.lojaNome || ""),
     lojas: Array.isArray(data.lojas) ? data.lojas.map(String) : [],
   }
-  cacheGravar(dados)
+  cacheGravar(dados, conta)
   return dados
 }
 

@@ -21,6 +21,10 @@ import {
   ArrowLeftRight,
   Search,
   Wallet,
+  LayoutGrid,
+  Sparkles,
+  Calculator,
+  Percent,
 } from "lucide-react";
 import { useClientAuth, type ClientUser } from "../../hooks/clientAuth";
 import { periodLabels } from "./dashboard/mockData";
@@ -31,6 +35,8 @@ import { accordionWidgetId, isDashboardVisible } from "./dashboard/pdvUiConfig";
 import { usePdvLayoutMode } from "../../store/pdvLayoutMode";
 import PainelVendasHome from "./dashboard/PainelVendasHome";
 import CalculadoraTaxas from "./dashboard/CalculadoraTaxas";
+import HomeConsultaImei from "./dashboard/HomeConsultaImei";
+import { BuscarImei } from "./movimentacoes/BuscarImei";
 
 const SHORTCUT_ICONS: Record<string, ReactNode> = {
   "cadastro-clientes": <Users size={26} strokeWidth={1.75} aria-hidden="true" />,
@@ -47,40 +53,54 @@ const SHORTCUT_ICONS: Record<string, ReactNode> = {
   taxas: <CreditCard size={26} strokeWidth={1.75} aria-hidden="true" />,
 };
 
-const SHORTCUT_COPY: Record<string, string> = {
-  "cadastro-clientes": "Quem compra na loja.",
-  "cadastro-fornecedores": "Quem abastece a loja.",
-  compras: "Entrada de mercadoria da loja.",
-  "produtos-listar": "Catálogo e estoque.",
-  "meus-pedidos": "Abrir, acompanhar e fechar os pedidos da loja.",
-  pdv: "Abre a venda da loja.",
-  vendas: "Vendas feitas na loja.",
-  financeiro: "Receitas e despesas.",
-};
-
 const ARTES: Record<string, string> = {
-  "meus-pedidos": "/atalhos/gestao.jpg?v=3",
-  pdv: "/atalhos/pdv.jpg?v=3",
-  "produtos-listar": "/atalhos/produtos.jpg?v=3",
-  "cadastro-clientes": "/atalhos/clientes.jpg?v=3",
-  vendas: "/atalhos/vendas.jpg?v=3",
-  "cadastro-fornecedores": "/atalhos/fornecedores.jpg?v=3",
-  compras: "/atalhos/compras.jpg?v=3",
-  financeiro: "/atalhos/financeiro.jpg?v=3",
-  imei: "/atalhos/imei.jpg?v=3",
-  upgrade: "/atalhos/upgrade.jpg?v=3",
-  "imei-rota": "/atalhos/buscar.jpg?v=3",
-  taxas: "/atalhos/taxas.jpg?v=4",
+  "meus-pedidos": "/atalhos/gestao-foto.jpg",
+  pdv: "/atalhos/pdv-foto.jpg",
+  "produtos-listar": "/atalhos/produtos-foto.jpg?v=2",
+  "cadastro-clientes": "/atalhos/clientes-foto.jpg?v=2",
+  vendas: "/atalhos/vendas-foto.jpg",
+  "cadastro-fornecedores": "/atalhos/fornecedores-foto.jpg",
+  compras: "/atalhos/compras-foto.jpg",
+  financeiro: "/atalhos/financeiro-foto.jpg",
 };
 
 const FERRAMENTAS_HOME = [
-  { id: "imei", titulo: "Consulta de IMEI", texto: "iCloud, blacklist e operadora.", href: "/client/ferramentas/imei" },
-  { id: "upgrade", titulo: "Calculadora de upgrade", texto: "Avalia o usado e calcula a troca.", href: "/client/ferramentas/upgrade" },
-  { id: "imei-rota", titulo: "Buscar IMEI", texto: "De onde veio e para quem foi vendido.", href: "/client/relatorios/imei" },
-  { id: "taxas", titulo: "Calculadora taxas", texto: "Digite o valor e veja quanto fica em cada vez.", href: "/client/ferramentas/taxas" },
+  { id: "imei", titulo: "Consulta de IMEI", texto: "Verificar status e bloqueio do aparelho", href: "/client/ferramentas/imei" },
+  { id: "upgrade", titulo: "Calculadora de upgrade", texto: "Simular valor de upgrade do aparelho", href: "/client/ferramentas/upgrade" },
+  { id: "imei-rota", titulo: "Buscar IMEI", texto: "Pesquisar IMEI na base de dados", href: "/client/relatorios/imei" },
+  { id: "taxas", titulo: "Calculadora taxas", texto: "Calcular taxas e encargos de venda", href: "/client/ferramentas/taxas" },
 ] as const;
 
+const FERRAMENTA_ICONES: Record<string, ReactNode> = {
+  imei: <Smartphone size={34} strokeWidth={1.6} aria-hidden="true" />,
+  upgrade: <Calculator size={34} strokeWidth={1.6} aria-hidden="true" />,
+  "imei-rota": <Search size={34} strokeWidth={1.6} aria-hidden="true" />,
+  taxas: <Percent size={34} strokeWidth={1.6} aria-hidden="true" />,
+};
+
 function PopupTaxas({ onFechar }: { onFechar: () => void }) {
+  return (
+    <PopupFerramenta titulo="Calculadora taxas" idTitulo="home-taxa-calc-title" onFechar={onFechar}>
+      <CalculadoraTaxas />
+    </PopupFerramenta>
+  )
+}
+
+function PopupFerramenta({
+  titulo,
+  idTitulo,
+  largo,
+  classe,
+  onFechar,
+  children,
+}: {
+  titulo: string
+  idTitulo: string
+  largo?: boolean
+  classe?: string
+  onFechar: () => void
+  children: ReactNode
+}) {
   useEffect(() => {
     function fechar(event: KeyboardEvent) {
       if (event.key === "Escape") onFechar()
@@ -90,12 +110,12 @@ function PopupTaxas({ onFechar }: { onFechar: () => void }) {
   }, [onFechar])
   return (
     <div className="pdv-caixa-confirm">
-      <div className="pdv-caixa-confirm-card cx-taxa-popup" role="dialog" aria-modal="true" aria-labelledby="home-taxa-calc-title">
+      <div className={`pdv-caixa-confirm-card cx-taxa-popup${largo ? " cx-imei-popup" : ""}${classe ? ` ${classe}` : ""}`} role="dialog" aria-modal="true" aria-labelledby={idTitulo}>
         <div className="cx-taxa-popup-head">
-          <h2 id="home-taxa-calc-title">Calculadora taxas</h2>
+          <h2 id={idTitulo}>{titulo}</h2>
           <button className="cx-taxa-fechar" type="button" onClick={onFechar}>Fechar</button>
         </div>
-        <CalculadoraTaxas />
+        {children}
       </div>
     </div>
   )
@@ -109,10 +129,24 @@ function arteQuebrou(event: { currentTarget: HTMLImageElement }) {
   img.closest("button")?.classList.add("sem-arte");
 }
 
-function FerramentasHome({ onIr, onTaxas }: { onIr: (href: string) => void; onTaxas: () => void }) {
+function FerramentasHome({
+  onIr,
+  onTaxas,
+  onConsultaImei,
+  onBuscarImei,
+}: {
+  onIr: (href: string) => void
+  onTaxas: () => void
+  onConsultaImei: () => void
+  onBuscarImei: () => void
+}) {
   return (
-    <nav className="pdv-home-ferramentas" aria-label="Ferramentas da loja">
-      <p className="pdv-home-shortcuts-title">Ferramentas</p>
+    <nav className="pdv-home-ferramentas pdv-home-vitrine" aria-label="Ferramentas da loja">
+      <div className="pdv-home-secao">
+        <Sparkles size={18} strokeWidth={1.8} aria-hidden="true" />
+        <p className="pdv-home-shortcuts-title">Ferramentas</p>
+        <span>Utilitários rápidos para o dia a dia</span>
+      </div>
       <div className="pdv-home-ferramentas-grid">
         {FERRAMENTAS_HOME.map((item) => {
           const aviso = item.id === "taxas" ? "" : bloqueioDaRota(item.href);
@@ -121,7 +155,7 @@ function FerramentasHome({ onIr, onTaxas }: { onIr: (href: string) => void; onTa
           <button
             key={item.id}
             type="button"
-            className={`pdv-home-shortcut pdv-home-atalho-icone tom-${item.id} tem-arte`}
+            className={`pdv-home-shortcut pdv-home-ferramenta-card tom-${item.id}`}
             title={aviso || undefined}
             data-locked={aviso ? "true" : undefined}
             aria-disabled={aviso ? true : undefined}
@@ -129,11 +163,12 @@ function FerramentasHome({ onIr, onTaxas }: { onIr: (href: string) => void; onTa
             onClick={() => {
               if (aviso) return;
               if (item.id === "taxas") onTaxas();
+              else if (item.id === "imei") onConsultaImei();
+              else if (item.id === "imei-rota") onBuscarImei();
               else onIr(item.href);
             }}
           >
-            <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" loading="lazy" decoding="async" onError={arteQuebrou} />
-            <span className="pdv-home-atalho-marca">{SHORTCUT_ICONS[item.id]}</span>
+            <span className="pdv-home-ferramenta-ico">{FERRAMENTA_ICONES[item.id]}</span>
             <span className="pdv-home-shortcut-label">{item.titulo}</span>
             <span className="pdv-home-shortcut-copy">{item.texto}</span>
             {evento ? <span className="pdv-home-shortcut-evento">{evento}</span> : null}
@@ -367,8 +402,7 @@ function ActivitiesCalendar() {
 
 function DashboardBoard({ client }: { client: ClientUser }) {
   const navigate = useNavigate();
-  const { query, nomeUsuario } = usePdvSession();
-  const lojista = nomeUsuario || client.name || client.username;
+  const { query } = usePdvSession();
   const uiConfig = usePdvUiConfig();
   const boardRef = useRef<HTMLDivElement>(null);
 
@@ -384,7 +418,6 @@ function DashboardBoard({ client }: { client: ClientUser }) {
   }, [query, uiConfig]);
 
   const visibleCount = Object.values(visible).filter(Boolean).length;
-  const showWelcome = isDashboardVisible(uiConfig, "welcome");
   const showCertificate = isDashboardVisible(uiConfig, "certificate-alert");
 
   const shortcuts = useMemo(() => {
@@ -405,18 +438,16 @@ function DashboardBoard({ client }: { client: ClientUser }) {
   }, [query]);
 
   const [calcTaxa, setCalcTaxa] = useState(false)
+  const [consultaImei, setConsultaImei] = useState(false)
+  const [buscarImei, setBuscarImei] = useState(false)
   const fecharTaxa = () => setCalcTaxa(false)
+  const fecharConsultaImei = () => setConsultaImei(false)
+  const fecharBuscarImei = () => setBuscarImei(false)
   const layoutMode = usePdvLayoutMode((state) => state.mode);
   // Layout "Clássico" (temporário): estrutura invoices-like com a paleta premium.
   if (layoutMode === "classic") {
     return (
       <div className="pdvc-board">
-        {showWelcome ? (
-          <header className="pdvc-page-head">
-            <h1 className="pdvc-page-title">Seja bem vindo, {lojista}</h1>
-          </header>
-        ) : null}
-
         <nav className="pdvc-card" aria-label="Atalhos do painel">
           <div className="pdvc-card-head">
             <h2 className="pdvc-card-title">Acesso rápido</h2>
@@ -439,9 +470,19 @@ function DashboardBoard({ client }: { client: ClientUser }) {
           </div>
           {shortcuts.length === 0 ? <p className="pdvc-empty">Nada encontrado.</p> : null}
         </nav>
-        <FerramentasHome onIr={navigate} onTaxas={() => setCalcTaxa(true)} />
+        <FerramentasHome onIr={navigate} onTaxas={() => setCalcTaxa(true)} onConsultaImei={() => setConsultaImei(true)} onBuscarImei={() => setBuscarImei(true)} />
         <PainelVendasHome />
         {calcTaxa ? <PopupTaxas onFechar={fecharTaxa} /> : null}
+        {consultaImei ? (
+          <PopupFerramenta titulo="Consulta de IMEI" idTitulo="home-imei-consulta-title" onFechar={fecharConsultaImei}>
+            <HomeConsultaImei compacto />
+          </PopupFerramenta>
+        ) : null}
+        {buscarImei ? (
+          <PopupFerramenta titulo="Buscar IMEI" idTitulo="home-imei-busca-title" largo classe="cx-imei-busca" onFechar={fecharBuscarImei}>
+            <BuscarImei escopo="tudo" embutido />
+          </PopupFerramenta>
+        ) : null}
       </div>
     );
   }
@@ -463,14 +504,12 @@ function DashboardBoard({ client }: { client: ClientUser }) {
         </section>
         ) : null}
 
-        {showWelcome ? (
-        <div className="pdv-welcome-block">
-          <p className="pdv-welcome">Seja bem vindo, {lojista}</p>
-        </div>
-        ) : null}
-
-        <nav className="pdv-home-shortcuts" aria-label="Atalhos do painel">
-          <p className="pdv-home-shortcuts-title">Acesso rápido</p>
+        <nav className="pdv-home-shortcuts pdv-home-vitrine" aria-label="Atalhos do painel">
+          <div className="pdv-home-secao">
+            <LayoutGrid size={18} strokeWidth={1.8} aria-hidden="true" />
+            <p className="pdv-home-shortcuts-title">Acesso rápido</p>
+            <span>Atalhos para as principais ações</span>
+          </div>
           <div className="pdv-home-shortcuts-grid">
             {shortcuts.map((item, indice) => {
               const lado = item.id === "meus-pedidos" ? "esq" : item.id === "pdv" ? "dir" : "";
@@ -480,7 +519,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
                 <button
                   key={item.id}
                   type="button"
-                  className={`${lado ? `pdv-home-shortcut pdv-home-shortcut-feature pdv-home-lado-${lado}` : `pdv-home-shortcut pdv-home-atalho-icone tom-${item.id}`}${ARTES[item.id] ? " tem-arte" : ""}`}
+                  className={lado ? `pdv-home-shortcut pdv-home-shortcut-feature pdv-home-lado-${lado}` : "pdv-home-shortcut pdv-home-atalho-mini"}
                   title={aviso || undefined}
                   data-locked={aviso ? "true" : undefined}
                   aria-disabled={aviso ? true : undefined}
@@ -490,12 +529,8 @@ function DashboardBoard({ client }: { client: ClientUser }) {
                     navigate(item.href);
                   }}
                 >
-                  {ARTES[item.id] ? <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" loading={indice < 4 ? "eager" : "lazy"} fetchPriority={indice < 4 ? "high" : "low"} decoding="async" onError={arteQuebrou} /> : null}
-                  <span className="pdv-home-atalho-marca" aria-hidden="true">
-                    {SHORTCUT_ICONS[item.id]}
-                  </span>
+                  {ARTES[item.id] ? <img className="pdv-home-shortcut-photo" src={ARTES[item.id]} alt="" data-atalho={item.id} loading={indice < 4 ? "eager" : "lazy"} fetchPriority={indice < 4 ? "high" : "low"} decoding="async" onError={arteQuebrou} /> : null}
                   <span className="pdv-home-shortcut-label">{item.label}</span>
-                  <span className="pdv-home-shortcut-copy">{SHORTCUT_COPY[item.id]}</span>
                   {evento ? <span className="pdv-home-shortcut-evento">{evento}</span> : null}
                 </button>
               );
@@ -503,9 +538,19 @@ function DashboardBoard({ client }: { client: ClientUser }) {
           </div>
           {shortcuts.length === 0 ? <p className="pdv-empty">Nada encontrado.</p> : null}
         </nav>
-        <FerramentasHome onIr={navigate} onTaxas={() => setCalcTaxa(true)} />
+        <FerramentasHome onIr={navigate} onTaxas={() => setCalcTaxa(true)} onConsultaImei={() => setConsultaImei(true)} onBuscarImei={() => setBuscarImei(true)} />
         <PainelVendasHome />
         {calcTaxa ? <PopupTaxas onFechar={fecharTaxa} /> : null}
+        {consultaImei ? (
+          <PopupFerramenta titulo="Consulta de IMEI" idTitulo="home-imei-consulta-title" onFechar={fecharConsultaImei}>
+            <HomeConsultaImei compacto />
+          </PopupFerramenta>
+        ) : null}
+        {buscarImei ? (
+          <PopupFerramenta titulo="Buscar IMEI" idTitulo="home-imei-busca-title" largo classe="cx-imei-busca" onFechar={fecharBuscarImei}>
+            <BuscarImei escopo="tudo" embutido />
+          </PopupFerramenta>
+        ) : null}
 
         {/* Demonstrativo: widgets/cards ocultos — reativar (trocar false por true) quando o cliente definir o conteúdo */}
         {false &&

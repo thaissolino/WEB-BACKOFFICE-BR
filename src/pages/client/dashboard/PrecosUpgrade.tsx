@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Ban } from "lucide-react"
 import {
   CONFIG_PADRAO,
@@ -11,12 +11,13 @@ import {
   type DescontosLinha,
   type ModeloPreco,
 } from "./upgrade/calculo"
-import { lerUpgrade, linkPublico, salvarUpgrade, upgradeEmCache } from "./upgrade/guardar"
+import { lerUpgrade, linkPublico, salvarUpgrade, temUpgradeDaConta, upgradeEmCache } from "./upgrade/guardar"
 
 /**
  * Tela de configuração da calculadora de upgrade.
- * Tabela única para todas as lojas do lojista; só ele e os supervisores
- * autorizados (e-mails na lista) editam. Fica tudo no servidor.
+ * Cada lojista tem a própria tabela; a de um não altera a de outro.
+ * Só o lojista e os supervisores autorizados (e-mails na lista) editam.
+ * Fica tudo no servidor.
  */
 export default function PrecosUpgrade() {
   const inicial = upgradeEmCache()
@@ -36,45 +37,102 @@ export default function PrecosUpgrade() {
   const [gruposAbertos, setGruposAbertos] = useState<string[]>([])
   // Seções por tipo (iPhones, iPads...) também vêm fechadas; clicar abre.
   const [secoesAbertas, setSecoesAbertas] = useState<string[]>([])
+  const configRef = useRef(config)
+  const listaRef = useRef(lista)
+  const editoresRef = useRef(editoresTexto)
+  const podeEditarRef = useRef(podeEditar)
+  const filaSalvar = useRef(Promise.resolve())
+  const escolhaMexida = useRef(false)
+  const tabelaPronta = useRef(false)
+  configRef.current = config
+  listaRef.current = lista
+  editoresRef.current = editoresTexto
+  podeEditarRef.current = podeEditar
 
   useEffect(() => {
     let vivo = true
     lerUpgrade()
       .then((dados) => {
         if (!vivo) return
+        listaRef.current = dados.precos
         setLista(dados.precos)
-        setConfig(dados.config)
+        if (!escolhaMexida.current) {
+          configRef.current = dados.config
+          setConfig(dados.config)
+        }
+        podeEditarRef.current = dados.podeEditar
         setPodeEditar(dados.podeEditar)
         setToken(dados.publicToken)
         setLojas(dados.lojas || [])
         setEditoresTexto(dados.config.editores.join("\n"))
+        tabelaPronta.current = true
+        if (escolhaMexida.current) guardarEscolha(configRef.current)
       })
       .catch(() => {
-        if (vivo) setAviso("Não consegui falar com o servidor. Mostrando a última tabela guardada neste aparelho.")
+        if (!vivo) return
+        tabelaPronta.current = temUpgradeDaConta()
+        setAviso("Não consegui falar com o servidor. Mostrando a última tabela guardada neste aparelho.")
       })
     return () => {
       vivo = false
     }
   }, [])
 
+  function editoresDaTela() {
+    return editoresRef.current.split(/[\n,;]/).map((item) => item.trim().toLowerCase()).filter(Boolean)
+  }
+
   async function salvar() {
+    if (!tabelaPronta.current) {
+      setAviso("Espere a tabela deste lojista carregar para salvar.")
+      return
+    }
     setSalvando(true)
     setAviso("")
     try {
       const dados = await salvarUpgrade(lista.filter((item) => item.nome.trim()), {
         ...config,
-        editores: editoresTexto.split(/[\n,;]/).map((item) => item.trim().toLowerCase()).filter(Boolean),
+        editores: editoresDaTela(),
       })
       setLista(dados.precos)
       setConfig(dados.config)
+      configRef.current = dados.config
       setLojas(dados.lojas || [])
       setNovoIndice(-1)
-      setAviso("Configuração salva no servidor — vale para todas as lojas.")
+      setAviso("Configuração salva no servidor — vale só para este lojista.")
     } catch {
       setAviso("Não consegui salvar. Só o lojista e os supervisores autorizados editam a tabela.")
     } finally {
       setSalvando(false)
     }
+  }
+
+  function guardarEscolha(proxima: AvaliacaoConfig) {
+    escolhaMexida.current = true
+    configRef.current = proxima
+    setConfig(proxima)
+    if (!podeEditarRef.current || !tabelaPronta.current) return
+    filaSalvar.current = filaSalvar.current.then(async () => {
+      const enviado = configRef.current
+      setSalvando(true)
+      setAviso("")
+      try {
+        const dados = await salvarUpgrade(listaRef.current.filter((item) => item.nome.trim()), {
+          ...enviado,
+          editores: editoresDaTela(),
+        })
+        if (configRef.current === enviado) {
+          setConfig(dados.config)
+          configRef.current = dados.config
+        }
+        setLojas(dados.lojas || [])
+        setAviso("Guardado. Vale na calculadora e no link do cliente.")
+      } catch {
+        setAviso("Não consegui salvar. Só o lojista e os supervisores autorizados editam a tabela.")
+      } finally {
+        setSalvando(false)
+      }
+    })
   }
 
   function adicionarModelo(tipo: string) {
@@ -96,9 +154,66 @@ export default function PrecosUpgrade() {
     setGruposAbertos((atual) => (atual.includes(chave) ? atual.filter((item) => item !== chave) : [...atual, chave]))
   }
 
+  function guardarTabela(avisoOk: string) {
+    if (!podeEditarRef.current || !tabelaPronta.current) return
+    filaSalvar.current = filaSalvar.current.then(async () => {
+      const enviado = listaRef.current
+      setSalvando(true)
+      setAviso("")
+      try {
+        const dados = await salvarUpgrade(enviado.filter((item) => item.nome.trim()), {
+          ...configRef.current,
+          editores: editoresDaTela(),
+        })
+        if (listaRef.current === enviado) {
+          listaRef.current = dados.precos
+          setLista(dados.precos)
+        }
+        setLojas(dados.lojas || [])
+        setAviso(avisoOk)
+      } catch {
+        setAviso("Não consegui salvar. Só o lojista e os supervisores autorizados editam a tabela.")
+      } finally {
+        setSalvando(false)
+      }
+    })
+  }
+
   function removerModelo(indice: number) {
-    setLista((atual) => atual.filter((_, i) => i !== indice))
+    if (!podeEditarRef.current) return
+    if (!tabelaPronta.current) {
+      setAviso("Espere a tabela deste lojista carregar para excluir.")
+      return
+    }
+    const proxima = listaRef.current.filter((_, i) => i !== indice)
+    listaRef.current = proxima
+    setLista(proxima)
     setNovoIndice((atual) => (atual === indice ? -1 : atual > indice ? atual - 1 : atual))
+    guardarTabela("Modelo excluído e guardado.")
+  }
+
+  function removerGrupo(grupo: { chave: string; nome: string; itens: Array<{ indice: number }> }) {
+    if (!podeEditarRef.current) return
+    if (!tabelaPronta.current) {
+      setAviso("Espere a tabela deste lojista carregar para excluir.")
+      return
+    }
+    const quantos = grupo.itens.length
+    const ok = window.confirm(`Excluir o grupo ${grupo.nome}? Isso tira ${quantos} ${quantos === 1 ? "modelo" : "modelos"} da tabela e guarda na hora.`)
+    if (!ok) return
+    const indices = new Set(grupo.itens.map((item) => item.indice))
+    const proxima = listaRef.current.filter((_, indice) => !indices.has(indice))
+    listaRef.current = proxima
+    setLista(proxima)
+    setNovoIndice((atual) => {
+      if (atual < 0) return atual
+      if (indices.has(atual)) return -1
+      let antes = 0
+      for (const indice of indices) if (indice < atual) antes += 1
+      return atual - antes
+    })
+    setGruposAbertos((atual) => atual.filter((chave) => chave !== grupo.chave))
+    guardarTabela("Grupo excluído e guardado.")
   }
 
   /** Modelos do tipo agrupados por linha: todos os iPhone 13 num bloco. */
@@ -218,12 +333,36 @@ export default function PrecosUpgrade() {
           width: 100%; min-height: 52px; display: flex; align-items: center;
           justify-content: space-between; gap: 12px; padding: 10px 14px;
           background: #f7f4ef; border: 0; color: #1a1511; font: inherit;
-          font-weight: 800; text-align: left; cursor: pointer;
+          font-weight: 800; text-align: left;
         }
-        .pdv-precos-secao-cabeca { padding: 0; background: transparent; }
+        .pdv-precos-grupo-abrir {
+          flex: 1 1 auto; min-width: 0; min-height: 32px; display: flex; align-items: center;
+          justify-content: space-between; gap: 12px; padding: 0; background: transparent;
+          border: 0; color: inherit; font: inherit; font-weight: 800; text-align: left; cursor: pointer;
+        }
+        .pdv-precos-grupo-excluir {
+          flex: 0 0 auto; height: 32px; min-height: 32px; padding: 0 14px;
+          border-radius: 999px; border: 1px solid #e7c4bf; background: #fdecea;
+          color: #c0392b !important; -webkit-text-fill-color: #c0392b !important;
+          font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+        }
+        .pdv-precos-grupo-excluir:hover {
+          transform: translateY(-1px); box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+          background: #c0392b; color: #fffdf8 !important; -webkit-text-fill-color: #fffdf8 !important;
+        }
+        .pdv-root[data-surface="cream"] .pdv-main button.pdv-precos-grupo-excluir[type="button"] {
+          background: #fdecea !important; background-color: #fdecea !important;
+          border-color: #e7c4bf !important; color: #c0392b !important;
+          -webkit-text-fill-color: #c0392b !important;
+        }
+        .pdv-root[data-surface="cream"] .pdv-main button.pdv-precos-grupo-excluir[type="button"]:hover {
+          background: #c0392b !important; background-color: #c0392b !important;
+          color: #fffdf8 !important; -webkit-text-fill-color: #fffdf8 !important;
+        }
+        .pdv-precos-secao-cabeca { padding: 0; background: transparent; cursor: pointer; }
         .pdv-precos-grupo-cabeca:hover { background: #f3e6d0; }
-        .pdv-precos-grupo-cabeca:focus-visible, .pdv-precos-secao-cabeca:focus-visible {
-          outline: 2px solid #c4a574; outline-offset: -2px;
+        .pdv-precos-grupo-abrir:focus-visible, .pdv-precos-grupo-excluir:focus-visible, .pdv-precos-secao-cabeca:focus-visible {
+          outline: 2px solid #c4a574; outline-offset: 2px;
         }
         .pdv-precos-grupo-cabeca small, .pdv-precos-secao-cabeca small {
           color: #6f6252; font-weight: 650; white-space: nowrap;
@@ -241,11 +380,16 @@ export default function PrecosUpgrade() {
           line-height: 1.3; padding: 10px; vertical-align: bottom;
         }
         .pdv-precos .pdv-cad-table td { padding: 8px 10px; vertical-align: middle; }
-        .pdv-precos-modelos table { min-width: 1480px; }
+        .pdv-precos-modelos table { min-width: 1880px; }
+        .pdv-precos.pdv-padrao-lista .pdv-cad-table th.pdv-col-num.pdv-precos-grupo-col,
+        .pdv-precos.pdv-padrao-lista .pdv-cad-table th.pdv-col-num.pdv-precos-estado-col {
+          width: auto; white-space: normal; overflow: visible; overflow-wrap: break-word;
+          word-break: normal; text-overflow: clip; text-align: center;
+        }
         .pdv-precos-modelos th.pdv-precos-grupo-col { text-align: center; }
         .pdv-precos-modelos th.pdv-precos-estado-col {
-          font-size: 11px; white-space: normal; overflow-wrap: anywhere;
-          min-width: 72px; max-width: 96px;
+          font-size: 11px; line-height: 1.3; white-space: normal; overflow-wrap: break-word;
+          min-width: 132px; max-width: 168px;
         }
         .pdv-precos-modelos td.pdv-precos-desconto input { width: 64px; text-align: center; }
         .pdv-precos-modelos td.pdv-precos-modelo input { width: 100%; min-width: 180px; }
@@ -300,7 +444,7 @@ export default function PrecosUpgrade() {
         }
         @media (max-width: 420px) {
           .pdv-precos .pdv-bi-chips button { flex-basis: 100%; }
-          .pdv-precos-grupo-cabeca, .pdv-precos-secao-cabeca { align-items: flex-start; }
+          .pdv-precos-grupo-cabeca, .pdv-precos-secao-cabeca { align-items: flex-start; flex-wrap: wrap; }
         }
       `}</style>
       {!podeEditar ? (
@@ -313,7 +457,7 @@ export default function PrecosUpgrade() {
         <div className="pdv-cad-head">
           <h1>Configuração</h1>
         </div>
-        <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Toque numa linha (ex.: iPhone 13) para abrir: dentro, ao lado do preço de cada aparelho, ficam as colunas de desconto de cada peça/estado daquela linha (editar numa linha vale para a linha inteira). Só aparece na simulação o modelo com preço configurado aqui. Tabela única para todas as lojas.</p>
+        <p className="pdv-bi-nota">Teto da tabela de troca: valor no aparelho perfeito, defeito desconta em R$. Toque numa linha (ex.: iPhone 13) para abrir: dentro, ao lado do preço de cada aparelho, ficam as colunas de desconto de cada peça/estado daquela linha (editar numa linha vale para a linha inteira). Só aparece na simulação o modelo com preço configurado aqui. Esta tabela é só deste lojista e não altera a de outras lojas.</p>
       </section>
 
       {secoes.map((secao) => {
@@ -344,17 +488,28 @@ export default function PrecosUpgrade() {
             const linhaDesconto = ehNovo && nomeNovo ? linhaDoModelo(nomeNovo, secao.tipo) : grupo
             return (
               <div key={grupo.chave} className="pdv-precos-grupo">
-                <button
-                  type="button"
-                  className="pdv-precos-grupo-cabeca"
-                  aria-expanded={aberto}
-                  onClick={() => alternarGrupo(grupo.chave)}
-                >
-                  <span>{grupo.nome}</span>
-                  <small>
-                    {grupo.itens.length} {grupo.itens.length === 1 ? "modelo" : "modelos"} {aberto ? "▾" : "▸"}
-                  </small>
-                </button>
+                <div className="pdv-precos-grupo-cabeca">
+                  <button
+                    type="button"
+                    className="pdv-precos-grupo-abrir"
+                    aria-expanded={aberto}
+                    onClick={() => alternarGrupo(grupo.chave)}
+                  >
+                    <span>{grupo.nome}</span>
+                    <small>
+                      {grupo.itens.length} {grupo.itens.length === 1 ? "modelo" : "modelos"} {aberto ? "▾" : "▸"}
+                    </small>
+                  </button>
+                  {podeEditar ? (
+                    <button
+                      type="button"
+                      className="pdv-precos-grupo-excluir"
+                      onClick={() => removerGrupo(grupo)}
+                    >
+                      Excluir grupo
+                    </button>
+                  ) : null}
+                </div>
                 {aberto ? (
                   <div className="pdv-precos-grupo-corpo">
                     <div className="pdv-cad-table-wrap pdv-precos-modelos">
@@ -500,7 +655,7 @@ export default function PrecosUpgrade() {
 
       <section className="pdv-bi-card">
         <h2>O que a loja pega na troca</h2>
-        <p className="pdv-bi-nota">Por padrão vem tudo ligado. Tire o que a loja não pega: vale igual na calculadora interna e no link do cliente.</p>
+        <p className="pdv-bi-nota">Por padrão vem tudo ligado. Tire o que a loja não pega: a escolha fica guardada na hora e vale igual na calculadora interna e no link do cliente.</p>
         <div className="pdv-bi-chips">
           {TIPOS_TROCA.map((item) => (
             <button
@@ -509,11 +664,14 @@ export default function PrecosUpgrade() {
               disabled={!podeEditar}
               className={config.tiposAtivos[item.id] ? "on" : ""}
               aria-pressed={config.tiposAtivos[item.id]}
-              onClick={() => setConfig({
-                ...config,
-                tiposAtivos: { ...config.tiposAtivos, [item.id]: !config.tiposAtivos[item.id] },
-                androidAtivo: item.id === "android" ? !config.tiposAtivos.android : config.androidAtivo,
-              })}
+              onClick={() => {
+                const atual = configRef.current
+                guardarEscolha({
+                  ...atual,
+                  tiposAtivos: { ...atual.tiposAtivos, [item.id]: !atual.tiposAtivos[item.id] },
+                  androidAtivo: item.id === "android" ? !atual.tiposAtivos.android : atual.androidAtivo,
+                })
+              }}
             >
               {item.nome}
             </button>
@@ -525,7 +683,7 @@ export default function PrecosUpgrade() {
         <h2>Perguntas por tipo</h2>
         <p className="pdv-bi-nota">
           Ligue e desligue cada pergunta por tipo: pergunta desligada some da calculadora e do link do cliente
-          naquele tipo e não desconta nada. Por padrão vem tudo ligado.
+          naquele tipo e não desconta nada. Por padrão vem tudo ligado. A escolha fica guardada na hora.
         </p>
         {TIPOS_TROCA.map((tipo) => {
           const perguntas = perguntasDoTipo(config, tipo.id)
@@ -540,15 +698,17 @@ export default function PrecosUpgrade() {
                     disabled={!podeEditar}
                     className={perguntas[pergunta.id] ? "on" : ""}
                     aria-pressed={perguntas[pergunta.id]}
-                    onClick={() =>
-                      setConfig({
-                        ...config,
+                    onClick={() => {
+                      const atual = configRef.current
+                      const perguntasAtuais = perguntasDoTipo(atual, tipo.id)
+                      guardarEscolha({
+                        ...atual,
                         perguntasPorTipo: {
-                          ...config.perguntasPorTipo,
-                          [tipo.id]: { ...perguntas, [pergunta.id]: !perguntas[pergunta.id] },
+                          ...atual.perguntasPorTipo,
+                          [tipo.id]: { ...perguntasAtuais, [pergunta.id]: !perguntasAtuais[pergunta.id] },
                         },
                       })
-                    }
+                    }}
                   >
                     {pergunta.nome}
                   </button>

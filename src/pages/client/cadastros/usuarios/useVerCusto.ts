@@ -64,19 +64,38 @@ function painelDaSessao(email: string, username: string): PermissaoPainel | null
   return { painel, lucro, ranking }
 }
 
+function painelGuardado(clientId: string): PermissaoPainel | null {
+  if (!clientId) return null
+  try {
+    const cru = JSON.parse(localStorage.getItem("gv-painel-acesso:" + clientId) || "") as PermissaoPainel
+    if (typeof cru?.painel !== "boolean" || typeof cru?.lucro !== "boolean" || typeof cru?.ranking !== "boolean") return null
+    return cru
+  } catch {
+    return null
+  }
+}
+
+function guardarPainelAcesso(clientId: string, valor: PermissaoPainel) {
+  if (!clientId) return
+  try {
+    localStorage.setItem("gv-painel-acesso:" + clientId, JSON.stringify(valor))
+  } catch { /* a próxima entrada confere de novo */ }
+}
+
 export function usePainelVendas() {
   const { client } = useClientAuth()
   const email = client?.email.trim().toLowerCase() || ""
   const username = client?.username.trim().toLowerCase() || ""
-  const [flags, setFlags] = useState<PermissaoPainel | null>(() => painelDaSessao(email, username))
+  const [flags, setFlags] = useState<PermissaoPainel | null>(() => painelDaSessao(email, username) || painelGuardado(client?.id || ""))
 
   useEffect(() => {
     if (!client) return
     let ativo = true
     const aplicar = (valor: PermissaoPainel) => {
+      guardarPainelAcesso(client.id, valor)
       if (ativo) setFlags((atual) => atual && atual.painel === valor.painel && atual.lucro === valor.lucro && atual.ranking === valor.ranking ? atual : valor)
     }
-    const imediato = painelDaSessao(email, username)
+    const imediato = painelDaSessao(email, username) || painelGuardado(client.id)
     if (imediato) aplicar(imediato)
     const parar = observarEventos(() => {
       const valor = painelDaSessao(email, username)

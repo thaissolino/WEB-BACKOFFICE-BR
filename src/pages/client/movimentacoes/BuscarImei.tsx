@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react"
 import { Search } from "lucide-react"
 import { api, parseError } from "../../../services/api"
 import { CadastroFrame } from "../cadastros/CadastroShell"
+import "../cadastros/cadastros.css"
 import { formatMoneyRs } from "../cadastros/produtos/types"
 import { SaleDetailPanel, type LojaPdvSale } from "./LojaVendasPainel"
 
@@ -56,6 +57,14 @@ function when(value?: string) {
 
 function foiVendido(evento: ImeiEvento) {
   return evento.kind === "saida_venda" || evento.kind === "estorno_venda"
+}
+
+function tomDoEvento(kind: string) {
+  if (/entrada/.test(kind)) return "entra"
+  if (/transferencia/.test(kind)) return "transfere"
+  if (/saida_venda|venda_aberta|saiu_backoffice/.test(kind)) return "sai"
+  if (/estorno/.test(kind)) return "estorno"
+  return "outro"
 }
 
 function agruparVendas(eventos: ImeiEvento[]): VendaEncontrada[] {
@@ -205,10 +214,11 @@ export function BuscarImeiVenda() {
   )
 }
 
-export function BuscarImei({ escopo }: { escopo: Escopo }) {
+export function BuscarImei({ escopo, embutido = false }: { escopo: Escopo; embutido?: boolean }) {
   const [termo, setTermo] = useState("")
   const [aviso, setAviso] = useState("")
   const [eventos, setEventos] = useState<ImeiEvento[]>([])
+  const [buscando, setBuscando] = useState(false)
 
   async function buscar(event: FormEvent) {
     event.preventDefault()
@@ -219,6 +229,7 @@ export function BuscarImei({ escopo }: { escopo: Escopo }) {
       setAviso("Digite pelo menos 4 caracteres do IMEI.")
       return
     }
+    setBuscando(true)
     try {
       const { data } = await api.get("/clients/imei-rota", { params: { imei, escopo } })
       const lista = (data.events || []) as ImeiEvento[]
@@ -229,7 +240,54 @@ export function BuscarImei({ escopo }: { escopo: Escopo }) {
       setEventos(lista)
     } catch (error) {
       setAviso(parseError(error).friend || "Não foi possível buscar esse IMEI.")
+    } finally {
+      setBuscando(false)
     }
+  }
+
+  if (embutido) {
+    return (
+      <section className="pdv-imei-busca-pop" aria-label="Buscar IMEI">
+        <p className="pdv-imei-busca-dica">
+          Mostra de onde veio, a transferência mesmo aberta e a nota quando sai para esta loja. Outro cliente e o fornecedor não entram.
+        </p>
+        <form className="pdv-imei-busca-form" onSubmit={buscar}>
+          <label>
+            <span>IMEI</span>
+            <input
+              value={termo}
+              onChange={(event) => setTermo(event.target.value)}
+              placeholder="Digite o IMEI"
+              autoComplete="off"
+              inputMode="numeric"
+              autoFocus
+            />
+          </label>
+          <button type="submit" disabled={buscando}>{buscando ? "Buscando…" : "Buscar"}</button>
+        </form>
+        {aviso ? <p className="pdv-imei-busca-aviso" role="status">{aviso}</p> : null}
+        {eventos.length ? (
+          <div className="pdv-imei-busca-lista">
+            {eventos.map((evento, index) => (
+              <article className={`pdv-imei-busca-item tom-${tomDoEvento(evento.kind || "")}`} key={`${evento.kind}-${evento.imei}-${evento.saleCode}-${index}`}>
+                <header>
+                  <b>{kindLabel(evento.kind || "")}</b>
+                  <small>{when(evento.at)}</small>
+                </header>
+                <p>{evento.productCode ? `${evento.productCode} · ` : ""}{evento.productName || "Produto não informado"}</p>
+                <dl>
+                  <div><dt>IMEI</dt><dd>{evento.imei || "—"}</dd></div>
+                  <div><dt>De</dt><dd>{evento.from || "—"}</dd></div>
+                  <div><dt>Para</dt><dd>{evento.to || "—"}</dd></div>
+                  <div><dt>Doc.</dt><dd>{evento.saleCode || "—"}</dd></div>
+                  <div><dt>Valor</dt><dd>{evento.price ? formatMoneyRs(evento.price) : "—"}</dd></div>
+                </dl>
+              </article>
+            ))}
+          </div>
+        ) : null}
+      </section>
+    )
   }
 
   return (
