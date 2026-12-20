@@ -39,7 +39,7 @@ function numeroBR(valor: string) {
   return Number(String(valor).replace(/\./g, "").replace(",", ".")) || 0
 }
 
-export default function CalculadoraUpgrade({ abrirPopup = false }: { abrirPopup?: boolean }) {
+export default function CalculadoraUpgrade() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [servidor, setServidor] = useState(() => upgradeEmCache())
@@ -68,9 +68,10 @@ export default function CalculadoraUpgrade({ abrirPopup = false }: { abrirPopup?
   const [erro, setErro] = useState("")
   const [laudos, setLaudos] = useState<LaudoUpgrade[]>([])
   const [resultado, setResultado] = useState<ResultadoAvaliacao | null>(null)
-  // Vindo do card de Ferramentas (?avaliar=1), a primeira tela já é o popup
-  // passo a passo, sem passar pela página de escolha de caminho.
-  const [popupAberto, setPopupAberto] = useState(() => abrirPopup || searchParams.get("avaliar") === "1")
+  // Ao abrir (card de Ferramentas ou rota direta), a primeira tela é a de
+  // escolha de caminho dentro do popup; o passo a passo só abre ao tocar
+  // em "Avaliar aparelho agora".
+  const [popupAberto, setPopupAberto] = useState(false)
 
   const config = servidor.config
   const precos = servidor.precos
@@ -262,13 +263,11 @@ export default function CalculadoraUpgrade({ abrirPopup = false }: { abrirPopup?
     setErro("")
   }
 
-  // Limpa o ?avaliar=1 depois de abrir: voltar da Configuração ou atualizar
-  // a página não reabre o popup sozinho; fechar mostra a página com os
-  // caminhos (Avaliar, Enviar link, Avaliações e Configuração).
+  // Limpa o ?avaliar=1 antigo: abrir fica na tela de escolha de caminho
+  // (Avaliar, Enviar link, Avaliações e Configuração), sem pular direto
+  // para o passo a passo.
   useEffect(() => {
     if (searchParams.get("avaliar") === "1") {
-      novo()
-      setPopupAberto(true)
       setSearchParams({}, { replace: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

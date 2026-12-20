@@ -486,7 +486,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
         ) : null}
         {upgrade ? (
           <PopupFerramenta titulo="Calculadora de upgrade" idTitulo="home-upgrade-title" largo classe="cx-upgrade-popup" onFechar={fecharUpgrade}>
-            <CalculadoraUpgrade abrirPopup />
+            <CalculadoraUpgrade />
           </PopupFerramenta>
         ) : null}
         {buscarImei ? (
@@ -559,7 +559,7 @@ function DashboardBoard({ client }: { client: ClientUser }) {
         ) : null}
         {upgrade ? (
           <PopupFerramenta titulo="Calculadora de upgrade" idTitulo="home-upgrade-title" largo classe="cx-upgrade-popup" onFechar={fecharUpgrade}>
-            <CalculadoraUpgrade abrirPopup />
+            <CalculadoraUpgrade />
           </PopupFerramenta>
         ) : null}
         {buscarImei ? (
