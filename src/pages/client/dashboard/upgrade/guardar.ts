@@ -2,6 +2,7 @@ import { api } from "../../../../services/api"
 import {
   CONFIG_PADRAO,
   PRECOS_INICIAIS,
+  completarModelosBaseCustos,
   completarTabelaSeminovos,
   mesclarConfig,
   type AvaliacaoConfig,
@@ -71,7 +72,7 @@ function cacheLer(): UpgradeServidor | null {
     const config = mesclarConfig(dados.config)
     // Cópia antiga sem a marca pode estar zerada/sem os iPhones da
     // tabela: completa na leitura, sem tocar em preço editado.
-    const precos = config.tabelaSeminovosV1 ? dados.precos : completarTabelaSeminovos(dados.precos)
+    const precos = config.custosPecasV1 ? (config.tabelaSeminovosV1 ? dados.precos : completarTabelaSeminovos(dados.precos)) : completarModelosBaseCustos(config.tabelaSeminovosV1 ? dados.precos : completarTabelaSeminovos(dados.precos))
     return { ...dados, precos, config }
   } catch {
     return null
@@ -111,7 +112,7 @@ export async function lerUpgrade(): Promise<UpgradeServidor> {
   const config = mesclarConfig(data?.config)
   const precosBrutos = Array.isArray(data?.precos) ? data.precos : PRECOS_INICIAIS
   const dados: UpgradeServidor = {
-    precos: config.tabelaSeminovosV1 ? precosBrutos : completarTabelaSeminovos(precosBrutos),
+    precos: config.custosPecasV1 ? (config.tabelaSeminovosV1 ? precosBrutos : completarTabelaSeminovos(precosBrutos)) : completarModelosBaseCustos(config.tabelaSeminovosV1 ? precosBrutos : completarTabelaSeminovos(precosBrutos)),
     config,
     podeEditar: data?.podeEditar === true,
     publicToken: String(data?.publicToken || ""),
@@ -127,7 +128,7 @@ export async function salvarUpgrade(precos: ModeloPreco[], config: AvaliacaoConf
   const { data } = await api.put("/clients/upgrade", { precos, config })
   const configSalva = mesclarConfig(data.config)
   const dados: UpgradeServidor = {
-    precos: configSalva.tabelaSeminovosV1 ? data.precos : completarTabelaSeminovos(data.precos),
+    precos: configSalva.custosPecasV1 ? (configSalva.tabelaSeminovosV1 ? data.precos : completarTabelaSeminovos(data.precos)) : completarModelosBaseCustos(configSalva.tabelaSeminovosV1 ? data.precos : completarTabelaSeminovos(data.precos)),
     config: configSalva,
     podeEditar: data.podeEditar === true,
     publicToken: String(data.publicToken || ""),
@@ -164,6 +165,15 @@ export type RespostasAvaliacao = {
   camera?: boolean
   dockAudio?: boolean
   botaoVolume?: boolean
+  lenteCamera?: boolean
+  cameraFrontal?: boolean
+  cameraTraseira?: boolean
+  auricular?: boolean
+  flash?: boolean
+  inducao?: boolean
+  power?: boolean
+  setorCarga?: boolean
+  tampaTraseira?: boolean
   clienteNome: string
   clienteTelefone: string
   desejado?: string
