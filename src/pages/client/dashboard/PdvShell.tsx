@@ -712,7 +712,14 @@ function PdvShellView({
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef<HTMLFormElement>(null);
   const menuHits = useMemo(() => searchMenus(query), [query]);
-  const [storeId, setStoreId] = useState(() => readStoredStoreId() || painelGuardado(client?.id || "").storeId);
+  const [storeId, setStoreId] = useState(() => {
+    // Loja guardada na aba pode ser de outra conta que usou o mesmo aparelho:
+    // só vale se estiver entre as lojas guardadas desta conta.
+    const painel = painelGuardado(client?.id || "");
+    const guardada = readStoredStoreId();
+    if (guardada && (!painel.stores.length || painel.stores.some((item) => item.id === guardada))) return guardada;
+    return painel.storeId;
+  });
   const [stores, setStores] = useState<StoreOption[]>(() => lojasGuardadas(client?.id || ""));
   const [pendingStoreId, setPendingStoreId] = useState<string | null>(null);
   const [chromeModal, setChromeModal] = useState<"config" | "support" | "logo" | null>(null);
