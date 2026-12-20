@@ -448,15 +448,16 @@ async function desenharPagina(opcoes: {
 }) {
   const { tema } = opcoes;
   const W = 1080;
-  // Todos os preços numa imagem só, sem rolar: a altura cresce com as linhas
-  // (até 40 por imagem em duas colunas) mantendo fonte legível no celular.
+  // Formato retangular fixo 1080x1350 (4:5), nunca uma tira comprida:
+  // cabeçalho e linhas comprimem para todos os preços caberem numa imagem só.
+  const H = 1350;
   const comSecoes = opcoes.linhas.some((linha) => linha.secao);
   const linhasUteis = opcoes.linhas.filter((linha) => !linha.secao).length;
   const duasColunas = !comSecoes && linhasUteis > 14;
   const porColuna = duasColunas ? Math.ceil(linhasUteis / 2) : opcoes.linhas.length;
-  const alturaLinha = porColuna > 18 ? 40 : 46;
-  const topoPrecos = 700;
-  const H = Math.max(1350, Math.min(1920, topoPrecos + porColuna * alturaLinha + 150));
+  const topoPrecos = porColuna > 14 ? 590 : 700;
+  const alturaLinha = Math.max(24, Math.min(46, Math.floor((H - topoPrecos - 120) / Math.max(porColuna, 1))));
+  const deslocTopo = topoPrecos - 700;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -565,12 +566,12 @@ async function desenharPagina(opcoes: {
 
   // Faixa diagonal com título e preços: painel escuro translúcido sobre a arte.
   ctx.beginPath();
-  ctx.moveTo(0, 520);
-  ctx.lineTo(W, 430);
+  ctx.moveTo(0, 520 + deslocTopo);
+  ctx.lineTo(W, 430 + deslocTopo);
   ctx.lineTo(W, H);
   ctx.lineTo(0, H);
   ctx.closePath();
-  const gradiente = ctx.createLinearGradient(0, 430, 0, H);
+  const gradiente = ctx.createLinearGradient(0, 430 + deslocTopo, 0, H);
   gradiente.addColorStop(0, tema.faixa2);
   gradiente.addColorStop(1, tema.faixa);
   ctx.globalAlpha = opcoes.fundoIA ? 0.93 : 1;
@@ -583,7 +584,7 @@ async function desenharPagina(opcoes: {
   ctx.clip();
   for (let i = 0; i < 26; i += 1) {
     const x = ((i * 173) % W) + 30;
-    const y = 560 + ((i * 211) % Math.max(300, H - 620));
+    const y = 560 + deslocTopo + ((i * 211) % Math.max(300, H - 620));
     ctx.beginPath();
     ctx.fillStyle = "rgba(255,255,255,0.07)";
     ctx.arc(x, y, 34 + (i % 4) * 18, 0, Math.PI * 2);
@@ -600,19 +601,19 @@ async function desenharPagina(opcoes: {
     const h = opcoes.foto.height * escala;
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(1016 - w, 400, w, h, 18);
+    ctx.roundRect(1016 - w, 400 + deslocTopo, w, h, 18);
     ctx.clip();
-    ctx.drawImage(opcoes.foto, 1016 - w, 400, w, h);
+    ctx.drawImage(opcoes.foto, 1016 - w, 400 + deslocTopo, w, h);
     ctx.restore();
   }
 
   ctx.fillStyle = tema.textoFaixa;
   ctx.textAlign = "left";
   fonte(ctx, 500, 40);
-  ctx.fillText("TABELA", 64, 566);
+  ctx.fillText("TABELA", 64, 566 + deslocTopo);
   const titulo = caber(ctx, (opcoes.titulo || opcoes.categoria), opcoes.foto && !opcoes.fundoIA ? 600 : 940, 800, 66);
-  ctx.fillText(titulo, 64, 636);
-  let y = 676;
+  ctx.fillText(titulo, 64, 636 + deslocTopo);
+  let y = 676 + deslocTopo;
   if (opcoes.chamadaLivre.trim()) {
     fonte(ctx, 600, 27);
     for (const linha of quebrar(ctx, opcoes.chamadaLivre.trim(), 940, 1)) {
@@ -656,7 +657,7 @@ async function desenharPagina(opcoes: {
         ctx.fillText(nomeSecao, 64, yy);
         return;
       }
-      desenharLinha(linha, 64, 952, yy, 26);
+      desenharLinha(linha, 64, 952, yy, Math.min(26, alturaLinha - 4));
     });
   } else {
     const colunas: LinhaTabela[][] = duasColunas
@@ -685,7 +686,7 @@ async function desenharPagina(opcoes: {
           ctx.fillStyle = "rgba(255,255,255,0.06)";
           ctx.fillRect(x0 - 10, yy - alturaLinha + 12, largura + 20, alturaLinha);
         }
-        desenharLinha(linha, x0, largura, yy, duasColunas ? 22 : 28);
+        desenharLinha(linha, x0, largura, yy, Math.min(duasColunas ? 22 : 28, alturaLinha - 6));
       });
     });
   }
@@ -1302,7 +1303,7 @@ function TabelaPrecosConteudo() {
         ? await carregarImagem(urlFotoProduto(primeiroComFoto.id, primeiroComFoto.photoFileId), true)
         : null;
 
-      const porPagina = ehPanfleto ? 42 : POR_PAGINA;
+      const porPagina = ehPanfleto ? 24 : POR_PAGINA;
       const paginas: LinhaTabela[][] = [];
       for (let i = 0; i < linhas.length; i += porPagina) {
         let pagina = linhas.slice(i, i + porPagina);
