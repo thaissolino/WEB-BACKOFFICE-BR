@@ -56,7 +56,7 @@ export default function CalculadoraUpgrade() {
   const [precoManual, setPrecoManual] = useState("")
   // Perguntas de problema são todas obrigatórias: começam sem resposta.
   const [idxTela, setIdxTela] = useState(-1)
-  const [bateriaAbaixo, setBateriaAbaixo] = useState<boolean | null>(null)
+  const [idxBateria, setIdxBateria] = useState(-1)
   const [idxCarcaca, setIdxCarcaca] = useState(-1)
   const [idxPeca, setIdxPeca] = useState(-1)
   const [bloqueado, setBloqueado] = useState<boolean | null>(null)
@@ -158,7 +158,7 @@ export default function CalculadoraUpgrade() {
           precoBase: aparelho.precoBase,
           // Pergunta desligada entra neutra: não desconta nada.
           tela: daLinha.opcoesTela[perguntas.tela ? idxTela : 0],
-          bateria: daLinha.opcoesBateria[perguntas.bateria && bateriaAbaixo ? daLinha.opcoesBateria.length - 1 : 0],
+          bateria: daLinha.opcoesBateria[perguntas.bateria && idxBateria >= 0 ? idxBateria : 0],
           carcaca: daLinha.opcoesCarcaca[perguntas.carcaca ? idxCarcaca : 0],
           funcionamento: daLinha.opcoesFuncionamento[0],
           peca: daLinha.opcoesPecaTrocada[perguntas.peca ? idxPeca : 0],
@@ -187,6 +187,19 @@ export default function CalculadoraUpgrade() {
   const diferenca = precoDesejado - valor
   const taxaEscolhida = config.taxas.find((item) => item.parcelas === parcelas) || config.taxas[config.taxas.length - 1]
   const parcela = querNovo && taxaEscolhida ? parcelaComTaxa(Math.max(0, diferenca), taxaEscolhida.parcelas, taxaEscolhida.taxa) : null
+  // Resumo das respostas no resultado, igual ao link público: defeitos e
+  // estado de cada pergunta, incluindo a faixa de bateria escolhida.
+  const resumo: Array<[string, string]> = [
+    ...(perguntas.faceId ? [["Face ID / biometria", faceId ? "Funciona" : "Não funciona"] as [string, string]] : []),
+    ...(perguntas.tela ? [["Tela", config.opcoesTela[idxTela]?.label || ""] as [string, string]] : []),
+    ...PERGUNTAS_SIMPLES.filter((item) => perguntas[item.id]).map(
+      (item) => [item.nome, simples[item.id] ? "Com defeito" : "Sem defeito"] as [string, string],
+    ),
+    ...(perguntas.bateria ? [["Bateria", config.opcoesBateria[idxBateria]?.label || ""] as [string, string]] : []),
+    ...(perguntas.carcaca ? [["Carcaça", config.opcoesCarcaca[idxCarcaca]?.label || ""] as [string, string]] : []),
+    ...(perguntas.peca ? [["Peça não genuína", config.opcoesPecaTrocada[idxPeca]?.label || ""] as [string, string]] : []),
+    ...(perguntas.caixa ? [["Acessórios", comCaixa ? "Acompanha" : "Não acompanha"] as [string, string]] : []),
+  ]
 
   function seguir() {
     setErro("")
@@ -211,7 +224,7 @@ export default function CalculadoraUpgrade() {
     if (
       grupoAtual &&
       (grupoAtual.ids.some((id) => perguntas[id] && simples[id] == null) ||
-        (etapaAtual === "defeitos2" && perguntas.bateria && bateriaAbaixo === null))
+        (etapaAtual === "defeitos2" && perguntas.bateria && idxBateria < 0))
     ) {
       setErro("Responda as perguntas desta tela — é com elas que sai o resultado.")
       return
@@ -237,7 +250,7 @@ export default function CalculadoraUpgrade() {
         tipo: modo,
         precoBase: cadastrado ? undefined : aparelho.precoBase,
         tela: perguntas.tela ? idxTela : 0,
-        bateria: perguntas.bateria && bateriaAbaixo ? 2 : 0,
+        bateria: perguntas.bateria && idxBateria >= 0 ? idxBateria : 0,
         carcaca: perguntas.carcaca ? idxCarcaca : 0,
         funcionamento: 0,
         peca: perguntas.peca ? idxPeca : 0,
@@ -267,7 +280,7 @@ export default function CalculadoraUpgrade() {
     setGb(0)
     setPrecoManual("")
     setIdxTela(-1)
-    setBateriaAbaixo(null)
+    setIdxBateria(-1)
     setIdxCarcaca(-1)
     setIdxPeca(-1)
     setBloqueado(null)
@@ -427,7 +440,7 @@ export default function CalculadoraUpgrade() {
                   <p className="pdv-bi-nota">Escolha o tipo que o cliente trouxe.</p>
                   <div className="up-publico-chips up-interna-tipos">
                     {tipos.map(({ id, nome, texto }) => (
-                      <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setIdxTela(-1); setBateriaAbaixo(null); setIdxCarcaca(-1); setIdxPeca(-1); setBloqueado(null); setFaceId(null); setSimples({}); setComCaixa(null); setErro(""); setEtapa(1) }}>
+                      <button key={id} type="button" className={modo === id ? "on" : ""} onClick={() => { setModo(id); setChave(""); setGb(0); setPrecoManual(""); setIdxTela(-1); setIdxBateria(-1); setIdxCarcaca(-1); setIdxPeca(-1); setBloqueado(null); setFaceId(null); setSimples({}); setComCaixa(null); setErro(""); setEtapa(1) }}>
                         {nome}
                         <small>{texto}</small>
                       </button>
@@ -518,7 +531,7 @@ export default function CalculadoraUpgrade() {
                     />
                   ))}
                   {grupo.etapa === "defeitos2" && perguntas.bateria ? (
-                    <SimNao titulo="Bateria abaixo de 85%?" valor={bateriaAbaixo} onEscolher={setBateriaAbaixo} />
+                    <Estado titulo="Bateria" opcoes={config.opcoesBateria} indice={idxBateria} onEscolher={setIdxBateria} classe="up-pergunta-bateria" />
                   ) : null}
                 </div>
               ))}
@@ -583,9 +596,9 @@ export default function CalculadoraUpgrade() {
                   {config.aparelhoDesejadoAtivo && querNovo && precoDesejado > 0 && !bloqueadoFinal ? (
                     <span>{nomeNovo || "Aparelho desejado"}: {diferenca >= 0 ? `diferença ${brl(diferenca)}` : `crédito ${brl(Math.abs(diferenca))}`}{parcela ? ` · ${parcela.parcelas}x de ${brl(parcela.valorParcela)}` : ""}</span>
                   ) : null}
-                  {calculo?.descontos.map((item) => (
-                    <small key={item.criterio}>
-                      {item.criterio}: {item.item.label}
+                  {resumo.map(([titulo, valorResumo]) => (
+                    <small key={titulo}>
+                      {titulo}: {valorResumo}
                     </small>
                   ))}
                   <div className="pdv-cad-actions">
@@ -632,7 +645,7 @@ export default function CalculadoraUpgrade() {
                   {etapaAtual === "cliente" ? (
                     <button type="button" className="pdv-up-seguir" onClick={gravar}>Salvar e ver resultado</button>
                   ) : etapaAtual !== "tipo" && etapaAtual !== "resultado" && etapaAtual !== "bloqueado" ? (
-                    <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar</button>
+                    <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar →</button>
                   ) : null}
                 </div>
               </div>
@@ -655,8 +668,8 @@ function SimNao({ titulo, valor, onEscolher }: { titulo: string; valor: boolean 
     <div className="up-publico-pergunta">
       <b>{titulo}</b>
       <div className="up-publico-chips">
-        <button type="button" className={valor === true ? "on" : ""} onClick={() => onEscolher(true)}>Sim</button>
-        <button type="button" className={valor === false ? "on" : ""} onClick={() => onEscolher(false)}>Não</button>
+        <button type="button" aria-pressed={valor === true} className={valor === true ? "on" : ""} onClick={() => onEscolher(true)}>Sim</button>
+        <button type="button" aria-pressed={valor === false} className={valor === false ? "on" : ""} onClick={() => onEscolher(false)}>Não</button>
       </div>
     </div>
   )
@@ -667,18 +680,20 @@ function Estado({
   opcoes,
   indice,
   onEscolher,
+  classe,
 }: {
   titulo: string
   opcoes: OpcaoEstado[]
   indice: number
   onEscolher: (indice: number) => void
+  classe?: string
 }) {
   return (
-    <div className="up-publico-pergunta">
+    <div className={classe ? `up-publico-pergunta ${classe}` : "up-publico-pergunta"}>
       <b>{titulo}</b>
       <div className="up-publico-chips">
         {opcoes.map((opcao, item) => (
-          <button key={opcao.label} type="button" className={indice === item ? "on" : ""} onClick={() => onEscolher(item)}>
+          <button key={opcao.label} type="button" aria-pressed={indice === item} className={indice === item ? "on" : ""} onClick={() => onEscolher(item)}>
             {opcao.label}
           </button>
         ))}
