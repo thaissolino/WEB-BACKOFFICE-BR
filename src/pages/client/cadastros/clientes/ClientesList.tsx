@@ -229,23 +229,58 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
     setImportArquivo(file?.name || "");
     if (!file) return;
     try {
-      const parsed = JSON.parse(await file.text()) as unknown;
-      const obj = (Array.isArray(parsed) ? { customers: parsed } : parsed) as { batchId?: unknown; customers?: unknown };
-      if (!obj || !Array.isArray(obj.customers) || !obj.customers.length) {
-        throw new Error("Arquivo sem lista de clientes (customers).");
+      let customers: unknown[] = [];
+      let batchIdArquivo = "";
+      if (/\.json$/i.test(file.name)) {
+        const parsed = JSON.parse(await file.text()) as unknown;
+        const obj = (Array.isArray(parsed) ? { customers: parsed } : parsed) as { batchId?: unknown; customers?: unknown };
+        if (!obj || !Array.isArray(obj.customers)) throw new Error("Arquivo sem lista de clientes (customers).");
+        customers = obj.customers;
+        if (typeof obj.batchId === "string") batchIdArquivo = obj.batchId;
+      } else {
+        // Planilha única (Excel/CSV): lê aqui e manda tudo de uma vez;
+        // o servidor processa em pedaços internos idempotentes.
+        const XLSX = await import("xlsx");
+        const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+        const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const pick = (row: Record<string, unknown>, nomes: string[]) => {
+          for (const [k, v] of Object.entries(row)) if (nomes.includes(norm(k))) return String(v ?? "").trim();
+          return "";
+        };
+        customers = rows.map((row) => ({
+          name: pick(row, ["nome", "cliente", "name"]),
+          document: pick(row, ["cpf", "cnpj", "cpfcnpj", "documento", "document"]),
+          mobile: pick(row, ["celular", "mobile", "whatsapp"]),
+          phone: pick(row, ["telefone", "phone", "fone"]),
+          email: pick(row, ["email", "mail"]),
+          birthDate: pick(row, ["nascimento", "datanascimento", "birthdate"]),
+          address: pick(row, ["endereco", "address", "logradouro"]),
+          neighborhood: pick(row, ["bairro", "neighborhood"]),
+          city: pick(row, ["cidade", "city"]),
+          state: pick(row, ["uf", "estado", "state"]),
+          cep: pick(row, ["cep"]),
+        })).filter((c) => c.name || c.document);
       }
-      setImportPayload({ batchId: typeof obj.batchId === "string" ? obj.batchId : undefined, customers: obj.customers });
-      if (typeof obj.batchId === "string" && obj.batchId) setImportBatchId(obj.batchId);
+      if (!customers.length) throw new Error("Arquivo sem clientes.");
+      // Linha sequencial única: chave de idempotência do lote inteiro.
+      customers = customers.map((c, i) => ({ ...(c as Record<string, unknown>), line: i + 1 }));
+      setImportPayload({ batchId: batchIdArquivo || undefined, customers });
+      setImportBatchId(batchIdArquivo || `wm10-unico-${new Date().toISOString().slice(0, 10)}`);
+      setImportDryRun(true);
     } catch (err) {
-      setImportErro(err instanceof Error ? err.message : "Não foi possível ler o arquivo JSON.");
+      setImportErro(err instanceof Error ? err.message : "Não foi possível ler o arquivo.");
     }
   }
 
-  async function executarImportacao() {
+  async function executarImportacao(dryRunForcado?: boolean) {
     if (!importPayload || importando) return;
+    const dryRun = dryRunForcado ?? importDryRun;
     const batchId = importBatchId.trim();
-    if (!batchId) { setImportErro("Informe o batchId do lote."); return; }
-    if (!importDryRun && !window.confirm(`Importar de verdade ${importPayload.customers.length} cliente(s) do lote ${batchId}?`)) return;
+    if (!batchId) { setImportErro("Informe o identificador do lote."); return; }
+    if (!dryRun && !window.confirm(`Importar de verdade ${importPayload.customers.length} cliente(s) de uma vez? Quem já existe é mantido, sem duplicar.`)) return;
+    setImportDryRun(dryRun);
     setImportando(true);
     setImportErro("");
     setImportRelatorio(null);
@@ -254,11 +289,12 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
       // lojista é a base e os importados somem da tela.
       const { data } = await api.post("/clients/customers/import", {
         batchId,
-        dryRun: importDryRun,
+        dryRun,
+        resumo: true,
         customers: importPayload.customers,
-      }, { params: { storeId: sessionStorage.getItem("pdv-store-id") || "" } });
+      }, { params: { storeId: sessionStorage.getItem("pdv-store-id") || "" }, timeout: 30 * 60 * 1000 });
       setImportRelatorio(data as Record<string, unknown>);
-      if (!importDryRun) avisarSalvo("Importação de clientes concluída.");
+      if (!dryRun) avisarSalvo("Importação de clientes concluída.");
     } catch (err) {
       const parsed = parseError(err);
       setImportErro(parsed.friend || parsed.message || "Não foi possível importar os clientes.");
@@ -268,11 +304,13 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
   }
 
   const importItens = Array.isArray(importRelatorio?.itens) ? (importRelatorio.itens as Array<Record<string, unknown>>) : [];
-  const importMotivos = importItens.reduce<Record<string, number>>((acc, item) => {
-    const motivo = String(item.motivo || item.status || "sem_motivo");
-    acc[motivo] = (acc[motivo] || 0) + 1;
-    return acc;
-  }, {});
+  const importMotivos = (importRelatorio?.motivos && typeof importRelatorio.motivos === "object")
+    ? importRelatorio.motivos as Record<string, number>
+    : importItens.reduce<Record<string, number>>((acc, item) => {
+        const motivo = String(item.motivo || item.status || "sem_motivo");
+        acc[motivo] = (acc[motivo] || 0) + 1;
+        return acc;
+      }, {});
 
   return (
     <CadastroShell>
@@ -336,15 +374,15 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
 
           {importAberto ? (
             <div style={{ width: "100%", boxSizing: "border-box", border: "1px solid #d8cbb8", borderRadius: 16, padding: "clamp(12px, 3vw, 20px)", margin: "12px 0", display: "grid", gap: 12, background: "#fffdf8" }}>
-              <strong>Importar clientes (arquivo JSON)</strong>
-              <span style={{ fontSize: 14 }}>Escolha o arquivo do bloco, confira em simulação (dry-run) e só depois importe de verdade com o mesmo batchId.</span>
+              <strong>Importar clientes (planilha única)</strong>
+              <span style={{ fontSize: 14 }}>Escolha a planilha Excel (ou JSON) com todos os clientes de uma vez. Primeiro simule para ver quantos são novos e quantos já existem; depois um clique importa tudo, sem duplicar quem já está na base.</span>
               <label style={{ display: "grid", gap: 6 }}>
-                Arquivo JSON
-                <input type="file" accept=".json,application/json" style={{ width: "100%", minHeight: 44 }} onChange={(e) => void escolherArquivoImportacao(e.target.files?.[0])} />
+                Arquivo Excel ou JSON
+                <input type="file" accept=".xlsx,.xls,.csv,.json" style={{ width: "100%", minHeight: 44 }} onChange={(e) => void escolherArquivoImportacao(e.target.files?.[0])} />
               </label>
               {importArquivo ? <span style={{ fontSize: 14, overflowWrap: "anywhere" }}>{importArquivo}{importPayload ? ` — ${importPayload.customers.length} cliente(s)` : ""}</span> : null}
               <label style={{ display: "grid", gap: 6 }}>
-                batchId do lote
+                Identificador do lote (automático)
                 <input value={importBatchId} onChange={(e) => setImportBatchId(e.target.value)} autoComplete="off" style={{ width: "100%", minHeight: 44, boxSizing: "border-box" }} />
               </label>
               <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44 }}>
@@ -352,7 +390,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
                 Simulação (dry-run) — não grava nada
               </label>
               <button className="pdv-cad-btn pdv-cad-btn-blue" type="button" disabled={!importPayload || importando} onClick={() => void executarImportacao()} style={{ minHeight: 48, width: "100%" }}>
-                {importando ? "Importando..." : importDryRun ? "Simular importação" : "Importar de verdade"}
+                {importando ? "Processando no servidor, pode demorar alguns minutos..." : importDryRun ? "Simular importação" : "Importar de verdade"}
               </button>
               {importErro ? <p role="alert" style={{ color: "#b3261e", margin: 0 }}>{importErro}</p> : null}
               {importRelatorio ? (
@@ -366,6 +404,11 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
                   {Object.entries(importMotivos).map(([motivo, qtd]) => (
                     <span key={motivo} style={{ overflowWrap: "anywhere" }}>{motivo}: <b>{qtd}</b></span>
                   ))}
+                  {importDryRun && !importando ? (
+                    <button className="pdv-cad-btn pdv-cad-btn-green" type="button" onClick={() => void executarImportacao(false)} style={{ minHeight: 52, width: "100%", fontSize: 17 }}>
+                      Importar todos de uma vez
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>
