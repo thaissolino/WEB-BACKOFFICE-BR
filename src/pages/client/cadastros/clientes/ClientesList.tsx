@@ -64,6 +64,7 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
   const [importando, setImportando] = useState(false);
   const [importErro, setImportErro] = useState("");
   const [importRelatorio, setImportRelatorio] = useState<Record<string, unknown> | null>(null);
+  const [importConfirmando, setImportConfirmando] = useState(false);
 
   useEffect(() => {
     setCustomers([]);
@@ -269,17 +270,20 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
       setImportPayload({ batchId: batchIdArquivo || undefined, customers });
       setImportBatchId(batchIdArquivo || `wm10-unico-${new Date().toISOString().slice(0, 10)}`);
       setImportDryRun(true);
+      setImportConfirmando(false);
+      setImportRelatorio(null);
     } catch (err) {
       setImportErro(err instanceof Error ? err.message : "Não foi possível ler o arquivo.");
     }
   }
 
-  async function executarImportacao(dryRunForcado?: boolean) {
+  async function executarImportacao(dryRunForcado?: boolean, confirmado = false) {
     if (!importPayload || importando) return;
     const dryRun = dryRunForcado ?? importDryRun;
     const batchId = importBatchId.trim();
     if (!batchId) { setImportErro("Informe o identificador do lote."); return; }
-    if (!dryRun && !window.confirm(`Importar de verdade ${importPayload.customers.length} cliente(s) de uma vez? Quem já existe é mantido, sem duplicar.`)) return;
+    if (!dryRun && !confirmado) { setImportConfirmando(true); return; }
+    setImportConfirmando(false);
     setImportDryRun(dryRun);
     setImportando(true);
     setImportErro("");
@@ -392,6 +396,20 @@ export default function ClientesList({ inactive = false }: { inactive?: boolean 
               <button className="pdv-cad-btn pdv-cad-btn-blue" type="button" disabled={!importPayload || importando} onClick={() => void executarImportacao()} style={{ minHeight: 48, width: "100%" }}>
                 {importando ? "Processando no servidor, pode demorar alguns minutos..." : importDryRun ? "Simular importação" : "Importar de verdade"}
               </button>
+              {importConfirmando && importPayload ? (
+                <div role="dialog" aria-modal="true" aria-label="Confirmar importação de clientes" style={{ position: "fixed", inset: 0, zIndex: 9999, display: "grid", placeItems: "center", padding: 16, boxSizing: "border-box", background: "rgba(26,21,17,.55)" }}>
+                  <div style={{ width: "100%", maxWidth: 440, boxSizing: "border-box", border: "1px solid #cfc6b8", borderRadius: 18, padding: "clamp(16px, 4vw, 24px)", display: "grid", gap: 14, background: "#fffdf8", color: "#1a1511", boxShadow: "0 18px 50px rgba(26,21,17,.28)" }}>
+                    <strong style={{ fontSize: 19 }}>Importar de verdade?</strong>
+                    <span style={{ fontSize: 15, lineHeight: 1.45 }}>Importar {importPayload.customers.length} cliente(s) de uma vez? Quem já existe é mantido, sem duplicar.</span>
+                    <button className="pdv-cad-btn pdv-cad-btn-green" type="button" disabled={importando} onClick={() => void executarImportacao(false, true)} style={{ minHeight: 52, width: "100%", fontSize: 17 }}>
+                      Confirmar importação
+                    </button>
+                    <button className="pdv-cad-btn" type="button" disabled={importando} onClick={() => setImportConfirmando(false)} style={{ minHeight: 48, width: "100%" }}>
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               {importErro ? <p role="alert" style={{ color: "#b3261e", margin: 0 }}>{importErro}</p> : null}
               {importRelatorio ? (
                 <div style={{ display: "grid", gap: 6, fontSize: 15 }}>
