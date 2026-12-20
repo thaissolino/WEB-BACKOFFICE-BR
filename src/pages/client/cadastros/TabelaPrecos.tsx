@@ -3,6 +3,7 @@ import { api, parseError } from "../../../services/api";
 import { useClientAuth } from "../../../hooks/clientAuth";
 import CadastroShell from "./CadastroShell";
 import { usePdvSession } from "../dashboard/PdvShell";
+import { arquivoDaMarca, logoDaMarca } from "../dashboard/logos";
 import {
   categoryDepth,
   loadProductCategories,
@@ -838,9 +839,16 @@ function TabelaPrecosConteudo() {
     return () => { vivo = false; };
   }, [client, storeId]);
 
-  // Logo da loja aberta: prévia e imagem/PDF usam a mesma, trocando junto com a loja.
+  // Logo da loja aberta: a mesma do topo do sistema. Lojas com marca
+  // conhecida (BIG STORE, CONECTA, VILASTORE...) usam a logo da marca;
+  // sem marca, vale a logo enviada da loja. Prévia e imagem/PDF usam a
+  // mesma, trocando junto com a loja — nunca o placeholder.
   useEffect(() => {
     if (acesso === "bloqueado" || !storeId) { setLogoUrl(""); return; }
+    const marca =
+      logoDaMarca(lojaApi || storeName) ||
+      arquivoDaMarca(localStorage.getItem(`pdv-store-marca:${storeId}`) || "");
+    if (marca) { setLogoUrl(marca); return; }
     let vivo = true;
     let url = "";
     (async () => {
@@ -856,7 +864,7 @@ function TabelaPrecosConteudo() {
       } catch { if (vivo) setLogoUrl(""); }
     })();
     return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
-  }, [acesso, storeId]);
+  }, [acesso, storeId, lojaApi, storeName]);
 
   // Pré-carrega as categorias em paralelo à conferência de acesso; só mostra
   // para quem já tinha cache autorizado desta loja ou quando o acesso confirma.
@@ -1223,10 +1231,22 @@ function TabelaPrecosConteudo() {
       if (imagem) {
         setFundoIA(imagem);
         setIaAviso("Arte da IA pronta na prévia. Produtos, preços e logo entram por cima.");
+      } else {
+        setErro("A IA respondeu sem a arte. Tente de novo em instantes.");
       }
       return imagem;
     } catch (err) {
-      setErro(parseError(err).friend || parseError(err).message || "A IA não conseguiu gerar a arte agora.");
+      const e = err as { code?: string; response?: { status?: number; data?: { friend?: string; message?: string; code?: string } } };
+      const doServidor = e?.response?.data?.friend || e?.response?.data?.message;
+      if (doServidor) {
+        setErro(doServidor);
+      } else if (e?.code === "ECONNABORTED") {
+        setErro("A IA demorou demais para responder. Tente de novo.");
+      } else if (!e?.response) {
+        setErro("O servidor não respondeu ao pedido da arte. Confira a internet e tente de novo; se repetir, avise o suporte com o horário.");
+      } else {
+        setErro(`A IA não conseguiu gerar a arte agora (servidor respondeu ${e.response.status}). Tente de novo em instantes.`);
+      }
       return "";
     } finally {
       setIaGerando(false);
@@ -1250,7 +1270,14 @@ function TabelaPrecosConteudo() {
         throw new Error("Confira o preço fixo em 10x dos produtos marcados.");
       }
 
-      let logo: HTMLImageElement | null = logoUrl ? await carregarImagem(logoUrl) : null;
+      const marcaLoja =
+        logoDaMarca(lojaApi || storeName) ||
+        (storeId ? arquivoDaMarca(localStorage.getItem(`pdv-store-marca:${storeId}`) || "") : "");
+      let logo: HTMLImageElement | null = logoUrl
+        ? await carregarImagem(logoUrl)
+        : marcaLoja
+          ? await carregarImagem(marcaLoja)
+          : null;
       if (!logo && storeId) {
         try {
           const resposta = await api.get("/clients/store-logo/current", {
