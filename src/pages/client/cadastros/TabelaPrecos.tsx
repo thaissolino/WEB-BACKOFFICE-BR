@@ -1266,22 +1266,36 @@ function TabelaPrecosConteudo() {
     } catch (err) {
       const e = err as { code?: string; response?: { status?: number; data?: { friend?: string; message?: string; code?: string } } };
       const doServidor = e?.response?.data?.friend || e?.response?.data?.message;
+      const etapaServidor = String((e?.response?.data as { etapa?: string } | undefined)?.etapa || "");
       if (doServidor) {
-        setErro(doServidor);
+        setErro(etapaServidor ? `${doServidor} (etapa: ${etapaServidor})` : doServidor);
       } else if (e?.code === "ECONNABORTED") {
         setErro("A IA demorou demais para responder. Tente de novo.");
       } else if (!e?.response) {
-        // Sem resposta no gerar: diagnóstico curto diz em que etapa para
-        // (sessão, evento, chave ou Replicate), sem gerar arte.
-        try {
-          const diag = await api.post("/clients/tabela-precos/ia/diag", { storeId: storeId || undefined }, { timeout: 20000 });
-          const parou = String(diag.data?.parouEm || "");
-          setErro(parou
-            ? `A arte parou na etapa: ${parou}. Avise o suporte com esse nome e o horário.`
-            : "O servidor respondeu ao diagnóstico, mas não ao pedido da arte. Tente de novo; se repetir, avise o suporte com o horário.");
-        } catch {
-          setErro("O servidor não respondeu nem ao diagnóstico da arte. Confira a internet e tente de novo; se repetir, avise o suporte com o horário.");
+        // Sem resposta no gerar: diagnóstico em etapas separadas e curtas,
+        // um pedido por etapa, parando na primeira que falhar/sem resposta.
+        const etapasDiag = ["post-vazio", "post-payload-gerar", "chave", "replicate-criar"];
+        let parou = "";
+        let detalhe = "";
+        for (const etapa of etapasDiag) {
+          try {
+            const diag = await api.post("/clients/tabela-precos/ia/diag", {
+              etapa,
+              storeId: storeId || undefined,
+              temaId: temaEfetivo.id,
+              pedido: chamadaLivre.trim(),
+              categoria: categoria?.name || tituloEfetivo,
+            }, { timeout: etapa === "replicate-criar" ? 15000 : 10000 });
+            if (!diag.data?.ok) { parou = String(diag.data?.etapa || etapa); detalhe = String(diag.data?.detalhe || ""); break; }
+          } catch {
+            parou = etapa;
+            detalhe = "sem resposta nesta etapa";
+            break;
+          }
         }
+        setErro(parou
+          ? `A arte parou na etapa: ${parou}${detalhe ? ` (${detalhe})` : ""}. Avise o suporte com esse nome e o horário.`
+          : "O servidor respondeu a todas as etapas do diagnóstico, mas não ao pedido da arte. Tente de novo; se repetir, avise o suporte com o horário.");
       } else {
         setErro(`A IA não conseguiu gerar a arte agora (servidor respondeu ${e.response.status}). Tente de novo em instantes.`);
       }
