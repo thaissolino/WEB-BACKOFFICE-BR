@@ -218,10 +218,6 @@ const CORES = [
   "pacific", "deep", "space", "cosmic", "cosmico", "profundo", "escuro", "claro", "estelar", "neve", "areia", "laranja cosmico", "azul profundo", "verde azulado",
 ];
 
-function semAcento(texto: string) {
-  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-}
-
 /** Nome sem a cor: "iPhone 17 Pro Max 256GB Titânio" vira "iPhone 17 Pro Max 256GB". */
 function nomeSemCor(nome: string) {
   let limpo = ` ${nome.trim()} `;
