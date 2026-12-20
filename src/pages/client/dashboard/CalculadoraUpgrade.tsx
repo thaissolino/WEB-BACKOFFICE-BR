@@ -6,6 +6,7 @@ import {
   brl,
   calcularTroca,
   catalogoDaTroca,
+  classeResumoUpgrade,
   configDaLinha,
   GRUPOS_PERGUNTAS_SIMPLES,
   PERGUNTAS_SIMPLES,
@@ -596,8 +597,8 @@ export default function CalculadoraUpgrade() {
                     <span>{nomeNovo || "Aparelho desejado"}: {diferenca >= 0 ? `diferença ${brl(diferenca)}` : `crédito ${brl(Math.abs(diferenca))}`}{parcela ? ` · ${parcela.parcelas}x de ${brl(parcela.valorParcela)}` : ""}</span>
                   ) : null}
                   {resumo.map(([titulo, valorResumo]) => (
-                    <small key={titulo}>
-                      {titulo}: {valorResumo}
+                    <small key={titulo} className={classeResumoUpgrade(titulo, valorResumo)}>
+                      {titulo}: <b>{valorResumo}</b>
                     </small>
                   ))}
                   <div className="pdv-cad-actions">

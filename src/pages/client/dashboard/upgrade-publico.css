@@ -1204,3 +1204,33 @@
   :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button:hover,
   .up-interna .up-interna-caminhos button.up-interna-caminho:hover { transform: none; }
 }
+
+/* Resumo do resultado com destaque por estado: bom verde, médio
+   amarelo, ruim vermelho e neutro sem alarme. */
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small {
+  border: 1px solid transparent;
+  border-left-width: 5px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-bom {
+  background: rgba(30, 158, 74, 0.14);
+  border-color: rgba(30, 158, 74, 0.45);
+  border-left-color: #1e9e4a;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-bom b { color: #0f7a34; }
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-medio {
+  background: rgba(217, 164, 32, 0.18);
+  border-color: rgba(184, 134, 11, 0.5);
+  border-left-color: #d9a420;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-medio b { color: #8a6108; }
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-ruim {
+  background: rgba(217, 45, 32, 0.12);
+  border-color: rgba(217, 45, 32, 0.45);
+  border-left-color: #d92d20;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-ruim b { color: #b42318; }
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-neutro {
+  background: rgba(255, 253, 248, 0.75);
+  border-color: rgba(138, 109, 31, 0.3);
+  border-left-color: #cfc6b8;
+}

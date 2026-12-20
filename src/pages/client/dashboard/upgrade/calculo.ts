@@ -889,3 +889,29 @@ export const GRUPOS_PERGUNTAS_SIMPLES: Array<{ etapa: string; ids: PerguntaSimpl
   { etapa: "defeitos4", ids: ["setorCarga", "tampaTraseira"] },
   { etapa: "defeitos5", ids: ["camera", "dockAudio", "botaoVolume"] },
 ]
+
+/** Cor de cada linha do resumo do resultado: bom verde, médio amarelo,
+ * ruim vermelho e neutro sem destaque (ex.: acessórios que não acompanham). */
+export function classeResumoUpgrade(titulo: string, valor: string): string {
+  const t = titulo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  const v = valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  if (t.includes("bateria")) {
+    if (v.includes("abaixo")) return "up-resumo-ruim"
+    if (v.includes("85") && v.includes("89")) return "up-resumo-medio"
+    return "up-resumo-bom"
+  }
+  if (t.includes("acessorio")) return v.includes("nao") ? "up-resumo-neutro" : "up-resumo-bom"
+  if (t.includes("peca")) {
+    if (v.includes("nenhuma") || v.includes("original")) return "up-resumo-bom"
+    if (v.startsWith("1 ")) return "up-resumo-medio"
+    return "up-resumo-ruim"
+  }
+  if (v.includes("sem defeito") || v === "funciona" || v.includes("perfeit") || v.includes("tudo funcionando")) return "up-resumo-bom"
+  if (v.includes("riscos leves") || v.includes("defeito leve")) return "up-resumo-medio"
+  if (
+    v.includes("com defeito") || v.includes("nao funciona") || v.includes("profundo") ||
+    v.includes("trincad") || v.includes("rachad") || v.includes("amassad") ||
+    v.includes("nao liga") || v.includes("defeito grave")
+  ) return "up-resumo-ruim"
+  return "up-resumo-neutro"
+}

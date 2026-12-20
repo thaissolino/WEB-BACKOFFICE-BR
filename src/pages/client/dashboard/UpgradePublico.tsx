@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { useParams } from "react-router-dom"
 import { api } from "../../../services/api"
-import { brl, catalogoDaTroca, GRUPOS_PERGUNTAS_SIMPLES, PERGUNTAS_SIMPLES, perguntasDoTipo, rotuloVariante, TIPOS_TROCA, type PerguntaSimples, type PerguntaTroca, type TipoTroca } from "./upgrade/calculo"
+import { brl, catalogoDaTroca, classeResumoUpgrade, GRUPOS_PERGUNTAS_SIMPLES, PERGUNTAS_SIMPLES, perguntasDoTipo, rotuloVariante, TIPOS_TROCA, type PerguntaSimples, type PerguntaTroca, type TipoTroca } from "./upgrade/calculo"
 import { baixarPdfProposta } from "./upgrade/pdf"
 import FotosAparelho from "./upgrade/FotosAparelho"
 import { arquivoDaMarca, logoDaMarca } from "./logos"
@@ -428,8 +428,8 @@ export default function UpgradePublico() {
               )}
               <span>Proposta válida até {new Date(resultado.validoAte).toLocaleDateString("pt-BR")}, sujeita à conferência na loja.</span>
               {resumo.map(([titulo, valorResumo]) => (
-                <small key={titulo}>
-                  {titulo}: {valorResumo}
+                <small key={titulo} className={classeResumoUpgrade(titulo, valorResumo)}>
+                  {titulo}: <b>{valorResumo}</b>
                 </small>
               ))}
               <div className="up-publico-acoes">
