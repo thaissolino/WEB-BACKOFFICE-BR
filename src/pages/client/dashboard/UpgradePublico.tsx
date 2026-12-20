@@ -47,7 +47,6 @@ export default function UpgradePublico() {
   const [bloqueado, setBloqueado] = useState<boolean | null>(null)
   const [faceId, setFaceId] = useState<boolean | null>(null)
   const [simples, setSimples] = useState<Partial<Record<PerguntaSimples, boolean | null>>>({})
-  const [bateriaAbaixo, setBateriaAbaixo] = useState<boolean | null>(null)
   const [comCaixa, setComCaixa] = useState<boolean | null>(null)
   const [querNovo, setQuerNovo] = useState(false)
   const [nomeNovo, setNomeNovo] = useState("")
@@ -155,7 +154,7 @@ export default function UpgradePublico() {
     if (
       grupoAtual &&
       (grupoAtual.ids.some((id) => perguntasAtivas[id] && simples[id] == null) ||
-        (etapaAtual === "defeitos2" && perguntasAtivas.bateria && bateriaAbaixo === null))
+        (etapaAtual === "defeitos2" && perguntasAtivas.bateria && respostas.bateria === undefined))
     ) {
       return setErro("Responda as perguntas desta tela — é com elas que sai o resultado.")
     }
@@ -179,7 +178,7 @@ export default function UpgradePublico() {
       (perguntasAtivas.bloqueado && bloqueado === null) ||
       (perguntasAtivas.faceId && faceId === null) ||
       PERGUNTAS_SIMPLES.some((item) => perguntasAtivas[item.id] && simples[item.id] == null) ||
-      (perguntasAtivas.bateria && bateriaAbaixo === null) ||
+      (perguntasAtivas.bateria && respostas.bateria === undefined) ||
       (perguntasAtivas.caixa && comCaixa === null)
     ) {
       return setErro("Responda todas as perguntas — é com elas que sai o valor.")
@@ -190,7 +189,7 @@ export default function UpgradePublico() {
         aparelho,
         tipo: modo,
         tela: perguntasAtivas.tela ? respostas.tela : 0,
-        bateria: perguntasAtivas.bateria && bateriaAbaixo ? 2 : 0,
+        bateria: perguntasAtivas.bateria ? respostas.bateria : 0,
         carcaca: perguntasAtivas.carcaca ? respostas.carcaca : 0,
         funcionamento: 0,
         peca: perguntasAtivas.peca ? respostas.peca : 0,
@@ -226,7 +225,6 @@ export default function UpgradePublico() {
     setBloqueado(null)
     setFaceId(null)
     setSimples({})
-    setBateriaAbaixo(null)
     setComCaixa(null)
     setQuerNovo(false)
     setFotos([])
@@ -240,7 +238,7 @@ export default function UpgradePublico() {
     ...PERGUNTAS_SIMPLES.filter((item) => perguntasAtivas[item.id]).map(
       (item) => [item.nome, simples[item.id] ? "Com defeito" : "Sem defeito"] as [string, string],
     ),
-    ...(perguntasAtivas.bateria ? [["Bateria", bateriaAbaixo ? "Abaixo de 85%" : "85% ou mais"] as [string, string]] : []),
+    ...(perguntasAtivas.bateria ? [["Bateria", dados.perguntas.bateria[respostas.bateria]?.label || ""] as [string, string]] : []),
     ...(perguntasAtivas.carcaca ? [["Carcaça", dados.perguntas.carcaca[respostas.carcaca]?.label || ""] as [string, string]] : []),
     ...(perguntasAtivas.peca ? [["Peça não genuína", dados.perguntas.peca[respostas.peca]?.label || ""] as [string, string]] : []),
     ...(perguntasAtivas.caixa ? [["Acessórios", comCaixa ? "Acompanha" : "Não acompanha"] as [string, string]] : []),
@@ -272,7 +270,7 @@ export default function UpgradePublico() {
                     key={id}
                     type="button"
                     className={modo === id ? "on" : ""}
-                    onClick={() => { setModo(id); setChave(""); setGb(0); setRespostas({}); setBloqueado(null); setFaceId(null); setSimples({}); setBateriaAbaixo(null); setComCaixa(null); avancar() }}
+                    onClick={() => { setModo(id); setChave(""); setGb(0); setRespostas({}); setBloqueado(null); setFaceId(null); setSimples({}); setComCaixa(null); avancar() }}
                   >
                     {nomeTipo}
                     <small>{texto}</small>
@@ -358,7 +356,7 @@ export default function UpgradePublico() {
                 />
               ))}
               {grupo.etapa === "defeitos2" && perguntasAtivas.bateria ? (
-                <SimNao titulo="Bateria abaixo de 85%?" valor={bateriaAbaixo} onEscolher={setBateriaAbaixo} />
+                <Estado titulo="Bateria" opcoes={dados.perguntas.bateria} indice={respostas.bateria} onEscolher={(indice) => setRespostas((atual) => ({ ...atual, bateria: indice }))} classe="up-pergunta-bateria" />
               ) : null}
             </div>
           ))}
@@ -470,7 +468,7 @@ export default function UpgradePublico() {
                   {enviando ? "Simulando…" : "Ver quanto pagam no meu aparelho"}
                 </button>
               ) : etapaAtual !== "tipo" && etapaAtual !== "resultado" && etapaAtual !== "bloqueado" ? (
-                <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar</button>
+                <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar →</button>
               ) : null}
             </div>
           </div>
@@ -485,8 +483,8 @@ function SimNao({ titulo, valor, onEscolher }: { titulo: string; valor: boolean 
     <div className="up-publico-pergunta">
       <b>{titulo}</b>
       <div className="up-publico-chips">
-        <button type="button" className={valor === true ? "on" : ""} onClick={() => onEscolher(true)}>Sim</button>
-        <button type="button" className={valor === false ? "on" : ""} onClick={() => onEscolher(false)}>Não</button>
+        <button type="button" aria-pressed={valor === true} className={valor === true ? "on" : ""} onClick={() => onEscolher(true)}>Sim</button>
+        <button type="button" aria-pressed={valor === false} className={valor === false ? "on" : ""} onClick={() => onEscolher(false)}>Não</button>
       </div>
     </div>
   )
@@ -497,18 +495,20 @@ function Estado({
   opcoes,
   indice,
   onEscolher,
+  classe,
 }: {
   titulo: string
   opcoes: Array<{ label: string }>
   indice: number | undefined
   onEscolher: (indice: number) => void
+  classe?: string
 }) {
   return (
-    <div className="up-publico-pergunta">
+    <div className={classe ? `up-publico-pergunta ${classe}` : "up-publico-pergunta"}>
       <b>{titulo}</b>
       <div className="up-publico-chips">
         {opcoes.map((opcao, item) => (
-          <button key={opcao.label} type="button" className={indice === item ? "on" : ""} onClick={() => onEscolher(item)}>
+          <button key={opcao.label} type="button" aria-pressed={indice === item} className={indice === item ? "on" : ""} onClick={() => onEscolher(item)}>
             {opcao.label}
           </button>
         ))}
