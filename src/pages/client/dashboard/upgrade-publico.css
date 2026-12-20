@@ -600,3 +600,55 @@
   color: #1a1511;
   overflow-wrap: anywhere;
 }
+
+
+/* Avaliações realizadas dentro do popup: a tabela cabe na largura, sem
+   corte lateral da coluna Valor/Data no celular nem no computador. */
+.up-interna .up-interna-folha .pdv-cad-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.up-interna .up-interna-folha .pdv-cad-table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.up-interna .up-interna-folha .pdv-cad-table th,
+.up-interna .up-interna-folha .pdv-cad-table td {
+  box-sizing: border-box;
+  padding: 10px 8px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(1),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(1) { width: 32%; }
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(2),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(2) { width: 25%; }
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(3),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(3) { width: 15%; }
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(4),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(4) { width: 15%; }
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(5),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(5) { width: 13%; }
+.up-interna .up-interna-folha .pdv-cad-table td small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.up-interna .up-laudo-fotos { max-width: 100%; }
+@media (max-width: 560px) {
+  .up-interna .up-interna-folha { padding: 14px 10px 16px; }
+  .up-interna .up-interna-folha .pdv-cad-table th,
+  .up-interna .up-interna-folha .pdv-cad-table td {
+    padding: 8px 5px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .up-interna .up-laudo-fotos button {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+}
