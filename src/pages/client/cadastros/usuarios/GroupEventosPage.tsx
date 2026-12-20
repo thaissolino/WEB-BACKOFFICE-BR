@@ -5,7 +5,7 @@ import { getCatalog, updateCatalog } from "../catalog/catalogApi"
 import { parseError } from "../../../../services/api"
 import { avisarSalvo } from "../../avisoSalvo"
 import { CHAVES_DE_TELA } from "./acessoEvento"
-import { EVENTO_ALTERAR_LOJA, EVENTO_ALTERAR_PRECO, EVENTO_ATUALIZAR_ESTOQUE, EVENTO_ATUALIZAR_ESTOQUE_FIXO, EVENTO_ATUALIZAR_PESO, EVENTO_ATUALIZAR_PRODUTO, EVENTO_CONFIGURAR_TAXAS, EVENTO_CRIAR_CAIXA, EVENTO_DESCONTO, EVENTO_EDITAR_CAIXA, EVENTO_EXCLUIR_CAIXA, EVENTO_EDITAR_LISTA, EVENTO_ESTOQUE_LISTA, EVENTO_ESTORNAR_COMPRA, EVENTO_ESTORNAR_VENDA, EVENTO_PEDIR_LOJA, EVENTO_VER_CUSTO, EVENTO_VER_ESTOQUE_OUTRAS, EVENTO_VER_LUCRO_PAINEL, EVENTO_VER_PAINEL, EVENTO_VER_RANKING, EVENTO_VER_VENDA, GROUP_EVENT_AREAS, GROUP_EVENTS, regraDoEvento } from "./groupEvents"
+import { EVENTO_ALTERAR_LOJA, EVENTO_ALTERAR_PRECO, EVENTO_ATUALIZAR_ESTOQUE, EVENTO_ATUALIZAR_ESTOQUE_FIXO, EVENTO_ATUALIZAR_PESO, EVENTO_ATUALIZAR_PRODUTO, EVENTO_CONFIGURAR_TAXAS, EVENTO_CRIAR_CAIXA, EVENTO_DESCONTO, EVENTO_EDITAR_CAIXA, EVENTO_EXCLUIR_CAIXA, EVENTO_EDITAR_LISTA, EVENTO_ESTOQUE_LISTA, EVENTO_ESTORNAR_COMPRA, EVENTO_ESTORNAR_VENDA, EVENTO_PEDIR_LOJA, EVENTO_VER_CUSTO, EVENTO_VER_ESTOQUE_OUTRAS, EVENTO_VER_LUCRO_PAINEL, EVENTO_VER_PAINEL, EVENTO_VER_RANKING, EVENTO_VER_VENDA, EVENTO_TABELA_PRECOS, GROUP_EVENT_AREAS, GROUP_EVENTS, regraDoEvento } from "./groupEvents"
 
 const EVENTOS_LIGADOS = new Set([
   ...CHAVES_DE_TELA,
@@ -31,6 +31,7 @@ const EVENTOS_LIGADOS = new Set([
   EVENTO_VER_PAINEL,
   EVENTO_VER_LUCRO_PAINEL,
   EVENTO_VER_RANKING,
+  EVENTO_TABELA_PRECOS,
   "wm10.249",
 ])
 
@@ -61,8 +62,9 @@ export default function GroupEventosPage() {
   }, [code])
 
   const termo = filtro.trim().toLocaleLowerCase("pt-BR")
+  // Só evento com função real aparece: evento sem função não é liberável.
   const visiveis = useMemo(
-    () => GROUP_EVENTS.filter((event) => !termo || `${event.code} ${event.label} ${event.area}`.toLocaleLowerCase("pt-BR").includes(termo)),
+    () => GROUP_EVENTS.filter((event) => EVENTOS_LIGADOS.has(event.key) && (!termo || `${event.code} ${event.label} ${event.area}`.toLocaleLowerCase("pt-BR").includes(termo))),
     [termo],
   )
 
@@ -71,12 +73,13 @@ export default function GroupEventosPage() {
     if (!code || !atual || salvando) return
     setSalvando(true)
     try {
+      const eventosReais = Object.fromEntries(Object.entries(next).filter(([key]) => EVENTOS_LIGADOS.has(key)))
       await updateCatalog("group", code, {
         name: atual.name,
         active: atual.active,
-        payload: { ...atual.payload, eventos: next },
+        payload: { ...atual.payload, eventos: eventosReais },
       })
-      atual.payload = { ...atual.payload, eventos: next }
+      atual.payload = { ...atual.payload, eventos: eventosReais }
       setStatus("")
       if (avisar) avisarSalvo("Eventos salvos.")
     } catch (err) {
@@ -99,7 +102,7 @@ export default function GroupEventosPage() {
   function marcarArea(area: string, ligado: boolean) {
     const next = { ...regras.current }
     for (const event of GROUP_EVENTS) {
-      if (event.area === area) next[event.key] = ligado ? "permitir" : "bloquear"
+      if (event.area === area && EVENTOS_LIGADOS.has(event.key)) next[event.key] = ligado ? "permitir" : "bloquear"
     }
     aplicar(next)
   }
@@ -120,7 +123,7 @@ export default function GroupEventosPage() {
         <div className="wm-ev">
           <header className="wm-ev-head">
             <h1 id="grp-ev-page-title">Eventos do grupo {groupName || "…"}</h1>
-            <p className="wm-ev-legenda">Em verde, o evento já faz alguma coisa no sistema. Os outros ainda são só o nome.</p>
+            <p className="wm-ev-legenda">Só aparecem eventos que já fazem alguma coisa no sistema.</p>
             <div className="wm-ev-tools">
               <button className="pdv-cad-btn wm-ev-back" type="button" onClick={() => navigate("/client/usuarios/grupos")}>
                 Voltar
@@ -136,8 +139,8 @@ export default function GroupEventosPage() {
             {GROUP_EVENT_AREAS.map((area) => {
               const itens = visiveis.filter((event) => event.area === area)
               if (!itens.length) return null
-              const todos = GROUP_EVENTS.filter((event) => event.area === area).every((event) => rules[event.key] === "permitir")
-              const algum = GROUP_EVENTS.filter((event) => event.area === area).some((event) => rules[event.key] === "permitir")
+              const todos = GROUP_EVENTS.filter((event) => event.area === area && EVENTOS_LIGADOS.has(event.key)).every((event) => rules[event.key] === "permitir")
+              const algum = GROUP_EVENTS.filter((event) => event.area === area && EVENTOS_LIGADOS.has(event.key)).some((event) => rules[event.key] === "permitir")
               return (
                 <div key={area} className="wm-ev-bloco">
                   <label className="wm-ev-sec">
