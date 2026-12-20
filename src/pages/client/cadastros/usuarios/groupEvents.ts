@@ -480,9 +480,9 @@ const SECOES: Array<[area: string, itens: Item[]]> = [
     ["902", "Gestão de pedidos: Comprar do fornecedor"],
   ]],
   ["Dashboard", [
-    ["933", "Dashboard: Ver o painel de vendas", EVENTO_VER_PAINEL],
-    ["934", "Dashboard: Ver lucro", EVENTO_VER_LUCRO_PAINEL],
-    ["935", "Dashboard: Ver ranking de vendedores", EVENTO_VER_RANKING],
+    ["933", "Dashboard: Ver vendas por loja e cards de vendas", EVENTO_VER_PAINEL],
+    ["934", "Dashboard: Ver lucro (só diretor no padrão)", EVENTO_VER_LUCRO_PAINEL],
+    ["935", "Dashboard: Ver ranking de vendedores e gráfico de 14 dias", EVENTO_VER_RANKING],
   ]],
   ["Tabela de preços", [
     [CODIGO_TABELA_PRECOS, "Tabela de preços: gerar tabela/panfleto e imagem/PDF", EVENTO_TABELA_PRECOS],
@@ -506,7 +506,7 @@ function montarEventos(): GroupEvent[] {
         key,
         label,
         area,
-        padrao: key === EVENTO_VER_ESTOQUE_OUTRAS ? "permitir" : "bloquear",
+        padrao: key === EVENTO_VER_ESTOQUE_OUTRAS || key === EVENTO_VER_RANKING ? "permitir" : "bloquear",
       })
     }
   }

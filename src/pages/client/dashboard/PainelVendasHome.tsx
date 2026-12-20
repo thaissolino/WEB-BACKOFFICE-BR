@@ -997,7 +997,7 @@ export default function PainelVendasHome() {
               {fotoAviso ? <p className="pdv-bi-vazio">{fotoAviso}</p> : null}
             </>
           ) : null}
-          {verPainel ? (
+          {verRanking || verPainel ? (
             <div className="pdv-dv-rank-vendas">
               <h4>Vendas dos últimos 14 dias</h4>
               <Linha14 dias={dias14} mapa={mapa14} />
