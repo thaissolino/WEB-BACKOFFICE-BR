@@ -49,6 +49,60 @@ const TEMAS: Tema[] = [
 const TAXA_10X_PADRAO = 10.5;
 const POR_PAGINA = 24;
 
+/** Cache local da tela, sempre por lojista + loja: abre já carregada e nunca mistura loja/lojista. */
+type CacheTabelaPrecos = {
+  categorias: ProductCategory[];
+  categoriaId: string;
+  produtosPorCategoria: Record<string, PdvProduct[]>;
+  titulo: string;
+  temaId: string;
+  taxas: number[] | null;
+  lojaApi: string;
+};
+
+function chaveCacheTabela(clientId: string, storeId: string) {
+  return clientId && storeId ? `gv-tabela-precos:v1:${clientId}:${storeId}` : "";
+}
+
+function lerCacheTabela(clientId: string, storeId: string): CacheTabelaPrecos | null {
+  const chave = chaveCacheTabela(clientId, storeId);
+  if (!chave) return null;
+  try {
+    const bruto = localStorage.getItem(chave);
+    if (!bruto) return null;
+    const dados = JSON.parse(bruto) as Partial<CacheTabelaPrecos>;
+    if (!Array.isArray(dados.categorias)) return null;
+    return {
+      categorias: dados.categorias,
+      categoriaId: String(dados.categoriaId || ""),
+      produtosPorCategoria: dados.produtosPorCategoria && typeof dados.produtosPorCategoria === "object" ? dados.produtosPorCategoria : {},
+      titulo: String(dados.titulo || ""),
+      temaId: String(dados.temaId || ""),
+      taxas: Array.isArray(dados.taxas) ? dados.taxas : null,
+      lojaApi: String(dados.lojaApi || ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function gravarCacheTabela(clientId: string, storeId: string, dados: CacheTabelaPrecos) {
+  const chave = chaveCacheTabela(clientId, storeId);
+  if (!chave) return;
+  try {
+    localStorage.setItem(chave, JSON.stringify(dados));
+  } catch {
+    // Sem espaço: guarda pelo menos categorias e ajustes, sem os produtos.
+    try { localStorage.setItem(chave, JSON.stringify({ ...dados, produtosPorCategoria: {} })); } catch { /* segue sem cache */ }
+  }
+}
+
+function apagarCacheTabela(clientId: string, storeId: string) {
+  const chave = chaveCacheTabela(clientId, storeId);
+  if (!chave) return;
+  try { localStorage.removeItem(chave); } catch { /* nada a fazer */ }
+}
+
 function temaInicial() {
   const mes = new Date().getMonth() + 1;
   if (mes === 12) return "natal";
@@ -599,12 +653,21 @@ async function desenharPagina(opcoes: {
 function TabelaPrecosConteudo() {
   const { client } = useClientAuth();
   const { storeId, storeName } = usePdvSession();
-  const [acesso, setAcesso] = useState<"carregando" | "ok" | "bloqueado">("carregando");
+  // Primeiro render já com o cache desta loja/lojista; acesso é conferido em segundo plano.
+  const cacheInicialRef = useRef<CacheTabelaPrecos | null | undefined>(undefined);
+  if (cacheInicialRef.current === undefined) {
+    cacheInicialRef.current = lerCacheTabela(client?.id || "", storeId || "");
+  }
+  const cacheInicial = cacheInicialRef.current;
+  const produtosIniciais = cacheInicial?.produtosPorCategoria[cacheInicial.categoriaId] || [];
+  const [acesso, setAcesso] = useState<"carregando" | "ok" | "bloqueado" | "erro">("carregando");
   const [erro, setErro] = useState("");
-  const [categorias, setCategorias] = useState<ProductCategory[]>([]);
-  const [categoriaId, setCategoriaId] = useState("");
-  const [produtos, setProdutos] = useState<PdvProduct[]>([]);
-  const [marcados, setMarcados] = useState<Record<string, boolean>>({});
+  const [categorias, setCategorias] = useState<ProductCategory[]>(cacheInicial?.categorias || []);
+  const [categoriaId, setCategoriaId] = useState(cacheInicial?.categoriaId || "");
+  const [produtos, setProdutos] = useState<PdvProduct[]>(produtosIniciais);
+  const [marcados, setMarcados] = useState<Record<string, boolean>>(
+    () => Object.fromEntries(produtosIniciais.map((item) => [item.id, precoVista(item) > 0])),
+  );
   const [busca, setBusca] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [carregandoMais, setCarregandoMais] = useState(false);
@@ -613,14 +676,14 @@ function TabelaPrecosConteudo() {
   const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({});
   const [logoUrl, setLogoUrl] = useState("");
   const cacheProdutosRef = useRef(new Map<string, PdvProduct[]>());
-  const [temaId, setTemaId] = useState(temaInicial);
-  const [titulo, setTitulo] = useState("");
+  const [temaId, setTemaId] = useState(() => cacheInicial?.temaId || temaInicial());
+  const [titulo, setTitulo] = useState(cacheInicial?.titulo || "");
   const [chamadaLivre, setChamadaLivre] = useState("");
   const [comCartao, setComCartao] = useState(true);
   const [origemCartao, setOrigemCartao] = useState<"taxas" | "fixo">("taxas");
   const [fixos, setFixos] = useState<Record<string, string>>({});
-  const [taxas, setTaxas] = useState<number[] | null>(null);
-  const [lojaApi, setLojaApi] = useState("");
+  const [taxas, setTaxas] = useState<number[] | null>(cacheInicial?.taxas || null);
+  const [lojaApi, setLojaApi] = useState(cacheInicial?.lojaApi || "");
   const [modo, setModo] = useState<"tabela" | "panfleto">("tabela");
   const [formato, setFormato] = useState<"imagem" | "pdf" | "ambos">("ambos");
   const [blocos, setBlocos] = useState<BlocoPanfleto[]>([]);
@@ -629,6 +692,9 @@ function TabelaPrecosConteudo() {
   const [gerando, setGerando] = useState(false);
   const blobsRef = useRef<Blob[]>([]);
   const buscaRef = useRef(0);
+  const produtosCacheLocalRef = useRef<Record<string, PdvProduct[]>>(cacheInicial?.produtosPorCategoria || {});
+  const categoriaNaTelaRef = useRef(cacheInicial?.categoriaId || "");
+  const chaveSessaoRef = useRef(chaveCacheTabela(client?.id || "", storeId || ""));
 
   const tema = TEMAS.find((item) => item.id === temaId) || TEMAS[TEMAS.length - 1];
   const pedido = useMemo(() => interpretarPedido(chamadaLivre, tema), [chamadaLivre, tema]);
@@ -642,16 +708,18 @@ function TabelaPrecosConteudo() {
     // Invalida qualquer resposta da categoria anterior e limpa a tela na hora:
     // lista, marcações e prévia nunca ficam mostrando a categoria velha.
     buscaRef.current += 1;
+    categoriaNaTelaRef.current = valor;
     setCategoriaId(valor);
-    setProdutos([]);
-    setMarcados({});
+    const doCache = produtosCacheLocalRef.current[valor] || [];
+    setProdutos(doCache);
+    setMarcados(Object.fromEntries(doCache.map((item) => [item.id, precoVista(item) > 0])));
     setFixos({});
     setCoresSeparadas({});
     setGruposAbertos({});
     setBusca("");
     setPreviews([]);
     setErro("");
-    setCarregando(Boolean(valor));
+    setCarregando(Boolean(valor) && !doCache.length);
     setCarregandoMais(false);
     if (modo === "tabela") setTitulo(nova?.name || "");
   }
@@ -669,7 +737,13 @@ function TabelaPrecosConteudo() {
         permitido = sessao ? !sessao.catalogo || eventoPermitido(sessao.eventos, EVENTO_TABELA_PRECOS) : false;
       }
       if (!vivo) return;
-      if (!permitido) { setAcesso("bloqueado"); return; }
+      if (!permitido) {
+        apagarCacheTabela(client.id, storeId || "");
+        produtosCacheLocalRef.current = {};
+        setCategorias([]); setProdutos([]); setMarcados({}); setCategoriaId("");
+        setAcesso("bloqueado");
+        return;
+      }
       const { data } = await api.get("/clients/tabela-precos/acesso", {
         params: storeId ? { storeId } : undefined,
       });
@@ -680,10 +754,15 @@ function TabelaPrecosConteudo() {
     })().catch((err) => {
       if (!vivo) return;
       const parsed = parseError(err);
-      if ((err as { response?: { status?: number } })?.response?.status === 403) setAcesso("bloqueado");
-      else {
+      if ((err as { response?: { status?: number } })?.response?.status === 403) {
+        apagarCacheTabela(client.id, storeId || "");
+        produtosCacheLocalRef.current = {};
+        setCategorias([]); setProdutos([]); setMarcados({}); setCategoriaId("");
         setAcesso("bloqueado");
-        setErro(parsed.friend || parsed.message || "Não consegui conferir seu acesso agora.");
+      } else {
+        // Sem rede/servidor: mantém o que já está na tela, mas gerar continua travado.
+        setAcesso("erro");
+        setErro(parsed.friend || parsed.message || "Não consegui conferir seu acesso agora. O que já estava carregado continua na tela.");
       }
     });
     return () => { vivo = false; };
@@ -691,7 +770,7 @@ function TabelaPrecosConteudo() {
 
   // Logo da loja aberta: prévia e imagem/PDF usam a mesma, trocando junto com a loja.
   useEffect(() => {
-    if (acesso !== "ok" || !storeId) { setLogoUrl(""); return; }
+    if (acesso === "bloqueado" || !storeId) { setLogoUrl(""); return; }
     let vivo = true;
     let url = "";
     (async () => {
@@ -709,37 +788,90 @@ function TabelaPrecosConteudo() {
     return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
   }, [acesso, storeId]);
 
+  // Pré-carrega as categorias em paralelo à conferência de acesso; só mostra
+  // para quem já tinha cache autorizado desta loja ou quando o acesso confirma.
+  const categoriasPreRef = useRef<ProductCategory[] | null>(null);
   useEffect(() => {
-    if (acesso !== "ok") return;
     let vivo = true;
     loadProductCategories(true)
-      .then((rows) => { if (vivo) setCategorias(sortCategoryTree(rows.filter((item) => item.active))); })
-      .catch((err) => { if (vivo) setErro(parseError(err).friend || "Não consegui carregar as categorias."); });
+      .then((rows) => {
+        const ativas = sortCategoryTree(rows.filter((item) => item.active));
+        categoriasPreRef.current = ativas;
+        if (vivo && (acesso === "ok" || cacheInicialRef.current)) setCategorias(ativas);
+      })
+      .catch((err) => { if (vivo && acesso === "ok") setErro(parseError(err).friend || "Não consegui carregar as categorias."); });
     return () => { vivo = false; };
-  }, [acesso]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [acesso === "ok"]);
+
+  // Troca de loja/lojista com a tela aberta: troca o cache junto, sem misturar dados.
+  useEffect(() => {
+    const chave = chaveCacheTabela(client?.id || "", storeId || "");
+    if (!chave || chave === chaveSessaoRef.current) return;
+    chaveSessaoRef.current = chave;
+    const cache = lerCacheTabela(client?.id || "", storeId || "");
+    cacheInicialRef.current = cache;
+    produtosCacheLocalRef.current = cache?.produtosPorCategoria || {};
+    categoriaNaTelaRef.current = cache?.categoriaId || "";
+    const lista = cache?.produtosPorCategoria[cache.categoriaId] || [];
+    setCategorias(cache?.categorias || categoriasPreRef.current || []);
+    setCategoriaId(cache?.categoriaId || "");
+    setProdutos(lista);
+    setMarcados(Object.fromEntries(lista.map((item) => [item.id, precoVista(item) > 0])));
+    setTitulo(cache?.titulo || "");
+    setTaxas(cache?.taxas || null);
+    setLojaApi(cache?.lojaApi || "");
+    setBlocos([]);
+    setPreviews([]);
+  }, [client?.id, storeId]);
+
+  // Guarda o estado autorizado para a próxima abertura já vir carregada.
+  useEffect(() => {
+    if (acesso !== "ok" || !client?.id || !storeId || !categorias.length) return;
+    const mapa = { ...produtosCacheLocalRef.current };
+    if (categoriaId && produtos.length) mapa[categoriaId] = produtos.slice(0, 400);
+    const chaves = Object.keys(mapa).slice(-3);
+    produtosCacheLocalRef.current = Object.fromEntries(chaves.map((k) => [k, mapa[k]]));
+    gravarCacheTabela(client.id, storeId, {
+      categorias,
+      categoriaId,
+      produtosPorCategoria: produtosCacheLocalRef.current,
+      titulo,
+      temaId,
+      taxas,
+      lojaApi,
+    });
+  }, [acesso, client?.id, storeId, categorias, categoriaId, produtos, titulo, temaId, taxas, lojaApi]);
 
   useEffect(() => {
     const token = ++buscaRef.current;
     if (acesso !== "ok" || !categoriaId || !categoria) {
-      setProdutos([]);
-      setMarcados({});
-      setFixos({});
-      setCoresSeparadas({});
-      setGruposAbertos({});
-      setCarregando(Boolean(categoriaId && acesso === "ok"));
+      // Conferindo acesso: o cache desta loja continua na tela, sem travar.
+      if (acesso === "bloqueado" || !categoriaId) {
+        setProdutos([]);
+        setMarcados({});
+        setFixos({});
+        setCoresSeparadas({});
+        setGruposAbertos({});
+      }
+      setCarregando(false);
       setCarregandoMais(false);
       return () => { if (buscaRef.current === token) buscaRef.current += 1; };
     }
     setErro("");
     setPreviews([]);
-    setProdutos([]);
-    setMarcados({});
-    setFixos({});
-    setCoresSeparadas({});
-    setGruposAbertos({});
+    const jaNaTela = categoriaNaTelaRef.current === categoriaId && produtos.length > 0;
+    if (!jaNaTela) {
+      setProdutos([]);
+      setMarcados({});
+      setFixos({});
+      setCoresSeparadas({});
+      setGruposAbertos({});
+    }
+    categoriaNaTelaRef.current = categoriaId;
     const chaveCache = `${storeId || ""}|${categoria.code}|${categoria.id}`;
-    const emCache = cacheProdutosRef.current.get(chaveCache);
-    if (emCache) {
+    const emCache = cacheProdutosRef.current.get(chaveCache) || produtosCacheLocalRef.current[categoriaId];
+    if (emCache && cacheProdutosRef.current.has(chaveCache)) {
       setProdutos(emCache);
       setMarcados(Object.fromEntries(emCache.map((item) => [item.id, precoVista(item) > 0])));
       setFixos({});
@@ -747,8 +879,12 @@ function TabelaPrecosConteudo() {
       setCarregandoMais(false);
       return () => { if (buscaRef.current === token) buscaRef.current += 1; };
     }
-    setCarregando(true);
-    setCarregandoMais(false);
+    if (emCache?.length && !jaNaTela) {
+      setProdutos(emCache);
+      setMarcados(Object.fromEntries(emCache.map((item) => [item.id, precoVista(item) > 0])));
+    }
+    setCarregando(!emCache?.length && !jaNaTela);
+    setCarregandoMais(Boolean(emCache?.length || jaNaTela));
     (async () => {
       const ids = new Set<string>([categoria.id]);
       let mudou = true;
@@ -811,10 +947,12 @@ function TabelaPrecosConteudo() {
       mostrar(juntar([primeira.lote, ...resto]), true, falhas === 0);
     })().catch((err) => {
       if (token !== buscaRef.current) return;
-      setErro(parseError(err).friend || parseError(err).message || "Não consegui carregar os produtos da categoria.");
-      setProdutos([]);
-      setMarcados({});
-      setFixos({});
+      setErro(parseError(err).friend || parseError(err).message || "Não consegui atualizar os produtos da categoria.");
+      if (!emCache?.length && !jaNaTela) {
+        setProdutos([]);
+        setMarcados({});
+        setFixos({});
+      }
     }).finally(() => {
       if (token === buscaRef.current) { setCarregando(false); setCarregandoMais(false); }
     });
@@ -976,6 +1114,7 @@ function TabelaPrecosConteudo() {
     : linhasDeProdutos(selecionados);
 
   async function gerar() {
+    if (acesso !== "ok") return;
     const ehPanfleto = modo === "panfleto";
     if (ehPanfleto ? !totalPanfleto : (!categoria || !selecionados.length)) return;
     setGerando(true);
@@ -1073,14 +1212,6 @@ function TabelaPrecosConteudo() {
     if (arquivos.length && nav.canShare?.({ files: arquivos })) {
       await navigator.share({ files: arquivos, title: "Tabela de preços" }).catch(() => undefined);
     }
-  }
-
-  if (acesso === "carregando") {
-    return (
-      <section className="pdv-cad-page tabela-precos-page">
-        <div className="pdv-cad-sheet tabela-precos-sheet"><p>Conferindo seu acesso…</p></div>
-      </section>
-    );
   }
 
   if (acesso === "bloqueado") {
@@ -1249,16 +1380,20 @@ function TabelaPrecosConteudo() {
             <button
               type="button"
               className="tabela-precos-gerar"
-              disabled={(modo === "panfleto" ? !totalPanfleto : (!categoria || !selecionados.length)) || gerando || carregando}
+              disabled={acesso !== "ok" || (modo === "panfleto" ? !totalPanfleto : (!categoria || !selecionados.length)) || gerando || carregando}
               onClick={() => void gerar()}
             >
-              {gerando
-                ? "Gerando…"
-                : formato === "imagem"
-                  ? "Gerar imagem"
-                  : formato === "pdf"
-                    ? "Gerar PDF"
-                    : "Gerar imagem e PDF"}
+              {acesso === "carregando"
+                ? "Conferindo acesso…"
+                : acesso === "erro"
+                  ? "Acesso não conferido"
+                  : gerando
+                    ? "Gerando…"
+                    : formato === "imagem"
+                      ? "Gerar imagem"
+                      : formato === "pdf"
+                        ? "Gerar PDF"
+                        : "Gerar imagem e PDF"}
             </button>
             <p className="tabela-precos-resumo">
               {modo === "panfleto"
