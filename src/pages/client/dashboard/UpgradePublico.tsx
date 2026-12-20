@@ -260,7 +260,7 @@ export default function UpgradePublico() {
         <div className="pdv-bi-trilho"><i style={{ width: `${((etapa + 1) / etapas.length) * 100}%` }} /></div>
         {aparelho && etapaAtual !== "resultado" ? <p className="up-avaliando">Avaliando seu {aparelho}</p> : null}
 
-        <div className="up-popup-corpo">
+        <div className={`up-popup-corpo up-pagina up-pagina-${etapaAtual}`}>
           {etapaAtual === "tipo" ? (
             <>
               <h2>Quanto pagamos no seu aparelho na troca?</h2>
@@ -459,20 +459,22 @@ export default function UpgradePublico() {
           {erro ? <p className="up-publico-erro">{erro}</p> : null}
         </div>
 
-        <div className="up-popup-rodape">
-          <div className="pdv-cad-actions">
-            {etapa > 0 && etapaAtual !== "resultado" ? (
-              <button type="button" className="pdv-cad-btn" onClick={() => { setErro(""); setEtapa((atual) => Math.max(0, atual - 1)) }}>Voltar</button>
-            ) : null}
-            {etapaAtual === "cliente" ? (
-              <button type="button" className="pdv-up-seguir" disabled={enviando} onClick={simular}>
-                {enviando ? "Simulando…" : "Ver quanto pagam no meu aparelho"}
-              </button>
-            ) : etapaAtual !== "tipo" && etapaAtual !== "resultado" && etapaAtual !== "bloqueado" ? (
-              <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar</button>
-            ) : null}
+        {etapaAtual !== "resultado" ? (
+          <div className="up-popup-rodape">
+            <div className="pdv-cad-actions">
+              {etapa > 0 && etapaAtual !== "resultado" ? (
+                <button type="button" className="pdv-cad-btn" onClick={() => { setErro(""); setEtapa((atual) => Math.max(0, atual - 1)) }}>Voltar</button>
+              ) : null}
+              {etapaAtual === "cliente" ? (
+                <button type="button" className="pdv-up-seguir" disabled={enviando} onClick={simular}>
+                  {enviando ? "Simulando…" : "Ver quanto pagam no meu aparelho"}
+                </button>
+              ) : etapaAtual !== "tipo" && etapaAtual !== "resultado" && etapaAtual !== "bloqueado" ? (
+                <button type="button" className="pdv-up-seguir" onClick={seguir}>Continuar</button>
+              ) : null}
+            </div>
           </div>
-        </div>
+        ) : null}
       </section>
     </main>
   )
