@@ -7608,3 +7608,269 @@
   font-size: 0.82rem;
   font-weight: 700;
 }
+
+/* Cabeçalho mobile organizado: logo proporcional, usuário/loja sem
+   sobreposição, busca em largura total e ícones numa fileira só.
+   Só celular (até 719px); o computador não muda. */
+@media (max-width: 719px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    display: grid;
+    grid-template-columns: 5.75rem minmax(0, 1fr);
+    grid-template-areas:
+      "logo loja"
+      "busca busca"
+      "icones icones"
+      "menu menu";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 8px;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+    overflow: visible;
+  }
+
+  .pdv-root .pdv-header .pdv-brand,
+  .pdv-root .pdv-header .pdv-header-side,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-brand,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-header-side,
+  .pdv-root[data-layout="classic"] .pdv-header .pdv-brand,
+  .pdv-root[data-layout="classic"] .pdv-header .pdv-header-side {
+    display: contents;
+  }
+
+  .pdv-root .pdv-header .pdv-logo-wrap {
+    grid-area: logo;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 5.75rem;
+    min-width: 0;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"]:not([data-has-logo]),
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: 5.75rem;
+    min-width: 0;
+    max-width: 5.75rem;
+    height: 4rem;
+    min-height: 4rem;
+    max-height: 4rem;
+    padding: 4px;
+    overflow: hidden;
+    border-radius: 14px;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] .pdv-store-logo-img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] .pdv-store-logo-img {
+    width: auto;
+    height: auto;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain;
+  }
+
+  .pdv-root .pdv-header .pdv-shop,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-shop,
+  .pdv-root[data-layout="classic"] .pdv-header .pdv-shop {
+    grid-area: loja;
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    align-self: center;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-pick {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    padding: 5px 6px 5px 5px;
+    box-sizing: border-box;
+  }
+
+  .pdv-root .pdv-header .pdv-user-avatar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-trigger,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-shop-trigger {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    gap: 4px;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+    padding: 0 2px;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .pdv-root .pdv-header .pdv-user-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .pdv-root .pdv-header .pdv-user-text strong,
+  .pdv-root .pdv-header .pdv-user-text small {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+
+  .pdv-root .pdv-header .pdv-user-text strong {
+    font-size: 0.92rem;
+    line-height: 1.15;
+  }
+
+  .pdv-root .pdv-header .pdv-user-text small {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-caret {
+    position: static;
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  .pdv-root .pdv-header .pdv-shop button.pdv-shop-gear {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-search {
+    grid-area: busca;
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    align-self: stretch;
+  }
+
+  .pdv-root .pdv-header .pdv-search-row {
+    width: 100%;
+  }
+
+  .pdv-root .pdv-header .pdv-search-input,
+  .pdv-root .pdv-header .pdv-search-input[type="search"] {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 14px 0 38px;
+    text-align: left;
+    font-size: 0.9rem;
+  }
+
+  .pdv-root .pdv-header .pdv-search-input::placeholder {
+    text-align: left;
+  }
+
+  .pdv-root .pdv-header .pdv-icons,
+  .pdv-root .pdv-header-side .pdv-icons {
+    grid-area: icones;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 100%;
+    gap: 4px;
+    padding: 2px 2px 0;
+    border-left: 0;
+    box-sizing: border-box;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico,
+  .pdv-root .pdv-header .pdv-icons > * {
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    border-left: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-menubar,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-menubar,
+  .pdv-root[data-layout="classic"] .pdv-header .pdv-menubar {
+    grid-area: menu;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    gap: 6px;
+    padding: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-menubar .pdv-dd {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-dd-trigger,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-dd-trigger {
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    justify-content: center;
+    gap: 2px;
+    padding: 0 4px;
+    font-size: 0.66rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
+  .pdv-root .pdv-header .pdv-dd-trigger svg {
+    position: static;
+    flex: 0 0 auto;
+    width: 12px;
+    height: 12px;
+  }
+}
+
+@media (max-width: 719px) and (display-mode: standalone) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    padding-top: calc(max(59px, env(safe-area-inset-top)) + 10px);
+  }
+}
