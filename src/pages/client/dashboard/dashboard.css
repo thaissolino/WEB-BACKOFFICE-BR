@@ -8193,3 +8193,24 @@
     padding: 12px 14px;
   }
 }
+
+/* Cabeçalho mobile sem corte no topo (20/12/2026): regra final, depois das
+   regras que reduziam o respiro superior para 10px. Só celular; o
+   computador não muda. Respeita a área segura e abaixa logo, bloco
+   Olá/loja e ícones para não cortarem atrás da barra do aparelho. */
+@media (max-width: 719px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header,
+  .pdv-root.loja-vitrine .pdv-header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + clamp(24px, 6vw, 32px));
+  }
+}
+@media (max-width: 719px) and (display-mode: standalone) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header,
+  .pdv-root.loja-vitrine .pdv-header {
+    padding-top: calc(max(59px, env(safe-area-inset-top, 0px)) + clamp(18px, 5vw, 26px));
+  }
+}
