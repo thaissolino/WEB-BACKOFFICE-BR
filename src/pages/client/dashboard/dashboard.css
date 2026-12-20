@@ -8033,6 +8033,25 @@
   overflow: hidden;
   background: #f4f1ea;
 }
+/* No computador o popup fica centralizado e no tamanho do conteudo:
+   sem altura forcada de tela cheia (blocao vazio embaixo da tela de
+   escolha) e sem deslocar para a direita. Lista longa (Avaliacoes
+   realizadas) continua rolando por dentro, com teto na altura da tela.
+   Celular nao muda: a regra vale so a partir de 721px. */
+@media (min-width: 721px) {
+  .pdv-caixa-confirm:has(.cx-upgrade-popup) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .pdv-caixa-confirm-card.cx-upgrade-popup {
+    width: min(860px, 100%);
+    height: auto;
+    max-height: calc(100dvh - 48px);
+    margin-inline: auto;
+  }
+}
 .cx-upgrade-popup .cx-taxa-popup-head {
   flex: 0 0 auto;
 }
