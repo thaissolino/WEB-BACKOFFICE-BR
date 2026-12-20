@@ -1233,12 +1233,28 @@ function TabelaPrecosConteudo() {
         categoria: categoria?.name || tituloEfetivo,
       }, { timeout: 30000 });
       const inicio = Date.now();
-      while (!data?.imagem && data?.previsaoId && Date.now() - inicio < 180000) {
+      while (!data?.imagem && !data?.imagemUrl && data?.previsaoId && Date.now() - inicio < 180000) {
         await new Promise((resolve) => setTimeout(resolve, 3000));
         const consulta = await api.post("/clients/tabela-precos/ia/status", { previsaoId: data.previsaoId }, { timeout: 30000 });
         data = consulta.data;
       }
-      const imagem = String(data?.imagem || "");
+      let imagem = String(data?.imagem || "");
+      const imagemUrl = String(data?.imagemUrl || "");
+      if (!imagem && imagemUrl) {
+        // A API devolve só a URL (resposta pequena, igual ao /ia/config);
+        // o navegador baixa a arte e embute para o canvas não travar.
+        try {
+          const blob = await (await fetch(imagemUrl)).blob();
+          imagem = await new Promise<string>((resolve, reject) => {
+            const leitor = new FileReader();
+            leitor.onload = () => resolve(String(leitor.result || ""));
+            leitor.onerror = () => reject(new Error("leitura"));
+            leitor.readAsDataURL(blob);
+          });
+        } catch {
+          imagem = imagemUrl;
+        }
+      }
       if (imagem) {
         setFundoIA(imagem);
         setIaAviso("Arte da IA pronta na prévia. Produtos, preços e logo entram por cima.");
