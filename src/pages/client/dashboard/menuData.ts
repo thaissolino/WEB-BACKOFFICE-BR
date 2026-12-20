@@ -287,6 +287,7 @@ export const PDV_MENUS: PdvMenuRoot[] = [
           { id: "usuarios-atividade", label: "Atividade", starred: true, href: "/client/usuarios/atividade" },
         ],
       },
+      { id: "tabela-precos", label: "Tabela de preços", href: "/client/tabela-precos" },
       // {
       //   id: "financeiro",
       //   label: "Financeiro",
