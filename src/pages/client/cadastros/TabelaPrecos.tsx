@@ -1,0 +1,1100 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, parseError } from "../../../services/api";
+import { useClientAuth } from "../../../hooks/clientAuth";
+import CadastroShell from "./CadastroShell";
+import { usePdvSession } from "../dashboard/PdvShell";
+import {
+  categoryDepth,
+  loadProductCategories,
+  sortCategoryTree,
+  type ProductCategory,
+} from "./produtos/categoryModel";
+import {
+  formatMoneyRs,
+  lojaProductTitle,
+  parseMoneyBr,
+  productSalePrice,
+  type PdvProduct,
+} from "./produtos/types";
+import { urlFotoProduto } from "./produtos/GradePhotoThumb";
+import { carregarEventos, permissaoDaSessao } from "./usuarios/acessoEvento";
+import { EVENTO_TABELA_PRECOS, eventoPermitido } from "./usuarios/groupEvents";
+import "./TabelaPrecos.css";
+
+type Tema = {
+  id: string;
+  label: string;
+  chamada: string;
+  titulo: string;
+  fundo: string;
+  faixa: string;
+  faixa2: string;
+  destaque: string;
+  enfeite: string;
+  textoFaixa: string;
+};
+
+const TEMAS: Tema[] = [
+  { id: "natal", label: "Natal", chamada: "OFERTAS DE", titulo: "Natal", fundo: "#f7ecd7", faixa: "#07551f", faixa2: "#0b6b29", destaque: "#c8102e", enfeite: "#d4a017", textoFaixa: "#ffffff" },
+  { id: "ano-novo", label: "Ano Novo", chamada: "OFERTAS DE", titulo: "Ano Novo", fundo: "#f4ecd8", faixa: "#10243e", faixa2: "#1b3a5f", destaque: "#b8860b", enfeite: "#e7c65a", textoFaixa: "#ffffff" },
+  { id: "maes", label: "Dia das Mães", chamada: "ESPECIAL", titulo: "Dia das Mães", fundo: "#fdf0ec", faixa: "#8e2a4a", faixa2: "#b03a5f", destaque: "#d96c85", enfeite: "#e9a7b8", textoFaixa: "#ffffff" },
+  { id: "pais", label: "Dia dos Pais", chamada: "ESPECIAL", titulo: "Dia dos Pais", fundo: "#eef3f8", faixa: "#173f63", faixa2: "#20547f", destaque: "#2f7fb8", enfeite: "#9fc7e8", textoFaixa: "#ffffff" },
+  { id: "namorados", label: "Dia dos Namorados", chamada: "ESPECIAL", titulo: "Namorados", fundo: "#fdf0f0", faixa: "#7a1020", faixa2: "#9c1b30", destaque: "#c8102e", enfeite: "#eda7b3", textoFaixa: "#ffffff" },
+  { id: "pascoa", label: "Páscoa", chamada: "OFERTAS DE", titulo: "Páscoa", fundo: "#fdf6e3", faixa: "#5b7a3a", faixa2: "#75984c", destaque: "#c98a2d", enfeite: "#e8c87a", textoFaixa: "#ffffff" },
+  { id: "sao-joao", label: "São João", chamada: "ARRAIÁ DE", titulo: "Ofertas", fundo: "#fdf3e0", faixa: "#8a3b12", faixa2: "#b3541e", destaque: "#d97706", enfeite: "#f2c14e", textoFaixa: "#ffffff" },
+  { id: "black-friday", label: "Black Friday", chamada: "BLACK", titulo: "Friday", fundo: "#f4f1ea", faixa: "#111111", faixa2: "#262626", destaque: "#b8860b", enfeite: "#e7c65a", textoFaixa: "#ffffff" },
+  { id: "sem-data", label: "Sem data festiva", chamada: "TABELA DE", titulo: "Preços", fundo: "#f4f1ea", faixa: "#1a1511", faixa2: "#3a2f22", destaque: "#8a6d1f", enfeite: "#c9a94e", textoFaixa: "#fffdf8" },
+];
+
+const TAXA_10X_PADRAO = 10.5;
+const POR_PAGINA = 24;
+
+function temaInicial() {
+  const mes = new Date().getMonth() + 1;
+  if (mes === 12) return "natal";
+  if (mes === 1) return "ano-novo";
+  if (mes === 11) return "black-friday";
+  return "sem-data";
+}
+
+function precoVista(produto: PdvProduct) {
+  return productSalePrice(produto);
+}
+
+function realDeCima(valor: number) {
+  const cents = Math.round((Number(valor) || 0) * 100);
+  if (!(cents > 0)) return 0;
+  const resto = cents % 100;
+  return resto === 0 ? cents / 100 : (cents - resto + 100) / 100;
+}
+
+/** Mesmo cálculo da calculadora de taxas: total = vista / (1 - taxa), parcela arredondada para cima. */
+function precoCartaoTaxas(vista: number, taxa: number) {
+  if (!(vista > 0) || !(taxa >= 0) || taxa >= 100) return 0;
+  const total = vista / (1 - taxa / 100);
+  return Math.round(realDeCima(total / 10) * 10 * 100) / 100;
+}
+
+function nomeProduto(produto: PdvProduct) {
+  return lojaProductTitle(produto).main.trim();
+}
+
+function carregarImagem(src: string, cors = false) {
+  return new Promise<HTMLImageElement | null>((resolve) => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    const timer = window.setTimeout(() => resolve(null), 6000);
+    img.onload = () => { window.clearTimeout(timer); resolve(img); };
+    img.onerror = () => { window.clearTimeout(timer); resolve(null); };
+    if (cors) img.crossOrigin = "anonymous";
+    img.src = src;
+  });
+}
+
+function fonte(ctx: CanvasRenderingContext2D, peso: number, tamanho: number) {
+  ctx.font = `${peso} ${tamanho}px Arial, Helvetica, sans-serif`;
+}
+
+function caber(ctx: CanvasRenderingContext2D, texto: string, largura: number, peso: number, tamanho: number) {
+  let atual = tamanho;
+  fonte(ctx, peso, atual);
+  while (atual > 15 && ctx.measureText(texto).width > largura) {
+    atual -= 1;
+    fonte(ctx, peso, atual);
+  }
+  let saida = texto;
+  while (saida.length > 4 && ctx.measureText(saida).width > largura) {
+    saida = `${saida.slice(0, -2).trim()}…`;
+  }
+  return saida;
+}
+
+function quebrar(ctx: CanvasRenderingContext2D, texto: string, largura: number, maxLinhas: number) {
+  const palavras = texto.trim().split(/\s+/).filter(Boolean);
+  const linhas: string[] = [];
+  let linha = "";
+  for (const palavra of palavras) {
+    const teste = linha ? `${linha} ${palavra}` : palavra;
+    if (ctx.measureText(teste).width <= largura || !linha) linha = teste;
+    else { linhas.push(linha); linha = palavra; }
+    if (linhas.length === maxLinhas) break;
+  }
+  if (linha && linhas.length < maxLinhas) linhas.push(linha);
+  return linhas;
+}
+
+type LinhaTabela = { nome: string; vista: number; cartao: number; secao?: string };
+
+type BlocoPanfleto = { id: string; titulo: string; produtos: PdvProduct[] };
+
+/** PDF de impressão gerado no próprio sistema, sem serviço pago: cada página é a imagem em A4. */
+async function gerarPdf(blobs: Blob[]) {
+  const jpegs: Uint8Array[] = [];
+  for (const blob of blobs) {
+    const url = URL.createObjectURL(blob);
+    const img = await carregarImagem(url);
+    URL.revokeObjectURL(url);
+    if (!img) throw new Error("Não consegui montar o PDF.");
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Não consegui montar o PDF.");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0);
+    const base64 = canvas.toDataURL("image/jpeg", 0.92).split(",")[1] || "";
+    const binario = atob(base64);
+    const bytes = new Uint8Array(binario.length);
+    for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
+    jpegs.push(bytes);
+  }
+  const enc = new TextEncoder();
+  const partes: Uint8Array[] = [];
+  const offsets: number[] = [];
+  let tamanho = 0;
+  const push = (parte: Uint8Array) => { partes.push(parte); tamanho += parte.length; };
+  const texto = (t: string) => push(enc.encode(t));
+  const objeto = (num: number, corpo: () => void) => {
+    offsets[num] = tamanho;
+    texto(`${num} 0 obj\n`);
+    corpo();
+    texto("\nendobj\n");
+  };
+  const totalObjetos = 2 + jpegs.length * 3;
+  texto("%PDF-1.4\n");
+  objeto(1, () => texto("<< /Type /Catalog /Pages 2 0 R >>"));
+  const filhos = jpegs.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+  objeto(2, () => texto(`<< /Type /Pages /Kids [${filhos}] /Count ${jpegs.length} >>`));
+  jpegs.forEach((jpeg, i) => {
+    const pagina = 3 + i * 3;
+    const conteudo = pagina + 1;
+    const imagem = pagina + 2;
+    objeto(pagina, () => texto(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im${i} ${imagem} 0 R >> >> /Contents ${conteudo} 0 R >>`));
+    const desenho = `q 547 0 0 684 24 79 cm /Im${i} Do Q`;
+    objeto(conteudo, () => texto(`<< /Length ${desenho.length} >>\nstream\n${desenho}\nendstream`));
+    objeto(imagem, () => {
+      texto(`<< /Type /XObject /Subtype /Image /Width 1080 /Height 1350 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+      push(jpeg);
+      texto("\nendstream");
+    });
+  });
+  const xref = tamanho;
+  texto(`xref\n0 ${totalObjetos + 1}\n0000000000 65535 f \n`);
+  for (let i = 1; i <= totalObjetos; i += 1) texto(`${String(offsets[i]).padStart(10, "0")} 00000 n \n`);
+  texto(`trailer\n<< /Size ${totalObjetos + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(partes as BlobPart[], { type: "application/pdf" });
+}
+
+function baixarBlob(blob: Blob, nome: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = nome;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function desenharPagina(opcoes: {
+  tema: Tema;
+  loja: string;
+  categoria: string;
+  titulo: string;
+  chamadaLivre: string;
+  comCartao: boolean;
+  linhas: LinhaTabela[];
+  pagina: number;
+  paginas: number;
+  logo: HTMLImageElement | null;
+  foto: HTMLImageElement | null;
+}) {
+  const { tema } = opcoes;
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Não consegui gerar a imagem neste aparelho.");
+
+  ctx.fillStyle = tema.fundo;
+  ctx.fillRect(0, 0, W, H);
+
+  // Guirlanda do topo e da base, como nas tabelas de referência.
+  for (const yBase of [0, H]) {
+    for (let x = -20; x < W + 20; x += 34) {
+      ctx.beginPath();
+      ctx.fillStyle = tema.faixa;
+      ctx.arc(x, yBase === 0 ? 6 : H - 6, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.fillStyle = tema.enfeite;
+      ctx.arc(x + 14, yBase === 0 ? 20 : H - 20, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Bola/enfeite com a chamada da data festiva.
+  ctx.beginPath();
+  ctx.fillStyle = tema.destaque;
+  ctx.arc(255, 225, 165, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = tema.enfeite;
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  fonte(ctx, 700, 34);
+  ctx.fillText(tema.chamada, 255, 205);
+  const tituloTema = caber(ctx, tema.titulo, 285, 800, 76);
+  ctx.fillText(tituloTema, 255, 282);
+
+  // Marca da loja à direita: logo quando houver, senão o nome.
+  const loja = (opcoes.loja || "GestorVix").trim();
+  if (opcoes.logo) {
+    const maxW = 330;
+    const maxH = 190;
+    const escala = Math.min(maxW / opcoes.logo.width, maxH / opcoes.logo.height);
+    const w = opcoes.logo.width * escala;
+    const h = opcoes.logo.height * escala;
+    ctx.drawImage(opcoes.logo, 905 - w / 2, 190 - h / 2, w, h);
+  } else {
+    ctx.beginPath();
+    ctx.fillStyle = tema.enfeite;
+    ctx.arc(905, 150, 52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1a1511";
+    fonte(ctx, 800, 54);
+    ctx.fillText(loja.replace(/[^A-Za-zÀ-ÿ]/g, "").slice(0, 1).toUpperCase() || "G", 905, 170);
+    ctx.fillStyle = "#1a1511";
+    const nomeLoja = caber(ctx, loja, 360, 800, 44);
+    ctx.fillText(nomeLoja, 905, 262);
+  }
+
+  // Faixa diagonal da categoria e dos preços.
+  ctx.beginPath();
+  ctx.moveTo(0, 455);
+  ctx.lineTo(W, 365);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  const gradiente = ctx.createLinearGradient(0, 380, 0, H);
+  gradiente.addColorStop(0, tema.faixa2);
+  gradiente.addColorStop(1, tema.faixa);
+  ctx.fillStyle = gradiente;
+  ctx.fill();
+
+  // Bolhas suaves de fundo.
+  ctx.save();
+  ctx.clip();
+  for (let i = 0; i < 26; i += 1) {
+    const x = ((i * 173) % W) + 30;
+    const y = 520 + ((i * 211) % 760);
+    ctx.beginPath();
+    ctx.fillStyle = "rgba(255,255,255,0.07)";
+    ctx.arc(x, y, 34 + (i % 4) * 18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.fillStyle = tema.textoFaixa;
+  ctx.textAlign = "left";
+  const titulo = caber(ctx, (opcoes.titulo || opcoes.categoria).toUpperCase(), opcoes.foto ? 620 : 940, 800, 64);
+  ctx.fillText(titulo, 64, 560);
+  let y = 610;
+  if (opcoes.chamadaLivre.trim()) {
+    fonte(ctx, 600, 27);
+    for (const linha of quebrar(ctx, opcoes.chamadaLivre.trim(), opcoes.foto ? 620 : 940, 2)) {
+      ctx.fillText(linha, 64, y);
+      y += 34;
+    }
+    y += 8;
+  }
+
+  if (opcoes.foto) {
+    const maxW = 300;
+    const maxH = 230;
+    const escala = Math.min(maxW / opcoes.foto.width, maxH / opcoes.foto.height);
+    const w = opcoes.foto.width * escala;
+    const h = opcoes.foto.height * escala;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(1016 - w, 410, w, h, 18);
+    ctx.clip();
+    ctx.drawImage(opcoes.foto, 1016 - w, 410, w, h);
+    ctx.restore();
+  }
+
+  const comSecoes = opcoes.linhas.some((linha) => linha.secao);
+  if (comSecoes) {
+    const topoSecao = Math.max(y + 20, 650);
+    const altura = Math.min(42, Math.floor((1215 - topoSecao) / Math.max(1, opcoes.linhas.length)));
+    const xVista = 1016 - (opcoes.comCartao ? 205 : 0);
+    ctx.fillStyle = tema.textoFaixa;
+    fonte(ctx, 800, 21);
+    ctx.textAlign = "left";
+    ctx.fillText("PRODUTO", 64, topoSecao - 14);
+    ctx.textAlign = "right";
+    ctx.fillText("À VISTA", xVista, topoSecao - 14);
+    if (opcoes.comCartao) ctx.fillText("10X CARTÃO", 1016, topoSecao - 14);
+    opcoes.linhas.forEach((linha, i) => {
+      const yy = topoSecao + 30 + i * altura;
+      if (linha.secao) {
+        ctx.fillStyle = "rgba(255,255,255,0.16)";
+        ctx.fillRect(54, yy - altura + 10, 972, altura);
+        ctx.fillStyle = tema.enfeite;
+        ctx.textAlign = "left";
+        const nomeSecao = caber(ctx, linha.secao.toUpperCase(), 900, 800, 27);
+        ctx.fillText(nomeSecao, 64, yy);
+        return;
+      }
+      ctx.fillStyle = tema.textoFaixa;
+      ctx.textAlign = "left";
+      const nome = caber(ctx, linha.nome.toUpperCase(), Math.max(160, xVista - 64 - 150), 600, 25);
+      ctx.fillText(nome, 64, yy);
+      ctx.textAlign = "right";
+      fonte(ctx, 800, 25);
+      ctx.fillText(formatMoneyRs(linha.vista), xVista, yy);
+      if (opcoes.comCartao) ctx.fillText(formatMoneyRs(linha.cartao), 1016, yy);
+    });
+  } else {
+  const duasColunas = opcoes.linhas.length > 12;
+  const colunas: LinhaTabela[][] = duasColunas
+    ? [opcoes.linhas.slice(0, Math.ceil(opcoes.linhas.length / 2)), opcoes.linhas.slice(Math.ceil(opcoes.linhas.length / 2))]
+    : [opcoes.linhas];
+  const topo = Math.max(y + 26, 665);
+  const alturaLinha = Math.min(46, Math.floor((1215 - topo) / Math.max(1, colunas[0].length)));
+
+  colunas.forEach((linhas, indice) => {
+    const x0 = duasColunas ? 48 + indice * 508 : 64;
+    const largura = duasColunas ? 476 : 952;
+    const xVista = x0 + largura - (opcoes.comCartao ? (duasColunas ? 128 : 205) : 0);
+    const xCartao = x0 + largura;
+    ctx.fillStyle = tema.textoFaixa;
+    fonte(ctx, 800, duasColunas ? 19 : 23);
+    ctx.textAlign = "left";
+    ctx.fillText("PRODUTO", x0, topo - 18);
+    ctx.textAlign = "right";
+    ctx.fillText("À VISTA", xVista, topo - 18);
+    if (opcoes.comCartao) ctx.fillText("10X CARTÃO", xCartao, topo - 18);
+
+    linhas.forEach((linha, i) => {
+      const yy = topo + 28 + i * alturaLinha;
+      if (i % 2 === 0) {
+        ctx.fillStyle = "rgba(255,255,255,0.06)";
+        ctx.fillRect(x0 - 10, yy - alturaLinha + 12, largura + 20, alturaLinha);
+      }
+      ctx.fillStyle = tema.textoFaixa;
+      ctx.textAlign = "left";
+      const nomeLargura = (opcoes.comCartao ? xVista - x0 - (duasColunas ? 105 : 150) : xVista - x0 - 150);
+      const nome = caber(ctx, linha.nome.toUpperCase(), Math.max(120, nomeLargura), 600, duasColunas ? 21 : 27);
+      ctx.fillText(nome, x0, yy);
+      ctx.textAlign = "right";
+      fonte(ctx, 800, duasColunas ? 21 : 27);
+      ctx.fillText(formatMoneyRs(linha.vista), xVista, yy);
+      if (opcoes.comCartao) ctx.fillText(formatMoneyRs(linha.cartao), xCartao, yy);
+    });
+  });
+  }
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = tema.textoFaixa;
+  fonte(ctx, 500, 21);
+  const hoje = new Date().toLocaleDateString("pt-BR");
+  ctx.fillText(`Valores diários, sujeito a alterações. Atualizada em ${hoje}.`, W / 2, 1268);
+  ctx.fillText("Valores com recibo de venda - Pagamento dinheiro ou transferência.", W / 2, 1298);
+  if (opcoes.paginas > 1) {
+    fonte(ctx, 700, 20);
+    ctx.textAlign = "right";
+    ctx.fillText(`${opcoes.pagina}/${opcoes.paginas}`, W - 42, 1298);
+  }
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Não consegui gerar a imagem."))), "image/png");
+  });
+}
+
+function TabelaPrecosConteudo() {
+  const { client } = useClientAuth();
+  const { storeId, storeName } = usePdvSession();
+  const [acesso, setAcesso] = useState<"carregando" | "ok" | "bloqueado">("carregando");
+  const [erro, setErro] = useState("");
+  const [categorias, setCategorias] = useState<ProductCategory[]>([]);
+  const [categoriaId, setCategoriaId] = useState("");
+  const [produtos, setProdutos] = useState<PdvProduct[]>([]);
+  const [marcados, setMarcados] = useState<Record<string, boolean>>({});
+  const [busca, setBusca] = useState("");
+  const [carregando, setCarregando] = useState(false);
+  const [temaId, setTemaId] = useState(temaInicial);
+  const [titulo, setTitulo] = useState("");
+  const [chamadaLivre, setChamadaLivre] = useState("");
+  const [comCartao, setComCartao] = useState(true);
+  const [origemCartao, setOrigemCartao] = useState<"taxas" | "fixo">("taxas");
+  const [fixos, setFixos] = useState<Record<string, string>>({});
+  const [taxas, setTaxas] = useState<number[] | null>(null);
+  const [lojaApi, setLojaApi] = useState("");
+  const [modo, setModo] = useState<"tabela" | "panfleto">("tabela");
+  const [formato, setFormato] = useState<"imagem" | "pdf" | "ambos">("ambos");
+  const [blocos, setBlocos] = useState<BlocoPanfleto[]>([]);
+  const arrastandoRef = useRef<{ tipo: "bloco" | "item"; blocoId: string; produtoId?: string } | null>(null);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [gerando, setGerando] = useState(false);
+  const blobsRef = useRef<Blob[]>([]);
+  const buscaRef = useRef(0);
+
+  const tema = TEMAS.find((item) => item.id === temaId) || TEMAS[TEMAS.length - 1];
+  const categoria = categorias.find((item) => item.id === categoriaId);
+  const taxa10x = taxas && taxas.length === 20 && Number.isFinite(Number(taxas[11])) ? Number(taxas[11]) : TAXA_10X_PADRAO;
+
+  useEffect(() => {
+    if (!client) return;
+    let vivo = true;
+    setAcesso("carregando");
+    setErro("");
+    (async () => {
+      let permitido = permissaoDaSessao(client.email, client.username, EVENTO_TABELA_PRECOS);
+      if (permitido === null) {
+        const sessao = await carregarEventos(client.email, client.username).catch(() => null);
+        permitido = sessao ? !sessao.catalogo || eventoPermitido(sessao.eventos, EVENTO_TABELA_PRECOS) : false;
+      }
+      if (!vivo) return;
+      if (!permitido) { setAcesso("bloqueado"); return; }
+      const { data } = await api.get("/clients/tabela-precos/acesso", {
+        params: storeId ? { storeId } : undefined,
+      });
+      if (!vivo) return;
+      setTaxas(Array.isArray(data?.taxas) ? data.taxas : null);
+      setLojaApi(String(data?.store?.name || ""));
+      setAcesso("ok");
+    })().catch((err) => {
+      if (!vivo) return;
+      const parsed = parseError(err);
+      if ((err as { response?: { status?: number } })?.response?.status === 403) setAcesso("bloqueado");
+      else {
+        setAcesso("bloqueado");
+        setErro(parsed.friend || parsed.message || "Não consegui conferir seu acesso agora.");
+      }
+    });
+    return () => { vivo = false; };
+  }, [client, storeId]);
+
+  useEffect(() => {
+    if (acesso !== "ok") return;
+    let vivo = true;
+    loadProductCategories(true)
+      .then((rows) => { if (vivo) setCategorias(sortCategoryTree(rows.filter((item) => item.active))); })
+      .catch((err) => { if (vivo) setErro(parseError(err).friend || "Não consegui carregar as categorias."); });
+    return () => { vivo = false; };
+  }, [acesso]);
+
+  useEffect(() => {
+    if (acesso !== "ok" || !categoriaId) { setProdutos([]); setMarcados({}); return; }
+    const token = ++buscaRef.current;
+    setCarregando(true);
+    setErro("");
+    setPreviews([]);
+    (async () => {
+      const ids = new Set<string>([categoriaId]);
+      let mudou = true;
+      while (mudou) {
+        mudou = false;
+        for (const item of categorias) {
+          if (item.parentId && ids.has(item.parentId) && !ids.has(item.id)) { ids.add(item.id); mudou = true; }
+        }
+      }
+      const nomes = categorias.filter((item) => ids.has(item.id)).map((item) => item.name);
+      const filtros = [...ids, ...nomes].join(",");
+      const todos: PdvProduct[] = [];
+      const vistos = new Set<string>();
+      for (let pagina = 1; pagina <= 20; pagina += 1) {
+        const { data } = await api.get("/clients/products", {
+          params: { ativo: "1", page: pagina, limit: 200, stockField: "loja", order: "name", categorias: filtros, storeId: storeId || undefined },
+        });
+        if (token !== buscaRef.current) return;
+        const lote = (Array.isArray(data?.products) ? data.products : []) as PdvProduct[];
+        for (const item of lote) {
+          if (item?.id && !vistos.has(item.id)) { vistos.add(item.id); todos.push(item); }
+        }
+        const total = Number(data?.total) || todos.length;
+        if (!lote.length || todos.length >= total) break;
+      }
+      if (token !== buscaRef.current) return;
+      todos.sort((a, b) => nomeProduto(a).localeCompare(nomeProduto(b), "pt-BR"));
+      setProdutos(todos);
+      setMarcados(Object.fromEntries(todos.map((item) => [item.id, precoVista(item) > 0])));
+      setFixos({});
+    })().catch((err) => {
+      if (token !== buscaRef.current) return;
+      setErro(parseError(err).friend || parseError(err).message || "Não consegui carregar os produtos da categoria.");
+      setProdutos([]);
+    }).finally(() => {
+      if (token === buscaRef.current) setCarregando(false);
+    });
+  }, [acesso, categoriaId, categorias, storeId]);
+
+  const visiveis = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    if (!termo) return produtos;
+    return produtos.filter((item) => `${nomeProduto(item)} ${item.code || ""}`.toLowerCase().includes(termo));
+  }, [produtos, busca]);
+
+  const selecionados = useMemo(
+    () => produtos.filter((item) => marcados[item.id] && precoVista(item) > 0),
+    [produtos, marcados],
+  );
+
+  const totalPanfleto = blocos.reduce((soma, bloco) => soma + bloco.produtos.length, 0);
+
+  function adicionarAoPanfleto() {
+    if (!categoria || !selecionados.length) return;
+    setBlocos((atual) => {
+      const existente = atual.find((bloco) => bloco.titulo === categoria.name);
+      if (!existente) {
+        return [...atual, { id: `${categoria.id}-${Date.now()}`, titulo: categoria.name, produtos: [...selecionados] }];
+      }
+      const ids = new Set(existente.produtos.map((item) => item.id));
+      return atual.map((bloco) => bloco.id === existente.id
+        ? { ...bloco, produtos: [...bloco.produtos, ...selecionados.filter((item) => !ids.has(item.id))] }
+        : bloco);
+    });
+  }
+
+  function moverBloco(blocoId: string, direcao: -1 | 1) {
+    setBlocos((atual) => {
+      const indice = atual.findIndex((bloco) => bloco.id === blocoId);
+      const destino = indice + direcao;
+      if (indice < 0 || destino < 0 || destino >= atual.length) return atual;
+      const copia = [...atual];
+      [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
+      return copia;
+    });
+  }
+
+  function moverItem(blocoId: string, produtoId: string, direcao: -1 | 1) {
+    setBlocos((atual) => atual.map((bloco) => {
+      if (bloco.id !== blocoId) return bloco;
+      const indice = bloco.produtos.findIndex((item) => item.id === produtoId);
+      const destino = indice + direcao;
+      if (indice < 0 || destino < 0 || destino >= bloco.produtos.length) return bloco;
+      const produtos = [...bloco.produtos];
+      [produtos[indice], produtos[destino]] = [produtos[destino], produtos[indice]];
+      return { ...bloco, produtos };
+    }));
+  }
+
+  function soltarNoBloco(blocoDestinoId: string) {
+    const arrastando = arrastandoRef.current;
+    arrastandoRef.current = null;
+    if (!arrastando) return;
+    if (arrastando.tipo === "bloco") {
+      setBlocos((atual) => {
+        const origem = atual.findIndex((bloco) => bloco.id === arrastando.blocoId);
+        const destino = atual.findIndex((bloco) => bloco.id === blocoDestinoId);
+        if (origem < 0 || destino < 0 || origem === destino) return atual;
+        const copia = [...atual];
+        const [movido] = copia.splice(origem, 1);
+        copia.splice(destino, 0, movido);
+        return copia;
+      });
+      return;
+    }
+    if (arrastando.blocoId === blocoDestinoId || !arrastando.produtoId) return;
+    setBlocos((atual) => {
+      const origem = atual.find((bloco) => bloco.id === arrastando.blocoId);
+      const produto = origem?.produtos.find((item) => item.id === arrastando.produtoId);
+      if (!produto) return atual;
+      return atual
+        .map((bloco) => {
+          if (bloco.id === arrastando.blocoId) {
+            return { ...bloco, produtos: bloco.produtos.filter((item) => item.id !== produto.id) };
+          }
+          if (bloco.id === blocoDestinoId && !bloco.produtos.some((item) => item.id === produto.id)) {
+            return { ...bloco, produtos: [...bloco.produtos, produto] };
+          }
+          return bloco;
+        })
+        .filter((bloco) => bloco.produtos.length > 0);
+    });
+  }
+
+  function soltarNoItem(blocoId: string, produtoDestinoId: string) {
+    const arrastando = arrastandoRef.current;
+    if (!arrastando || arrastando.tipo !== "item" || !arrastando.produtoId) return;
+    if (arrastando.blocoId !== blocoId) { soltarNoBloco(blocoId); return; }
+    arrastandoRef.current = null;
+    setBlocos((atual) => atual.map((bloco) => {
+      if (bloco.id !== blocoId) return bloco;
+      const origem = bloco.produtos.findIndex((item) => item.id === arrastando.produtoId);
+      const destino = bloco.produtos.findIndex((item) => item.id === produtoDestinoId);
+      if (origem < 0 || destino < 0 || origem === destino) return bloco;
+      const produtos = [...bloco.produtos];
+      const [movido] = produtos.splice(origem, 1);
+      produtos.splice(destino, 0, movido);
+      return { ...bloco, produtos };
+    }));
+  }
+
+  function cartaoDoProduto(produto: PdvProduct) {
+    const vista = precoVista(produto);
+    if (origemCartao === "taxas") return precoCartaoTaxas(vista, taxa10x);
+    const digitado = fixos[produto.id];
+    if (digitado !== undefined && digitado.trim()) return parseMoneyBr(digitado);
+    return precoCartaoTaxas(vista, taxa10x);
+  }
+
+  async function gerar() {
+    const ehPanfleto = modo === "panfleto";
+    if (ehPanfleto ? !totalPanfleto : (!categoria || !selecionados.length)) return;
+    setGerando(true);
+    setErro("");
+    try {
+      const linhas: LinhaTabela[] = ehPanfleto
+        ? blocos.flatMap((bloco) => [
+            { nome: "", vista: 0, cartao: 0, secao: bloco.titulo },
+            ...bloco.produtos.map((produto) => ({
+              nome: nomeProduto(produto),
+              vista: precoVista(produto),
+              cartao: cartaoDoProduto(produto),
+            })),
+          ])
+        : selecionados.map((produto) => ({
+            nome: nomeProduto(produto),
+            vista: precoVista(produto),
+            cartao: cartaoDoProduto(produto),
+          }));
+      if (comCartao && linhas.some((linha) => !linha.secao && !(linha.cartao > 0))) {
+        throw new Error("Confira o preço fixo em 10x dos produtos marcados.");
+      }
+
+      let logo: HTMLImageElement | null = null;
+      if (storeId) {
+        try {
+          const resposta = await api.get("/clients/store-logo/current", {
+            params: { storeKey: storeId },
+            responseType: "blob",
+          });
+          const blob = resposta.data as Blob;
+          if (resposta.status !== 204 && blob?.size) {
+            const url = URL.createObjectURL(blob);
+            logo = await carregarImagem(url);
+            URL.revokeObjectURL(url);
+          }
+        } catch { logo = null; }
+      }
+
+      const primeiroComFoto = ehPanfleto
+        ? blocos.flatMap((bloco) => bloco.produtos).find((item) => urlFotoProduto(item.id, item.photoFileId))
+        : selecionados.find((item) => urlFotoProduto(item.id, item.photoFileId));
+      const foto = primeiroComFoto
+        ? await carregarImagem(urlFotoProduto(primeiroComFoto.id, primeiroComFoto.photoFileId), true)
+        : null;
+
+      const porPagina = ehPanfleto ? 26 : POR_PAGINA;
+      const paginas: LinhaTabela[][] = [];
+      for (let i = 0; i < linhas.length; i += porPagina) {
+        let pagina = linhas.slice(i, i + porPagina);
+        // Título de seção não fica sozinho no fim da página.
+        if (pagina.length > 1 && pagina[pagina.length - 1].secao && i + porPagina < linhas.length) {
+          pagina = pagina.slice(0, -1);
+          i -= 1;
+        }
+        paginas.push(pagina);
+      }
+
+      const tituloImagem = titulo.trim() || (ehPanfleto ? "Panfleto de ofertas" : categoria?.name || "Tabela de preços");
+      const blobs: Blob[] = [];
+      for (let i = 0; i < paginas.length; i += 1) {
+        blobs.push(await desenharPagina({
+          tema,
+          loja: lojaApi || storeName,
+          categoria: ehPanfleto ? tituloImagem : categoria?.name || tituloImagem,
+          titulo: tituloImagem,
+          chamadaLivre,
+          comCartao,
+          linhas: paginas[i],
+          pagina: i + 1,
+          paginas: paginas.length,
+          logo,
+          foto,
+        }));
+      }
+      blobsRef.current = blobs;
+      previews.forEach((url) => URL.revokeObjectURL(url));
+      setPreviews(blobs.map((blob) => URL.createObjectURL(blob)));
+
+      const baseNome = `${ehPanfleto ? "panfleto" : "tabela"}-${ehPanfleto ? tituloImagem : categoria?.name || ""}-${tema.label}`
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tabela-precos";
+      if (formato === "imagem" || formato === "ambos") {
+        blobs.forEach((blob, i) => {
+          baixarBlob(blob, `${baseNome}${blobs.length > 1 ? `-${i + 1}` : ""}.png`);
+        });
+      }
+      if (formato === "pdf" || formato === "ambos") {
+        baixarBlob(await gerarPdf(blobs), `${baseNome}.pdf`);
+      }
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Não consegui gerar.");
+    } finally {
+      setGerando(false);
+    }
+  }
+
+  async function compartilhar() {
+    const arquivos = blobsRef.current.map((blob, i) => new File([blob], `tabela-precos${i ? `-${i + 1}` : ""}.png`, { type: "image/png" }));
+    const nav = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean };
+    if (arquivos.length && nav.canShare?.({ files: arquivos })) {
+      await navigator.share({ files: arquivos, title: "Tabela de preços" }).catch(() => undefined);
+    }
+  }
+
+  if (acesso === "carregando") {
+    return (
+      <section className="pdv-cad-page tabela-precos-page">
+        <div className="pdv-cad-sheet tabela-precos-sheet"><p>Conferindo seu acesso…</p></div>
+      </section>
+    );
+  }
+
+  if (acesso === "bloqueado") {
+    return (
+      <section className="pdv-cad-page tabela-precos-page">
+        <div className="pdv-cad-sheet tabela-precos-sheet">
+          <h1>TABELA DE PREÇOS</h1>
+          <p className="pdv-cad-error" role="alert">
+            {erro || "Só supervisor e diretor podem mexer na tabela de preços. Ligue o evento 937 — Tabela de preços: gerar tabela/imagem."}
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="pdv-cad-page tabela-precos-page" aria-labelledby="tabela-precos-title">
+      <div className="pdv-cad-sheet tabela-precos-sheet">
+        <div className="tabela-precos-head">
+          <div>
+            <h1 id="tabela-precos-title">TABELA DE PREÇOS</h1>
+            <p>Tabela de uma categoria ou panfleto com várias: marque os produtos, monte arrastando e gere imagem e/ou PDF com os preços do sistema.</p>
+          </div>
+          <span className="tabela-precos-loja">{lojaApi || storeName}</span>
+        </div>
+
+        {erro ? <p className="pdv-cad-error" role="alert">{erro}</p> : null}
+
+        <div className="tabela-precos-grid">
+          <div className="tabela-precos-card">
+            <div className="tabela-precos-modo" role="group" aria-label="Tipo de material">
+              <button type="button" aria-pressed={modo === "tabela"} className={modo === "tabela" ? "ativo" : ""} onClick={() => setModo("tabela")}>
+                Tabela de uma categoria
+              </button>
+              <button type="button" aria-pressed={modo === "panfleto"} className={modo === "panfleto" ? "ativo" : ""} onClick={() => setModo("panfleto")}>
+                Panfleto (várias categorias)
+              </button>
+            </div>
+
+            <label>
+              Categoria
+              <select value={categoriaId} onChange={(event) => { setCategoriaId(event.target.value); setTitulo(""); }}>
+                <option value="">Selecione a categoria</option>
+                {categorias.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {"— ".repeat(categoryDepth(item, categorias))}{item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Data festiva
+              <select value={temaId} onChange={(event) => setTemaId(event.target.value)}>
+                {TEMAS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </select>
+            </label>
+
+            <label>
+              Título da tabela
+              <input
+                value={titulo}
+                onChange={(event) => setTitulo(event.target.value)}
+                placeholder={modo === "panfleto" ? "Panfleto de ofertas" : categoria ? categoria.name : "Ex.: JBL, Xiaomi, Seminovos"}
+                maxLength={60}
+              />
+            </label>
+
+            <label>
+              Como você quer essa tabela?
+              <textarea
+                value={chamadaLivre}
+                onChange={(event) => setChamadaLivre(event.target.value)}
+                placeholder="Escreva a chamada que vai na imagem. Ex.: Ofertas de Natal, aproveite!"
+                maxLength={140}
+                rows={3}
+              />
+            </label>
+
+            <label className="tabela-precos-check">
+              <input type="checkbox" checked={comCartao} onChange={(event) => setComCartao(event.target.checked)} />
+              Colocar também o preço do cartão
+            </label>
+
+            {comCartao ? (
+              <fieldset className="tabela-precos-origem">
+                <legend>Origem do preço do cartão</legend>
+                <label>
+                  <input
+                    type="radio"
+                    name="origem-cartao"
+                    checked={origemCartao === "taxas"}
+                    onChange={() => setOrigemCartao("taxas")}
+                  />
+                  Calculadora de taxas do sistema (10x a {String(taxa10x).replace(".", ",")}%)
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="origem-cartao"
+                    checked={origemCartao === "fixo"}
+                    onChange={() => setOrigemCartao("fixo")}
+                  />
+                  Preço fixo em 10x (editar na lista)
+                </label>
+              </fieldset>
+            ) : null}
+
+            <fieldset className="tabela-precos-origem">
+              <legend>Ao gerar, baixar</legend>
+              <label>
+                <input type="radio" name="formato-saida" checked={formato === "imagem"} onChange={() => setFormato("imagem")} />
+                Imagem para WhatsApp/Instagram
+              </label>
+              <label>
+                <input type="radio" name="formato-saida" checked={formato === "pdf"} onChange={() => setFormato("pdf")} />
+                PDF para imprimir
+              </label>
+              <label>
+                <input type="radio" name="formato-saida" checked={formato === "ambos"} onChange={() => setFormato("ambos")} />
+                Os dois (imagem + PDF)
+              </label>
+            </fieldset>
+
+            {modo === "panfleto" ? (
+              <button
+                type="button"
+                className="tabela-precos-adicionar"
+                disabled={!categoria || !selecionados.length || carregando}
+                onClick={adicionarAoPanfleto}
+              >
+                Adicionar marcados ao panfleto
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              className="tabela-precos-gerar"
+              disabled={(modo === "panfleto" ? !totalPanfleto : (!categoria || !selecionados.length)) || gerando || carregando}
+              onClick={() => void gerar()}
+            >
+              {gerando
+                ? "Gerando…"
+                : formato === "imagem"
+                  ? "Gerar imagem"
+                  : formato === "pdf"
+                    ? "Gerar PDF"
+                    : "Gerar imagem e PDF"}
+            </button>
+            <p className="tabela-precos-resumo">
+              {modo === "panfleto"
+                ? `${totalPanfleto} produtos em ${blocos.length} ${blocos.length === 1 ? "categoria" : "categorias"} no panfleto. Troque a categoria acima e adicione mais.`
+                : categoria
+                  ? `${selecionados.length} de ${produtos.length} produtos marcados`
+                  : "Selecione uma categoria para abrir os produtos."}
+            </p>
+          </div>
+
+          <div className="tabela-precos-card tabela-precos-lista-card">
+            <div className="tabela-precos-lista-topo">
+              <input
+                value={busca}
+                onChange={(event) => setBusca(event.target.value)}
+                placeholder="Buscar produto"
+                aria-label="Buscar produto"
+              />
+              <button
+                type="button"
+                disabled={!visiveis.length}
+                onClick={() => setMarcados((atual) => ({
+                  ...atual,
+                  ...Object.fromEntries(visiveis.map((item) => [item.id, precoVista(item) > 0])),
+                }))}
+              >
+                Marcar todos
+              </button>
+              <button
+                type="button"
+                disabled={!visiveis.length}
+                onClick={() => setMarcados((atual) => ({
+                  ...atual,
+                  ...Object.fromEntries(visiveis.map((item) => [item.id, false])),
+                }))}
+              >
+                Desmarcar
+              </button>
+            </div>
+
+            {carregando ? <p>Carregando produtos da categoria…</p> : null}
+            {!carregando && categoria && !visiveis.length ? <p>Nenhum produto ativo nesta categoria.</p> : null}
+            {!categoria ? <p>Os produtos da categoria aparecem aqui, já com os preços do sistema.</p> : null}
+
+            <div className="tabela-precos-lista">
+              {visiveis.map((produto) => {
+                const vista = precoVista(produto);
+                return (
+                  <div className="tabela-precos-item" key={produto.id}>
+                    <label className="tabela-precos-item-nome">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(marcados[produto.id])}
+                        disabled={!(vista > 0)}
+                        onChange={(event) => setMarcados((atual) => ({ ...atual, [produto.id]: event.target.checked }))}
+                      />
+                      <span>{nomeProduto(produto) || produto.code}</span>
+                    </label>
+                    <span className="tabela-precos-preco">{vista > 0 ? formatMoneyRs(vista) : "sem preço"}</span>
+                    {comCartao && origemCartao === "fixo" ? (
+                      <input
+                        className="tabela-precos-fixo"
+                        inputMode="decimal"
+                        aria-label={`Preço fixo em 10x de ${nomeProduto(produto)}`}
+                        value={fixos[produto.id] ?? (vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)).replace("R$ ", "") : "")}
+                        onChange={(event) => setFixos((atual) => ({ ...atual, [produto.id]: event.target.value }))}
+                      />
+                    ) : comCartao ? (
+                      <span className="tabela-precos-preco tabela-precos-cartao">
+                        {vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)) : "—"}
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+            {comCartao ? (
+              <p className="tabela-precos-colunas">
+                <span>Produto</span><span>À vista</span><span>10x cartão</span>
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        {modo === "panfleto" ? (
+          <div className="tabela-precos-panfleto">
+            <div className="tabela-precos-card">
+              <h2>Montar o panfleto</h2>
+              <p className="tabela-precos-resumo">
+                Arraste as categorias e os produtos para mudar a ordem (no celular, use as setas).
+                Arraste um produto para outra categoria para mover de bloco.
+              </p>
+              {!blocos.length ? <p>Nenhuma categoria ainda: escolha uma acima, marque os produtos e toque em “Adicionar marcados ao panfleto”.</p> : null}
+              {blocos.map((bloco) => (
+                <div
+                  key={bloco.id}
+                  className="tabela-precos-bloco"
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => { event.preventDefault(); soltarNoBloco(bloco.id); }}
+                >
+                  <div
+                    className="tabela-precos-bloco-topo"
+                    draggable
+                    onDragStart={() => { arrastandoRef.current = { tipo: "bloco", blocoId: bloco.id }; }}
+                    title="Arraste para mudar a ordem da categoria"
+                  >
+                    <span className="tabela-precos-alca" aria-hidden="true">⠿</span>
+                    <input
+                      value={bloco.titulo}
+                      aria-label="Título da categoria no panfleto"
+                      maxLength={50}
+                      onChange={(event) => setBlocos((atual) => atual.map((item) => item.id === bloco.id ? { ...item, titulo: event.target.value } : item))}
+                    />
+                    <button type="button" aria-label="Subir categoria" onClick={() => moverBloco(bloco.id, -1)}>↑</button>
+                    <button type="button" aria-label="Descer categoria" onClick={() => moverBloco(bloco.id, 1)}>↓</button>
+                    <button type="button" aria-label="Remover categoria do panfleto" onClick={() => setBlocos((atual) => atual.filter((item) => item.id !== bloco.id))}>✕</button>
+                  </div>
+                  {bloco.produtos.map((produto) => (
+                    <div
+                      key={produto.id}
+                      className="tabela-precos-bloco-item"
+                      draggable
+                      onDragStart={() => { arrastandoRef.current = { tipo: "item", blocoId: bloco.id, produtoId: produto.id }; }}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => { event.preventDefault(); event.stopPropagation(); soltarNoItem(bloco.id, produto.id); }}
+                      title="Arraste para mudar a ordem"
+                    >
+                      <span className="tabela-precos-alca" aria-hidden="true">⠿</span>
+                      <span className="tabela-precos-bloco-nome">{nomeProduto(produto)}</span>
+                      <span className="tabela-precos-preco">{formatMoneyRs(precoVista(produto))}</span>
+                      {comCartao ? <span className="tabela-precos-preco tabela-precos-cartao">{formatMoneyRs(cartaoDoProduto(produto))}</span> : null}
+                      <button type="button" aria-label="Subir produto" onClick={() => moverItem(bloco.id, produto.id, -1)}>↑</button>
+                      <button type="button" aria-label="Descer produto" onClick={() => moverItem(bloco.id, produto.id, 1)}>↓</button>
+                      <button
+                        type="button"
+                        aria-label="Remover produto do panfleto"
+                        onClick={() => setBlocos((atual) => atual
+                          .map((item) => item.id === bloco.id ? { ...item, produtos: item.produtos.filter((p) => p.id !== produto.id) } : item)
+                          .filter((item) => item.produtos.length > 0))}
+                      >✕</button>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <div className="tabela-precos-mini" style={{ background: tema.faixa, color: tema.textoFaixa }} aria-label="Prévia do panfleto">
+              <div className="tabela-precos-mini-topo" style={{ background: tema.fundo, color: "#1a1511" }}>
+                <span style={{ background: tema.destaque, color: "#fff" }}>{tema.chamada} {tema.titulo}</span>
+                <strong>{lojaApi || storeName}</strong>
+              </div>
+              <h3>{(titulo.trim() || "Panfleto de ofertas").toUpperCase()}</h3>
+              {chamadaLivre.trim() ? <p>{chamadaLivre.trim()}</p> : null}
+              {blocos.map((bloco) => (
+                <div key={bloco.id}>
+                  <h4 style={{ color: tema.enfeite }}>{bloco.titulo.toUpperCase()}</h4>
+                  {bloco.produtos.map((produto) => (
+                    <div className="tabela-precos-mini-linha" key={produto.id}>
+                      <span>{nomeProduto(produto).toUpperCase()}</span>
+                      <strong>{formatMoneyRs(precoVista(produto))}</strong>
+                      {comCartao ? <strong>{formatMoneyRs(cartaoDoProduto(produto))}</strong> : null}
+                    </div>
+                  ))}
+                </div>
+              ))}
+              {!blocos.length ? <p>Adicione categorias para ver o panfleto montando aqui.</p> : null}
+            </div>
+          </div>
+        ) : null}
+
+        {previews.length ? (
+          <div className="tabela-precos-preview">
+            <h2>{formato === "pdf" ? "Prévia do PDF gerado" : "Imagem gerada"}</h2>
+            <div className="tabela-precos-preview-imgs">
+              {previews.map((url, i) => (
+                <img key={url} src={url} alt={`Tabela de preços gerada${previews.length > 1 ? `, página ${i + 1}` : ""}`} />
+              ))}
+            </div>
+            <button type="button" className="tabela-precos-gerar" onClick={() => void compartilhar()}>
+              Compartilhar imagem
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+export default function TabelaPrecosPage() {
+  return (
+    <CadastroShell>
+      <TabelaPrecosConteudo />
+    </CadastroShell>
+  );
+}
