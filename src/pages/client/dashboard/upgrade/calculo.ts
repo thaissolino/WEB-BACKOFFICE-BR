@@ -78,8 +78,13 @@ export type AvaliacaoConfig = {
   mostrarMargem: boolean
   margemOptIn?: boolean
   androidAtivo: boolean
-  /** O que a loja pega na troca; por padrão vem tudo ligado. */
+  /** O que a loja pega na troca. Por enquanto só iPhone ligado por padrão;
+   * os outros tipos ficam desligados, sem apagar modelos, e o lojista
+   * pode religar na Configuração quando quiser. */
   tiposAtivos: Record<TipoTroca, boolean>
+  /** Marca do desligamento único dos tipos que não são iPhone: depois
+   * dela, religar um tipo na Configuração vale e não é desligado de novo. */
+  apenasIphoneV1?: boolean
   /** Perguntas ligadas por tipo; desligada some da simulação e não desconta. Padrão: tudo ligado. */
   perguntasPorTipo: Record<TipoTroca, Record<PerguntaTroca, boolean>>
   tiposRestaurados?: boolean
@@ -112,7 +117,8 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   modoDesconto: "valor",
   mostrarMargem: false,
   androidAtivo: true,
-  tiposAtivos: { iphone: true, macbook: true, ipad: true, watch: true, android: true },
+  tiposAtivos: { iphone: true, macbook: false, ipad: false, watch: false, android: false },
+  apenasIphoneV1: true,
   perguntasPorTipo: {
     iphone: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
     macbook: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
@@ -419,14 +425,18 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     modoDesconto: "valor",
     mostrarMargem: salvo.margemOptIn === true && salvo.mostrarMargem === true,
     margemOptIn: salvo.margemOptIn === true,
+    // Por enquanto só iPhone: config antiga (sem a marca) nasce com os
+    // outros tipos desligados; depois da marca, vale o que o lojista
+    // ligar/desligar na Configuração. Modelos não são apagados.
     tiposAtivos: {
       iphone: salvo.tiposAtivos?.iphone !== false,
-      macbook: salvo.tiposAtivos?.macbook !== false,
-      ipad: salvo.tiposAtivos?.ipad !== false,
-      watch: salvo.tiposAtivos?.watch !== false,
-      android: salvo.tiposAtivos?.android !== false,
+      macbook: salvo.apenasIphoneV1 === true && salvo.tiposAtivos?.macbook === true,
+      ipad: salvo.apenasIphoneV1 === true && salvo.tiposAtivos?.ipad === true,
+      watch: salvo.apenasIphoneV1 === true && salvo.tiposAtivos?.watch === true,
+      android: salvo.apenasIphoneV1 === true && salvo.tiposAtivos?.android === true,
     },
-    androidAtivo: salvo.tiposAtivos?.android !== false,
+    apenasIphoneV1: true,
+    androidAtivo: salvo.apenasIphoneV1 === true && salvo.tiposAtivos?.android === true,
     perguntasPorTipo: sanitizarPerguntasPorTipo(salvo.perguntasPorTipo),
     tiposRestaurados: salvo.tiposRestaurados === true,
     tiposRestauradosV2: salvo.tiposRestauradosV2 === true,
