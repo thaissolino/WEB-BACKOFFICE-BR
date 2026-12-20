@@ -36,6 +36,7 @@ import { usePdvLayoutMode } from "../../store/pdvLayoutMode";
 import PainelVendasHome from "./dashboard/PainelVendasHome";
 import CalculadoraTaxas from "./dashboard/CalculadoraTaxas";
 import HomeConsultaImei from "./dashboard/HomeConsultaImei";
+import CalculadoraUpgrade from "./dashboard/CalculadoraUpgrade";
 import { BuscarImei } from "./movimentacoes/BuscarImei";
 
 const SHORTCUT_ICONS: Record<string, ReactNode> = {
@@ -134,11 +135,13 @@ function FerramentasHome({
   onTaxas,
   onConsultaImei,
   onBuscarImei,
+  onUpgrade,
 }: {
   onIr: (href: string) => void
   onTaxas: () => void
   onConsultaImei: () => void
   onBuscarImei: () => void
+  onUpgrade: () => void
 }) {
   return (
     <nav className="pdv-home-ferramentas pdv-home-vitrine" aria-label="Ferramentas da loja">
@@ -165,6 +168,7 @@ function FerramentasHome({
               if (item.id === "taxas") onTaxas();
               else if (item.id === "imei") onConsultaImei();
               else if (item.id === "imei-rota") onBuscarImei();
+              else if (item.id === "upgrade") onUpgrade();
               else onIr(item.href);
             }}
           >
@@ -440,9 +444,11 @@ function DashboardBoard({ client }: { client: ClientUser }) {
   const [calcTaxa, setCalcTaxa] = useState(false)
   const [consultaImei, setConsultaImei] = useState(false)
   const [buscarImei, setBuscarImei] = useState(false)
+  const [upgrade, setUpgrade] = useState(false)
   const fecharTaxa = () => setCalcTaxa(false)
   const fecharConsultaImei = () => setConsultaImei(false)
   const fecharBuscarImei = () => setBuscarImei(false)
+  const fecharUpgrade = () => setUpgrade(false)
   const layoutMode = usePdvLayoutMode((state) => state.mode);
   // Layout "Clássico" (temporário): estrutura invoices-like com a paleta premium.
   if (layoutMode === "classic") {
@@ -470,12 +476,17 @@ function DashboardBoard({ client }: { client: ClientUser }) {
           </div>
           {shortcuts.length === 0 ? <p className="pdvc-empty">Nada encontrado.</p> : null}
         </nav>
-        <FerramentasHome onIr={navigate} onTaxas={() => setCalcTaxa(true)} onConsultaImei={() => setConsultaImei(true)} onBuscarImei={() => setBuscarImei(true)} />
+        <FerramentasHome onIr={navigate} onTaxas={() => setCalcTaxa(true)} onConsultaImei={() => setConsultaImei(true)} onBuscarImei={() => setBuscarImei(true)} onUpgrade={() => setUpgrade(true)} />
         <PainelVendasHome />
         {calcTaxa ? <PopupTaxas onFechar={fecharTaxa} /> : null}
         {consultaImei ? (
-          <PopupFerramenta titulo="Consulta de IMEI" idTitulo="home-imei-consulta-title" onFechar={fecharConsultaImei}>
+          <PopupFerramenta titulo="Consulta de IMEI" idTitulo="home-imei-consulta-title" classe="cx-imei-consulta" onFechar={fecharConsultaImei}>
             <HomeConsultaImei compacto />
+          </PopupFerramenta>
+        ) : null}
+        {upgrade ? (
+          <PopupFerramenta titulo="Calculadora de upgrade" idTitulo="home-upgrade-title" largo classe="cx-upgrade-popup" onFechar={fecharUpgrade}>
+            <CalculadoraUpgrade abrirPopup />
           </PopupFerramenta>
         ) : null}
         {buscarImei ? (
@@ -538,12 +549,17 @@ function DashboardBoard({ client }: { client: ClientUser }) {
           </div>
           {shortcuts.length === 0 ? <p className="pdv-empty">Nada encontrado.</p> : null}
         </nav>
-        <FerramentasHome onIr={navigate} onTaxas={() => setCalcTaxa(true)} onConsultaImei={() => setConsultaImei(true)} onBuscarImei={() => setBuscarImei(true)} />
+        <FerramentasHome onIr={navigate} onTaxas={() => setCalcTaxa(true)} onConsultaImei={() => setConsultaImei(true)} onBuscarImei={() => setBuscarImei(true)} onUpgrade={() => setUpgrade(true)} />
         <PainelVendasHome />
         {calcTaxa ? <PopupTaxas onFechar={fecharTaxa} /> : null}
         {consultaImei ? (
-          <PopupFerramenta titulo="Consulta de IMEI" idTitulo="home-imei-consulta-title" onFechar={fecharConsultaImei}>
+          <PopupFerramenta titulo="Consulta de IMEI" idTitulo="home-imei-consulta-title" classe="cx-imei-consulta" onFechar={fecharConsultaImei}>
             <HomeConsultaImei compacto />
+          </PopupFerramenta>
+        ) : null}
+        {upgrade ? (
+          <PopupFerramenta titulo="Calculadora de upgrade" idTitulo="home-upgrade-title" largo classe="cx-upgrade-popup" onFechar={fecharUpgrade}>
+            <CalculadoraUpgrade abrirPopup />
           </PopupFerramenta>
         ) : null}
         {buscarImei ? (

@@ -8009,3 +8009,117 @@
     width: 32px;
   }
 }
+
+/* Popup da Calculadora de upgrade aberto direto do card de Ferramentas,
+   igual às outras ferramentas: rola por dentro sem cortar no celular. */
+.pdv-caixa-confirm-card.cx-upgrade-popup {
+  overflow: auto;
+  background: #f4f1ea;
+}
+.cx-upgrade-popup .pdv-upgrade {
+  min-width: 0;
+}
+
+/* Consulta de IMEI com cores da casa: creme e dourado no popup, verde no
+   que está limpo e vermelho no que bloqueia. Só visual, mesma função. */
+.pdv-caixa-confirm-card.cx-imei-consulta {
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #d8c9a8;
+  background: linear-gradient(180deg, #fffdf8 0%, #f4f1ea 100%);
+}
+.cx-imei-consulta .cx-taxa-popup-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 14px 16px;
+  background: linear-gradient(90deg, #241d12 0%, #8a6d1f 100%);
+}
+.cx-imei-consulta .cx-taxa-popup-head h2 {
+  color: #fff7e8;
+  font-size: 1.15rem;
+}
+.pdv-root[data-surface="cream"] .pdv-main .cx-imei-consulta button.cx-taxa-fechar {
+  border-color: rgba(255, 247, 232, 0.45);
+  background: rgba(255, 247, 232, 0.16);
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.cx-imei-consulta .pdv-imei-check {
+  margin: 14px;
+  border-color: #e7dcc8;
+  background: #fffdf8;
+  box-shadow: 0 10px 24px rgba(138, 109, 31, 0.12);
+}
+.cx-imei-consulta .pdv-imei-check-ico {
+  width: 46px;
+  height: 46px;
+  border: 1px solid #e7d9b8;
+  background: #f7ecd2;
+  color: #8a6d1f;
+}
+.cx-imei-consulta .pdv-imei-field {
+  color: #6b5a48;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.cx-imei-consulta .pdv-imei-field input {
+  border-color: #d8c9a8;
+  background: #fffef9;
+}
+.cx-imei-consulta .pdv-imei-field input:focus {
+  outline: none;
+  border-color: #8a6d1f;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35);
+}
+.pdv-root .cx-imei-consulta .pdv-imei-check button.pdv-imei-btn {
+  min-height: 44px;
+  background: linear-gradient(180deg, #43a047 0%, #1b8a3a 100%) !important;
+  border-color: #146c2e !important;
+  box-shadow: 0 6px 14px rgba(27, 138, 58, 0.28);
+}
+.cx-imei-consulta .pdv-imei-result {
+  border-color: #e7dcc8;
+  background: #fffef9;
+}
+.cx-imei-consulta .pdv-imei-result-meta {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f7ecd2;
+  color: #8a6d1f;
+}
+.cx-imei-consulta .pdv-imei-line {
+  padding: 6px 10px;
+  border-left: 3px solid #d8c9a8;
+  border-radius: 10px;
+  background: #faf6ec;
+}
+.cx-imei-consulta .pdv-imei-line--ok {
+  border-left-color: #1b8a3a;
+  background: #e7f6ee;
+  color: #146c2e;
+}
+.cx-imei-consulta .pdv-imei-line--ruim,
+.cx-imei-consulta .pdv-imei-line--alerta,
+.cx-imei-consulta .pdv-imei-line--blacklist {
+  border-left-color: #c0392b;
+}
+.cx-imei-consulta .pdv-imei-line--demo {
+  border-left-color: #6b4c9a;
+  background: #f1eafa;
+}
+.cx-imei-consulta .pdv-imei-line--simlock {
+  border-left-color: #b86e00;
+  background: #fdf3e0;
+}
+@media (max-width: 719px) {
+  .cx-imei-consulta .pdv-imei-check {
+    margin: 10px;
+    padding: 14px;
+  }
+  .cx-imei-consulta .cx-taxa-popup-head {
+    padding: 12px 14px;
+  }
+}

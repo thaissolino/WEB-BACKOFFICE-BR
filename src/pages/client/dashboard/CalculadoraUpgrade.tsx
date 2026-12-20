@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { createPortal } from "react-dom"
 import {
   arredondar5,
@@ -39,8 +39,9 @@ function numeroBR(valor: string) {
   return Number(String(valor).replace(/\./g, "").replace(",", ".")) || 0
 }
 
-export default function CalculadoraUpgrade() {
+export default function CalculadoraUpgrade({ abrirPopup = false }: { abrirPopup?: boolean }) {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [servidor, setServidor] = useState(() => upgradeEmCache())
   const [carregando, setCarregando] = useState(true)
   const [aba, setAba] = useState<"calculadora" | "laudos">("calculadora")
@@ -67,7 +68,9 @@ export default function CalculadoraUpgrade() {
   const [erro, setErro] = useState("")
   const [laudos, setLaudos] = useState<LaudoUpgrade[]>([])
   const [resultado, setResultado] = useState<ResultadoAvaliacao | null>(null)
-  const [popupAberto, setPopupAberto] = useState(false)
+  // Vindo do card de Ferramentas (?avaliar=1), a primeira tela já é o popup
+  // passo a passo, sem passar pela página de escolha de caminho.
+  const [popupAberto, setPopupAberto] = useState(() => abrirPopup || searchParams.get("avaliar") === "1")
 
   const config = servidor.config
   const precos = servidor.precos
@@ -258,6 +261,18 @@ export default function CalculadoraUpgrade() {
     setResultado(null)
     setErro("")
   }
+
+  // Limpa o ?avaliar=1 depois de abrir: voltar da Configuração ou atualizar
+  // a página não reabre o popup sozinho; fechar mostra a página com os
+  // caminhos (Avaliar, Enviar link, Avaliações e Configuração).
+  useEffect(() => {
+    if (searchParams.get("avaliar") === "1") {
+      novo()
+      setPopupAberto(true)
+      setSearchParams({}, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
 
   const lojaAtual = (() => {
     try {
@@ -558,6 +573,12 @@ export default function CalculadoraUpgrade() {
             <div className="up-popup-rodape">
               {aparelho && etapaAtual !== "resultado" ? <p className="pdv-up-agora">{aparelho.nome}</p> : null}
               <div className="pdv-cad-actions">
+                {etapaAtual === "tipo" ? (
+                  <>
+                    <button type="button" className="pdv-cad-btn" onClick={enviarLink}>Enviar link ao cliente</button>
+                    <button type="button" className="pdv-cad-btn" onClick={() => navigate("/client/ferramentas/precos")}>Configuração</button>
+                  </>
+                ) : null}
                 {etapa > 0 && etapaAtual !== "resultado" ? (
                   <button type="button" className="pdv-cad-btn" onClick={() => { setErro(""); setEtapa((atual) => Math.max(0, atual - 1)) }}>Voltar</button>
                 ) : null}
