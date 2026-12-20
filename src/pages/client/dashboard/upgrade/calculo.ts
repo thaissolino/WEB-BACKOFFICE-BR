@@ -57,7 +57,94 @@ export type DescontosLinha = {
   camera: number
   dockAudio: number
   botaoVolume: number
+  lenteCamera: number
+  cameraFrontal: number
+  cameraTraseira: number
+  auricular: number
+  flash: number
+  inducao: number
+  power: number
+  setorCarga: number
+  tampaTraseira: number
 }
+
+export type PerguntaSimples = "lenteCamera" | "cameraFrontal" | "cameraTraseira" | "auricular" | "flash" | "inducao" | "power" | "setorCarga" | "tampaTraseira" | "camera" | "dockAudio" | "botaoVolume"
+export const PERGUNTAS_SIMPLES: Array<{ id: PerguntaSimples; nome: string; pergunta: string }> = [
+  { id: "lenteCamera", nome: "Lente da câmera traseira", pergunta: "Lente da câmera traseira com defeito?" },
+  { id: "cameraFrontal", nome: "Câmera frontal", pergunta: "Câmera frontal com defeito?" },
+  { id: "cameraTraseira", nome: "Câmera traseira", pergunta: "Câmera traseira com defeito?" },
+  { id: "auricular", nome: "Auricular / sensor de proximidade", pergunta: "Auricular ou sensor de proximidade com defeito?" },
+  { id: "flash", nome: "Flash", pergunta: "Flash com defeito?" },
+  { id: "inducao", nome: "Indução", pergunta: "Indução com defeito?" },
+  { id: "power", nome: "Power", pergunta: "Botão power com defeito?" },
+  { id: "setorCarga", nome: "Setor de carga", pergunta: "Setor de carga com defeito?" },
+  { id: "tampaTraseira", nome: "Tampa traseira", pergunta: "Tampa traseira com defeito?" },
+  { id: "camera", nome: "Câmera", pergunta: "Câmera com defeito?" },
+  { id: "dockAudio", nome: "Dock de áudio", pergunta: "Dock de áudio com defeito?" },
+  { id: "botaoVolume", nome: "Botão de volume", pergunta: "Botão de volume com defeito?" },
+]
+/** Custos de peças por modelo: tela, bateria, lente, câmera frontal,
+ * câmera traseira, auricular, flash, indução, power, sensor, setor de
+ * carga, carcaça e tampa. Item juntado na tabela (ex.: indução+flash)
+ * entra uma vez só, na primeira pergunta do conjunto. */
+const CUSTOS_PECAS: Record<string, number[]> = {
+  "iPhone 13": [350, 200, 150, 200, 350, 150, 170, 200, 0, 170, 200, 500, 200],
+  "iPhone 13 Pro": [430, 200, 150, 200, 450, 150, 170, 200, 0, 170, 250, 500, 200],
+  "iPhone 13 Pro Max": [500, 200, 150, 250, 450, 150, 170, 200, 0, 170, 300, 500, 200],
+  "iPhone 14": [400, 200, 150, 200, 400, 200, 0, 250, 200, 150, 300, 700, 200],
+  "iPhone 14 Plus": [400, 200, 150, 200, 400, 200, 0, 250, 200, 150, 250, 700, 200],
+  "iPhone 14 Pro": [500, 200, 150, 200, 450, 200, 0, 300, 250, 200, 300, 700, 200],
+  "iPhone 14 Pro Max": [500, 200, 150, 200, 450, 200, 0, 300, 250, 200, 300, 700, 200],
+  "iPhone 15": [500, 200, 150, 250, 400, 200, 0, 250, 0, 200, 300, 550, 250],
+  "iPhone 15 Plus": [500, 200, 150, 250, 400, 200, 0, 250, 0, 200, 300, 550, 250],
+  "iPhone 15 Pro": [550, 200, 150, 300, 500, 200, 0, 300, 0, 200, 350, 750, 250],
+  "iPhone 15 Pro Max": [600, 200, 150, 300, 500, 200, 0, 300, 0, 200, 350, 750, 250],
+  "iPhone 16": [600, 200, 150, 300, 500, 200, 0, 300, 0, 200, 350, 750, 250],
+  "iPhone 16 Plus": [600, 200, 150, 300, 500, 200, 0, 300, 0, 200, 350, 750, 250],
+  "iPhone 16 Pro": [850, 200, 150, 300, 500, 200, 0, 300, 0, 200, 350, 750, 250],
+  "iPhone 16 Pro Max": [950, 200, 150, 300, 500, 200, 0, 300, 0, 200, 350, 750, 250],
+  "iPhone 17": [800, 200, 150, 300, 550, 200, 0, 300, 0, 200, 650, 750, 350],
+  "iPhone Air": [800, 200, 150, 300, 550, 200, 0, 400, 0, 200, 650, 750, 350],
+  "iPhone 17 Pro": [800, 200, 150, 300, 700, 200, 0, 400, 0, 200, 700, 950, 400],
+  "iPhone 17 Pro Max": [900, 200, 150, 300, 700, 250, 0, 400, 0, 350, 700, 1000, 400],
+}
+function chaveCusto(valor: string) {
+  return valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")
+}
+function linhaVaziaCustos(): DescontosLinha {
+  return { tela: [0, 0, 200, 600], bateria: [0, 350, 350], faceId: 0, carcaca: [0, 60, 180, 400], funcionamento: [0, 500, 1200], peca: [0, 100, 160, 220], semCaixa: 0, camera: 0, dockAudio: 0, botaoVolume: 0, lenteCamera: 0, cameraFrontal: 0, cameraTraseira: 0, auricular: 0, flash: 0, inducao: 0, power: 0, setorCarga: 0, tampaTraseira: 0 }
+}
+export function descontosCustosPecas(atual: Record<string, DescontosLinha>): Record<string, DescontosLinha> {
+  const resultado = { ...atual }
+  for (const [modelo, c] of Object.entries(CUSTOS_PECAS)) {
+    const chave = `iphone:${chaveCusto(modelo)}`
+    const geracao = modelo.match(/iphone\s*(\d+)/i)
+    const base = resultado[chave] || (geracao ? resultado[`iphone:iphone${geracao[1]}`] : undefined) || linhaVaziaCustos()
+    resultado[chave] = {
+      ...base,
+      tela: [0, 0, base.tela?.[2] || 200, c[0]],
+      bateria: [0, base.bateria?.[1] || 350, c[1]],
+      carcaca: [0, base.carcaca?.[1] || 60, c[11], c[11]],
+      lenteCamera: c[2], cameraFrontal: c[3], cameraTraseira: c[4], auricular: c[5] + c[9], flash: c[6],
+      inducao: c[7], power: c[8], setorCarga: c[10], tampaTraseira: c[12],
+    }
+  }
+  return resultado
+}
+export const MODELOS_BASE_CUSTOS: ModeloPreco[] = [
+  ...[128, 256, 512].map((gb) => ({ nome: `iPhone 14 Plus ${gb} GB`, precoBase: 0, tipo: "iphone" })),
+  ...[128, 256, 512].map((gb) => ({ nome: `iPhone 15 Plus ${gb} GB`, precoBase: 0, tipo: "iphone" })),
+  ...[128, 256, 512].map((gb) => ({ nome: `iPhone 16 Plus ${gb} GB`, precoBase: 0, tipo: "iphone" })),
+  { nome: "iPhone Air 256 GB", precoBase: 0, tipo: "iphone" },
+  { nome: "iPhone Air 512 GB", precoBase: 0, tipo: "iphone" },
+  { nome: "iPhone Air 1 TB", precoBase: 0, tipo: "iphone" },
+]
+export function completarModelosBaseCustos(precos: ModeloPreco[]): ModeloPreco[] {
+  const presentes = new Set((Array.isArray(precos) ? precos : []).map((i) => chaveCusto(String(i?.nome || ""))))
+  const faltantes = MODELOS_BASE_CUSTOS.filter((i) => !presentes.has(chaveCusto(i.nome)))
+  return faltantes.length ? [...precos, ...faltantes] : precos
+}
+
 export type CategoriaAndroid = { chave: string; nome: string; teto: number }
 
 export type AvaliacaoConfig = {
@@ -92,6 +179,8 @@ export type AvaliacaoConfig = {
   /** Marca do reparo único que completa os 25 iPhones da tabela de
    * seminovos; depois dela, modelo excluído não volta sozinho. */
   tabelaSeminovosV1?: boolean
+  /** Marca da base de custos de peças por modelo e das perguntas novas. */
+  custosPecasV1?: boolean
   taxas: { parcelas: number; taxa: number }[]
   validadeDias: number
   editores: string[]
@@ -123,15 +212,16 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   tiposAtivos: { iphone: true, macbook: false, ipad: false, watch: false, android: false },
   apenasIphoneV1: true,
   perguntasPorTipo: {
-    iphone: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
-    macbook: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
-    ipad: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
-    watch: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
-    android: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, camera: true, dockAudio: true, botaoVolume: true },
+    iphone: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, lenteCamera: true, cameraFrontal: true, cameraTraseira: true, auricular: true, flash: true, inducao: true, power: true, setorCarga: true, tampaTraseira: true, camera: false, dockAudio: false, botaoVolume: false },
+    macbook: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, lenteCamera: true, cameraFrontal: true, cameraTraseira: true, auricular: true, flash: true, inducao: true, power: true, setorCarga: true, tampaTraseira: true, camera: false, dockAudio: false, botaoVolume: false },
+    ipad: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, lenteCamera: true, cameraFrontal: true, cameraTraseira: true, auricular: true, flash: true, inducao: true, power: true, setorCarga: true, tampaTraseira: true, camera: false, dockAudio: false, botaoVolume: false },
+    watch: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, lenteCamera: true, cameraFrontal: true, cameraTraseira: true, auricular: true, flash: true, inducao: true, power: true, setorCarga: true, tampaTraseira: true, camera: false, dockAudio: false, botaoVolume: false },
+    android: { bloqueado: true, faceId: true, tela: true, bateria: true, carcaca: true, funcionamento: true, peca: true, caixa: true, lenteCamera: true, cameraFrontal: true, cameraTraseira: true, auricular: true, flash: true, inducao: true, power: true, setorCarga: true, tampaTraseira: true, camera: false, dockAudio: false, botaoVolume: false },
   },
   tiposRestaurados: true,
   tiposRestauradosV2: true,
   tabelaSeminovosV1: true,
+  custosPecasV1: true,
   taxas: [
     { parcelas: 3, taxa: 4.9 },
     { parcelas: 6, taxa: 7.9 },
@@ -141,7 +231,7 @@ export const CONFIG_PADRAO: AvaliacaoConfig = {
   validadeDias: 7,
   editores: [],
   marcaPublicaNome: "",
-  descontosPorLinha: {},
+  descontosPorLinha: descontosCustosPecas({}),
 }
 
 export const TAXAS_CARTAO = [
@@ -176,6 +266,9 @@ export const PRECOS_INICIAIS: ModeloPreco[] = [
   { nome: "iPhone 17 256 GB", precoBase: 4250, tipo: "iphone" },
   { nome: "iPhone 17 Pro 256 GB", precoBase: 5700, tipo: "iphone" },
   { nome: "iPhone 17 Pro Max 256 GB", precoBase: 5900, tipo: "iphone" },
+  // Na base sem preço: não aparecem na simulação deste lojista, mas
+  // outro lojista pode pôr preço e pegar. Custos já vão na config.
+  ...MODELOS_BASE_CUSTOS,
   { nome: "MacBook Air M1 256 GB", precoBase: 3200, tipo: "macbook" },
   { nome: "MacBook Air M2 256 GB", precoBase: 4200, tipo: "macbook" },
   { nome: "MacBook Air M3 256 GB", precoBase: 5200, tipo: "macbook" },
@@ -274,20 +367,24 @@ export const CATALOGO_IPHONE: { geracao: string; modelos: ModeloCatalogo[] }[] =
     { chave: "17", nome: "iPhone 17", gbs: [256, 512] },
     { chave: "17pro", nome: "iPhone 17 Pro", gbs: [256, 512, 1024] },
     { chave: "17promax", nome: "iPhone 17 Pro Max", gbs: [256, 512, 1024] },
+    { chave: "air", nome: "iPhone Air", gbs: [256, 512, 1024] },
   ] },
   { geracao: "16", modelos: [
     { chave: "16e", nome: "iPhone 16e", gbs: [128, 256, 512] },
     { chave: "16", nome: "iPhone 16", gbs: [128, 256, 512] },
+    { chave: "16plus", nome: "iPhone 16 Plus", gbs: [128, 256, 512] },
     { chave: "16pro", nome: "iPhone 16 Pro", gbs: [128, 256, 512, 1024] },
     { chave: "16promax", nome: "iPhone 16 Pro Max", gbs: [256, 512, 1024] },
   ] },
   { geracao: "15", modelos: [
     { chave: "15", nome: "iPhone 15", gbs: [128, 256, 512] },
+    { chave: "15plus", nome: "iPhone 15 Plus", gbs: [128, 256, 512] },
     { chave: "15pro", nome: "iPhone 15 Pro", gbs: [128, 256, 512, 1024] },
     { chave: "15promax", nome: "iPhone 15 Pro Max", gbs: [256, 512, 1024] },
   ] },
   { geracao: "14", modelos: [
     { chave: "14", nome: "iPhone 14", gbs: [128, 256, 512] },
+    { chave: "14plus", nome: "iPhone 14 Plus", gbs: [128, 256, 512] },
     { chave: "14pro", nome: "iPhone 14 Pro", gbs: [128, 256, 512, 1024] },
     { chave: "14promax", nome: "iPhone 14 Pro Max", gbs: [128, 256, 512, 1024] },
   ] },
@@ -370,7 +467,7 @@ export const TIPOS_TROCA: Array<{ id: TipoTroca; nome: string; texto: string }> 
   { id: "android", nome: "Android", texto: "Samsung, Xiaomi e Motorola" },
 ]
 
-export type PerguntaTroca = "bloqueado" | "faceId" | "tela" | "bateria" | "carcaca" | "funcionamento" | "peca" | "caixa" | "camera" | "dockAudio" | "botaoVolume"
+export type PerguntaTroca = "bloqueado" | "faceId" | "tela" | "bateria" | "carcaca" | "funcionamento" | "peca" | "caixa" | "camera" | "dockAudio" | "botaoVolume" | "lenteCamera" | "cameraFrontal" | "cameraTraseira" | "auricular" | "flash" | "inducao" | "power" | "setorCarga" | "tampaTraseira"
 
 export const PERGUNTAS_TROCA: Array<{ id: PerguntaTroca; nome: string }> = [
   { id: "bloqueado", nome: "Bloqueado" },
@@ -378,6 +475,15 @@ export const PERGUNTAS_TROCA: Array<{ id: PerguntaTroca; nome: string }> = [
   { id: "tela", nome: "Tela" },
   { id: "bateria", nome: "Bateria" },
   { id: "carcaca", nome: "Carcaça" },
+  { id: "lenteCamera", nome: "Lente da câmera traseira" },
+  { id: "cameraFrontal", nome: "Câmera frontal" },
+  { id: "cameraTraseira", nome: "Câmera traseira" },
+  { id: "auricular", nome: "Auricular / sensor de proximidade" },
+  { id: "flash", nome: "Flash" },
+  { id: "inducao", nome: "Indução" },
+  { id: "power", nome: "Power" },
+  { id: "setorCarga", nome: "Setor de carga" },
+  { id: "tampaTraseira", nome: "Tampa traseira" },
   { id: "camera", nome: "Câmera" },
   { id: "dockAudio", nome: "Dock de áudio" },
   { id: "botaoVolume", nome: "Botão de volume" },
@@ -402,6 +508,15 @@ export function perguntasDoTipo(
     camera: salvas?.camera !== false,
     dockAudio: salvas?.dockAudio !== false,
     botaoVolume: salvas?.botaoVolume !== false,
+    lenteCamera: salvas?.lenteCamera !== false,
+    cameraFrontal: salvas?.cameraFrontal !== false,
+    cameraTraseira: salvas?.cameraTraseira !== false,
+    auricular: salvas?.auricular !== false,
+    flash: salvas?.flash !== false,
+    inducao: salvas?.inducao !== false,
+    power: salvas?.power !== false,
+    setorCarga: salvas?.setorCarga !== false,
+    tampaTraseira: salvas?.tampaTraseira !== false,
   }
 }
 
@@ -470,15 +585,29 @@ export function mesclarConfig(salvo?: Partial<AvaliacaoConfig> | null): Avaliaca
     },
     apenasIphoneV1: true,
     androidAtivo: salvo.apenasIphoneV1 === true && salvo.tiposAtivos?.android === true,
-    perguntasPorTipo: sanitizarPerguntasPorTipo(salvo.perguntasPorTipo),
+    perguntasPorTipo: (() => {
+      const perguntas = sanitizarPerguntasPorTipo(salvo.perguntasPorTipo)
+      if (salvo.custosPecasV1 !== true) {
+        for (const tipo of Object.keys(perguntas) as TipoTroca[]) {
+          perguntas[tipo].camera = false
+          perguntas[tipo].dockAudio = false
+          perguntas[tipo].botaoVolume = false
+        }
+      }
+      return perguntas
+    })(),
     tiposRestaurados: salvo.tiposRestaurados === true,
     tiposRestauradosV2: salvo.tiposRestauradosV2 === true,
     tabelaSeminovosV1: salvo.tabelaSeminovosV1 === true,
+    custosPecasV1: salvo.custosPecasV1 === true,
     taxas: salvo.taxas?.length ? [...salvo.taxas].sort((a, b) => a.parcelas - b.parcelas) : CONFIG_PADRAO.taxas,
     validadeDias: Math.min(90, Math.max(1, Math.round(Number(salvo.validadeDias) || CONFIG_PADRAO.validadeDias))),
     editores: Array.isArray(salvo.editores) ? salvo.editores : [],
     marcaPublicaNome: String(salvo.marcaPublicaNome || ""),
-    descontosPorLinha: sanitizarDescontosPorLinha(salvo.descontosPorLinha),
+    descontosPorLinha:
+      salvo.custosPecasV1 === true
+        ? sanitizarDescontosPorLinha(salvo.descontosPorLinha)
+        : descontosCustosPecas(sanitizarDescontosPorLinha(salvo.descontosPorLinha)),
   }
 }
 
@@ -503,6 +632,15 @@ function sanitizarDescontosPorLinha(bruto: unknown): Record<string, DescontosLin
       camera: numeroDesconto(item.camera),
       dockAudio: numeroDesconto(item.dockAudio),
       botaoVolume: numeroDesconto(item.botaoVolume),
+      lenteCamera: numeroDesconto(item.lenteCamera),
+      cameraFrontal: numeroDesconto(item.cameraFrontal),
+      cameraTraseira: numeroDesconto(item.cameraTraseira),
+      auricular: numeroDesconto(item.auricular),
+      flash: numeroDesconto(item.flash),
+      inducao: numeroDesconto(item.inducao),
+      power: numeroDesconto(item.power),
+      setorCarga: numeroDesconto(item.setorCarga),
+      tampaTraseira: numeroDesconto(item.tampaTraseira),
     }
   }
   return resultado
@@ -520,18 +658,13 @@ export function tipoDoNome(nome: string, tipo?: string): TipoTroca {
 }
 
 /**
- * Linha do aparelho: todos os iPhone 13 (base, Pro e Pro Max) são a
- * mesma linha; nos outros tipos a linha é o modelo sem a capacidade
- * (MacBook Air M2, iPad Air M2, Apple Watch S11, Galaxy S...).
+ * Linha do aparelho: o modelo sem a capacidade (iPhone 13 Pro,
+ * MacBook Air M2, Galaxy S...), porque o custo de peça muda por modelo.
  */
 export function linhaDoModelo(nome: string, tipo?: string): { chave: string; nome: string; tipo: TipoTroca } {
   const tipoFinal = tipoDoNome(nome, tipo)
   const limpo = String(nome || "").trim()
   let linha = limpo.replace(/\s+\d+\s*(GB|TB|mm)$/i, "").trim()
-  if (tipoFinal === "iphone") {
-    const geracao = limpo.match(/iphone\s*(\d+)/i)
-    if (geracao) linha = `iPhone ${geracao[1]}`
-  }
   if (!linha) linha = limpo || "Novo modelo"
   return { chave: `${tipoFinal}:${normalizar(linha)}`, nome: linha, tipo: tipoFinal }
 }
@@ -550,6 +683,15 @@ export function descontosPadraoLinha(config: AvaliacaoConfig): DescontosLinha {
     camera: 0,
     dockAudio: 0,
     botaoVolume: 0,
+    lenteCamera: 0,
+    cameraFrontal: 0,
+    cameraTraseira: 0,
+    auricular: 0,
+    flash: 0,
+    inducao: 0,
+    power: 0,
+    setorCarga: 0,
+    tampaTraseira: 0,
   }
 }
 
@@ -559,7 +701,10 @@ export function descontosPadraoLinha(config: AvaliacaoConfig): DescontosLinha {
  */
 export function configDaLinha(config: AvaliacaoConfig, aparelho: string, tipo?: string) {
   const linha = linhaDoModelo(aparelho, tipo)
-  const daLinha = config.descontosPorLinha?.[linha.chave]
+  const geracao = aparelho.match(/iphone\s*(\d+)/i)
+  const daLinha =
+    config.descontosPorLinha?.[linha.chave] ||
+    (tipo === "iphone" && geracao ? config.descontosPorLinha?.[`iphone:iphone${geracao[1]}`] : undefined)
   const aplicar = (opcoes: OpcaoEstado[], valores?: number[]) =>
     opcoes.map((opcao, indice) =>
       daLinha && valores && indice < valores.length ? { ...opcao, valor: valores[indice] } : opcao,
@@ -577,6 +722,9 @@ export function configDaLinha(config: AvaliacaoConfig, aparelho: string, tipo?: 
     descontoCamera: daLinha ? daLinha.camera || 0 : 0,
     descontoDockAudio: daLinha ? daLinha.dockAudio || 0 : 0,
     descontoBotaoVolume: daLinha ? daLinha.botaoVolume || 0 : 0,
+    descontosSimples: Object.fromEntries(
+      PERGUNTAS_SIMPLES.map((item) => [item.id, daLinha ? daLinha[item.id] || 0 : 0]),
+    ) as Record<PerguntaSimples, number>,
   }
 }
 
@@ -648,6 +796,8 @@ export function calcularTroca(entrada: {
   descontoCamera?: number
   descontoDockAudio?: number
   descontoBotaoVolume?: number
+  respostasSimples?: Partial<Record<PerguntaSimples, boolean | null>>
+  descontosSimples?: Partial<Record<PerguntaSimples, number>>
 }) {
   if (entrada.bloqueado) return { valorTroca: 0, bonus: 0, descontos: [] }
   // Bateria só pela faixa escolhida (sem digitar % exata): abaixo de 85%
@@ -664,15 +814,25 @@ export function calcularTroca(entrada: {
     ...(entrada.faceId === false && (entrada.descontoFaceId || 0) > 0
       ? [{ criterio: "Face ID", item: { label: "Não funciona", desconto: 0, valor: entrada.descontoFaceId } }]
       : []),
-    ...(entrada.camera === true && (entrada.descontoCamera || 0) > 0
-      ? [{ criterio: "Câmera", item: { label: "Com defeito", desconto: 0, valor: entrada.descontoCamera } }]
-      : []),
-    ...(entrada.dockAudio === true && (entrada.descontoDockAudio || 0) > 0
-      ? [{ criterio: "Dock de áudio", item: { label: "Com defeito", desconto: 0, valor: entrada.descontoDockAudio } }]
-      : []),
-    ...(entrada.botaoVolume === true && (entrada.descontoBotaoVolume || 0) > 0
-      ? [{ criterio: "Botão de volume", item: { label: "Com defeito", desconto: 0, valor: entrada.descontoBotaoVolume } }]
-      : []),
+    ...PERGUNTAS_SIMPLES.filter(
+      (item) =>
+        (entrada.respostasSimples?.[item.id] === true ||
+          (item.id === "camera" && entrada.camera === true) ||
+          (item.id === "dockAudio" && entrada.dockAudio === true) ||
+          (item.id === "botaoVolume" && entrada.botaoVolume === true)) &&
+        (entrada.descontosSimples?.[item.id] ||
+          (item.id === "camera" ? entrada.descontoCamera : item.id === "dockAudio" ? entrada.descontoDockAudio : item.id === "botaoVolume" ? entrada.descontoBotaoVolume : 0) ||
+          0) > 0,
+    ).map((item) => ({
+      criterio: item.nome,
+      item: {
+        label: "Com defeito",
+        desconto: 0,
+        valor:
+          entrada.descontosSimples?.[item.id] ||
+          (item.id === "camera" ? entrada.descontoCamera : item.id === "dockAudio" ? entrada.descontoDockAudio : item.id === "botaoVolume" ? entrada.descontoBotaoVolume : 0),
+      },
+    })),
     { criterio: "Carcaça", item: entrada.carcaca },
     { criterio: "Peça não genuína", item: entrada.peca },
     ...(!entrada.comAcessorios && (entrada.descontoSemCaixa || 0) > 0
@@ -706,3 +866,12 @@ export function parcelaComTaxa(valor: number, parcelas: number, taxa: number) {
 export function parcela12(valor: number) {
   return parcelaComTaxa(valor, 12, TAXAS_CARTAO[0].taxa)
 }
+
+/** Páginas das perguntas sim/não: 3 a 4 por tela, sem scroll.
+ * Bateria entra na página das câmeras e carcaça/peça/acessórios fecham. */
+export const GRUPOS_PERGUNTAS_SIMPLES: Array<{ etapa: string; ids: PerguntaSimples[] }> = [
+  { etapa: "defeitos2", ids: ["lenteCamera", "cameraFrontal", "cameraTraseira"] },
+  { etapa: "defeitos3", ids: ["auricular", "flash", "inducao", "power"] },
+  { etapa: "defeitos4", ids: ["setorCarga", "tampaTraseira"] },
+  { etapa: "defeitos5", ids: ["camera", "dockAudio", "botaoVolume"] },
+]
