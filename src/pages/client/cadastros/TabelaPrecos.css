@@ -105,3 +105,14 @@
 .tabela-precos-entendido strong { color: #8a6d1f; }
 .tabela-precos-ajuda { margin: 0; color: #5c5245; font-size: 14px; overflow-wrap: anywhere; }
 .tabela-precos-mini.destaque-preco .tabela-precos-mini-vista { font-size: 20px; }
+
+.tabela-precos-ia { border: 1px solid #8a6d1f; border-radius: 12px; padding: 12px; display: grid; gap: 10px; background: linear-gradient(135deg, #fffdf8, #f6ecd2); }
+.tabela-precos-ia strong { color: #8a6d1f; }
+.tabela-precos-ia p { margin: 0; color: #5c5245; overflow-wrap: anywhere; }
+.tabela-precos-mini { background-size: cover; background-position: center; }
+.tabela-precos-mini-topo { box-shadow: 0 4px 14px rgba(26,21,17,.18); }
+@media (max-width: 460px) {
+  .tabela-precos-mini { padding: 12px; }
+  .tabela-precos-mini-linha { gap: 6px; font-size: 13px; }
+  .tabela-precos-logo { max-width: 96px; }
+}

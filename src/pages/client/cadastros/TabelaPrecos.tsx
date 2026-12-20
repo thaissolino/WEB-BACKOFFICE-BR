@@ -47,7 +47,7 @@ const TEMAS: Tema[] = [
 ];
 
 const TAXA_10X_PADRAO = 10.5;
-const POR_PAGINA = 24;
+const POR_PAGINA = 40;
 
 /** Cache local da tela, sempre por lojista + loja: abre já carregada e nunca mistura loja/lojista. */
 type CacheTabelaPrecos = {
@@ -290,7 +290,23 @@ function nomeSemCor(nome: string) {
 }
 
 function chaveGrupo(produto: PdvProduct) {
-  return `${semAcento(nomeSemCor(nomeProduto(produto)))}|${precoVista(produto).toFixed(2)}`;
+  // Mesmo modelo/capacidade em cores diferentes é uma linha só, mesmo se
+  // algum cadastro estiver com preço diferente (ex.: R$ 100 errado).
+  return semAcento(nomeSemCor(nomeProduto(produto)));
+}
+
+/** Preço da linha unificada: o mais comum entre as cores; empate ou todos diferentes, a mediana. */
+function precoGrupo(produtos: PdvProduct[]) {
+  const precos = produtos.map(precoVista).filter((valor) => valor > 0).sort((a, b) => a - b);
+  if (!precos.length) return 0;
+  const contagem = new Map<number, number>();
+  for (const preco of precos) contagem.set(preco, (contagem.get(preco) || 0) + 1);
+  const maior = Math.max(...contagem.values());
+  if (maior > 1) {
+    const comuns = precos.filter((preco) => contagem.get(preco) === maior);
+    return comuns[Math.floor(comuns.length / 2)];
+  }
+  return precos[Math.floor(precos.length / 2)];
 }
 
 function carregarImagem(src: string, cors = false) {
@@ -343,7 +359,7 @@ type BlocoPanfleto = { id: string; titulo: string; produtos: PdvProduct[] };
 
 /** PDF de impressão gerado no próprio sistema, sem serviço pago: cada página é a imagem em A4. */
 async function gerarPdf(blobs: Blob[]) {
-  const jpegs: Uint8Array[] = [];
+  const jpegs: Array<{ bytes: Uint8Array; largura: number; altura: number }> = [];
   for (const blob of blobs) {
     const url = URL.createObjectURL(blob);
     const img = await carregarImagem(url);
@@ -361,7 +377,7 @@ async function gerarPdf(blobs: Blob[]) {
     const binario = atob(base64);
     const bytes = new Uint8Array(binario.length);
     for (let i = 0; i < binario.length; i += 1) bytes[i] = binario.charCodeAt(i);
-    jpegs.push(bytes);
+    jpegs.push({ bytes, largura: img.width, altura: img.height });
   }
   const enc = new TextEncoder();
   const partes: Uint8Array[] = [];
@@ -380,15 +396,17 @@ async function gerarPdf(blobs: Blob[]) {
   objeto(1, () => texto("<< /Type /Catalog /Pages 2 0 R >>"));
   const filhos = jpegs.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
   objeto(2, () => texto(`<< /Type /Pages /Kids [${filhos}] /Count ${jpegs.length} >>`));
-  jpegs.forEach((jpeg, i) => {
+  jpegs.forEach((item, i) => {
+    const jpeg = item.bytes;
     const pagina = 3 + i * 3;
     const conteudo = pagina + 1;
     const imagem = pagina + 2;
     objeto(pagina, () => texto(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im${i} ${imagem} 0 R >> >> /Contents ${conteudo} 0 R >>`));
-    const desenho = `q 547 0 0 684 24 79 cm /Im${i} Do Q`;
+    const escalaPdf = Math.min(547 / item.largura, 794 / item.altura);
+    const desenho = `q ${Math.round(item.largura * escalaPdf)} 0 0 ${Math.round(item.altura * escalaPdf)} 24 24 cm /Im${i} Do Q`;
     objeto(conteudo, () => texto(`<< /Length ${desenho.length} >>\nstream\n${desenho}\nendstream`));
     objeto(imagem, () => {
-      texto(`<< /Type /XObject /Subtype /Image /Width 1080 /Height 1350 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+      texto(`<< /Type /XObject /Subtype /Image /Width ${item.largura} /Height ${item.altura} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
       push(jpeg);
       texto("\nendstream");
     });
@@ -425,89 +443,146 @@ async function desenharPagina(opcoes: {
   paginas: number;
   logo: HTMLImageElement | null;
   foto: HTMLImageElement | null;
+  fundoIA?: HTMLImageElement | null;
 }) {
   const { tema } = opcoes;
   const W = 1080;
-  const H = 1350;
+  // Todos os preços numa imagem só, sem rolar: a altura cresce com as linhas
+  // (até 40 por imagem em duas colunas) mantendo fonte legível no celular.
+  const comSecoes = opcoes.linhas.some((linha) => linha.secao);
+  const linhasUteis = opcoes.linhas.filter((linha) => !linha.secao).length;
+  const duasColunas = !comSecoes && linhasUteis > 14;
+  const porColuna = duasColunas ? Math.ceil(linhasUteis / 2) : opcoes.linhas.length;
+  const alturaLinha = porColuna > 18 ? 40 : 46;
+  const topoPrecos = 700;
+  const H = Math.max(1350, Math.min(1920, topoPrecos + porColuna * alturaLinha + 150));
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Não consegui gerar a imagem neste aparelho.");
 
-  ctx.fillStyle = tema.fundo;
-  ctx.fillRect(0, 0, W, H);
-
-  // Guirlanda do topo e da base, como nas tabelas de referência.
-  for (const yBase of [0, H]) {
+  // Fundo: arte da IA quando houver; senão o desenho da casa no mesmo padrão.
+  if (opcoes.fundoIA) {
+    const escala = Math.max(W / opcoes.fundoIA.width, H / opcoes.fundoIA.height);
+    const w = opcoes.fundoIA.width * escala;
+    const h = opcoes.fundoIA.height * escala;
+    ctx.drawImage(opcoes.fundoIA, (W - w) / 2, 0, w, h);
+  } else {
+    ctx.fillStyle = tema.fundo;
+    ctx.fillRect(0, 0, W, H);
+    // Guirlanda do topo.
     for (let x = -20; x < W + 20; x += 34) {
       ctx.beginPath();
       ctx.fillStyle = tema.faixa;
-      ctx.arc(x, yBase === 0 ? 6 : H - 6, 26, 0, Math.PI * 2);
+      ctx.arc(x, 6, 26, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
       ctx.fillStyle = tema.enfeite;
-      ctx.arc(x + 14, yBase === 0 ? 20 : H - 20, 5, 0, Math.PI * 2);
+      ctx.arc(x + 14, 20, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Bola/enfeite com a chamada da data festiva, como na referência.
+    ctx.beginPath();
+    ctx.fillStyle = tema.destaque;
+    ctx.arc(270, 240, 175, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = tema.enfeite;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 5;
+    ctx.arc(270, 240, 145, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    fonte(ctx, 700, 36);
+    ctx.fillText(tema.chamada, 270, 222);
+    const tituloTema = caber(ctx, tema.titulo, 300, 800, 84);
+    ctx.fillText(tituloTema, 270, 306);
+    // Estrelas douradas penduradas.
+    for (const [sx, sy, sr] of [[90, 210, 44], [985, 330, 52], [700, 120, 26]] as const) {
+      ctx.strokeStyle = tema.enfeite;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx, sy - sr);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.fillStyle = tema.enfeite;
+      for (let i = 0; i < 10; i += 1) {
+        const angulo = (Math.PI / 5) * i - Math.PI / 2;
+        const raio = i % 2 === 0 ? sr : sr * 0.45;
+        const px = sx + Math.cos(angulo) * raio;
+        const py = sy + Math.sin(angulo) * raio;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
       ctx.fill();
     }
   }
 
-  // Bola/enfeite com a chamada da data festiva.
-  ctx.beginPath();
-  ctx.fillStyle = tema.destaque;
-  ctx.arc(255, 225, 165, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineWidth = 10;
-  ctx.strokeStyle = tema.enfeite;
-  ctx.stroke();
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
-  fonte(ctx, 700, 34);
-  ctx.fillText(tema.chamada, 255, 205);
-  const tituloTema = caber(ctx, tema.titulo, 285, 800, 76);
-  ctx.fillText(tituloTema, 255, 282);
-
-  // Marca da loja à direita: logo quando houver, senão o nome.
+  // Logo real da loja no topo direito, sobre placa creme para ler em qualquer fundo.
   const loja = (opcoes.loja || "GestorVix").trim();
+  ctx.save();
+  ctx.shadowColor = "rgba(26,21,17,0.25)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 6;
+  ctx.beginPath();
+  ctx.fillStyle = "rgba(255,253,248,0.96)";
+  ctx.roundRect(648, 56, 384, 252, 26);
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = tema.enfeite;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(648, 56, 384, 252, 26);
+  ctx.stroke();
+  ctx.textAlign = "center";
   if (opcoes.logo) {
-    const maxW = 330;
-    const maxH = 190;
+    const maxW = 340;
+    const maxH = 168;
     const escala = Math.min(maxW / opcoes.logo.width, maxH / opcoes.logo.height);
     const w = opcoes.logo.width * escala;
     const h = opcoes.logo.height * escala;
-    ctx.drawImage(opcoes.logo, 905 - w / 2, 190 - h / 2, w, h);
+    ctx.drawImage(opcoes.logo, 840 - w / 2, 140 - h / 2, w, h);
+    ctx.fillStyle = "#1a1511";
+    const nomeLoja = caber(ctx, loja, 350, 800, 40);
+    ctx.fillText(nomeLoja, 840, 272);
   } else {
     ctx.beginPath();
     ctx.fillStyle = tema.enfeite;
-    ctx.arc(905, 150, 52, 0, Math.PI * 2);
+    ctx.arc(840, 138, 54, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#1a1511";
-    fonte(ctx, 800, 54);
-    ctx.fillText(loja.replace(/[^A-Za-zÀ-ÿ]/g, "").slice(0, 1).toUpperCase() || "G", 905, 170);
-    ctx.fillStyle = "#1a1511";
-    const nomeLoja = caber(ctx, loja, 360, 800, 44);
-    ctx.fillText(nomeLoja, 905, 262);
+    fonte(ctx, 800, 56);
+    ctx.fillText(loja.replace(/[^A-Za-zÀ-ÿ]/g, "").slice(0, 1).toUpperCase() || "G", 840, 158);
+    const nomeLoja = caber(ctx, loja, 350, 800, 44);
+    ctx.fillText(nomeLoja, 840, 262);
   }
 
-  // Faixa diagonal da categoria e dos preços.
+  // Faixa diagonal com título e preços: painel escuro translúcido sobre a arte.
   ctx.beginPath();
-  ctx.moveTo(0, 455);
-  ctx.lineTo(W, 365);
+  ctx.moveTo(0, 520);
+  ctx.lineTo(W, 430);
   ctx.lineTo(W, H);
   ctx.lineTo(0, H);
   ctx.closePath();
-  const gradiente = ctx.createLinearGradient(0, 380, 0, H);
+  const gradiente = ctx.createLinearGradient(0, 430, 0, H);
   gradiente.addColorStop(0, tema.faixa2);
   gradiente.addColorStop(1, tema.faixa);
+  ctx.globalAlpha = opcoes.fundoIA ? 0.93 : 1;
   ctx.fillStyle = gradiente;
   ctx.fill();
+  ctx.globalAlpha = 1;
 
   // Bolhas suaves de fundo.
   ctx.save();
   ctx.clip();
   for (let i = 0; i < 26; i += 1) {
     const x = ((i * 173) % W) + 30;
-    const y = 520 + ((i * 211) % 760);
+    const y = 560 + ((i * 211) % Math.max(300, H - 620));
     ctx.beginPath();
     ctx.fillStyle = "rgba(255,255,255,0.07)";
     ctx.arc(x, y, 34 + (i % 4) * 18, 0, Math.PI * 2);
@@ -515,134 +590,122 @@ async function desenharPagina(opcoes: {
   }
   ctx.restore();
 
-  if (opcoes.colorido) {
-    const coresConfete = ["#f59e0b", "#22c55e", "#38bdf8", "#f472b6", "#facc15", "#ffffff"];
-    for (let i = 0; i < 90; i += 1) {
-      ctx.beginPath();
-      ctx.fillStyle = coresConfete[i % coresConfete.length];
-      ctx.globalAlpha = 0.55;
-      ctx.arc(((i * 127) % W) + 12, 430 + ((i * 89) % 820), 5 + (i % 4) * 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  ctx.fillStyle = tema.textoFaixa;
-  ctx.textAlign = "left";
-  const titulo = caber(ctx, (opcoes.titulo || opcoes.categoria).toUpperCase(), opcoes.foto ? 620 : 940, 800, 64);
-  ctx.fillText(titulo, 64, 560);
-  let y = 610;
-  if (opcoes.chamadaLivre.trim()) {
-    fonte(ctx, 600, 27);
-    for (const linha of quebrar(ctx, opcoes.chamadaLivre.trim(), opcoes.foto ? 620 : 940, 2)) {
-      ctx.fillText(linha, 64, y);
-      y += 34;
-    }
-    y += 8;
-  }
-
-  if (opcoes.foto) {
-    const maxW = 300;
-    const maxH = 230;
+  // Foto do produto à direita do título, quando houver e sem arte da IA.
+  if (opcoes.foto && !opcoes.fundoIA) {
+    const maxW = 320;
+    const maxH = 240;
     const escala = Math.min(maxW / opcoes.foto.width, maxH / opcoes.foto.height);
     const w = opcoes.foto.width * escala;
     const h = opcoes.foto.height * escala;
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(1016 - w, 410, w, h, 18);
+    ctx.roundRect(1016 - w, 400, w, h, 18);
     ctx.clip();
-    ctx.drawImage(opcoes.foto, 1016 - w, 410, w, h);
+    ctx.drawImage(opcoes.foto, 1016 - w, 400, w, h);
     ctx.restore();
   }
 
-  const comSecoes = opcoes.linhas.some((linha) => linha.secao);
+  ctx.fillStyle = tema.textoFaixa;
+  ctx.textAlign = "left";
+  fonte(ctx, 500, 40);
+  ctx.fillText("TABELA", 64, 566);
+  const titulo = caber(ctx, (opcoes.titulo || opcoes.categoria), opcoes.foto && !opcoes.fundoIA ? 600 : 940, 800, 66);
+  ctx.fillText(titulo, 64, 636);
+  let y = 676;
+  if (opcoes.chamadaLivre.trim()) {
+    fonte(ctx, 600, 27);
+    for (const linha of quebrar(ctx, opcoes.chamadaLivre.trim(), 940, 1)) {
+      ctx.fillText(linha, 64, y);
+      y += 34;
+    }
+  }
+
+  const desenharLinha = (linha: LinhaTabela, x0: number, largura: number, yy: number, fonteNome: number) => {
+    const xVista = x0 + largura - (opcoes.comCartao ? 150 : 0);
+    ctx.fillStyle = tema.textoFaixa;
+    ctx.textAlign = "left";
+    const nome = caber(ctx, linha.nome.toUpperCase(), Math.max(150, xVista - x0 - 158), 600, fonteNome);
+    ctx.fillText(nome, x0, yy);
+    ctx.textAlign = "right";
+    fonte(ctx, 800, opcoes.destaquePreco ? fonteNome + 4 : fonteNome + 1);
+    if (opcoes.destaquePreco) ctx.fillStyle = tema.enfeite;
+    ctx.fillText(formatMoneyRs(linha.vista), xVista, yy);
+    ctx.fillStyle = tema.textoFaixa;
+    fonte(ctx, 800, fonteNome + 1);
+    if (opcoes.comCartao) ctx.fillText(formatMoneyRs(linha.cartao), x0 + largura, yy);
+  };
+
   if (comSecoes) {
-    const topoSecao = Math.max(y + 20, 650);
-    const altura = Math.min(42, Math.floor((1215 - topoSecao) / Math.max(1, opcoes.linhas.length)));
-    const xVista = 1016 - (opcoes.comCartao ? 205 : 0);
+    const topoSecao = Math.max(y + 24, topoPrecos);
     ctx.fillStyle = tema.textoFaixa;
     fonte(ctx, 800, 21);
     ctx.textAlign = "left";
-    ctx.fillText("PRODUTO", 64, topoSecao - 14);
+    ctx.fillText("PRODUTO", 64, topoSecao - 16);
     ctx.textAlign = "right";
-    ctx.fillText("À VISTA", xVista, topoSecao - 14);
-    if (opcoes.comCartao) ctx.fillText("10X CARTÃO", 1016, topoSecao - 14);
+    ctx.fillText("À VISTA", 1016 - (opcoes.comCartao ? 150 : 0), topoSecao - 16);
+    if (opcoes.comCartao) ctx.fillText("10X CARTÃO", 1016, topoSecao - 16);
     opcoes.linhas.forEach((linha, i) => {
-      const yy = topoSecao + 30 + i * altura;
+      const yy = topoSecao + 30 + i * alturaLinha;
       if (linha.secao) {
         ctx.fillStyle = "rgba(255,255,255,0.16)";
-        ctx.fillRect(54, yy - altura + 10, 972, altura);
+        ctx.fillRect(54, yy - alturaLinha + 12, 972, alturaLinha);
         ctx.fillStyle = tema.enfeite;
         ctx.textAlign = "left";
-        const nomeSecao = caber(ctx, linha.secao.toUpperCase(), 900, 800, 27);
+        const nomeSecao = caber(ctx, linha.secao.toUpperCase(), 900, 800, 28);
         ctx.fillText(nomeSecao, 64, yy);
         return;
       }
-      ctx.fillStyle = tema.textoFaixa;
-      ctx.textAlign = "left";
-      const nome = caber(ctx, linha.nome.toUpperCase(), Math.max(160, xVista - 64 - 150), 600, 25);
-      ctx.fillText(nome, 64, yy);
-      ctx.textAlign = "right";
-      fonte(ctx, 800, opcoes.destaquePreco ? 30 : 25);
-      if (opcoes.destaquePreco) ctx.fillStyle = tema.enfeite;
-      ctx.fillText(formatMoneyRs(linha.vista), xVista, yy);
-      ctx.fillStyle = tema.textoFaixa;
-      fonte(ctx, 800, 25);
-      if (opcoes.comCartao) ctx.fillText(formatMoneyRs(linha.cartao), 1016, yy);
+      desenharLinha(linha, 64, 952, yy, 26);
     });
   } else {
-  const duasColunas = opcoes.linhas.length > 12;
-  const colunas: LinhaTabela[][] = duasColunas
-    ? [opcoes.linhas.slice(0, Math.ceil(opcoes.linhas.length / 2)), opcoes.linhas.slice(Math.ceil(opcoes.linhas.length / 2))]
-    : [opcoes.linhas];
-  const topo = Math.max(y + 26, 665);
-  const alturaLinha = Math.min(46, Math.floor((1215 - topo) / Math.max(1, colunas[0].length)));
-
-  colunas.forEach((linhas, indice) => {
-    const x0 = duasColunas ? 48 + indice * 508 : 64;
-    const largura = duasColunas ? 476 : 952;
-    const xVista = x0 + largura - (opcoes.comCartao ? (duasColunas ? 128 : 205) : 0);
-    const xCartao = x0 + largura;
-    ctx.fillStyle = tema.textoFaixa;
-    fonte(ctx, 800, duasColunas ? 19 : 23);
-    ctx.textAlign = "left";
-    ctx.fillText("PRODUTO", x0, topo - 18);
-    ctx.textAlign = "right";
-    ctx.fillText("À VISTA", xVista, topo - 18);
-    if (opcoes.comCartao) ctx.fillText("10X CARTÃO", xCartao, topo - 18);
-
-    linhas.forEach((linha, i) => {
-      const yy = topo + 28 + i * alturaLinha;
-      if (i % 2 === 0) {
-        ctx.fillStyle = "rgba(255,255,255,0.06)";
-        ctx.fillRect(x0 - 10, yy - alturaLinha + 12, largura + 20, alturaLinha);
+    const colunas: LinhaTabela[][] = duasColunas
+      ? [opcoes.linhas.slice(0, porColuna), opcoes.linhas.slice(porColuna)]
+      : [opcoes.linhas];
+    const rotulos = duasColunas ? ["Lançamentos", "Mais Vendidos"] : [""];
+    colunas.forEach((linhas, indice) => {
+      const x0 = duasColunas ? 48 + indice * 508 : 64;
+      const largura = duasColunas ? 476 : 952;
+      if (duasColunas) {
+        ctx.fillStyle = tema.textoFaixa;
+        ctx.textAlign = "center";
+        fonte(ctx, 800, 30);
+        ctx.fillText(rotulos[indice], x0 + largura / 2, topoPrecos - 34);
       }
       ctx.fillStyle = tema.textoFaixa;
+      fonte(ctx, 800, duasColunas ? 19 : 22);
       ctx.textAlign = "left";
-      const nomeLargura = (opcoes.comCartao ? xVista - x0 - (duasColunas ? 105 : 150) : xVista - x0 - 150);
-      const nome = caber(ctx, linha.nome.toUpperCase(), Math.max(120, nomeLargura), 600, duasColunas ? 21 : 27);
-      ctx.fillText(nome, x0, yy);
+      ctx.fillText("PRODUTO", x0, topoPrecos - 6);
       ctx.textAlign = "right";
-      fonte(ctx, 800, opcoes.destaquePreco ? (duasColunas ? 25 : 33) : duasColunas ? 21 : 27);
-      if (opcoes.destaquePreco) ctx.fillStyle = tema.enfeite;
-      ctx.fillText(formatMoneyRs(linha.vista), xVista, yy);
-      ctx.fillStyle = tema.textoFaixa;
-      fonte(ctx, 800, duasColunas ? 21 : 27);
-      if (opcoes.comCartao) ctx.fillText(formatMoneyRs(linha.cartao), xCartao, yy);
+      ctx.fillText("À VISTA", x0 + largura - (opcoes.comCartao ? 150 : 0), topoPrecos - 6);
+      if (opcoes.comCartao) ctx.fillText("10X", x0 + largura, topoPrecos - 6);
+      linhas.forEach((linha, i) => {
+        const yy = topoPrecos + 34 + i * alturaLinha;
+        if (i % 2 === 0) {
+          ctx.fillStyle = "rgba(255,255,255,0.06)";
+          ctx.fillRect(x0 - 10, yy - alturaLinha + 12, largura + 20, alturaLinha);
+        }
+        desenharLinha(linha, x0, largura, yy, duasColunas ? 22 : 28);
+      });
     });
-  });
   }
 
+  // Guirlanda da base e rodapé com validade/pagamento.
+  for (let x = -20; x < W + 20; x += 34) {
+    ctx.beginPath();
+    ctx.fillStyle = tema.faixa;
+    ctx.arc(x, H - 4, 24, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.textAlign = "center";
   ctx.fillStyle = tema.textoFaixa;
-  fonte(ctx, 500, 21);
+  fonte(ctx, 500, 22);
   const hoje = new Date().toLocaleDateString("pt-BR");
-  ctx.fillText(`Valores diários, sujeito a alterações. Atualizada em ${hoje}.`, W / 2, 1268);
-  ctx.fillText("Valores com recibo de venda - Pagamento dinheiro ou transferência.", W / 2, 1298);
+  ctx.fillText(`Valores diários, sujeito a alterações. Atualizada em ${hoje}.`, W / 2, H - 72);
+  ctx.fillText("Valores com recibo de venda - Pagamento dinheiro ou transferência.", W / 2, H - 40);
   if (opcoes.paginas > 1) {
     fonte(ctx, 700, 20);
     ctx.textAlign = "right";
-    ctx.fillText(`${opcoes.pagina}/${opcoes.paginas}`, W - 42, 1298);
+    ctx.fillText(`${opcoes.pagina}/${opcoes.paginas}`, W - 42, H - 40);
   }
 
   return new Promise<Blob>((resolve, reject) => {
@@ -690,6 +753,12 @@ function TabelaPrecosConteudo() {
   const arrastandoRef = useRef<{ tipo: "bloco" | "item"; blocoId: string; produtoId?: string } | null>(null);
   const [previews, setPreviews] = useState<string[]>([]);
   const [gerando, setGerando] = useState(false);
+  const [iaConfigurada, setIaConfigurada] = useState(false);
+  const [iaChave, setIaChave] = useState("");
+  const [iaSalvando, setIaSalvando] = useState(false);
+  const [iaGerando, setIaGerando] = useState(false);
+  const [fundoIA, setFundoIA] = useState("");
+  const [iaAviso, setIaAviso] = useState("");
   const blobsRef = useRef<Blob[]>([]);
   const buscaRef = useRef(0);
   const produtosCacheLocalRef = useRef<Record<string, PdvProduct[]>>(cacheInicial?.produtosPorCategoria || {});
@@ -750,6 +819,7 @@ function TabelaPrecosConteudo() {
       if (!vivo) return;
       setTaxas(Array.isArray(data?.taxas) ? data.taxas : null);
       setLojaApi(String(data?.store?.name || ""));
+      setIaConfigurada(Boolean(data?.iaConfigurada));
       setAcesso("ok");
     })().catch((err) => {
       if (!vivo) return;
@@ -1100,9 +1170,19 @@ function TabelaPrecosConteudo() {
       const chave = chaveGrupo(produto);
       const grupo = grupos.get(chave);
       if (grupo) grupo.push(produto);
-      else { grupos.set(chave, [produto]); linhas.push({ nome: nomeSemCor(nomeProduto(produto)), vista: precoVista(produto), cartao: cartaoDoProduto(produto) }); }
+      else { grupos.set(chave, [produto]); linhas.push({ nome: nomeSemCor(nomeProduto(produto)), vista: 0, cartao: 0 }); }
     }
-    return linhas;
+    // Preço/cartão da linha unificada saem do grupo inteiro, não da primeira cor.
+    let indice = 0;
+    for (const grupo of grupos.values()) {
+      while (indice < linhas.length && linhas[indice].vista > 0) indice += 1;
+      if (indice >= linhas.length) break;
+      const vista = precoGrupo(grupo);
+      linhas[indice].vista = vista;
+      linhas[indice].cartao = origemCartao === "taxas" ? precoCartaoTaxas(vista, taxa10x) : cartaoDoProduto(grupo[0]);
+      indice += 1;
+    }
+    return linhas.filter((linha) => linha.vista > 0);
   }
 
   const linhasPrevia: LinhaTabela[] = modo === "panfleto"
@@ -1112,6 +1192,46 @@ function TabelaPrecosConteudo() {
         ? [{ nome: "", vista: 0, cartao: 0, secao: categoria.name }, ...linhasDeProdutos(selecionados)]
         : []
     : linhasDeProdutos(selecionados);
+
+  async function salvarChaveIa() {
+    if (!iaChave.trim() || iaSalvando) return;
+    setIaSalvando(true);
+    setErro("");
+    try {
+      await api.post("/clients/tabela-precos/ia/config", { chave: iaChave.trim() });
+      setIaChave("");
+      setIaConfigurada(true);
+      setIaAviso("IA ligada. Escreva como quer a tabela e toque em Gerar arte com IA.");
+    } catch (err) {
+      setErro(parseError(err).friend || parseError(err).message || "Não consegui salvar a chave da IA.");
+    } finally {
+      setIaSalvando(false);
+    }
+  }
+
+  async function gerarArteIa() {
+    if (!iaConfigurada || iaGerando) return "";
+    setIaGerando(true);
+    setErro("");
+    try {
+      const { data } = await api.post("/clients/tabela-precos/ia/gerar", {
+        temaId: temaEfetivo.id,
+        pedido: chamadaLivre.trim(),
+        categoria: categoria?.name || tituloEfetivo,
+      }, { timeout: 120000 });
+      const imagem = String(data?.imagem || "");
+      if (imagem) {
+        setFundoIA(imagem);
+        setIaAviso("Arte da IA pronta na prévia. Produtos, preços e logo entram por cima.");
+      }
+      return imagem;
+    } catch (err) {
+      setErro(parseError(err).friend || parseError(err).message || "A IA não conseguiu gerar a arte agora.");
+      return "";
+    } finally {
+      setIaGerando(false);
+    }
+  }
 
   async function gerar() {
     if (acesso !== "ok") return;
@@ -1153,7 +1273,7 @@ function TabelaPrecosConteudo() {
         ? await carregarImagem(urlFotoProduto(primeiroComFoto.id, primeiroComFoto.photoFileId), true)
         : null;
 
-      const porPagina = ehPanfleto ? 26 : POR_PAGINA;
+      const porPagina = ehPanfleto ? 42 : POR_PAGINA;
       const paginas: LinhaTabela[][] = [];
       for (let i = 0; i < linhas.length; i += porPagina) {
         let pagina = linhas.slice(i, i + porPagina);
@@ -1166,6 +1286,8 @@ function TabelaPrecosConteudo() {
       }
 
       const tituloImagem = tituloEfetivo.trim() || (ehPanfleto ? "Panfleto de ofertas" : categoria?.name || "Tabela de preços");
+      const fundo = fundoIA || (iaConfigurada ? await gerarArteIa() : "");
+      const fundoImg = fundo ? await carregarImagem(fundo) : null;
       const blobs: Blob[] = [];
       for (let i = 0; i < paginas.length; i += 1) {
         blobs.push(await desenharPagina({
@@ -1182,6 +1304,7 @@ function TabelaPrecosConteudo() {
           paginas: paginas.length,
           logo,
           foto,
+          fundoIA: fundoImg,
         }));
       }
       blobsRef.current = blobs;
@@ -1316,6 +1439,34 @@ function TabelaPrecosConteudo() {
               </p>
             )}
 
+            <div className="tabela-precos-ia">
+              <strong>Arte com IA</strong>
+              {iaConfigurada ? (
+                <>
+                  <p>Escreva acima como quer a tabela e gere o fundo/arte. Logo, produtos e preços o sistema escreve por cima, todos numa imagem só.</p>
+                  <button type="button" className="tabela-precos-adicionar" disabled={iaGerando || acesso !== "ok"} onClick={() => void gerarArteIa()}>
+                    {iaGerando ? "Gerando arte…" : fundoIA ? "Gerar outra arte com IA" : "Gerar arte com IA"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>Cole a chave da IA uma vez. Ela fica guardada só no servidor e não aparece para a equipe.</p>
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={iaChave}
+                    onChange={(event) => setIaChave(event.target.value)}
+                    placeholder="Chave da IA (FLUX/Replicate)"
+                    aria-label="Chave da IA"
+                  />
+                  <button type="button" className="tabela-precos-adicionar" disabled={!iaChave.trim() || iaSalvando || acesso !== "ok"} onClick={() => void salvarChaveIa()}>
+                    {iaSalvando ? "Conferindo…" : "Ligar IA"}
+                  </button>
+                </>
+              )}
+              {iaAviso ? <p role="status">{iaAviso}</p> : null}
+            </div>
+
             <label className="tabela-precos-check">
               <input type="checkbox" checked={comCartaoEfetivo} onChange={(event) => setComCartao(event.target.checked)} />
               Colocar também o preço do cartão
@@ -1442,7 +1593,7 @@ function TabelaPrecosConteudo() {
             <div className="tabela-precos-lista">
               {gruposVisiveis.map((grupo) => {
                 const representante = grupo.produtos[0];
-                const vista = precoVista(representante);
+                const vista = coresUnificadas ? precoGrupo(grupo.produtos) : precoVista(representante);
                 const unificado = coresUnificadas && grupo.produtos.length > 1;
                 const todosMarcados = grupo.produtos.every((item) => marcados[item.id]);
                 const algumMarcado = grupo.produtos.some((item) => marcados[item.id]);
@@ -1525,7 +1676,7 @@ function TabelaPrecosConteudo() {
 
           <aside className="tabela-precos-previa" aria-label="Prévia ao vivo da campanha">
             <h2>Prévia da campanha</h2>
-            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: `linear-gradient(135deg, ${temaEfetivo.faixa2}, ${temaEfetivo.faixa})`, color: temaEfetivo.textoFaixa }}>
+            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: fundoIA ? `linear-gradient(rgba(7,60,25,0.88), rgba(7,60,25,0.94)), url(${fundoIA}) center/cover` : `linear-gradient(135deg, ${temaEfetivo.faixa2}, ${temaEfetivo.faixa})`, color: temaEfetivo.textoFaixa }}>
               <div className="tabela-precos-mini-topo" style={{ background: temaEfetivo.fundo, color: "#1a1511" }}>
                 {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
                 <span style={{ background: temaEfetivo.destaque, color: "#fff" }}>{temaEfetivo.chamada} {temaEfetivo.titulo}</span>
@@ -1608,7 +1759,7 @@ function TabelaPrecosConteudo() {
                 </div>
               ))}
             </div>
-            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: `linear-gradient(135deg, ${temaEfetivo.faixa2}, ${temaEfetivo.faixa})`, color: temaEfetivo.textoFaixa }} aria-label="Prévia do panfleto">
+            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: fundoIA ? `linear-gradient(rgba(7,60,25,0.88), rgba(7,60,25,0.94)), url(${fundoIA}) center/cover` : `linear-gradient(135deg, ${temaEfetivo.faixa2}, ${temaEfetivo.faixa})`, color: temaEfetivo.textoFaixa }} aria-label="Prévia do panfleto">
               <div className="tabela-precos-mini-topo" style={{ background: temaEfetivo.fundo, color: "#1a1511" }}>
                 {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
                 <span style={{ background: temaEfetivo.destaque, color: "#fff" }}>{temaEfetivo.chamada} {temaEfetivo.titulo}</span>
