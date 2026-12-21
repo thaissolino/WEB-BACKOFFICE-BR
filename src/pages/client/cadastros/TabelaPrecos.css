@@ -10,7 +10,7 @@
 .tabela-precos-card select,
 .tabela-precos-card input,
 .tabela-precos-card textarea { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid #cfc6b8; border-radius: 10px; padding: 10px 12px; font: inherit; background: #fff; color: #1a1511; }
-.tabela-precos-card textarea { min-height: 76px; resize: vertical; }
+.tabela-precos-card textarea { min-height: 150px; resize: vertical; }
 .tabela-precos-check { display: flex !important; grid-template-columns: none; align-items: center; gap: 10px; min-height: 44px; }
 .tabela-precos-check input { width: 22px; height: 22px; min-height: 22px; accent-color: #8a6d1f; }
 .tabela-precos-origem { border: 1px solid #cfc6b8; border-radius: 12px; padding: 12px; display: grid; gap: 10px; margin: 0; }
@@ -32,7 +32,7 @@
 .tabela-precos-preco { text-align: right; font-weight: 800; white-space: nowrap; }
 .tabela-precos-cartao { color: #8a6d1f; }
 .tabela-precos-fixo { text-align: right; min-height: 40px !important; }
-.tabela-precos-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 118px 118px; gap: 10px; margin: 0; color: #5c5245; font-size: 13px; font-weight: 700; }
+.tabela-precos-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 118px 118px; gap: 10px; margin: 0; padding: 0 12px; color: #5c5245; font-size: 13px; font-weight: 700; }
 .tabela-precos-colunas span:nth-child(n+2) { text-align: right; }
 .tabela-precos-preview { margin-top: 20px; display: grid; gap: 12px; justify-items: start; }
 .tabela-precos-preview-imgs { display: flex; flex-wrap: wrap; gap: 14px; }
@@ -47,7 +47,9 @@
   .tabela-precos-item { grid-template-columns: minmax(0, 1fr) 92px; }
   .tabela-precos-item .tabela-precos-cartao,
   .tabela-precos-item .tabela-precos-fixo { grid-column: 2; }
-  .tabela-precos-colunas { display: none; }
+  .tabela-precos-colunas { grid-template-columns: minmax(0, 1fr) 82px 82px; gap: 7px; padding: 0 8px; font-size: 12px; }
+  .tabela-precos-item { grid-template-columns: minmax(0, 1fr) 82px 82px; }
+  .tabela-precos-item .tabela-precos-cartao { grid-column: auto; }
 }
 .tabela-precos-modo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tabela-precos-modo button { min-height: 48px; border: 1px solid #cfc6b8; border-radius: 12px; padding: 8px; background: #f4f1ea; font: inherit; font-weight: 800; cursor: pointer; color: #1a1511; }

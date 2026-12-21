@@ -1460,7 +1460,6 @@ function TabelaPrecosConteudo() {
         <div className="tabela-precos-head">
           <div>
             <h1 id="tabela-precos-title">TABELA DE PREÇOS</h1>
-            <p>Tabela de uma categoria ou panfleto com várias: marque os produtos, monte arrastando e gere imagem e/ou PDF com os preços do sistema.</p>
           </div>
           <span className="tabela-precos-loja">{lojaApi || storeName}</span>
         </div>
@@ -1491,13 +1490,12 @@ function TabelaPrecosConteudo() {
             </label>
 
             <label>
-              Como você quer essa tabela?
+              Descreva como deseja sua tabela
               <textarea
                 value={chamadaLivre}
                 onChange={(event) => setChamadaLivre(event.target.value)}
-                placeholder="Descreva o pôster para a IA. Ex.: natal maluco, Papai Noel, neve, logo nova da loja. Esse texto não aparece escrito na arte"
                 maxLength={300}
-                rows={3}
+                rows={6}
               />
             </label>
             {chamadaLivre.trim() ? (
@@ -1505,11 +1503,7 @@ function TabelaPrecosConteudo() {
                 <strong>Entendi:</strong>{" "}
                 {pedido.entendidos.length ? pedido.entendidos.join(" · ") : "pedido para a arte com IA (não aparece escrito na tabela)"}
               </div>
-            ) : (
-              <p className="tabela-precos-ajuda">
-                Escreva do seu jeito: “natal maluco com Papai Noel”, “black friday preto e dourado”, “dia das mães com rosas”. A IA monta o pôster completo com os produtos marcados.
-              </p>
-            )}
+            ) : null}
 
             <div className="tabela-precos-ia">
               <button type="button" className="tabela-precos-adicionar" disabled={iaGerando || acesso !== "ok"} onClick={() => void gerarArteIa()}>
@@ -1607,6 +1601,11 @@ function TabelaPrecosConteudo() {
             {!carregando && categoria && !visiveis.length ? <p>Nenhum produto ativo nesta categoria.</p> : null}
             {!categoria ? <p>Os produtos da categoria aparecem aqui, já com os preços do sistema.</p> : null}
 
+            {comCartaoEfetivo ? (
+              <p className="tabela-precos-colunas">
+                <span>Produto</span><span>À vista</span><span>10x cartão</span>
+              </p>
+            ) : null}
             <div className="tabela-precos-lista">
               {gruposVisiveis.map((grupo) => {
                 const representante = grupo.produtos[0];
@@ -1676,11 +1675,6 @@ function TabelaPrecosConteudo() {
                 );
               })}
             </div>
-            {comCartaoEfetivo ? (
-              <p className="tabela-precos-colunas">
-                <span>Produto</span><span>À vista</span><span>10x cartão</span>
-              </p>
-            ) : null}
           </div>
 
           <aside className="tabela-precos-previa" aria-label="Prévia ao vivo da campanha">
