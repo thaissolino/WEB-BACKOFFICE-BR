@@ -302,3 +302,9 @@ button.pdv-jump-up {
 button.pdv-jump svg {
   color: #1565c0 !important;
 }
+/* Valor monetário nunca quebra entre sinal, moeda e número (ex.: - R$ 464.230,00). */
+.valor-monetario {
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}

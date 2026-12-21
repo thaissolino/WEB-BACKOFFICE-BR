@@ -1709,21 +1709,21 @@ export function ExchangeTab() {
                           className="rounded"
                         />
                       </td>
-                      <td className={`py-2 px-2 border ${rowClass} text-center`}>
+                      <td className={`py-2 px-2 border ${rowClass} text-center whitespace-nowrap`}>
                         <i className="fas fa-clock text-green-500 mr-2"></i>
 
                         {new Date(new Date(transacao.date).getTime() + 3 * 60 * 60 * 1000).toLocaleDateString("pt-BR")}
                       </td>
-                      <td className={`py-2 px-4 border ${rowClass} text-center`}>
+                      <td className={`py-2 px-4 border ${rowClass} text-center whitespace-nowrap`}>
                         {transacao.type === "BUY" ? "COMPRA" : transacao.type === "PAYMENT" ? "PAGAMENTO" : "DEVOLUÇÃO"}
                       </td>
-                      <td className={`py-2 px-4 border ${rowClass} text-center font-mono`}>
+                      <td className={`py-2 px-4 border ${rowClass} text-center font-mono whitespace-nowrap valor-monetario`}>
                         {transacao.type === "BUY" ? "+" : "-"}
                         {transacao.currency === "BRL"
                           ? formatCurrency(transacao.usd, 2, "BRL")
                           : formatCurrency(transacao.usd, 2, "USD")}
                       </td>
-                      <td className={`py-2 px-4 border ${rowClass} text-center font-mono`}>
+                      <td className={`py-2 px-4 border ${rowClass} text-center font-mono whitespace-nowrap valor-monetario`}>
                         {formatCurrency(transacao.rate, 4) || "-"}
                       </td>
                       <td className={`py-2 px-4 border ${rowClass} text-center`}>

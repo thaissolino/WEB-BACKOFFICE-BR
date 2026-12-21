@@ -1397,7 +1397,7 @@ export const CaixasTab = () => {
                           transition={{ duration: 0.3 }}
                           className={fechado == null ? "odd:bg-blue-50 even:bg-green-50" : "bg-[#f4f1ea]"}
                         >
-                          <td className="py-2 px-4 border text-center">
+                          <td className="py-2 px-4 border text-center whitespace-nowrap">
                             <i className="fas fa-clock text-green-500 mr-2"></i>
                             {new Date(t.date).toLocaleString("pt-BR", {
                               day: "2-digit",
@@ -1411,7 +1411,7 @@ export const CaixasTab = () => {
                             {fechado == null ? t.description : "CAIXA FECHADO"}
                           </td>
                           <td
-                            className={`py-2 px-4 border text-right whitespace-nowrap ${fechado == null ? "" : "font-semibold"} ${
+                            className={`py-2 px-4 border text-right whitespace-nowrap valor-monetario ${fechado == null ? "" : "font-semibold"} ${
                               fechado == null
                                 ? t.direction === "OUT"
                                   ? "text-red-600"
