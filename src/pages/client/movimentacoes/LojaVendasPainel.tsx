@@ -119,6 +119,8 @@ export type LojaPdvSale = {
   notes?: string
   storeId?: string
   lojaNome?: string
+  /** Pedido fechado do estoque (gestão): o detalhe vem de /backoffice/vendas-concluidas, não de pdv-vendas. */
+  estoquePedido?: boolean
   lines: LojaPdvLine[]
   payments: LojaPdvPayment[]
   total: number
@@ -163,6 +165,7 @@ type PedidoEstoque = {
   closedAt?: string | null
   estornada?: boolean
   dispatchStatus?: string
+  conference?: { imeis?: string[] }
   client?: { name?: string; storeName?: string } | null
 }
 
@@ -177,7 +180,8 @@ function textoPedido(value: unknown) {
 function linhasDoPedido(value: unknown): LojaPdvLine[] {
   const lista = Array.isArray(value) ? value : []
   return lista.map((item, index) => {
-    const line = (item || {}) as { id?: string; code?: string; name?: string; qty?: number; price?: number; discount?: number; category?: string }
+    const line = (item || {}) as { id?: string; code?: string; name?: string; qty?: number; price?: number; discount?: number; category?: string; imeis?: string[]; serials?: string[] }
+    const serials = [...(line.serials || []), ...(line.imeis || [])].map((serial) => textoPedido(serial)).filter(Boolean)
     return {
       productId: textoPedido(line.id) || `${textoPedido(line.code)}-${index}`,
       code: textoPedido(line.code),
@@ -186,6 +190,7 @@ function linhasDoPedido(value: unknown): LojaPdvLine[] {
       price: Number(line.price) || 0,
       discount: Number(line.discount) || 0,
       category: textoPedido(line.category),
+      serials: [...new Set(serials)],
     }
   })
 }
@@ -194,6 +199,15 @@ function vendaDoEstoque(order: PedidoEstoque): LojaPdvSale | null {
   const id = textoPedido(order.id)
   if (!id) return null
   const lines = linhasDoPedido(order.lines)
+  const imeisConferencia = (order.conference?.imeis || []).map((imei) => textoPedido(imei)).filter(Boolean)
+  if (imeisConferencia.length && lines.every((line) => !(line.serials || []).length)) {
+    let pos = 0
+    for (const line of lines) {
+      const vagas = Math.max(0, Math.floor(Number(line.qty) || 0))
+      line.serials = imeisConferencia.slice(pos, pos + vagas)
+      pos += vagas
+    }
+  }
   const total = Number(order.total) || lines.reduce((soma, line) => soma + line.qty * Math.max(0, line.price - line.discount), 0)
   const lojista = textoPedido(order.client?.storeName) || textoPedido(order.client?.name) || textoPedido(order.address?.nome)
   return {
@@ -205,6 +219,7 @@ function vendaDoEstoque(order: PedidoEstoque): LojaPdvSale | null {
     customerName: lojista || "Consumidor final",
     sellerName: textoPedido(order.client?.name),
     lojaNome: "Estoque",
+    estoquePedido: true,
     notes: textoPedido(order.observacao),
     lines,
     payments: [],
@@ -215,6 +230,11 @@ function vendaDoEstoque(order: PedidoEstoque): LojaPdvSale | null {
     createdAt: textoPedido(order.createdAt),
     finalizedAt: textoPedido(order.closedAt) || null,
   }
+}
+
+function ehPedidoEstoque(sale: LojaPdvSale) {
+  // Cache antigo da sessão pode não ter a marca; caixa/loja "Estoque" só vem do pedido da gestão.
+  return sale.estoquePedido === true || (sale.caixaName === "Estoque" && sale.lojaNome === "Estoque")
 }
 
 export async function listVendasGestao(status?: "espera" | "finalizada" | "estornada") {
@@ -270,13 +290,13 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
   const podeImei = usePodeAlterarImeiVenda()
   const concluida = atual.status === "finalizada"
   const editaPagamento = concluida && podePagamento === true
-  const editaImei = !concluida || podeImei === true
+  const editaImei = !ehPedidoEstoque(atual) && (!concluida || podeImei === true)
   const docsTroca = atual.payments.filter((pay) => pay.troca?.documentoArquivo)
 
   useEffect(() => {
     setAtual(sale)
     setImeiErro("")
-    if (!sale.id) return
+    if (!sale.id || ehPedidoEstoque(sale)) return
     let vivo = true
     api.get(`/clients/pdv-vendas/${sale.id}`)
       .then(({ data }) => {
@@ -290,7 +310,7 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
 
   useEffect(() => {
     const ids = [...new Set(atual.lines.map((line) => line.productId).filter(Boolean))]
-    if (!atual.id || !ids.length || atual.status === "estornada") return
+    if (!atual.id || !ids.length || atual.status === "estornada" || ehPedidoEstoque(atual)) return
     let vivo = true
     Promise.all(ids.map(async (id) => {
       try {
@@ -1385,9 +1405,13 @@ function buscarVendaCheia(sale: LojaPdvSale) {
   if (pronta) return Promise.resolve(pronta)
   const emCurso = vendasCheiasEmCurso.get(sale.id)
   if (emCurso) return emCurso
-  const pedido = api.get(`/clients/pdv-vendas/${sale.id}`)
-    .then(({ data }) => {
-      const cheia = (data?.sale || sale) as LojaPdvSale
+  const pedido = (ehPedidoEstoque(sale)
+    ? api.get(`/backoffice/vendas-concluidas/${sale.id}`)
+      .then(({ data }) => (data?.order ? vendaDoEstoque(data.order as PedidoEstoque) : null) || sale)
+      .catch(() => sale)
+    : api.get(`/clients/pdv-vendas/${sale.id}`)
+      .then(({ data }) => (data?.sale || sale) as LojaPdvSale))
+    .then((cheia) => {
       vendasCheias.set(sale.id, cheia)
       return cheia
     })
@@ -1660,7 +1684,8 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
             className="venda-lupa"
             type="button"
             aria-label={`Abrir venda ${visible[index]?.code || ""}`}
-            onClick={() => {
+            onClick={(event) => {
+              event.stopPropagation()
               const sale = visible[index]
               if (sale) void vendaCheia(sale).then(setDetail).catch((err) => setHint(parseError(err).friend || "Não foi possível abrir a venda."))
             }}
@@ -1669,7 +1694,7 @@ export function VendasMovimento({ status }: { status: "espera" | "finalizada" | 
           </button>
         ) : undefined}
         rowLeadLabel={concluida ? "Visualizar" : undefined}
-        onRowClick={concluida ? undefined : (index) => {
+        onRowClick={(index) => {
           const sale = visible[index]
           if (sale) void vendaCheia(sale).then(setDetail).catch((err) => setHint(parseError(err).friend || "Não foi possível abrir a venda."))
         }}
@@ -1986,7 +2011,7 @@ export function VendasRelatorio({ def }: { def: FilterPageProps & { path: string
         hint={view.rows.length ? undefined : erro || (pronto ? (comissao ? "Nenhuma comissão para o filtro atual." : "Nenhuma venda para o filtro atual.") : " ")}
         saleLink={view.linked ? (index) => {
           const sale = vendaDaLinha(index)
-          if (sale) setDetail(sale)
+          if (sale) void buscarVendaCheia(sale).then(setDetail).catch(() => setDetail(sale))
         } : undefined}
         closedAction={view.linked ? (index) => {
           const sale = vendaDaLinha(index)
