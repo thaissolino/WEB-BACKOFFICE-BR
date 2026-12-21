@@ -431,7 +431,9 @@ function ProdutosBoard() {
   const collections = Array.isArray(facets?.collections) && facets.collections.length ? facets.collections.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "collection");
   const genders = Array.isArray(facets?.genders) && facets.genders.length ? facets.genders.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "gender");
   const suppliers = Array.isArray(facets?.suppliers) && facets.suppliers.length ? facets.suppliers.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "supplierName");
-  const visible = (Array.isArray(rows) ? rows : []).filter((item) => item && item.id);
+  const visible = (Array.isArray(rows) ? rows : []).filter(
+    (item) => item && item.id && (!applied.comEstoque || (Number(item.lojaStock) || 0) > 0),
+  );
   const tabelas = gridTables.filter((table) => !tabelaLojas(table));
   const pageCount = Math.max(1, Math.ceil(total / PRODUCT_PAGE_SIZE));
   const totais = visible.reduce(
