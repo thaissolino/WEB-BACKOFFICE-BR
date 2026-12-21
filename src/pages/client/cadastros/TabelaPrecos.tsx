@@ -542,7 +542,7 @@ async function desenharPagina(opcoes: {
     const h = opcoes.logo.height * escala;
     ctx.save(); ctx.shadowColor="rgba(26,21,17,.35)"; ctx.shadowBlur=22; ctx.shadowOffsetY=8; ctx.beginPath(); ctx.roundRect(840-w/2,150-h/2,w,h,24); ctx.clip(); ctx.drawImage(opcoes.logo, 840 - w / 2, 150 - h / 2, w, h); ctx.restore();
     ctx.fillStyle = "#1a1511";
-    const nomeLoja = caber(ctx, loja, 350, 800, 40);
+    const nomeLoja = caber(ctx, opcoes.loja, 350, 800, 40);
     ctx.fillText(nomeLoja, 840, 300);
   } else {
     ctx.beginPath();
@@ -551,8 +551,8 @@ async function desenharPagina(opcoes: {
     ctx.fill();
     ctx.fillStyle = "#1a1511";
     fonte(ctx, 800, 56);
-    ctx.fillText(loja.replace(/[^A-Za-zÀ-ÿ]/g, "").slice(0, 1).toUpperCase() || "G", 840, 158);
-    const nomeLoja = caber(ctx, loja, 350, 800, 44);
+    ctx.fillText(opcoes.loja.replace(/[^A-Za-zÀ-ÿ]/g, "").slice(0, 1).toUpperCase() || "G", 840, 158);
+    const nomeLoja = caber(ctx, opcoes.loja, 350, 800, 44);
     ctx.fillText(nomeLoja, 840, 262);
   }
 
@@ -707,6 +707,22 @@ async function desenharPagina(opcoes: {
   });
 }
 
+/** Pôster completo da IA: a imagem já vem pronta, só normaliza para 1620x1080. */
+async function desenharPosterIa(imagem: HTMLImageElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1620;
+  canvas.height = 1080;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Não consegui gerar a imagem neste aparelho.");
+  const escala = Math.max(canvas.width / imagem.width, canvas.height / imagem.height);
+  const w = imagem.width * escala;
+  const h = imagem.height * escala;
+  ctx.drawImage(imagem, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Não consegui gerar a imagem."))), "image/png");
+  });
+}
+
 function TabelaPrecosConteudo() {
   const { client } = useClientAuth();
   const { storeId, storeName } = usePdvSession();
@@ -733,7 +749,7 @@ function TabelaPrecosConteudo() {
   const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({});
   const [logoUrl, setLogoUrl] = useState("");
   const cacheProdutosRef = useRef(new Map<string, PdvProduct[]>());
-  const [temaId, setTemaId] = useState(() => cacheInicial?.temaId || temaInicial());
+  const temaId = cacheInicial?.temaId || temaInicial();
   const [titulo, setTitulo] = useState(cacheInicial?.titulo || "");
   const [chamadaLivre, setChamadaLivre] = useState("");
   const [comCartao, setComCartao] = useState(false);
@@ -761,9 +777,12 @@ function TabelaPrecosConteudo() {
   const categoriaNaTelaRef = useRef(cacheInicial?.categoriaId || "");
   const chaveSessaoRef = useRef(chaveCacheTabela(client?.id || "", storeId || ""));
 
-  const tema = TEMAS.find((item) => item.id === temaId) || TEMAS[TEMAS.length - 1];
+  const tema = TEMAS[TEMAS.length - 1];
   const pedido = useMemo(() => interpretarPedido(chamadaLivre, tema), [chamadaLivre, tema]);
-  const temaEfetivo = pedido.tema || tema;
+  // Sem campanha/tema pronto: o desenho é o pôster da IA a partir do pedido
+  // escrito + produtos/preços. As cores do pedido só servem ao reserva sem IA.
+  const temaEfetivo = pedido.tema ? { ...tema, ...pedido.tema, id: pedido.temaIdCampanha || tema.id } : tema;
+  const campanhaIa = pedido.temaIdCampanha || "sem-data";
   const comCartaoEfetivo = comCartao;
   const tituloEfetivo = titulo;
   const categoria = categorias.find((item) => String(item.code) === categoriaId);
@@ -1196,6 +1215,16 @@ function TabelaPrecosConteudo() {
         : []
     : linhasDeProdutos(selecionados);
 
+  const assinaturaPoster = JSON.stringify({ loja: lojaApi || storeName, pedido: chamadaLivre, comCartao: comCartaoEfetivo, linhas: linhasPrevia });
+  const assinaturaPosterRef = useRef("");
+  useEffect(() => {
+    if (assinaturaPosterRef.current && assinaturaPosterRef.current !== assinaturaPoster) {
+      setFundoIA("");
+      setIaAviso("");
+    }
+    assinaturaPosterRef.current = assinaturaPoster;
+  }, [assinaturaPoster]);
+
   async function salvarChaveIa() {
     if (!iaChave.trim() || iaSalvando) return;
     setIaSalvando(true);
@@ -1212,8 +1241,17 @@ function TabelaPrecosConteudo() {
     }
   }
 
-  async function gerarArteIa() {
+  async function gerarArteIa(linhasPoster?: LinhaTabela[]) {
     if (!iaConfigurada || iaGerando) return "";
+    const linhas = (linhasPoster || linhasPrevia).filter((linha) => linha.secao || linha.vista > 0);
+    if (!linhas.some((linha) => !linha.secao)) {
+      setErro("Marque os produtos da tabela antes de gerar o pôster com IA.");
+      return "";
+    }
+    if (comCartaoEfetivo && !origemCartao) {
+      setErro("Escolha a origem do preço do cartão antes de gerar o pôster.");
+      return "";
+    }
     setIaGerando(true);
     setErro("");
     try {
@@ -1221,9 +1259,14 @@ function TabelaPrecosConteudo() {
       // proxy não cortar uma requisição longa de geração.
       let { data } = await api.post("/clients/tabela-precos/ia/gerar", {
         storeId: storeId || undefined,
-        temaId: temaEfetivo.id,
+        loja: lojaApi || storeName,
+        temaId: campanhaIa,
+        campanha: campanhaIa,
         pedido: chamadaLivre.trim(),
         categoria: categoria?.name || tituloEfetivo,
+        titulo: tituloEfetivo.trim() || categoria?.name || "",
+        comCartao: comCartaoEfetivo,
+        linhas: linhas.map((linha) => ({ nome: linha.nome, vista: linha.vista, cartao: linha.cartao, secao: linha.secao })),
       }, { timeout: 30000 });
       const inicio = Date.now();
       while (!data?.imagem && !data?.imagemUrl && data?.previsaoId && Date.now() - inicio < 180000) {
@@ -1250,7 +1293,7 @@ function TabelaPrecosConteudo() {
       }
       if (imagem) {
         setFundoIA(imagem);
-        setIaAviso("Arte da IA pronta na prévia. Produtos, preços e logo entram por cima.");
+        setIaAviso("Pôster pronto na prévia. Confira produtos e preços antes de baixar; se algo sair errado, gere outra arte.");
       } else {
         setErro("A IA respondeu sem a arte. Tente de novo em instantes.");
       }
@@ -1274,7 +1317,7 @@ function TabelaPrecosConteudo() {
             const diag = await api.post("/clients/tabela-precos/ia/diag", {
               etapa,
               storeId: storeId || undefined,
-              temaId: temaEfetivo.id,
+              temaId: campanhaIa,
               pedido: chamadaLivre.trim(),
               categoria: categoria?.name || tituloEfetivo,
             }, { timeout: etapa === "replicate-criar" ? 15000 : 10000 });
@@ -1359,10 +1402,18 @@ function TabelaPrecosConteudo() {
       }
 
       const tituloImagem = tituloEfetivo.trim() || (ehPanfleto ? "Panfleto de ofertas" : categoria?.name || "Tabela de preços");
-      const fundo = iaMarcada ? (fundoIA || (iaConfigurada ? await gerarArteIa() : "")) : "";
-      const fundoImg = fundo ? await carregarImagem(fundo) : null;
       const blobs: Blob[] = [];
-      for (let i = 0; i < paginas.length; i += 1) {
+      if (iaMarcada && iaConfigurada) {
+        // Pôster completo da IA por página: cena, logo inventada e tabela
+        // central já vêm na imagem; nada é desenhado por cima.
+        for (let i = 0; i < paginas.length; i += 1) {
+          const fundo = paginas.length === 1 && fundoIA ? fundoIA : await gerarArteIa(paginas[i]);
+          const fundoImg = fundo ? await carregarImagem(fundo) : null;
+          if (!fundoImg) throw new Error("A IA não devolveu o pôster. Tente gerar a arte de novo.");
+          blobs.push(await desenharPosterIa(fundoImg));
+        }
+      }
+      for (let i = 0; !blobs.length && i < paginas.length; i += 1) {
         blobs.push(await desenharPagina({
           tema: temaEfetivo,
           loja: lojaApi || storeName,
@@ -1377,7 +1428,6 @@ function TabelaPrecosConteudo() {
           paginas: paginas.length,
           logo,
           foto,
-          fundoIA: fundoImg,
         }));
       }
       blobsRef.current = blobs;
@@ -1436,21 +1486,6 @@ function TabelaPrecosConteudo() {
 
         {erro ? <p className="pdv-cad-error" role="alert">{erro}</p> : null}
 
-        <div className="tabela-precos-campanhas" role="group" aria-label="Campanhas predefinidas">
-          <span>Campanhas</span>
-          {TEMAS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={temaEfetivo.id === item.id}
-              className={temaEfetivo.id === item.id ? "ativo" : ""}
-              onClick={() => setTemaId(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
         <div className="tabela-precos-grid">
           <div className="tabela-precos-card">
             <div className="tabela-precos-modo" role="group" aria-label="Tipo de material">
@@ -1475,13 +1510,6 @@ function TabelaPrecosConteudo() {
             </label>
 
             <label>
-              Data festiva
-              <select value={temaEfetivo.id} onChange={(event) => setTemaId(event.target.value)}>
-                {TEMAS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-              </select>
-            </label>
-
-            <label>
               Título da tabela
               <input
                 value={titulo}
@@ -1496,8 +1524,8 @@ function TabelaPrecosConteudo() {
               <textarea
                 value={chamadaLivre}
                 onChange={(event) => setChamadaLivre(event.target.value)}
-                placeholder="Descreva a arte para a IA. Ex.: natal premium, bola vermelha, fundo creme. Esse texto não aparece na tabela"
-                maxLength={140}
+                placeholder="Descreva o pôster para a IA. Ex.: natal maluco, Papai Noel, neve, logo nova da loja. Esse texto não aparece escrito na arte"
+                maxLength={300}
                 rows={3}
               />
             </label>
@@ -1508,7 +1536,7 @@ function TabelaPrecosConteudo() {
               </div>
             ) : (
               <p className="tabela-precos-ajuda">
-                Sem data festiva, escreva do seu jeito: “uma tabela maluca”, “azul sem cartão”, “preto e dourado com preço grande”.
+                Escreva do seu jeito: “natal maluco com Papai Noel”, “black friday preto e dourado”, “dia das mães com rosas”. A IA monta o pôster completo com os produtos marcados.
               </p>
             )}
 
@@ -1526,9 +1554,9 @@ function TabelaPrecosConteudo() {
               </label>
               {iaConfigurada ? (
                 <>
-                  <p>Escreva acima como quer a tabela e gere o fundo/arte. Logo, produtos e preços o sistema escreve por cima, todos numa imagem só.</p>
+                  <p>A IA gera o pôster completo: cena rica, logo inventada da loja, tabela central com os produtos e preços marcados e laterais de vantagens. Confira os preços na prévia antes de baixar.</p>
                   <button type="button" className="tabela-precos-adicionar" disabled={iaGerando || acesso !== "ok"} onClick={() => { setIaMarcada(true); void gerarArteIa(); }}>
-                    {iaGerando ? "Gerando arte…" : fundoIA ? "Gerar outra arte com IA" : "Gerar arte com IA"}
+                    {iaGerando ? "Gerando pôster…" : fundoIA ? "Gerar outro pôster com IA" : "Gerar pôster com IA"}
                   </button>
                 </>
               ) : (
@@ -1539,7 +1567,7 @@ function TabelaPrecosConteudo() {
                     autoComplete="off"
                     value={iaChave}
                     onChange={(event) => setIaChave(event.target.value)}
-                    placeholder="Chave da IA (FLUX/Replicate)"
+                    placeholder="Chave da IA (Replicate)"
                     aria-label="Chave da IA"
                   />
                   <button type="button" className="tabela-precos-adicionar" disabled={!iaChave.trim() || iaSalvando || acesso !== "ok"} onClick={() => void salvarChaveIa()}>
@@ -1759,7 +1787,7 @@ function TabelaPrecosConteudo() {
 
           <aside className="tabela-precos-previa" aria-label="Prévia ao vivo da campanha">
             <h2>Prévia da campanha</h2>
-            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: fundoIA ? `linear-gradient(180deg, rgba(247,236,215,0) 28%, ${temaEfetivo.fundo} 42%), url(${fundoIA}) center top/100% auto no-repeat, ${temaEfetivo.fundo}` : temaEfetivo.fundo, color: '#1a1511' }}>
+            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}${fundoIA ? " poster-ia" : ""}`} style={{ background: fundoIA ? `url(${fundoIA}) center/cover no-repeat` : temaEfetivo.fundo, color: '#1a1511' }}>
               <div className="tabela-precos-mini-topo" style={{ color: "#1a1511" }}>
                 {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
                 <span style={{ background: temaEfetivo.destaque, color: "#fff" }}>{temaEfetivo.chamada} {temaEfetivo.titulo}</span>
@@ -1841,7 +1869,7 @@ function TabelaPrecosConteudo() {
                 </div>
               ))}
             </div>
-            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: fundoIA ? `linear-gradient(180deg, rgba(247,236,215,0) 28%, ${temaEfetivo.fundo} 42%), url(${fundoIA}) center top/100% auto no-repeat, ${temaEfetivo.fundo}` : temaEfetivo.fundo, color: '#1a1511' }} aria-label="Prévia do panfleto">
+            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}${fundoIA ? " poster-ia" : ""}`} style={{ background: fundoIA ? `url(${fundoIA}) center/cover no-repeat` : temaEfetivo.fundo, color: '#1a1511' }} aria-label="Prévia do panfleto">
               <div className="tabela-precos-mini-topo" style={{ color: "#1a1511" }}>
                 {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
                 <span style={{ background: temaEfetivo.destaque, color: "#fff" }}>{temaEfetivo.chamada} {temaEfetivo.titulo}</span>

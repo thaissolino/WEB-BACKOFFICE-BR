@@ -144,3 +144,8 @@
 .tabela-precos-mini-linha strong { white-space:nowrap; }
 .tabela-precos-mini-vista { color:#07551f; }
 .tabela-precos-mini > p { margin:10px 16px; color:#5c5245; }
+
+/* Pôster completo da IA na prévia: imagem inteira 3:2, sem tabela por cima. */
+.tabela-precos-mini.poster-ia { aspect-ratio: 3 / 2; }
+.tabela-precos-mini.poster-ia > * { display: none; }
+.tabela-precos-preview-imgs img { aspect-ratio: auto; }
