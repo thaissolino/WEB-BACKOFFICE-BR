@@ -3423,24 +3423,32 @@ function PdvBoard() {
                 <li className="cx-product-empty">Digite ao menos 2 letras para buscar.</li>
               ) : pickerHits.length === 0 ? (
                 <li className="cx-product-empty">Nenhum produto encontrado.</li>
-              ) : pickerHits.map((product) => (
-                <li key={product.id} className="cx-product-row">
+              ) : pickerHits.map((product) => {
+                const totalOutras = (outrasLojas[product.id] || [])
+                  .filter((loja) => loja.id && loja.id !== "geral" && loja.id !== storeId)
+                  .reduce((soma, loja) => soma + Math.max(0, Number(loja.quantity) || 0), 0)
+                const tituloOutras = totalOutras > 0 ? `Estoque outras lojas: ${totalOutras} un.` : "Estoque outras lojas"
+                const escolher = () => { addProduct(product); setProductSearchOpen(false) }
+                return (
+                <li key={product.id} className="cx-product-row" onClick={escolher}>
                   <span className="cx-hit-code">{String(product.code || product.barcode || "")}</span>
-                  <button type="button" className="cx-product-hit" onClick={() => addProduct(product)}>
+                  <button type="button" className="cx-product-hit" onClick={(event) => { event.stopPropagation(); escolher() }}>
                     <strong>{lojaProductName(product)}</strong>
                   </button>
                   <span className="cx-hit-price">{formatMoneyRs(precoDaVenda(product))}</span>
                   <button
                     type="button"
                     className="pdv-prod-mais"
-                    aria-label={`Outras lojas de ${lojaProductName(product)}`}
-                    title="Outras lojas"
-                    onClick={() => setEstoqueProduto(product)}
+                    aria-label={`${tituloOutras} - ${lojaProductName(product)}`}
+                    title={tituloOutras}
+                    onClick={(event) => { event.stopPropagation(); setEstoqueProduto(product) }}
                   >
                     <Plus size={15} strokeWidth={2.2} />
+                    {totalOutras > 0 ? <span className="cx-hit-outras-num">{totalOutras}</span> : null}
                   </button>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           </div>
         </div>
