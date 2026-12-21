@@ -49,6 +49,7 @@ type Meta = {
   accessory: boolean
   accessoryValue: number
   anexo: string
+  storeId?: string
 }
 
 type Compra = {
@@ -334,7 +335,7 @@ export function NovaCompra() {
   const enterPendente = useRef(false)
   const pronto = useRef(false)
   const nomeRef = useRef("")
-  const snap = useRef({ id: "", supplier: "", linhas, meta, aberta: false })
+  const snap = useRef({ id: "", supplier: "", linhas, meta, aberta: false, storeId: "" })
   nomeRef.current = client?.name || ""
   const opcoesCategoria = useMemo(
     () => [
@@ -352,6 +353,7 @@ export function NovaCompra() {
     linhas,
     meta,
     aberta: compra?.status === "aberta",
+    storeId: storeId || "",
   }
 
   useEffect(() => {
@@ -418,7 +420,8 @@ export function NovaCompra() {
       void api.put(`/clients/compras/${atual.id}`, {
         supplier: atual.supplier,
         lines: atual.linhas,
-        meta: atual.meta,
+        meta: { ...atual.meta, storeId: atual.storeId || undefined },
+        storeId: atual.storeId || undefined,
       })
     }
   }, [])
@@ -634,7 +637,7 @@ export function NovaCompra() {
 
   async function gravar() {
     if (!id || compra?.status !== "aberta") return
-    await api.put(`/clients/compras/${id}`, { supplier: compra.supplier, lines: linhas, meta })
+    await api.put(`/clients/compras/${id}`, { supplier: compra.supplier, lines: linhas, meta: { ...meta, storeId: storeId || undefined }, storeId: storeId || undefined })
   }
 
   async function sair() {
@@ -675,13 +678,31 @@ export function NovaCompra() {
     }
     setBusy(true)
     setAviso("")
-    try {
-      await api.post(`/clients/compras/${id}/finalizar`, { lines: linhas, meta })
-      pronto.current = false
-      navigate("/client/movimentacoes/compras/concluidas")
-    } catch (err) {
-      setAviso(parseError(err).friend || "Não foi possível finalizar a compra.")
-      setBusy(false)
+    // Servidor reiniciando (deploy) derruba a conexao sem resposta: tenta de
+    // novo sozinho. Finalizar e idempotente/retomavel na API, nao duplica
+    // a entrada no estoque.
+    const esperas = [3000, 6000, 10000, 15000]
+    for (let tentativa = 0; ; tentativa += 1) {
+      try {
+        await api.post(`/clients/compras/${id}/finalizar`, {
+          lines: linhas,
+          meta: { ...meta, storeId: storeId || undefined },
+          storeId: storeId || undefined,
+        })
+        pronto.current = false
+        navigate("/client/movimentacoes/compras/concluidas")
+        return
+      } catch (err) {
+        const erro = parseError(err)
+        const semResposta = erro.code === "sem_conexao" || erro.code === "servidor_instavel" || erro.code === "COMPRA_FINALIZANDO"
+        if (!semResposta || tentativa >= esperas.length) {
+          setAviso(erro.friend || erro.message || "Não foi possível finalizar a compra.")
+          setBusy(false)
+          return
+        }
+        setAviso("O servidor não respondeu. Tentando de novo, não feche esta tela...")
+        await new Promise((resolve) => window.setTimeout(resolve, esperas[tentativa]))
+      }
     }
   }
 
