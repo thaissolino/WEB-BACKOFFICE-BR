@@ -22,6 +22,11 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
   const [selected, setSelected] = useState<Record<number, boolean>>({});
   const [error, setError] = useState("");
   const [acting, setActing] = useState(false);
+  const [confirmando, setConfirmando] = useState<{
+    action: "inativar" | "reativar" | "excluir";
+    items: PdvSupplier[];
+  } | null>(null);
+  const [erroModal, setErroModal] = useState("");
 
   function load() {
     api
@@ -71,64 +76,75 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
     setSelected(next);
   }
 
-  async function runOnPicked(action: "inativar" | "reativar") {
-    if (!picked.length || acting) return;
-    const label = action === "reativar" ? "Reativar" : "Inativar";
-    if (!window.confirm(`${label} ${picked.length} fornecedor(es)?`)) return;
-    setActing(true);
+  function pedirConfirmacao(action: "inativar" | "reativar" | "excluir", items: PdvSupplier[]) {
+    if (!items.length || acting) return;
+    setErroModal("");
     setError("");
-    try {
-      await Promise.all(
-        picked.map((item) => api.put(`/clients/suppliers/${item.code}`, { active: action === "reativar" })),
-      );
-      const gone = new Set(picked.map((item) => item.code));
-      setRows((atual) => atual.filter((item) => !gone.has(item.code)));
-      setSelected({});
-      avisarSalvo(action === "reativar" ? "Fornecedor reativado." : "Fornecedor inativado.");
-    } catch (err) {
-      const parsed = parseError(err);
-      setError(parsed.friend || parsed.message || "Não foi possível concluir.");
-    } finally {
-      setActing(false);
-    }
+    setConfirmando({ action, items });
   }
 
-  async function runOnOne(action: "inativar" | "reativar" | "excluir", item: PdvSupplier) {
-    if (acting) return;
-    const nome = item.fantasia || item.razao || String(item.code);
-    const pergunta =
-      action === "excluir"
-        ? `Excluir de vez o fornecedor ${nome} (código ${item.code})?`
-        : `${action === "reativar" ? "Reativar" : "Inativar"} o fornecedor ${nome}?`;
-    if (!window.confirm(pergunta)) return;
+  async function confirmarAcao() {
+    if (!confirmando || acting) return;
+    const { action, items } = confirmando;
     setActing(true);
+    setErroModal("");
     setError("");
-    try {
-      if (action === "excluir") {
-        await api.delete(`/clients/suppliers/${item.code}`);
+    const resultados = await Promise.allSettled(
+      items.map((item) =>
+        action === "excluir"
+          ? api.delete(`/clients/suppliers/${item.code}`)
+          : api.put(`/clients/suppliers/${item.code}`, { active: action === "reativar" }),
+      ),
+    );
+    const ok = new Set<number>();
+    const falhas: string[] = [];
+    resultados.forEach((resultado, indice) => {
+      const item = items[indice];
+      if (resultado.status === "fulfilled") {
+        ok.add(item.code);
       } else {
-        await api.put(`/clients/suppliers/${item.code}`, { active: action === "reativar" });
+        const parsed = parseError(resultado.reason);
+        falhas.push(
+          `${item.fantasia || item.razao || item.code}: ${parsed.friend || parsed.message || "não foi possível concluir"}`,
+        );
       }
-      setRows((atual) => atual.filter((row) => row.code !== item.code));
+    });
+    if (ok.size) {
+      setRows((atual) => atual.filter((row) => !ok.has(row.code)));
       setSelected((atual) => {
         const next = { ...atual };
-        delete next[item.code];
+        ok.forEach((code) => delete next[code]);
         return next;
       });
-      avisarSalvo(
-        action === "excluir"
-          ? "Fornecedor excluído."
-          : action === "reativar"
-            ? "Fornecedor reativado."
-            : "Fornecedor inativado.",
-      );
-    } catch (err) {
-      const parsed = parseError(err);
-      setError(parsed.friend || parsed.message || "Não foi possível concluir.");
-    } finally {
-      setActing(false);
     }
+    setActing(false);
+    if (falhas.length) {
+      const mensagem = `Não deu certo em ${falhas.length} fornecedor(es). ${falhas.join(" ")}`;
+      setErroModal(mensagem);
+      setError(mensagem);
+      // Mantém o modal aberto só com quem falhou, para tentar de novo.
+      setConfirmando({ action, items: items.filter((item) => !ok.has(item.code)) });
+      return;
+    }
+    setConfirmando(null);
+    avisarSalvo(
+      action === "excluir"
+        ? items.length > 1
+          ? "Fornecedores excluídos."
+          : "Fornecedor excluído."
+        : action === "reativar"
+          ? "Fornecedor reativado."
+          : "Fornecedor inativado.",
+    );
   }
+
+  const rotuloAcao = confirmando
+    ? confirmando.action === "excluir"
+      ? "Excluir"
+      : confirmando.action === "reativar"
+        ? "Reativar"
+        : "Inativar"
+    : "";
 
   return (
     <CadastroShell>
@@ -163,9 +179,18 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
               className={isInactive ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
               type="button"
               disabled={!picked.length || acting}
-              onClick={() => void runOnPicked(isInactive ? "reativar" : "inativar")}
+              onClick={() => pedirConfirmacao(isInactive ? "reativar" : "inativar", picked)}
             >
               {isInactive ? "Reativar" : "Inativar"}
+            </button>
+            <button
+              className="pdv-cad-btn pdv-cad-btn-red"
+              type="button"
+              disabled={!picked.length || acting}
+              onClick={() => pedirConfirmacao("excluir", picked)}
+            >
+              <Trash2 size={16} strokeWidth={2.2} aria-hidden="true" />
+              Excluir
             </button>
           </div>
 
@@ -276,7 +301,7 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
                         className={isInactive ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
                         type="button"
                         disabled={acting}
-                        onClick={() => void runOnOne(isInactive ? "reativar" : "inativar", item)}
+                        onClick={() => pedirConfirmacao(isInactive ? "reativar" : "inativar", [item])}
                       >
                         {isInactive ? "Reativar" : "Inativar"}
                       </button>
@@ -288,7 +313,7 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
                         disabled={acting}
                         title="Excluir"
                         aria-label={`Excluir ${item.fantasia || item.razao}`}
-                        onClick={() => void runOnOne("excluir", item)}
+                        onClick={() => pedirConfirmacao("excluir", [item])}
                       >
                         <Trash2 size={15} aria-hidden="true" />
                         Excluir
@@ -301,6 +326,95 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
           </div>
         </div>
       </section>
+      {confirmando ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${rotuloAcao} fornecedor`}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(26,21,17,0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+            boxSizing: "border-box",
+          }}
+          onClick={() => {
+            if (!acting) setConfirmando(null);
+          }}
+        >
+          <div
+            style={{
+              background: "#fffdf8",
+              color: "#1a1511",
+              border: "1px solid #cfc6b8",
+              borderRadius: 16,
+              padding: 20,
+              width: "100%",
+              maxWidth: 460,
+              maxHeight: "90vh",
+              overflowY: "auto",
+              boxShadow: "0 18px 50px rgba(0,0,0,0.35)",
+              boxSizing: "border-box",
+            }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 style={{ margin: "0 0 10px", fontSize: 20 }}>
+              {rotuloAcao}{" "}
+              {confirmando.items.length === 1
+                ? `o fornecedor ${confirmando.items[0].fantasia || confirmando.items[0].razao || confirmando.items[0].code}?`
+                : `${confirmando.items.length} fornecedores?`}
+            </h2>
+            {confirmando.action === "excluir" ? (
+              <p style={{ margin: "0 0 10px" }}>Excluir de vez, sem voltar.</p>
+            ) : null}
+            <ul style={{ margin: "0 0 14px", paddingLeft: 18, maxHeight: 180, overflowY: "auto" }}>
+              {confirmando.items.map((item) => (
+                <li key={item.code}>
+                  {item.code} — {item.fantasia || item.razao}
+                </li>
+              ))}
+            </ul>
+            {erroModal ? (
+              <p
+                role="alert"
+                style={{
+                  margin: "0 0 14px",
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  background: "#fdecec",
+                  border: "1px solid #d9534f",
+                  color: "#7a1712",
+                  fontWeight: 600,
+                }}
+              >
+                {erroModal}
+              </p>
+            ) : null}
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <button
+                className="pdv-cad-btn"
+                type="button"
+                disabled={acting}
+                onClick={() => setConfirmando(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                className={confirmando.action === "reativar" ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
+                type="button"
+                disabled={acting}
+                onClick={() => void confirmarAcao()}
+              >
+                {acting ? "Processando..." : `Sim, ${rotuloAcao.toLowerCase()}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </CadastroShell>
   );
 }
