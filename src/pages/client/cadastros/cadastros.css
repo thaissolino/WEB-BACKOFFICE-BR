@@ -6947,6 +6947,32 @@
   font-size: 12px;
 }
 
+.venda-popup-pag-formas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.venda-popup-pag-forma {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.venda-popup-pag-forma select {
+  height: 28px;
+  max-width: 100%;
+  border: 1px solid #cfc6b8;
+  border-radius: 6px;
+  background: #fffdf8;
+  color: #1a1511;
+  font: inherit;
+  font-size: 12px;
+  padding: 0 6px;
+}
+
 .venda-popup-obs {
   margin: 0 12px 12px !important;
   font-size: 12px;

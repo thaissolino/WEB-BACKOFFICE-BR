@@ -3,7 +3,7 @@ import { useClientAuth } from "../../../../hooks/clientAuth"
 import { useAuthBackoffice } from "../../../../hooks/authBackoffice"
 import { listCatalog } from "../catalog/catalogApi"
 import { carregarEventos, observarEventos, permissaoDaSessao, usuarioDaConta } from "./acessoEvento"
-import { EVENTO_ALTERAR_PRECO, EVENTO_ATUALIZAR_ESTOQUE, EVENTO_ATUALIZAR_ESTOQUE_FIXO, EVENTO_ATUALIZAR_PESO, EVENTO_ATUALIZAR_PRODUTO, EVENTO_EDITAR_LISTA, EVENTO_ESTOQUE_LISTA, EVENTO_ESTORNAR_COMPRA, EVENTO_ESTORNAR_VENDA, EVENTO_VER_CUSTO, EVENTO_VER_ESTOQUE_OUTRAS, EVENTO_VER_LUCRO_PAINEL, EVENTO_VER_PAINEL, EVENTO_VER_RANKING, EVENTO_VER_VENDA, eventoPermitido } from "./groupEvents"
+import { EVENTO_ALTERAR_IMEI_VENDA, EVENTO_ALTERAR_PAGAMENTO_VENDA, EVENTO_ALTERAR_PRECO, EVENTO_ATUALIZAR_ESTOQUE, EVENTO_ATUALIZAR_ESTOQUE_FIXO, EVENTO_ATUALIZAR_PESO, EVENTO_ATUALIZAR_PRODUTO, EVENTO_EDITAR_LISTA, EVENTO_ESTOQUE_LISTA, EVENTO_ESTORNAR_COMPRA, EVENTO_ESTORNAR_VENDA, EVENTO_VER_CUSTO, EVENTO_VER_ESTOQUE_OUTRAS, EVENTO_VER_LUCRO_PAINEL, EVENTO_VER_PAINEL, EVENTO_VER_RANKING, EVENTO_VER_VENDA, eventoPermitido } from "./groupEvents"
 
 function custoDaSessao(email: string, username: string) {
   return permissaoDaSessao(email, username, EVENTO_VER_CUSTO)
@@ -343,4 +343,37 @@ export function usePodeEstornarCompra() {
   }, [client, email, username])
 
   return pode
+}
+
+function usePodeEventoVenda(key: string) {
+  const { client } = useClientAuth()
+  const email = client?.email.trim().toLowerCase() || ""
+  const username = client?.username.trim().toLowerCase() || ""
+  const [pode, setPode] = useState<boolean | null>(() => permissaoDaSessao(email, username, key))
+  useEffect(() => {
+    if (!client) return
+    let ativo = true
+    const aplicar = (valor: boolean) => { if (ativo) setPode((atual) => atual === valor ? atual : valor) }
+    const imediato = permissaoDaSessao(email, username, key)
+    if (imediato !== null) aplicar(imediato)
+    const parar = observarEventos(() => {
+      const valor = permissaoDaSessao(email, username, key)
+      if (valor !== null) aplicar(valor)
+    })
+    carregarEventos(email, username)
+      .then((sessao) => { if (ativo) aplicar(!sessao.catalogo || eventoPermitido(sessao.eventos, key)) })
+      .catch(() => { if (ativo && permissaoDaSessao(email, username, key) !== true) aplicar(false) })
+    return () => { ativo = false; parar() }
+  }, [client, email, username, key])
+  return pode
+}
+
+/** Evento 938: forma de pagamento da venda concluída (gerente/supervisor/diretor no padrão). */
+export function usePodeAlterarPagamentoVenda() {
+  return usePodeEventoVenda(EVENTO_ALTERAR_PAGAMENTO_VENDA)
+}
+
+/** Evento 939: IMEI da venda concluída (só supervisor/diretor no padrão). */
+export function usePodeAlterarImeiVenda() {
+  return usePodeEventoVenda(EVENTO_ALTERAR_IMEI_VENDA)
 }

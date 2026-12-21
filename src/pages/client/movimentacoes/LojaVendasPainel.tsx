@@ -18,7 +18,7 @@ import { categoryFromCatalog } from "../cadastros/produtos/categoryModel"
 import { DatePreset } from "../cadastros/catalog/FormBits"
 import PdvOverlayModal from "../dashboard/PdvOverlayModal"
 import { AVISO_ESTORNAR_VENDA } from "../cadastros/usuarios/groupEvents"
-import { usePodeEstornarVenda } from "../cadastros/usuarios/useVerCusto"
+import { usePodeAlterarImeiVenda, usePodeAlterarPagamentoVenda, usePodeEstornarVenda } from "../cadastros/usuarios/useVerCusto"
 
 const notasPorVenda = new Map<string, NotaFiscalItem[]>()
 const notasPorCodigo = new Map<string, NotaFiscalItem[]>()
@@ -264,6 +264,13 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
   const [imeiErro, setImeiErro] = useState("")
   const [salvandoImei, setSalvandoImei] = useState("")
   const [imeisLivres, setImeisLivres] = useState<Record<string, string[]>>({})
+  const [pagErro, setPagErro] = useState("")
+  const [salvandoPag, setSalvandoPag] = useState(-1)
+  const podePagamento = usePodeAlterarPagamentoVenda()
+  const podeImei = usePodeAlterarImeiVenda()
+  const concluida = atual.status === "finalizada"
+  const editaPagamento = concluida && podePagamento === true
+  const editaImei = !concluida || podeImei === true
   const docsTroca = atual.payments.filter((pay) => pay.troca?.documentoArquivo)
 
   useEffect(() => {
@@ -316,6 +323,22 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
       setImeiErro(parseError(err).friend || "Não foi possível trocar o IMEI.")
     } finally {
       setSalvandoImei("")
+    }
+  }
+
+  async function gravarPagamento(index: number, method: string, parcelas: number) {
+    setSalvandoPag(index)
+    setPagErro("")
+    try {
+      const payments = atual.payments.map((pay, pos) => pos === index
+        ? { method, parcelas }
+        : { method: pay.method, parcelas: pay.parcelas || 1 })
+      const { data } = await api.put(`/clients/pdv-vendas/${atual.id}/pagamento`, { payments })
+      if (data.sale) setAtual(data.sale)
+    } catch (err) {
+      setPagErro(parseError(err).friend || "Não foi possível alterar a forma de pagamento.")
+    } finally {
+      setSalvandoPag(-1)
     }
   }
 
@@ -438,7 +461,7 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
                               <span>IMEI</span>
                               <select
                                 value={anterior}
-                                disabled={atual.status === "estornada" || salvandoImei === chave || (!anterior && !opcoes.length)}
+                                disabled={atual.status === "estornada" || !editaImei || salvandoImei === chave || (!anterior && !opcoes.length)}
                                 onChange={(event) => void gravarImei(index, serialIndex, event.target.value, anterior)}
                               >
                                 <option value="">{opcoes.length || anterior ? "Selecione" : "Nenhum no estoque"}</option>
@@ -514,7 +537,42 @@ export function SaleDetailPanel({ sale, onClose }: { sale: LojaPdvSale; emitente
               })}
             </div>
           ) : null}
-          {atual.payments.length ? <p className="venda-popup-pag"><span>Pagamento</span><strong>{payText(atual)}</strong>{atual.changeAmount > 0 ? <span>Troco {formatMoneyRs(atual.changeAmount)}</span> : null}</p> : null}
+          {atual.payments.length ? (
+            <div className="venda-popup-pag">
+              <span>Pagamento</span>
+              {editaPagamento ? (
+                <span className="venda-popup-pag-formas">
+                  {atual.payments.map((pay, index) => {
+                    const ehTroca = Boolean(pay.troca) || /troca/i.test(pay.method)
+                    const opcoes = [...new Set([pay.method, "Dinheiro", "PIX", "Cartão", "Cartão de crédito", "Cartão de débito", "Transferência", "Boleto"].filter(Boolean))]
+                    return (
+                      <span key={`pag-${index}`} className="venda-popup-pag-forma">
+                        <select
+                          aria-label="Forma de pagamento"
+                          value={pay.method}
+                          disabled={ehTroca || salvandoPag === index}
+                          onChange={(event) => void gravarPagamento(index, event.target.value, pay.parcelas || 1)}
+                        >
+                          {opcoes.map((opcao) => <option key={opcao} value={opcao}>{opcao}</option>)}
+                        </select>
+                        <select
+                          aria-label="Parcelas"
+                          value={pay.parcelas || 1}
+                          disabled={ehTroca || salvandoPag === index}
+                          onChange={(event) => void gravarPagamento(index, pay.method, Number(event.target.value) || 1)}
+                        >
+                          {Array.from({ length: 24 }, (_, pos) => pos + 1).map((n) => <option key={n} value={n}>{n}x</option>)}
+                        </select>
+                        <strong>{formatMoneyRs(pay.amount)}</strong>
+                      </span>
+                    )
+                  })}
+                </span>
+              ) : <strong>{payText(atual)}</strong>}
+              {atual.changeAmount > 0 ? <span>Troco {formatMoneyRs(atual.changeAmount)}</span> : null}
+              {pagErro ? <small className="venda-popup-imei-erro">{pagErro}</small> : null}
+            </div>
+          ) : null}
           {docsTroca.length ? (
             <div className="venda-popup-doc">
               {docsTroca.map((pay, index) => (

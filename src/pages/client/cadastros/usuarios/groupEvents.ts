@@ -32,6 +32,10 @@ export const EVENTO_VER_PAINEL = "wm10.933"
 export const EVENTO_VER_LUCRO_PAINEL = "wm10.934"
 export const EVENTO_VER_RANKING = "wm10.935"
 export const EVENTO_TABELA_PRECOS = "wm10.937"
+export const EVENTO_ALTERAR_PAGAMENTO_VENDA = "wm10.938"
+export const AVISO_ALTERAR_PAGAMENTO_VENDA = "Para alterar a forma de pagamento da venda concluída, ative o evento 938 — Venda: Venda Concluída >> Alterar forma de pagamento."
+export const EVENTO_ALTERAR_IMEI_VENDA = "wm10.939"
+export const AVISO_ALTERAR_IMEI_VENDA = "Para alterar o IMEI da venda concluída, ative o evento 939 — Venda: Venda Concluída >> Alterar IMEI."
 export const CODIGO_TABELA_PRECOS = "937"
 export const AVISO_ESTORNAR_COMPRA = "Para estornar a compra, ative o evento 50 — Compra: Compra Concluída >> Estornar."
 export const CODIGO_CRIAR_CAIXA = "901"
@@ -475,6 +479,8 @@ const SECOES: Array<[area: string, itens: Item[]]> = [
     ["410", "Venda: Liberar lote sob supervisão"],
     ["411", "Painel Entregas: Comprovante de entrega"],
     ["426", "Venda - Troca utilizado Número NF"],
+    ["938", "Venda: Venda Concluída >> Alterar forma de pagamento (sem alterar valor)", EVENTO_ALTERAR_PAGAMENTO_VENDA],
+    ["939", "Venda: Venda Concluída >> Alterar IMEI (só supervisor/diretor no padrão)", EVENTO_ALTERAR_IMEI_VENDA],
   ]],
   ["Gestão de pedidos", [
     ["902", "Gestão de pedidos: Comprar do fornecedor"],
