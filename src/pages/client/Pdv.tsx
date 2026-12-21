@@ -3396,7 +3396,7 @@ function PdvBoard() {
             <header className="cx-open-head">
               <div>
                 <h2 id="cx-product-search-title">Buscar produto</h2>
-                <p className="cx-open-sub">Código, referência ou nome</p>
+                <p className="cx-open-sub">Código ou nome do produto</p>
               </div>
               <button className="cx-search-close" type="button" aria-label="Fechar" onClick={() => setProductSearchOpen(false)}>
                 <X size={18} />
@@ -3416,7 +3416,7 @@ function PdvBoard() {
               <span>Código</span>
               <span>Produto</span>
               <span>Preço</span>
-              <span>Outras Lojas</span>
+              <span title="Outras lojas">+</span>
             </div>
             <ul className="cx-client-picker-list cx-product-results">
               {pickerQuery.trim().length < 2 ? (
@@ -3428,13 +3428,13 @@ function PdvBoard() {
                   <span className="cx-hit-code">{String(product.code || product.barcode || "")}</span>
                   <button type="button" className="cx-product-hit" onClick={() => addProduct(product)}>
                     <strong>{lojaProductName(product)}</strong>
-                    {product.reference && product.reference !== "—" ? <span>Ref. {product.reference}</span> : null}
                   </button>
                   <span className="cx-hit-price">{formatMoneyRs(precoDaVenda(product))}</span>
                   <button
                     type="button"
                     className="pdv-prod-mais"
                     aria-label={`Outras lojas de ${lojaProductName(product)}`}
+                    title="Outras lojas"
                     onClick={() => setEstoqueProduto(product)}
                   >
                     <Plus size={15} strokeWidth={2.2} />

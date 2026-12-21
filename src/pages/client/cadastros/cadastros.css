@@ -16781,3 +16781,27 @@ body > .nf-emitir-veil .nf-emitir button.nf-emitir-ok {
   }
   .pdv-caixa-confirm-card.cx-product-search .cx-product-head { font-size: 0.72rem; }
 }
+
+/* PDV Buscar produto v2: so Codigo | Produto | Preco | + , creme/dourado */
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-search{background:linear-gradient(180deg,#fff8e8,#fffdf8 38%);border:1px solid #d8c49a;box-shadow:0 24px 60px rgba(90,64,10,.22)}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-head,
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-row{display:grid;grid-template-columns:76px minmax(0,1fr) auto 44px;align-items:center;column-gap:12px;margin:0 16px}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-head{margin-top:10px;padding:8px 10px;background:#f3e3bd;border:1px solid #e0c98f;border-radius:10px;color:#6b4e08;font-size:.8rem;font-weight:800;letter-spacing:.02em}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-head span{text-align:center;white-space:nowrap}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-head span:nth-child(2){text-align:left}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-head span:nth-child(3){text-align:right}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-results{padding:8px 0 14px}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-row{margin-top:8px;padding:8px 10px;background:#fffdf8;border:1px solid #e7dcc4;border-radius:12px}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-row:hover{border-color:#c9a94e;background:#fff8e8}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-search .cx-hit-code{display:inline-flex;align-items:center;justify-content:center;min-width:0;padding:4px 6px;background:#f3e3bd;border-radius:999px;color:#6b4e08;font-weight:800;text-align:center;overflow-wrap:anywhere}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-search button.cx-product-hit{display:flex;align-items:center;min-width:0;min-height:40px;padding:2px 0;border:0!important;background:transparent!important;text-align:left;box-shadow:none!important}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-search .cx-product-hit strong{overflow-wrap:anywhere;color:#1a1511}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-search .cx-hit-price{font-weight:800;color:#8a6d1f;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-search button.pdv-prod-mais{justify-self:center;margin:0 auto!important;background:#8a6d1f!important;color:#fffdf8!important;-webkit-text-fill-color:#fffdf8!important;border:0!important}
+@media (max-width:640px){
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-head,
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-row{grid-template-columns:54px minmax(0,1fr) auto 38px;column-gap:8px;margin-left:10px;margin-right:10px;padding-left:8px;padding-right:8px}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-head{font-size:.72rem}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-search .cx-hit-price{font-size:.86rem}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-search .cx-product-hit strong{font-size:.88rem}
+}
