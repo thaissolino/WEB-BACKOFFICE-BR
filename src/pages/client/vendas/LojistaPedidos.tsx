@@ -788,37 +788,70 @@ function Venda() {
   }
 
   async function finish() {
-    if (!lines.length) return;
+    // Confirmar nunca pode ficar mudo: qualquer caminho mostra enviando,
+    // sucesso ou o motivo do erro dentro do modal.
+    if (!lines.length) {
+      setCloseStep("ask");
+      setCloseError("O pedido está vazio. Volte e escolha os produtos de novo.");
+      return;
+    }
     if (closing.current) {
       setCloseStep("sending");
       return;
     }
-    const blocked = lines.filter((line) => saleBelowCost(line.price, line.costPrice));
-    if (blocked.length) {
-      setCloseStep("ask");
-      setCloseError(`Compra bloqueada: ${blocked.map((line) => line.name).join(", ")}. Produto abaixo do preço de custo. Entre em contato com o suporte.`);
-      return;
-    }
-    setCloseError("");
     closing.current = true;
-    const payload = {
-      lines: lines.map((line) => ({
-        id: line.id,
-        name: line.name,
-        code: String(line.code || ""),
-        price: Number(line.price) || 0,
-        qty: Math.max(1, Math.round(Number(line.qty) || 0)),
-        category: line.category || undefined,
-      })),
-      address,
-      observacao,
-      storeId: storeId || undefined,
-    };
-    const qty = payload.lines.reduce((sum, line) => sum + line.qty, 0);
-    const total = payload.lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+    setCloseError("");
     setCloseStep("sending");
     try {
-      const { data } = await api.post("/clients/pre-vendas/fechar", payload, { timeout: 12000 });
+      const blocked = lines.filter((line) => saleBelowCost(line.price, line.costPrice));
+      if (blocked.length) {
+        setCloseStep("ask");
+        setCloseError(`Compra bloqueada: ${blocked.map((line) => line.name).join(", ")}. Produto abaixo do preço de custo. Entre em contato com o suporte.`);
+        return;
+      }
+      const texto = (valor: unknown) => (valor == null ? undefined : String(valor));
+      const payload = {
+        lines: lines.map((line) => ({
+          id: String(line.id || ""),
+          name: String(line.name || ""),
+          code: String(line.code || ""),
+          price: Number(line.price) || 0,
+          qty: Math.max(1, Math.round(Number(line.qty) || 0)),
+          category: texto(line.category),
+        })),
+        address: {
+          titulo: texto(address?.titulo),
+          nome: texto(address?.nome),
+          cep: texto(address?.cep),
+          rua: texto(address?.rua),
+          numero: texto(address?.numero),
+          bairro: texto(address?.bairro),
+          cidade: texto(address?.cidade),
+          obs: texto(address?.obs),
+        },
+        observacao: texto(observacao),
+        storeId: storeId || undefined,
+      };
+      const qty = payload.lines.reduce((sum, line) => sum + line.qty, 0);
+      const total = payload.lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+      let data: any;
+      try {
+        ({ data } = await api.post("/clients/pre-vendas/fechar", payload, { timeout: 20000 }));
+      } catch (err) {
+        // Loja guardada na aba pode ser de outra conta que usou o aparelho:
+        // nesse caso tenta uma vez sem loja e o servidor usa a loja da conta.
+        const parsed = parseError(err);
+        const lojaVelha =
+          parsed.code === "STORE_FORBIDDEN" ||
+          parsed.code === "STORE_REQUIRED" ||
+          /loja não está no seu acesso|escolha a loja/i.test(parsed.message || parsed.friend || "");
+        if (!lojaVelha || !payload.storeId) throw err;
+        ({ data } = await api.post(
+          "/clients/pre-vendas/fechar",
+          { ...payload, storeId: undefined },
+          { timeout: 20000 },
+        ));
+      }
       const order = (data?.order || {}) as { id?: string; total?: number };
       setLines([]);
       setClosedFlash({
@@ -827,9 +860,7 @@ function Venda() {
         qty,
       });
       setCloseStep("done");
-      closing.current = false;
     } catch (err) {
-      closing.current = false;
       setCloseStep("ask");
       if ((err as { code?: string })?.code === "ECONNABORTED") {
         setCloseError("A confirmação demorou demais. Olha o histórico antes de tentar de novo.");
@@ -837,6 +868,8 @@ function Venda() {
       }
       const parsed = parseError(err);
       setCloseError(parsed.friend || parsed.message || "Não foi possível gravar o pedido fechado. Tente de novo.");
+    } finally {
+      closing.current = false;
     }
   }
 
