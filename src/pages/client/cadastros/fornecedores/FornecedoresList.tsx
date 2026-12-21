@@ -148,7 +148,25 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page pdv-cli-page pdv-cli-list pdv-padrao-lista" aria-labelledby="pdv-cad-forn-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-cli-list pdv-padrao-lista pdv-forn-page" aria-labelledby="pdv-cad-forn-title">
+        <style>{`
+          .pdv-forn-page .pdv-cad-sheet{background:#fffdf8;border:1px solid #cfc6b8;border-radius:16px;color:#1a1511}
+          .pdv-forn-page h1{color:#1a1511;font-weight:800}
+          .pdv-forn-page .pdv-cad-btn,.pdv-forn-modal .pdv-cad-btn{background:#fffdf8!important;background-color:#fffdf8!important;border:1px solid #cfc6b8!important;border-radius:999px!important;color:#1a1511!important;-webkit-text-fill-color:#1a1511!important;box-shadow:none}
+          .pdv-forn-page .pdv-cad-btn svg,.pdv-forn-modal .pdv-cad-btn svg{color:#8a6d1f!important}
+          .pdv-forn-page .pdv-cad-btn-green,.pdv-forn-modal .pdv-cad-btn-green{background:#f4f1ea!important;background-color:#f4f1ea!important;border-color:#8a6d1f!important}
+          .pdv-forn-page .pdv-cad-btn-red,.pdv-forn-modal .pdv-cad-btn-red{color:#9b2c1f!important;-webkit-text-fill-color:#9b2c1f!important;border-color:#d8a49b!important}
+          .pdv-forn-page .pdv-cad-btn-red svg,.pdv-forn-modal .pdv-cad-btn-red svg{color:#9b2c1f!important}
+          .pdv-forn-page .pdv-cad-filters{background:#f4f1ea;border:1px solid #cfc6b8;border-radius:14px}
+          .pdv-forn-page .pdv-cad-filters input,.pdv-forn-page .pdv-cad-filters select{background:#fffdf8;border:1px solid #cfc6b8;border-radius:999px;color:#1a1511;min-height:38px;padding:0 12px}
+          .pdv-forn-page .pdv-cad-table{min-width:980px}
+          .pdv-forn-page .pdv-cad-table th{background:#f4f1ea;color:#8a6d1f;border-bottom:1px solid #cfc6b8}
+          .pdv-forn-page .pdv-cad-table td{border-bottom:1px solid #ece6db;color:#1a1511}
+          .pdv-forn-page .pdv-forn-excluir{position:sticky;right:0;z-index:2;background:#fffdf8!important;box-shadow:-8px 0 12px -10px rgba(26,21,17,.45);text-align:center;white-space:nowrap}
+          .pdv-forn-page thead .pdv-forn-excluir{background:#f4f1ea!important;z-index:3}
+          .pdv-forn-page .pdv-forn-excluir .pdv-cad-btn{min-height:36px;padding:0 14px;font-weight:800}
+          @media (max-width:820px){.pdv-forn-page .pdv-cad-sheet{padding:14px 12px}.pdv-forn-page .pdv-cad-actions .pdv-cad-btn{flex:1 1 auto}}
+        `}</style>
         <div className="pdv-cad-sheet">
           <h1 id="pdv-cad-forn-title">{isInactive ? "FORNECEDORES INATIVOS" : "FORNECEDORES"}</h1>
           <div className="pdv-cad-actions">
@@ -254,7 +272,7 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
                     />
                   </th>
                   <th className="pdv-col-num">{isInactive ? "Reativar" : "Inativar"}</th>
-                  <th className="pdv-col-num">Excluir</th>
+                  <th className="pdv-col-num pdv-forn-excluir">Excluir</th>
                 </tr>
               </thead>
               <tbody>
@@ -306,7 +324,7 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
                         {isInactive ? "Reativar" : "Inativar"}
                       </button>
                     </td>
-                    <td className="pdv-col-num">
+                    <td className="pdv-col-num pdv-forn-excluir">
                       <button
                         className="pdv-cad-btn pdv-cad-btn-red"
                         type="button"
@@ -328,6 +346,7 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
       </section>
       {confirmando ? (
         <div
+          className="pdv-forn-modal"
           role="dialog"
           aria-modal="true"
           aria-label={`${rotuloAcao} fornecedor`}
