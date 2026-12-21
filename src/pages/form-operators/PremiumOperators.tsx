@@ -630,7 +630,7 @@ export default function PremiumOperators() {
                                   </div>
                                   <input className="op-filter" value={listQuery[sub.id] || ""} onChange={(event) => setListQuery((current) => ({ ...current, [sub.id]: event.target.value }))} placeholder={`Buscar em ${sub.label.toLowerCase()}`} />
                                   <div className="op-options">
-                                    {options.length === 0 ? <p className="op-empty">{query ? "Nada com esse nome." : "Escolha as lojas do operador acima para ver os caixas delas."}</p> : null}
+                                    {options.length === 0 ? <p className="op-empty">{query ? "Nada com esse nome." : "Nenhum caixa encontrado."}</p> : null}
                                     {options.map((opt) => (
                                       <label className="op-check" key={opt}>
                                         <input
