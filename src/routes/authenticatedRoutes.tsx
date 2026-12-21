@@ -53,6 +53,7 @@ import CompraAcessorio from "../pages/client/cadastros/fornecedores/CompraAcesso
 import RelatorioAtividades from "../pages/client/cadastros/atividades/RelatorioAtividades";
 import ListarProdutos from "../pages/client/cadastros/produtos/ListarProdutos";
 import TabelaPrecosPage from "../pages/client/cadastros/TabelaPrecos";
+import ImportarEstoquePlanilha from "../pages/client/cadastros/ImportarEstoquePlanilha";
 import CadastrarProduto from "../pages/client/cadastros/produtos/CadastrarProduto";
 import AlterarEstoque from "../pages/client/cadastros/produtos/AlterarEstoque";
 import ListarCategorias from "../pages/client/cadastros/produtos/ListarCategorias";
@@ -241,6 +242,7 @@ export function Router() {
         <Route path="client/fornecedores/:id/compra" element={<CompraAcessorio />} />
         <Route path="client/fornecedores/:id/:action" element={<CadastrarFormStub entity="fornecedor" />} />
         <Route path="client/tabela-precos" element={<TabelaPrecosPage />} />
+        <Route path="client/importar-estoque" element={<ImportarEstoquePlanilha />} />
         <Route path="client/produtos" element={<ListarProdutos />} />
         <Route path="client/produtos/pesquisa-preco" element={<ListarProdutos />} />
         <Route path="client/produtos/cadastrar" element={<CadastrarProduto />} />

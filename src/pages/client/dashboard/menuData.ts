@@ -288,6 +288,7 @@ export const PDV_MENUS: PdvMenuRoot[] = [
         ],
       },
       { id: "tabela-precos", label: "Tabela de preços", href: "/client/tabela-precos" },
+      { id: "importar-estoque", label: "Importar planilha estoque", href: "/client/importar-estoque" },
       // {
       //   id: "financeiro",
       //   label: "Financeiro",
