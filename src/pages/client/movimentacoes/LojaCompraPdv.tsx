@@ -651,7 +651,13 @@ export function NovaCompra() {
       return
     }
     pronto.current = false
-    navigate("/client/movimentacoes/compras?faixa=abertas")
+    // Voltar para a MESMA aba de onde abriu (concluidas volta concluidas);
+    // sem faixa na URL, vale o status da compra.
+    const faixaUrl = params.get("faixa") || ""
+    const destino = ["abertas", "concluidas", "estornadas"].includes(faixaUrl)
+      ? faixaUrl
+      : compra?.status === "concluida" ? "concluidas" : compra?.status === "estornada" ? "estornadas" : "abertas"
+    navigate(`/client/movimentacoes/compras/${destino}`)
   }
 
   async function finalizar() {

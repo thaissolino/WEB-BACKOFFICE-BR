@@ -221,7 +221,7 @@ export function NovasCompras() {
   function abrirCompra(compraId: string) {
     void garantirCompra(compraId)
       .catch(() => undefined)
-      .finally(() => navigate(`/client/movimentacoes/compras/nova?id=${compraId}`))
+      .finally(() => navigate(`/client/movimentacoes/compras/nova?id=${compraId}&faixa=${faixa}`))
   }
 
   async function excluir(compra: Compra) {
