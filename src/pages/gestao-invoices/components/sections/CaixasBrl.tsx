@@ -311,7 +311,7 @@ export const CaixasTabBrl = () => {
   }, []);
 
   useEffect(() => {
-    if (combinedItems.length > 0 && permissions && user && permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS && permissions.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS.length > 0) {
+    if (combinedItems.length > 0) {
       calculateFilteredBalances();
     }
   }, [combinedItems, permissions, user, selectedEntity, selectedFilter, selectedLojaId]);
@@ -514,7 +514,11 @@ export const CaixasTabBrl = () => {
     const lojas: LojaCaixa[] = item?.lojas || [];
     const escolhida = item?.id === selectedEntity?.id ? lojas.find((loja) => loja.id === selectedLojaId) : undefined;
     if (escolhida && typeof escolhida.balance === "number") return escolhida.balance;
-    if (typeof item?.balance === "number" || lojas.some((loja) => typeof loja.balance === "number")) return saldoLocal(item);
+    if (typeof item?.balance === "number" || lojas.some((loja) => typeof loja.balance === "number")) {
+      const local = saldoLocal(item);
+      // Lista sem saldo (API antiga) gravava 0 em todo caixa: confirma pelas transacoes.
+      return local !== 0 ? local : null;
+    }
     return null;
   };
 
@@ -535,25 +539,7 @@ export const CaixasTabBrl = () => {
       return partes.reduce((sum, value) => sum + value, 0);
     };
 
-    if (selectedFilter && !selectedEntity) {
-      const filteredItems = getFilteredItems();
-      const itemsToProcess = selectedFilter === "all"
-        ? filteredItems
-        : filteredItems.filter((item) => item.typeInvoice === "parceiro" || selectedFilter !== "partners");
-      const totalPartners = await somar(itemsToProcess);
-      setFilteredBalances({ partners: totalPartners, general: totalPartners });
-      return;
-    }
-
-    if (selectedEntity) {
-      const totalPartners = await somar([selectedEntity]);
-      if (selectedEntity.typeInvoice === "parceiro") {
-        setFilteredBalances({ partners: totalPartners, general: totalPartners });
-      }
-      return;
-    }
-
-    const totalPartners = await somar(combinedItems);
+    const totalPartners = await somar(getFilteredItems());
     setFilteredBalances({ partners: totalPartners, general: totalPartners });
   };
 
@@ -856,109 +842,20 @@ export const CaixasTabBrl = () => {
         <i className="fas fa-chart-line mr-2"></i> CONTROLE CENTRAL DE CAIXAS INDIVIDUAIS BRL
       </h2>
       {/* Resumo */}
-      {(permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS && permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS.length > 0) && (
       <div className="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4">
-        {selectedEntity ? (
-          // Quando tem item selecionado, mostrar apenas o card relevante
-          <>
-            <motion.div whileHover={{ scale: 1.02 }} className="bg-teal-50 p-4 rounded-2xl shadow-sm border border-teal-100 relative group">
-              <div className="flex items-center gap-2 mb-2">
-                <Handshake className="text-teal-600 w-5 h-5" />
-                <h3 className="font-medium truncate max-w-[180px]">
-                  {selectedEntity.name.toUpperCase()}
-                </h3>
-              </div>
-              <p className="text-2xl font-bold text-teal-600 truncate" title={formatBrl(filteredBalances.partners || 0)}>
-                {formatBrl(filteredBalances.partners || 0)}
-              </p>
-              <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                {formatBrl(filteredBalances.partners || 0)}
-              </div>
-            </motion.div>
-          </>
-        ) : selectedFilter ? (
-          // Quando tem filtro de grupo selecionado, mostrar apenas o card do grupo
-          <>
-            {selectedFilter === "partners" && (
-              <motion.div whileHover={{ scale: 1.02 }} className="bg-teal-50 p-4 rounded-2xl shadow-sm border border-teal-100 relative group">
-                <div className="flex items-center gap-2 mb-2">
-                  <Handshake className="text-teal-600 w-5 h-5" />
-                  <h3 className="font-medium truncate max-w-[180px]">TOTAL PARCEIROS</h3>
-                </div>
-                <p className="text-2xl font-bold text-teal-600 truncate" title={formatBrl(filteredBalances.partners || 0)}>
-                  {formatBrl(filteredBalances.partners || 0)}
-                </p>
-                <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                  {formatBrl(filteredBalances.partners || 0)}
-                </div>
-              </motion.div>
-            )}
-            {selectedFilter === "all" && (
-              <>
-                <motion.div whileHover={{ scale: 1.02 }} className="bg-teal-50 p-4 rounded-2xl shadow-sm border border-teal-100 relative group">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Handshake className="text-teal-600 w-5 h-5" />
-                    <h3 className="font-medium truncate max-w-[180px]">TOTAL PARCEIROS</h3>
-                  </div>
-                  <p className="text-2xl font-bold text-teal-600 truncate" title={formatBrl(filteredBalances.partners || 0)}>
-                    {formatBrl(filteredBalances.partners || 0)}
-                  </p>
-                  <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                    {formatBrl(filteredBalances.partners || 0)}
-                  </div>
-                </motion.div>
-
-                <motion.div whileHover={{ scale: 1.02 }} className="bg-purple-50 p-4 rounded-2xl shadow-sm border border-purple-100 relative group">
-                  <div className="flex items-center gap-2 mb-2">
-                    <CircleDollarSign className="text-purple-600 w-5 h-5" />
-                    <h3 className="font-medium truncate max-w-[180px]">BALANÇO GERAL</h3>
-                  </div>
-                  <p className="text-2xl font-bold text-purple-600 truncate" title={formatBrl(filteredBalances.general || 0)}>
-                    {formatBrl(filteredBalances.general || 0)}
-                  </p>
-                  {formatBrl(filteredBalances.general || 0).length > 1 && (
-                    <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                      {formatBrl(filteredBalances.general || 0)}
-                    </div>
-                  )}
-                </motion.div>
-              </>
-            )}
-          </>
-        ) : (
-          // Quando não tem item selecionado, mostrar todos os totais
-          <>
-            <motion.div whileHover={{ scale: 1.02 }} className="bg-teal-50 p-4 rounded-2xl shadow-sm border border-teal-100 relative group">
-              <div className="flex items-center gap-2 mb-2">
-                <Handshake className="text-teal-600 w-5 h-5" />
-                <h3 className="font-medium truncate max-w-[180px]">TOTAL PARCEIROS</h3>
-              </div>
-              <p className="text-2xl font-bold text-teal-600 truncate" title={formatBrl(filteredBalances.partners || 0)}>
-                {formatBrl(filteredBalances.partners || 0)}
-              </p>
-              <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                {formatBrl(filteredBalances.partners || 0)}
-              </div>
-            </motion.div>
-
-            <motion.div whileHover={{ scale: 1.02 }} className="bg-purple-50 p-4 rounded-2xl shadow-sm border border-purple-100 relative group">
-              <div className="flex items-center gap-2 mb-2">
-                <CircleDollarSign className="text-purple-600 w-5 h-5" />
-                <h3 className="font-medium truncate max-w-[180px]">BALANÇO GERAL</h3>
-              </div>
-              <p className="text-2xl font-bold text-purple-600 truncate" title={formatBrl(filteredBalances.general || 0)}>
-                {formatBrl(filteredBalances.general || 0)}
-              </p>
-              {formatBrl(filteredBalances.general || 0).length > 1 && (
-                <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                  {formatBrl(filteredBalances.general || 0)}
-                </div>
-              )}
-            </motion.div>
-          </>
-        )}
+        <motion.div whileHover={{ scale: 1.02 }} className="bg-teal-50 p-4 rounded-2xl shadow-sm border border-teal-100 relative group">
+          <div className="flex items-center gap-2 mb-2">
+            <Handshake className="text-teal-600 w-5 h-5" />
+            <h3 className="font-medium truncate max-w-[180px]">TOTAL PARCEIROS</h3>
+          </div>
+          <p className="text-2xl font-bold text-teal-600 truncate" title={formatBrl(filteredBalances.partners || 0)}>
+            {formatBrl(filteredBalances.partners || 0)}
+          </p>
+          <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
+            {formatBrl(filteredBalances.partners || 0)}
+          </div>
+        </motion.div>
       </div>
-      )}
       <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mb-6">
         <div className="flex items-center mb-4">
           <i className="fas fa-search text-blue-600 mr-2"></i>
