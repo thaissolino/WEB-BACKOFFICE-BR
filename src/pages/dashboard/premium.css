@@ -379,6 +379,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
   gap: 6px;
   min-height: 28px;
   padding: 0 12px;
@@ -556,7 +557,9 @@
 
 .pdv-home-table th:last-child,
 .pdv-home-table td:last-child {
+  width: 1%;
   text-align: right;
+  white-space: nowrap;
 }
 
 .pdv-home-table td:nth-child(5) {
@@ -567,7 +570,9 @@
 .pdv-home-status {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 26px;
+  white-space: nowrap;
   padding: 0 10px;
   border-radius: 999px;
   background: rgba(53, 201, 139, 0.16);
