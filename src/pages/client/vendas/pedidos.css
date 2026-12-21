@@ -2840,3 +2840,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+.loja-confirm-error {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #e3b3a7;
+  border-radius: 14px;
+  background: #fdf0ec;
+  color: #8f2d18;
+  font-weight: 650;
+  line-height: 1.4;
+}

@@ -609,6 +609,7 @@ function Venda() {
   const [closeStep, setCloseStep] = useState<"ask" | "sending" | "done">("ask");
   const [closedFlash, setClosedFlash] = useState<{ id: string; total: number; qty: number } | null>(null);
   const [error, setError] = useState("");
+  const [closeError, setCloseError] = useState("");
   const [blockedNotice, setBlockedNotice] = useState<CatalogProduct[]>([]);
   const hadOpen = useRef(false);
   const closing = useRef(false);
@@ -787,14 +788,18 @@ function Venda() {
   }
 
   async function finish() {
-    if (!lines.length || closing.current) return;
-    const blocked = lines.filter((line) => saleBelowCost(line.price, line.costPrice));
-    if (blocked.length) {
-      setConfirmClose(false);
-      setCloseStep("ask");
-      setBlockedNotice(blocked);
+    if (!lines.length) return;
+    if (closing.current) {
+      setCloseStep("sending");
       return;
     }
+    const blocked = lines.filter((line) => saleBelowCost(line.price, line.costPrice));
+    if (blocked.length) {
+      setCloseStep("ask");
+      setCloseError(`Compra bloqueada: ${blocked.map((line) => line.name).join(", ")}. Produto abaixo do preço de custo. Entre em contato com o suporte.`);
+      return;
+    }
+    setCloseError("");
     closing.current = true;
     const payload = {
       lines: lines.map((line) => ({
@@ -826,18 +831,12 @@ function Venda() {
     } catch (err) {
       closing.current = false;
       setCloseStep("ask");
-      setConfirmClose(false);
       if ((err as { code?: string })?.code === "ECONNABORTED") {
-        setError("A confirmação demorou demais. Olha o histórico antes de tentar de novo.");
+        setCloseError("A confirmação demorou demais. Olha o histórico antes de tentar de novo.");
         return;
       }
       const parsed = parseError(err);
-      if (parsed.code === "BELOW_COST") {
-        const blocked = lines.filter((line) => saleBelowCost(line.price, line.costPrice));
-        setBlockedNotice(blocked.length ? blocked : lines);
-        return;
-      }
-      setError(parsed.friend || parsed.message || "Não foi possível gravar o pedido fechado.");
+      setCloseError(parsed.friend || parsed.message || "Não foi possível gravar o pedido fechado. Tente de novo.");
     }
   }
 
@@ -1031,6 +1030,7 @@ function Venda() {
                     setBlockedNotice(blocked);
                     return;
                   }
+                  setCloseError("");
                   setCloseStep("ask");
                   setConfirmClose(true);
                 }}
@@ -1302,13 +1302,14 @@ function Venda() {
                     </li>
                   ))}
                 </ul>
+                {closeError ? <p className="loja-confirm-error" role="alert">{closeError}</p> : null}
                 <div className="loja-confirm-actions">
                   <button type="button" className="loja-btn" onClick={() => setConfirmClose(false)}>
                     Voltar
                   </button>
                   <button type="button" className="loja-btn primary" onClick={finish}>
                     <CircleCheck size={16} strokeWidth={2} aria-hidden="true" />
-                    Confirmar
+                    {closeError ? "Tentar de novo" : "Confirmar"}
                   </button>
                 </div>
               </>
