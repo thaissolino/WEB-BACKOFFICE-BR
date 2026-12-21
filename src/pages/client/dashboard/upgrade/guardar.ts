@@ -146,7 +146,7 @@ export function linkPublico(token: string) {
   // leva o cliente para a calculadora. O endereço direto da página
   // continua sendo /troca/:token neste domínio.
   const apiBase = String(process.env.REACT_APP_API_URL || "").replace(/\/$/, "")
-  return apiBase ? `${apiBase}/troca/${token}` : `${window.location.origin}/troca/${token}`
+  return apiBase ? `${apiBase}/t/${token}` : `${window.location.origin}/troca/${token}`
 }
 
 export type RespostasAvaliacao = {

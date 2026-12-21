@@ -325,7 +325,7 @@ export default function CalculadoraUpgrade() {
     setErro("")
     // Copia em silêncio também, sem aviso na tela.
     void navigator.clipboard?.writeText(link).catch(() => undefined)
-    const texto = encodeURIComponent(`Simule quanto pagamos no seu aparelho na troca: ${link}`)
+    const texto = encodeURIComponent(`Simule quanto pagamos no seu aparelho na troca:\n${link}`)
     window.open(`https://wa.me/?text=${texto}`, "_blank", "noopener,noreferrer")
   }
   const validadeTexto = resultado
