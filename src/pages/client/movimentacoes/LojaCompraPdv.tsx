@@ -681,18 +681,20 @@ export function NovaCompra() {
     setAviso("")
     setTentando("")
     // Servidor reiniciando (deploy) derruba a conexao sem resposta: tenta de
-    // novo sozinho por ate ~2 minutos, sem modal com Ok no meio (a pessoa
-    // clicava Ok e achava que tinha parado). Finalizar e
+    // novo sozinho por ate ~8 minutos, SEM modal com Ok em nenhum momento
+    // (a pessoa clicava Ok e achava que tinha parado; aba aberta ha horas
+    // ainda mostrava o modal da versao antiga). Cada tentativa tem teto de
+    // 25s: sem teto a requisicao pendurava ate o proxy derrubar. Finalizar e
     // idempotente/retomavel na API, nao duplica a entrada no estoque.
     // Preco de venda 0,00 (capa/pelicula nova) nao trava: entra sem preco.
-    const esperas = [3000, 6000, 10000, 15000, 20000, 30000, 30000]
+    const esperas = [3000, 5000, 8000, 12000, 15000, 20000, 20000, 25000, 25000, 30000, 30000, 30000, 30000, 30000, 30000, 30000]
     for (let tentativa = 0; ; tentativa += 1) {
       try {
         await api.post(`/clients/compras/${id}/finalizar`, {
           lines: linhas,
           meta: { ...meta, storeId: storeId || undefined },
           storeId: storeId || undefined,
-        })
+        }, { timeout: 25000 })
         setTentando("")
         pronto.current = false
         navigate("/client/movimentacoes/compras/concluidas")
@@ -700,9 +702,16 @@ export function NovaCompra() {
       } catch (err) {
         const erro = parseError(err)
         const semResposta = erro.code === "sem_conexao" || erro.code === "servidor_instavel" || erro.code === "COMPRA_FINALIZANDO"
-        if (!semResposta || tentativa >= esperas.length) {
+        if (!semResposta) {
           setTentando("")
           setAviso(erro.friend || erro.message || "Não foi possível finalizar a compra.")
+          setBusy(false)
+          return
+        }
+        if (tentativa >= esperas.length) {
+          // Sem resposta ate o fim: aviso inline no rodape, nunca modal.
+          // A compra continua aberta/retomavel; tocar Finalizar de novo retoma.
+          setTentando("O servidor ainda não respondeu. Toque em Finalizar compra de novo para continuar daqui, sem remontar a compra.")
           setBusy(false)
           return
         }
