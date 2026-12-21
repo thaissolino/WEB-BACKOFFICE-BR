@@ -87,8 +87,11 @@ function normalizarPermissoes(saved?: Record<string, any>) {
   };
 }
 
-function permissoesParaSalvar(perms: Record<string, any>) {
+function permissoesParaSalvar(perms: Record<string, any>, caixa: string[] = [], caixaBR: string[] = []) {
   const invoices = { ...(perms.GERENCIAR_INVOICES || {}) };
+  // Caixa antigo/inexistente nao salva: so o que existe na lista atual.
+  if (caixa.length && Array.isArray(invoices.CAIXAS_PERMITIDOS)) invoices.CAIXAS_PERMITIDOS = invoices.CAIXAS_PERMITIDOS.filter((nome: string) => caixa.includes(nome));
+  if (caixaBR.length && Array.isArray(invoices.CAIXAS_BR_PERMITIDOS)) invoices.CAIXAS_BR_PERMITIDOS = invoices.CAIXAS_BR_PERMITIDOS.filter((nome: string) => caixaBR.includes(nome));
   const algum = Object.entries(invoices).some(([chave, valor]) => chave !== "enabled" && chave !== "CAIXAS" && chave !== "CAIXAS_BR" && (valor === true || (Array.isArray(valor) && valor.length > 0)));
   invoices.enabled = algum;
   return { ...perms, GERENCIAR_INVOICES: invoices };
@@ -287,7 +290,7 @@ export default function PremiumOperators() {
             ACESSO_LOJA: acessoLoja.ligado
               ? { enabled: true, storeIds: acessoLoja.storeIds, storeId: acessoLoja.storeIds[0] || "", grupo: acessoLoja.grupo }
               : { enabled: false, storeIds: [], storeId: "", grupo: "" },
-          }),
+          }, caixa, caixaBR),
         });
         responseEmailSent = createdResponse.data?.emailSent === true;
       } else {
@@ -301,7 +304,7 @@ export default function PremiumOperators() {
             ACESSO_LOJA: acessoLoja.ligado
               ? { enabled: true, storeIds: acessoLoja.storeIds, storeId: acessoLoja.storeIds[0] || "", grupo: acessoLoja.grupo }
               : { enabled: false, storeIds: [], storeId: "", grupo: "" },
-          }),
+          }, caixa, caixaBR),
           ...(password ? { password } : {}), ...(accessPassword ? { accessPassword } : {}),
         });
         responseEmailSent = updatedResponse.data?.emailSent === true;
@@ -608,9 +611,10 @@ export default function PremiumOperators() {
                           {permission.subPermissions.map((sub) => {
                             const value = selectedPermissions[permissionId]?.[sub.id];
                             if (sub.options) {
-                              const selected = Array.isArray(value) ? value : [];
+                              const ehCaixa = sub.id === "CAIXAS_PERMITIDOS" || sub.id === "CAIXAS_BR_PERMITIDOS";
+                              const selected = (Array.isArray(value) ? value : []).filter((item: string) => !ehCaixa || sub.options!.includes(item));
                               const query = (listQuery[sub.id] || "").trim().toLowerCase();
-                              const todas = Array.from(new Set([...selected, ...sub.options]));
+                              const todas = ehCaixa ? sub.options : Array.from(new Set([...selected, ...sub.options]));
                               const options = todas.filter((item) => !query || item.toLowerCase().includes(query));
                               return (
                                 <div key={sub.id}>
