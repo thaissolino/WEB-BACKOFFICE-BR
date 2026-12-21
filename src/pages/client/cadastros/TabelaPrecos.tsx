@@ -764,11 +764,8 @@ function TabelaPrecosConteudo() {
   const [previews, setPreviews] = useState<string[]>([]);
   const [gerando, setGerando] = useState(false);
   const [iaConfigurada, setIaConfigurada] = useState(false);
-  const [iaChave, setIaChave] = useState("");
-  const [iaSalvando, setIaSalvando] = useState(false);
   const [iaGerando, setIaGerando] = useState(false);
-  // Arte com IA vem desmarcada: só gera/cobra se marcar ou tocar no botão.
-  const [iaMarcada, setIaMarcada] = useState(false);
+  const iaMarcada = true; // pôster sempre com IA, chave por baixo dos panos
   const [fundoIA, setFundoIA] = useState("");
   const [iaAviso, setIaAviso] = useState("");
   const blobsRef = useRef<Blob[]>([]);
@@ -1224,24 +1221,9 @@ function TabelaPrecosConteudo() {
     assinaturaPosterRef.current = assinaturaPoster;
   }, [assinaturaPoster]);
 
-  async function salvarChaveIa() {
-    if (!iaChave.trim() || iaSalvando) return;
-    setIaSalvando(true);
-    setErro("");
-    try {
-      await api.post("/clients/tabela-precos/ia/config", { chave: iaChave.trim() });
-      setIaChave("");
-      setIaConfigurada(true);
-      setIaAviso("IA ligada. Escreva como quer a tabela e toque em Gerar arte com IA.");
-    } catch (err) {
-      setErro(parseError(err).friend || parseError(err).message || "Não consegui salvar a chave da IA.");
-    } finally {
-      setIaSalvando(false);
-    }
-  }
-
   async function gerarArteIa(linhasPoster?: LinhaTabela[]) {
-    if (!iaConfigurada || iaGerando) return "";
+    if (iaGerando) return "";
+    if (!iaConfigurada) { setErro("A geração de pôster está indisponível no momento. Avise o diretor/supervisor."); return ""; }
     const linhas = (linhasPoster || linhasPrevia).filter((linha) => linha.secao || linha.vista > 0);
     if (!linhas.some((linha) => !linha.secao)) {
       setErro("Marque os produtos da tabela antes de gerar o pôster com IA.");
@@ -1530,40 +1512,9 @@ function TabelaPrecosConteudo() {
             )}
 
             <div className="tabela-precos-ia">
-              <label className="tabela-precos-check">
-                <input
-                  type="checkbox"
-                  checked={iaMarcada}
-                  onChange={(event) => {
-                    setIaMarcada(event.target.checked);
-                    if (!event.target.checked) { setFundoIA(""); setIaAviso(""); }
-                  }}
-                />
-                <strong>Arte com IA</strong>
-              </label>
-              {iaConfigurada ? (
-                <>
-                  <p>A IA gera o pôster completo: cena rica, logo inventada da loja, tabela central com os produtos e preços marcados e laterais de vantagens. Confira os preços na prévia antes de baixar.</p>
-                  <button type="button" className="tabela-precos-adicionar" disabled={iaGerando || acesso !== "ok"} onClick={() => { setIaMarcada(true); void gerarArteIa(); }}>
-                    {iaGerando ? "Gerando pôster…" : fundoIA ? "Gerar outro pôster com IA" : "Gerar pôster com IA"}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <p>Cole a chave da IA uma vez. Ela fica guardada só no servidor e não aparece para a equipe.</p>
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    value={iaChave}
-                    onChange={(event) => setIaChave(event.target.value)}
-                    placeholder="Chave da IA (Replicate)"
-                    aria-label="Chave da IA"
-                  />
-                  <button type="button" className="tabela-precos-adicionar" disabled={!iaChave.trim() || iaSalvando || acesso !== "ok"} onClick={() => void salvarChaveIa()}>
-                    {iaSalvando ? "Conferindo…" : "Ligar IA"}
-                  </button>
-                </>
-              )}
+              <button type="button" className="tabela-precos-adicionar" disabled={iaGerando || acesso !== "ok"} onClick={() => void gerarArteIa()}>
+                {iaGerando ? "Gerando pôster…" : fundoIA ? "Gerar outro pôster" : "Gerar pôster"}
+              </button>
               {iaAviso ? <p role="status">{iaAviso}</p> : null}
             </div>
 
