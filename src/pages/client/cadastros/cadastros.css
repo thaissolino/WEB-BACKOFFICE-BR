@@ -16707,3 +16707,77 @@ body > .nf-emitir-veil .nf-emitir button.nf-emitir-ok {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* PDV Buscar produto: colunas fixas codigo | produto | preco | outras lojas */
+.pdv-caixa-confirm-card.cx-product-search .cx-product-head,
+.pdv-caixa-confirm-card.cx-product-search .cx-product-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto 92px;
+  align-items: center;
+  column-gap: 14px;
+  margin: 0 18px;
+}
+.pdv-caixa-confirm-card.cx-product-search .cx-product-head {
+  padding: 8px 0 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.pdv-caixa-confirm-card.cx-product-search .cx-product-head span:first-child,
+.pdv-caixa-confirm-card.cx-product-search .cx-product-head span:last-child { text-align: center; }
+.pdv-caixa-confirm-card.cx-product-search .cx-product-head span:nth-child(3) { text-align: right; }
+.pdv-caixa-confirm-card.cx-product-search .cx-product-row {
+  padding: 6px 0;
+  border-bottom: 1px solid #cfc6b8;
+}
+.pdv-caixa-confirm-card.cx-product-search .cx-hit-code {
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pdv-caixa-confirm-card.cx-product-search button.cx-product-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  text-align: left;
+  box-shadow: none !important;
+}
+.pdv-caixa-confirm-card.cx-product-search .cx-product-hit strong { overflow-wrap: anywhere; }
+.pdv-caixa-confirm-card.cx-product-search .cx-product-hit span { color: #6f675f; font-size: 0.78rem; font-weight: 600; }
+.pdv-caixa-confirm-card.cx-product-search .cx-hit-price {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.pdv-caixa-confirm-card.cx-product-search button.pdv-prod-mais {
+  justify-self: center;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #fff1d6 !important;
+  color: #b86e00 !important;
+  -webkit-text-fill-color: #b86e00 !important;
+}
+@media (max-width: 640px) {
+  .pdv-caixa-confirm-card.cx-product-search .cx-product-head,
+  .pdv-caixa-confirm-card.cx-product-search .cx-product-row {
+    grid-template-columns: 60px minmax(0, 1fr) auto 52px;
+    column-gap: 8px;
+    margin: 0 10px;
+  }
+  .pdv-caixa-confirm-card.cx-product-search .cx-product-head { font-size: 0.72rem; }
+}

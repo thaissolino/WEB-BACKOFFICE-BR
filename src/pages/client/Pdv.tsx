@@ -3415,6 +3415,7 @@ function PdvBoard() {
             <div className="cx-product-head" aria-hidden="true">
               <span>Código</span>
               <span>Produto</span>
+              <span>Preço</span>
               <span>Outras Lojas</span>
             </div>
             <ul className="cx-client-picker-list cx-product-results">
@@ -3427,9 +3428,9 @@ function PdvBoard() {
                   <span className="cx-hit-code">{String(product.code || product.barcode || "")}</span>
                   <button type="button" className="cx-product-hit" onClick={() => addProduct(product)}>
                     <strong>{lojaProductName(product)}</strong>
-                    {product.reference && product.reference !== "—" ? <span>{product.reference}</span> : null}
-                    <em>{formatMoneyRs(precoDaVenda(product))}</em>
+                    {product.reference && product.reference !== "—" ? <span>Ref. {product.reference}</span> : null}
                   </button>
+                  <span className="cx-hit-price">{formatMoneyRs(precoDaVenda(product))}</span>
                   <button
                     type="button"
                     className="pdv-prod-mais"
