@@ -17,6 +17,27 @@ export type HomeVenda = {
   loja: string
 }
 
+export type HomePeriodo = { total: number; qtd: number; ticket: number }
+
+export type HomeVendasLoja = {
+  hoje: HomePeriodo
+  ontem: HomePeriodo
+  mes: HomePeriodo
+  mesAnterior: HomePeriodo
+  lucroMes: number
+  lucroMesAnterior: number
+  comCustoMes: number
+  rankingVendedores: Array<{ nome: string; lojista: string; total: number; qtd: number }>
+  dias14: Array<{ dia: string; total: number }>
+  estoqueAcabando: Array<{ nome: string; qtd: number; vendidos: number }>
+  aniversariantes: Array<{ nome: string; dia: string; fone: string }>
+  clientesSumidos: Array<{ nome: string; fone: string; dias: number }>
+  clientesSumidosTotal: number
+  maisVendidos: Array<{ nome: string; qtd: number; produtos: Array<{ nome: string; qtd: number }> }>
+  melhoresTrocas: Array<{ nome: string; qtd: number }>
+  clientesQueMaisCompram: Array<{ nome: string; qtd: number }>
+}
+
 export type HomePainel = {
   lojasAtivas: number
   lojasInativas: number
@@ -31,6 +52,7 @@ export type HomePainel = {
   ticketMedio: number
   ranking: HomeRanking[]
   recentes: HomeVenda[]
+  vendasLoja?: HomeVendasLoja | null
 }
 
 export function useHomePainel() {

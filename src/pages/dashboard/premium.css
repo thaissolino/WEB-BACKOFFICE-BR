@@ -687,3 +687,76 @@
 .adm-home-ferramenta-texto{color:var(--board-muted);font-size:.86rem;line-height:1.3}
 @media(max-width:980px){.adm-home-shortcuts-grid,.adm-home-ferramentas-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.adm-home-shortcut{min-height:104px;padding:12px 6px}.adm-home-feature{min-height:124px}.adm-home-ferramenta{min-height:132px;padding:14px 8px}.adm-home-secao span{flex-basis:100%}}
+
+/* Vendas da loja no backoffice: mesmo bloco do painel dos lojistas, abaixo do atual. */
+.adm-vendas{margin-top:34px}
+.adm-vendas-titulo{margin:0;text-align:center;color:var(--board-ink);font-size:1.55rem;font-weight:900}
+.adm-vendas-sub{margin:4px 0 16px;text-align:center;color:var(--board-muted);font-size:.9rem}
+.adm-vendas-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.adm-vendas-kpis article{display:flex;flex-direction:column;gap:3px;padding:16px;border:1px solid var(--board-rule);border-top:3px solid #c7862e;border-radius:16px;background:var(--board-panel);color:var(--board-ink);box-shadow:0 8px 20px rgba(28,16,8,.10);min-width:0}
+.adm-vendas-kpis article.tom-hoje{background:#f8efe4;border-color:#e4c8a8;border-top-color:#c7862e}
+.adm-vendas-kpis article.tom-ticket{background:#e7f0f6;border-color:#b9cfe0;border-top-color:#4a7ca5}
+.adm-vendas-kpis article.tom-mes{background:#e7f3ec;border-color:#b7d7c4;border-top-color:#2e7d52}
+.adm-vendas-kpis article.tom-lucro{background:#f6f0e4;border-color:#e0d0ae;border-top-color:#a67828}
+.adm-vendas-kpis span{font-size:.9rem;color:var(--board-muted)}
+.adm-vendas-kpis b{font-size:1.45rem;line-height:1.15;overflow-wrap:anywhere}
+.adm-vendas-kpis article.tom-hoje b{color:#9a4e24}
+.adm-vendas-kpis article.tom-ticket b{color:#24577a}
+.adm-vendas-kpis article.tom-mes b{color:#1f6b45}
+.adm-vendas-kpis article.tom-lucro b{color:#8a6230}
+.adm-vendas-kpis b.desce{color:#b3261e}
+.adm-vendas-kpis small{color:var(--board-muted);font-size:.8rem;line-height:1.35}
+.adm-vendas-var{font-weight:700}
+.adm-vendas-var.sobe{color:#1f6b45}
+.adm-vendas-var.desce{color:#b3261e}
+.adm-vendas-painel{margin-top:14px;padding:18px;border:1px solid var(--board-rule);border-top:3px solid #c7862e;border-radius:18px;background:var(--board-panel);color:var(--board-ink);box-shadow:0 8px 20px rgba(28,16,8,.10);min-width:0}
+.adm-vendas-painel h3{margin:0 0 4px;font-size:1rem;font-weight:900;text-transform:uppercase;letter-spacing:.02em}
+.adm-vendas-dica{margin:0 0 10px;color:var(--board-muted);font-size:.84rem}
+.adm-vendas-rank-cabeca{display:flex;align-items:center;gap:10px}
+.adm-vendas-rank-cabeca>span{font-size:1.5rem}
+.adm-vendas-rank-cabeca h3{margin:0}
+.adm-vendas-rank-cabeca p{margin:2px 0 0;color:var(--board-muted);font-size:.86rem;text-transform:capitalize}
+.adm-vendas-podio{display:flex;align-items:flex-end;justify-content:center;gap:14px;margin:18px auto 6px;max-width:760px}
+.adm-vendas-lugar{display:flex;flex:1 1 0;flex-direction:column;align-items:center;min-width:0;text-align:center}
+.adm-vendas-coroa{font-size:1.3rem;line-height:1}
+.adm-vendas-coroa-vazia{display:block;height:1.3rem}
+.adm-vendas-foto{display:grid;place-items:center;width:72px;height:72px;border:3px solid #d8c9a8;border-radius:50%;background:#e7f1f8;color:#24577a;font-size:1.7rem;font-weight:900}
+.adm-vendas-lugar.p1 .adm-vendas-foto{width:88px;height:88px;border-color:#c7862e;background:#f8efe4;color:#9a4e24}
+.adm-vendas-bloco{display:flex;width:100%;flex-direction:column;align-items:center;gap:2px;margin-top:10px;padding:26px 8px 14px;border-radius:16px 16px 8px 8px;background:#eef1f5;position:relative}
+.adm-vendas-lugar.p1 .adm-vendas-bloco{background:#f3e3bd;padding-top:34px}
+.adm-vendas-lugar.p2 .adm-vendas-bloco{background:#e8edf3}
+.adm-vendas-lugar.p3 .adm-vendas-bloco{background:#f1e4d8}
+.adm-vendas-bloco em{position:absolute;top:-14px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#8a97a5;color:#fff;font-style:normal;font-weight:900;font-size:.82rem}
+.adm-vendas-lugar.p1 .adm-vendas-bloco em{background:#c7862e}
+.adm-vendas-bloco b{overflow-wrap:anywhere;line-height:1.15}
+.adm-vendas-bloco small{color:var(--board-muted);overflow-wrap:anywhere}
+.adm-vendas-demais{margin:14px 0 0;padding:0;list-style:none}
+.adm-vendas-demais li{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr auto;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--board-rule)}
+.adm-vendas-demais i{display:block;height:8px;border-radius:99px;background:rgba(199,134,46,.18);overflow:hidden}
+.adm-vendas-demais i b{display:block;height:100%;border-radius:99px;background:#c7862e}
+.adm-vendas-grafico-bloco{margin-top:20px}
+.adm-vendas-grafico-bloco h4{margin:0 0 6px;text-align:center;font-size:.95rem}
+.adm-vendas-grafico{display:block;width:100%;height:auto}
+.adm-vendas-grade{stroke:rgba(28,16,8,.16);stroke-dasharray:3 5}
+.adm-vendas-eixo{fill:var(--board-muted);font-size:12px}
+.adm-vendas-area{fill:rgba(199,134,46,.18)}
+.adm-vendas-linha{fill:none;stroke:#b07d2b;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.adm-vendas-ponto{fill:#fffdf8;stroke:#b07d2b;stroke-width:2}
+.adm-vendas-resumo{margin:4px 0 0;color:var(--board-muted);font-size:.84rem}
+.adm-vendas-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.adm-vendas-cards .adm-vendas-painel{margin-top:14px}
+.adm-vendas-cards .tom-estoque{border-top-color:#c7862e}
+.adm-vendas-cards .tom-niver{border-top-color:#4a7ca5}
+.adm-vendas-cards .tom-sumidos{border-top-color:#2e7d52}
+.adm-vendas-cards .tom-vendidos{border-top-color:#a67828}
+.adm-vendas-cards .tom-trocas{border-top-color:#9a4e24}
+.adm-vendas-cards .tom-clientes{border-top-color:#24577a}
+.adm-vendas-linha{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--board-rule)}
+.adm-vendas-linha span{min-width:0;overflow-wrap:anywhere}
+.adm-vendas-linha b{white-space:nowrap}
+.adm-vendas-linha b.critico{color:#b3261e}
+.adm-vendas-linha b.baixo{color:#9a4e24}
+.adm-vendas-linha a{color:#1f6b45;font-weight:800;white-space:nowrap}
+.adm-vendas-sub-linha{padding-left:14px;color:var(--board-muted);font-size:.9rem}
+@media(max-width:980px){.adm-vendas-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.adm-vendas-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.adm-vendas-kpis,.adm-vendas-cards{grid-template-columns:minmax(0,1fr)}.adm-vendas-podio{gap:8px}.adm-vendas-foto{width:54px;height:54px;font-size:1.3rem}.adm-vendas-lugar.p1 .adm-vendas-foto{width:66px;height:66px}.adm-vendas-bloco{padding:22px 4px 10px;font-size:.86rem}.adm-vendas-demais li{grid-template-columns:minmax(90px,1fr) auto}.adm-vendas-demais i{display:none}}
