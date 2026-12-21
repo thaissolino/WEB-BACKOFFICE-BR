@@ -772,6 +772,7 @@ function TabelaPrecosConteudo() {
   const [gerando, setGerando] = useState(false);
   const [iaConfigurada, setIaConfigurada] = useState(false);
   const [iaGerando, setIaGerando] = useState(false);
+  const [iaProgresso, setIaProgresso] = useState(0);
   const iaMarcada = true; // pôster sempre com IA, chave por baixo dos panos
   const [fundoIA, setFundoIA] = useState("");
   const [geradas, setGeradas] = useState<Array<{ id: string; loja: string; categoria: string; pedido: string; imagemUrl: string; criadoEm: string }>>([]);
@@ -1240,6 +1241,18 @@ function TabelaPrecosConteudo() {
     : linhasDeProdutos(selecionados);
 
   const assinaturaPoster = JSON.stringify({ loja: lojaApi || storeName, pedido: chamadaLivre, comCartao: comCartaoEfetivo, parcelas, precoFixoCartao, linhas: linhasPrevia });
+  useEffect(() => {
+    if (!iaGerando) return;
+    setIaProgresso(3);
+    const inicio = Date.now();
+    const timer = window.setInterval(() => {
+      const segundos = (Date.now() - inicio) / 1000;
+      // Sobe rápido no começo e desacelera perto do fim, sem passar de 95%
+      // enquanto a arte não chegou (100% só quando ela entra na prévia).
+      setIaProgresso(Math.min(95, Math.round(95 * (1 - Math.exp(-segundos / 28)))));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [iaGerando]);
   const assinaturaPosterRef = useRef("");
   useEffect(() => {
     if (assinaturaPosterRef.current && assinaturaPosterRef.current !== assinaturaPoster) {
@@ -1303,6 +1316,7 @@ function TabelaPrecosConteudo() {
         }
       }
       if (imagem) {
+        setIaProgresso(100);
         setFundoIA(imagem);
         api.get("/clients/tabela-precos/ia/geradas", { params: storeId ? { storeId } : undefined })
           .then((resposta) => setGeradas(Array.isArray(resposta.data?.geradas) ? resposta.data.geradas : []))
@@ -1488,6 +1502,14 @@ function TabelaPrecosConteudo() {
       </section>
     );
   }
+
+  const previaGerando = iaGerando ? (
+    <div className="tabela-precos-gerando" role="status" aria-live="polite" aria-label={`Criando imagem, ${iaProgresso} por cento`}>
+      <span className="tabela-precos-gerando-titulo">Criando imagem</span>
+      <span className="tabela-precos-gerando-pontos" aria-hidden="true" />
+      <span className="tabela-precos-gerando-pct">{iaProgresso}%</span>
+    </div>
+  ) : null;
 
   return (
     <section className="pdv-cad-page tabela-precos-page" aria-labelledby="tabela-precos-title">
@@ -1742,9 +1764,10 @@ function TabelaPrecosConteudo() {
             </div>
           </div>
 
-          <aside className="tabela-precos-previa" aria-label="Prévia ao vivo da campanha">
+          <aside className={`tabela-precos-previa${iaGerando ? " gerando" : ""}`} aria-label="Prévia ao vivo da campanha">
             <h2>Prévia da campanha</h2>
             <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}${fundoIA ? " poster-ia" : ""}`} style={{ background: fundoIA ? `url(${fundoIA}) center/cover no-repeat` : temaEfetivo.fundo, color: '#1a1511' }}>
+              {previaGerando}
               <div className="tabela-precos-mini-topo" style={{ color: "#1a1511" }}>
                 {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
                 <span style={{ background: temaEfetivo.destaque, color: "#fff" }}>{temaEfetivo.chamada} {temaEfetivo.titulo}</span>
@@ -1891,3 +1914,4 @@ export default function TabelaPrecosPage() {
     </CadastroShell>
   );
 }
+

@@ -168,3 +168,18 @@
 .tabela-precos-geradas figcaption { display: flex; justify-content: space-between; gap: 8px; color: #5c5245; font-size: 13px; font-weight: 600; }
 .tabela-precos-geradas figcaption a { color: #8a6d1f; font-weight: 800; }
 @media (max-width: 460px) { .tabela-precos-geradas-grid { grid-template-columns: minmax(0, 1fr); } }
+
+
+/* Prévia gerando: pontos + porcentagem, igual referência (21/12/2026). */
+.tabela-precos-mini { position: relative; }
+.tabela-precos-gerando { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-rows: auto 1fr auto; padding: 18px; background: #f7f7f5; border-radius: inherit; }
+.tabela-precos-mini.poster-ia > .tabela-precos-gerando { display: grid; }
+.tabela-precos-gerando-titulo { color: #5c5245; font-size: 17px; font-weight: 600; }
+.tabela-precos-gerando-pontos { margin: 14px 6px; background-image: radial-gradient(circle, #9db8d9 1.6px, transparent 1.7px); background-size: 18px 18px; background-position: center; opacity: .8; animation: tabela-precos-pontos 1.6s ease-in-out infinite alternate; }
+.tabela-precos-gerando-pct { justify-self: end; background: #fff; color: #1a73e8; font-weight: 800; font-size: 15px; padding: 6px 14px; border-radius: 999px; box-shadow: 0 2px 10px rgba(26,21,17,.14); }
+@keyframes tabela-precos-pontos { from { opacity: .45; } to { opacity: .95; } }
+@media (prefers-reduced-motion: reduce) { .tabela-precos-gerando-pontos { animation: none; } }
+@media (max-width: 820px) {
+  .tabela-precos-previa.gerando { display: grid; }
+  .tabela-precos-previa.gerando .tabela-precos-mini { aspect-ratio: 3 / 2; }
+}
