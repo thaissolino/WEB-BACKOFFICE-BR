@@ -750,7 +750,7 @@ function TabelaPrecosConteudo() {
   const [logoUrl, setLogoUrl] = useState("");
   const cacheProdutosRef = useRef(new Map<string, PdvProduct[]>());
   const temaId = cacheInicial?.temaId || temaInicial();
-  const [titulo, setTitulo] = useState(cacheInicial?.titulo || "");
+  const [titulo, setTitulo] = useState(""); // sem campo de título: usa a categoria; loja/logo da loja aberta
   const [chamadaLivre, setChamadaLivre] = useState("");
   const comCartao = true; // pôster sempre à vista + parcelado
   const origemCartao = "taxas" as const; // parcelado pela calculadora de taxas
@@ -910,7 +910,6 @@ function TabelaPrecosConteudo() {
     setCategoriaId(cache?.categoriaId || "");
     setProdutos(lista);
     setMarcados(Object.fromEntries(lista.map((item) => [item.id, precoVista(item) > 0])));
-    setTitulo(cache?.titulo || "");
     setTaxas(cache?.taxas || null);
     setLojaApi(cache?.lojaApi || "");
     setBlocos([]);
@@ -1507,16 +1506,6 @@ function TabelaPrecosConteudo() {
                   </option>
                 ))}
               </select>
-            </label>
-
-            <label>
-              Título da tabela
-              <input
-                value={titulo}
-                onChange={(event) => setTitulo(event.target.value)}
-                placeholder={modo === "panfleto" ? "Panfleto de ofertas" : categoria ? categoria.name : "Ex.: JBL, Xiaomi, Seminovos"}
-                maxLength={60}
-              />
             </label>
 
             <label>
