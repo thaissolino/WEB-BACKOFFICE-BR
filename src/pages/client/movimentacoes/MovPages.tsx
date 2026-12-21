@@ -177,8 +177,9 @@ function AnexosCaixa({
   onChange: () => void
 }) {
   const [receiptDate, setReceiptDate] = useState(date)
-  const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
+  const [enviando, setEnviando] = useState(0)
   const [erro, setErro] = useState("")
   const [preview, setPreview] = useState<{ url: string; name: string; image: boolean } | null>(null)
 
@@ -190,25 +191,38 @@ function AnexosCaixa({
 
   async function enviar(event: FormEvent) {
     event.preventDefault()
-    if (!file) {
-      setErro("Escolha o comprovante.")
+    if (files.length === 0) {
+      setErro("Escolha os comprovantes.")
       return
     }
     setBusy(true)
     setErro("")
-    const body = new FormData()
-    body.append("file", file)
-    try {
-      await api.post("/clients/caixa-anexos", body, {
-        params: { caixa, method, date: receiptDate },
-      })
-      setFile(null)
-      onChange()
-    } catch (err) {
-      setErro(parseError(err).friend || "Não foi possível enviar o comprovante.")
-    } finally {
-      setBusy(false)
+    const falharam: File[] = []
+    let ultimoErro = ""
+    for (const [indice, arquivo] of files.entries()) {
+      setEnviando(indice + 1)
+      const body = new FormData()
+      body.append("file", arquivo)
+      try {
+        await api.post("/clients/caixa-anexos", body, {
+          params: { caixa, method, date: receiptDate },
+        })
+      } catch (err) {
+        falharam.push(arquivo)
+        ultimoErro = parseError(err).friend || "Não foi possível enviar o comprovante."
+      }
     }
+    setFiles(falharam)
+    setEnviando(0)
+    setBusy(false)
+    if (falharam.length > 0) {
+      setErro(
+        falharam.length === files.length
+          ? ultimoErro
+          : `${files.length - falharam.length} de ${files.length} enviados. Faltaram: ${falharam.map((f) => f.name).join(", ")}`,
+      )
+    }
+    if (falharam.length < files.length) onChange()
   }
 
   async function abrir(item: CaixaAnexo) {
@@ -251,13 +265,39 @@ function AnexosCaixa({
         <div className="pdv-caixa-anexo-file">
           <input
             type="file"
+            multiple
             accept="image/*,application/pdf"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            onChange={(event) => {
+              const escolhidos = Array.from(event.target.files ?? [])
+              setFiles((atuais) => {
+                const vistos = new Set(atuais.map((f) => `${f.name}|${f.size}|${f.lastModified}`))
+                return [...atuais, ...escolhidos.filter((f) => !vistos.has(`${f.name}|${f.size}|${f.lastModified}`))]
+              })
+              event.target.value = ""
+            }}
           />
           <button className="pdv-cad-btn pdv-cad-btn-ink" type="submit" disabled={busy}>
-            {busy ? "Enviando..." : "Enviar"}
+            {busy ? `Enviando ${enviando} de ${files.length}...` : files.length > 1 ? `Enviar ${files.length}` : "Enviar"}
           </button>
         </div>
+        {files.length > 0 ? (
+          <ul>
+            {files.map((arquivo) => (
+              <li key={`${arquivo.name}|${arquivo.size}|${arquivo.lastModified}`}>
+                <span>{arquivo.name}</span>
+                <button
+                  className="pdv-caixa-anexo-del"
+                  type="button"
+                  aria-label={`Tirar ${arquivo.name} da seleção`}
+                  disabled={busy}
+                  onClick={() => setFiles((atuais) => atuais.filter((f) => f !== arquivo))}
+                >
+                  <X size={15} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {erro ? <p className="pdv-caixa-anexo-erro">{erro}</p> : null}
         <ul>
           {items.length === 0 ? <li>Nenhum comprovante neste período.</li> : null}
