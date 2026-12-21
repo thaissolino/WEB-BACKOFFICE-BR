@@ -3416,7 +3416,7 @@ function PdvBoard() {
               <span>Código</span>
               <span>Produto</span>
               <span>Preço</span>
-              <span title="Outras lojas">+</span>
+              <span title="Outras lojas">Lojas</span>
             </div>
             <ul className="cx-client-picker-list cx-product-results">
               {pickerQuery.trim().length < 2 ? (
