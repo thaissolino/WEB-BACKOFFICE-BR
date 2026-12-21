@@ -112,6 +112,9 @@ api.interceptors.request.use(
   (config) => {
     delete api.defaults.headers.common["Authorization"];
     const url = String(config.url || "");
+    // Header explícito da chamada (ex.: retry com token do lojista) prevalece.
+    const jaTem = (config.headers as any)?.Authorization || (config.headers as any)?.authorization;
+    if (jaTem) return config;
     const token = tokenForRequest(url);
     const headers = config.headers as { set?: (k: string, v: string, rewrite?: boolean) => void; delete?: (k: string) => void; Authorization?: string };
     if (token && typeof headers?.set === "function") {

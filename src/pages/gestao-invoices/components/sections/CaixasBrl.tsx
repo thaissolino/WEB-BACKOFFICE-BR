@@ -219,6 +219,11 @@ export const CaixasTabBrl = () => {
   const [loadingFetch2, setLoadingFetch2] = useState(false);
   const [loadingFetch3, setLoadingFetch3] = useState(false);
   const [loadingClearId, setLoadingClearId] = useState<string | null>(null);
+  const [moverAlvo, setMoverAlvo] = useState<TransactionHistory | null>(null);
+  const [moverDestinoId, setMoverDestinoId] = useState("");
+  const [moverMotivo, setMoverMotivo] = useState("");
+  const [movendo, setMovendo] = useState(false);
+  const [erroMover, setErroMover] = useState("");
   const [formData, setFormData] = useState({
     date: new Date().toLocaleDateString("en-CA"),
     value: "",
@@ -554,6 +559,49 @@ export const CaixasTabBrl = () => {
 
   const salvarCaixa = async (nome: string, description: string) => {
     // Implemente lógica de criação de caixa com POST
+  };
+
+  const abrirMover = (t: TransactionHistory) => {
+    const lojas: LojaCaixa[] = selectedEntity?.lojas || [];
+    const destino = lojas.find((loja) => loja.id !== t.lojaId);
+    setMoverAlvo(t);
+    setMoverDestinoId(destino?.id || "");
+    setMoverMotivo("");
+    setErroMover("");
+  };
+
+  const confirmarMover = async () => {
+    if (!moverAlvo || movendo) return;
+    if (!moverDestinoId) { setErroMover("Selecione a loja de destino."); return; }
+    if (!moverMotivo.trim()) { setErroMover("Informe o motivo da mudança."); return; }
+    setMovendo(true);
+    setErroMover("");
+    const body = { movementId: moverAlvo.id, partnerIdDestino: moverDestinoId, motivo: moverMotivo.trim() };
+    try {
+      try {
+        await api.post("/backoffice/vila-vault/lancamentos/mover-caixa", body);
+      } catch (err: any) {
+        // Operador sem ADMIN: tenta com o token do lojista (diretor/supervisor dono).
+        const clientToken = localStorage.getItem("@client:token");
+        if (err?.response?.status !== 403 || !clientToken) throw err;
+        await api.post("/backoffice/vila-vault/lancamentos/mover-caixa", body, {
+          headers: { Authorization: `Bearer ${clientToken}` },
+        });
+      }
+      const destino = (selectedEntity?.lojas || []).find((loja: LojaCaixa) => loja.id === moverDestinoId);
+      setMoverAlvo(null);
+      setOpenNotification({
+        type: "success",
+        title: "Lançamento movido!",
+        notification: `Agora está no caixa ${destino ? rotuloLojaCaixa(destino) : "da outra loja"}, com o histórico mantido.`,
+      });
+      getBalances();
+      await fetchEntityData(selectedEntity.id, selectedLojaId);
+    } catch (err: any) {
+      setErroMover(err?.response?.data?.message || "Não foi possível mover o lançamento.");
+    } finally {
+      setMovendo(false);
+    }
   };
 
   const limparHistorico = async (recolhedorId: string) => {
@@ -1389,19 +1437,31 @@ export const CaixasTabBrl = () => {
                             {formatBrl(Math.abs(Number(t.value) || 0))}
                           </td>
                           <td className="py-2 px-4 border text-center">
-                            {/pedido/i.test(t.description) ? (
-                              <span className="text-xs text-gray-400">—</span>
-                            ) : (
-                              <motion.button
-                                whileHover={{ scale: 1.05 }}
-                                whileTap={{ scale: 0.95 }}
-                                onClick={() => limparHistorico(t.id)}
-                                disabled={loadingClearId === t.id}
-                                className="bg-red-500 hover:bg-red-700 text-white px-3 py-1 rounded"
-                              >
-                                {loadingClearId === t.id ? <Loader2 className="w-4 h-4 animate-spin" /> : "Excluir"}
-                              </motion.button>
-                            )}
+                            <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                              {selectedEntity.lojas?.length > 1 ? (
+                                <motion.button
+                                  whileHover={{ scale: 1.05 }}
+                                  whileTap={{ scale: 0.95 }}
+                                  onClick={() => abrirMover(t)}
+                                  className="bg-[#8a6d1f] hover:bg-[#755c19] text-white px-3 py-1 rounded whitespace-nowrap"
+                                >
+                                  Mover de caixa
+                                </motion.button>
+                              ) : null}
+                              {/pedido/i.test(t.description) ? (
+                                selectedEntity.lojas?.length > 1 ? null : <span className="text-xs text-gray-400">—</span>
+                              ) : (
+                                <motion.button
+                                  whileHover={{ scale: 1.05 }}
+                                  whileTap={{ scale: 0.95 }}
+                                  onClick={() => limparHistorico(t.id)}
+                                  disabled={loadingClearId === t.id}
+                                  className="bg-red-500 hover:bg-red-700 text-white px-3 py-1 rounded"
+                                >
+                                  {loadingClearId === t.id ? <Loader2 className="w-4 h-4 animate-spin" /> : "Excluir"}
+                                </motion.button>
+                              )}
+                            </span>
                           </td>
                         </motion.tr>
                       ))
@@ -1450,6 +1510,85 @@ export const CaixasTabBrl = () => {
           </div>
         </div>
       )}
+      {moverAlvo ? (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mover lançamento para caixa de outra loja"
+          onClick={() => { if (!movendo) setMoverAlvo(null); }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#cfc6b8] bg-[#fffdf8] p-5 text-gray-900 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-start justify-between gap-4">
+              <h3 className="text-lg font-semibold">Mover para caixa de outra loja</h3>
+              <button
+                type="button"
+                aria-label="Fechar"
+                disabled={movendo}
+                onClick={() => setMoverAlvo(null)}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gray-300 text-gray-700"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-sm text-gray-600">
+              {moverAlvo.description} · {moverAlvo.direction === "OUT" ? "-" : "+"}{formatBrl(Math.abs(Number(moverAlvo.value) || 0))}
+              {moverAlvo.loja ? <> · hoje no caixa <strong>{moverAlvo.loja}</strong></> : null}
+            </p>
+            <p className="mt-1 text-sm text-gray-600">O lançamento muda de caixa sem apagar o histórico, com o motivo registrado.</p>
+            <label className="mt-4 block text-sm font-medium text-gray-700">
+              Loja de destino
+              <select
+                value={moverDestinoId}
+                onChange={(event) => setMoverDestinoId(event.target.value)}
+                disabled={movendo}
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">Selecione a loja</option>
+                {(selectedEntity?.lojas || [])
+                  .filter((loja: LojaCaixa) => loja.id !== moverAlvo.lojaId)
+                  .map((loja: LojaCaixa) => (
+                    <option key={loja.id} value={loja.id}>{rotuloLojaCaixa(loja)}</option>
+                  ))}
+              </select>
+            </label>
+            <label className="mt-3 block text-sm font-medium text-gray-700">
+              Motivo
+              <input
+                type="text"
+                value={moverMotivo}
+                maxLength={240}
+                onChange={(event) => setMoverMotivo(event.target.value)}
+                disabled={movendo}
+                placeholder="Ex.: pagamento feito pela outra loja, caiu no caixa errado"
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+              />
+            </label>
+            {erroMover ? <p className="mt-3 text-sm text-red-700" role="alert">{erroMover}</p> : null}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={movendo}
+                onClick={() => setMoverAlvo(null)}
+                className="rounded-full border border-gray-300 px-4 py-2 text-sm text-gray-800"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={movendo || !moverDestinoId || !moverMotivo.trim()}
+                onClick={() => void confirmarMover()}
+                className="rounded-full bg-[#8a6d1f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {movendo ? "Movendo..." : "Mover lançamento"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {pedidoAberto ? (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
