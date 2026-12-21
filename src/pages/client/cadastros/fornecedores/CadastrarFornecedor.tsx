@@ -37,7 +37,7 @@ export default function CadastrarFornecedor() {
       avisarSalvo("Fornecedor salvo.")
       navigate("/client/fornecedores")
     } catch (err) {
-      setError(parseError(err).friend || "Não foi possível salvar o fornecedor.")
+      setError(editing ? parseError(err).friend || "Não foi possível salvar o fornecedor." : "Não foi possível salvar o fornecedor. Confira o nome e tente de novo.")
     } finally {
       setSaving(false)
     }
@@ -59,7 +59,7 @@ export default function CadastrarFornecedor() {
             <FornecedorFields
               layout="page"
               form={form}
-              onChange={setForm}
+              onChange={(next) => { setForm(next); if (!editing) setError("") }}
               saving={saving}
               submitLabel={editing ? "Salvar" : "Cadastrar"}
               onSubmit={onSubmit}

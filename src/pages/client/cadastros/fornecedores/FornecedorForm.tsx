@@ -1,7 +1,6 @@
 import { FormEvent, useRef, useState } from "react"
 import { Info } from "lucide-react"
 import { formatCep, formatCnpj, formatCpf, formatPhoneBr, PHONE_BR_MAX_LENGTH } from "../../../../utils/brMasks"
-import { buscarEnderecoPorCep } from "../../../../utils/buscarCep"
 import { UFS } from "../clientes/types"
 import type { PersonType, PdvSupplier, SupplierKind } from "./types"
 
@@ -25,6 +24,14 @@ export type FornecedorPayload = {
   supplierKind: SupplierKind
   internal: boolean
   notes: string
+}
+
+type ViaCep = {
+  erro?: boolean
+  logradouro?: string
+  bairro?: string
+  localidade?: string
+  uf?: string
 }
 
 export const EMPTY_FORNECEDOR: FornecedorPayload = {
@@ -117,26 +124,31 @@ export function FornecedorFields({
     if (digits.length !== 8 || digits === cepBusca.current) return
     cepBusca.current = digits
     setCepMsg("Buscando endereço...")
-    const data = await buscarEnderecoPorCep(digits)
-    if (!data) {
+    try {
+      const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`)
+      const data = (await response.json()) as ViaCep
+      if (!response.ok || data.erro) {
+        setCepMsg("CEP não encontrado.")
+        return
+      }
+      onChange({
+        ...form,
+        cep,
+        address: data.logradouro || form.address,
+        neighborhood: data.bairro || form.neighborhood,
+        city: data.localidade || form.city,
+        uf: (data.uf || form.uf).toUpperCase(),
+      })
+      setCepMsg(data.logradouro ? "Endereço preenchido pelo CEP." : "CEP encontrado.")
+    } catch {
       cepBusca.current = ""
-      setCepMsg("CEP não encontrado.")
-      return
+      setCepMsg("Não foi possível consultar o CEP.")
     }
-    onChange({
-      ...form,
-      cep,
-      address: data.parcial ? form.address : data.address || form.address,
-      neighborhood: data.parcial ? form.neighborhood || data.neighborhood : data.neighborhood || form.neighborhood,
-      city: data.parcial ? form.city || data.city : data.city || form.city,
-      uf: data.state || form.uf,
-    })
-    setCepMsg(data.address && !data.parcial ? "Endereço preenchido pelo CEP." : "Cidade e UF preenchidas pelo CEP. Informe a rua e o número.")
   }
 
   if (layout === "page") {
     return (
-      <form className="cli-edit-scroll" onSubmit={onSubmit}>
+      <form className="cli-edit-scroll" onSubmit={onSubmit} noValidate>
         <fieldset>
           <legend>Dados</legend>
           <div className="cli-edit-grid">
@@ -250,7 +262,7 @@ export function FornecedorFields({
             </label>
             <label>
               E-mail
-              <input value={form.email} onChange={(event) => setField("email", event.target.value)} type="email" autoComplete="off" placeholder="fornecedor@email.com" />
+              <input value={form.email} onChange={(event) => setField("email", event.target.value)} type="text" inputMode="email" autoComplete="off" placeholder="fornecedor@email.com" />
             </label>
           </div>
         </fieldset>
@@ -282,7 +294,7 @@ export function FornecedorFields({
   }
 
   return (
-    <form className="pdv-cad-form pdv-forn-form" onSubmit={onSubmit}>
+    <form className="pdv-cad-form pdv-forn-form" onSubmit={onSubmit} noValidate>
       <div className="pdv-cad-form-row">
         <span className="pdv-cad-form-label">Tipo de Pessoa</span>
         <fieldset className="pdv-cad-radios">
