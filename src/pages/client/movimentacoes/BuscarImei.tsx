@@ -37,6 +37,7 @@ function kindLabel(kind: string) {
   if (kind === "transferencia_aberta") return "Em transferência"
   if (kind === "transferencia") return "Transferência"
   if (kind === "entrada_nota") return "Entrou (nota)"
+  if (kind === "entrada_avulsa") return "Entrou (cadastro da loja)"
   if (kind === "entrada_compra") return "Entrou (compra)"
   if (kind === "entrada_troca") return "Entrou (troca)"
   if (kind === "troca_aberta") return "Troca em aberto"
@@ -249,7 +250,7 @@ export function BuscarImei({ escopo, embutido = false }: { escopo: Escopo; embut
     return (
       <section className="pdv-imei-busca-pop" aria-label="Buscar IMEI">
         <p className="pdv-imei-busca-dica">
-          Mostra de onde veio, a transferência mesmo aberta e a nota quando sai para esta loja. Outro cliente e o fornecedor não entram.
+          Rastreio completo do IMEI: de onde veio, entrada, nota, transferência mesmo aberta, venda e para onde foi. Só o caixa não entra.
         </p>
         <form className="pdv-imei-busca-form" onSubmit={buscar}>
           <label>
@@ -266,6 +267,12 @@ export function BuscarImei({ escopo, embutido = false }: { escopo: Escopo; embut
           <button type="submit" disabled={buscando}>{buscando ? "Buscando…" : "Buscar"}</button>
         </form>
         {aviso ? <p className="pdv-imei-busca-aviso" role="status">{aviso}</p> : null}
+        {eventos.length ? (
+          <p className="pdv-imei-busca-dica">
+            Onde está agora: <b>{eventos[0].to || "—"}</b>
+            {eventos[0].productName ? ` · ${eventos[0].productCode ? `${eventos[0].productCode} · ` : ""}${eventos[0].productName}` : ""}
+          </p>
+        ) : null}
         {eventos.length ? (
           <div className="pdv-imei-busca-lista">
             {eventos.map((evento, index) => (
@@ -296,10 +303,16 @@ export function BuscarImei({ escopo, embutido = false }: { escopo: Escopo; embut
         <div className="pdv-cad-sheet pdv-cad-sheet-wide">
           <h1 id="pdv-imei-title">BUSCAR IMEI</h1>
           <p className="pdv-compra-aviso">
-            Mostra de onde veio, a transferência mesmo aberta e a nota quando sai para esta loja. Outro cliente e o fornecedor não entram.
+            Rastreio completo do IMEI: de onde veio, entrada, nota, transferência mesmo aberta, venda e para onde foi. Só o caixa não entra.
           </p>
           <CampoBusca termo={termo} onTermo={setTermo} onBuscar={buscar} />
           {aviso ? <p className="pdv-compra-aviso">{aviso}</p> : null}
+          {eventos.length ? (
+            <p className="pdv-compra-aviso">
+              Onde está agora: <b>{eventos[0].to || "—"}</b>
+              {eventos[0].productName ? ` · ${eventos[0].productCode ? `${eventos[0].productCode} · ` : ""}${eventos[0].productName}` : ""}
+            </p>
+          ) : null}
           {eventos.length ? (
             <div className="pdv-cad-table-wrap">
               <table className="pdv-cad-table">
