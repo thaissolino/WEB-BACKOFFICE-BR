@@ -16,6 +16,7 @@ import { useEffect, useMemo } from "react"
 import "../vendas/pedidos.css"
 import { todayIso } from "../../../utils/todayIso"
 import { usePdvSession } from "../dashboard/PdvShell"
+import { usePermissionStore } from "../../../store/permissionsStore"
 import PdvOverlayModal from "../dashboard/PdvOverlayModal"
 import { STORE_STORAGE_KEY } from "../dashboard/mockData"
 import { filterLojaSales, EMPTY_SALE_FILTERS, type SaleFilters } from "./lojaSalesFilters"
@@ -327,6 +328,7 @@ function AnexosCaixa({
 export function RelatorioCaixa() {
   const lugar = useLocation()
   const { storeId } = usePdvSession()
+  const { permissions, user } = usePermissionStore()
   const [sales, setSales] = useState<LojaPdvSale[]>([])
   const [lojaDaLista, setLojaDaLista] = useState(storeId)
   const [caixasCad, setCaixasCad] = useState<string[]>([])
@@ -351,8 +353,12 @@ export function RelatorioCaixa() {
       ? api.get("/backoffice/caixas-lojas", { params: { _t: Date.now() } }).then(({ data }) => {
           const rotulo = (loja: string, caixa: string) => `${String(loja || "Loja").trim()} — ${String(caixa || "Sem caixa").trim()}`
           const caixas = Array.isArray(data?.caixas) ? data.caixas : []
-          setCaixasCad([...new Set(caixas.map((c: { lojaNome?: string; name?: string }) => rotulo(c.lojaNome || "", c.name || "")).filter(Boolean))])
-          const rows = (Array.isArray(data?.sales) ? data.sales : []).map((sale: LojaPdvSale) => ({ ...sale, caixaName: rotulo(sale.lojaNome || "", sale.caixaName) }))
+          const gestor = user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG"
+          const permitidos = gestor ? null : new Set(permissions?.GERENCIAR_INVOICES?.CAIXAS_LOJAS_PERMITIDOS || [])
+          setCaixasCad([...new Set(caixas.map((c: { lojaNome?: string; name?: string }) => rotulo(c.lojaNome || "", c.name || "")).filter((nome: string) => nome && (!permitidos || permitidos.has(nome))))])
+          const rows = (Array.isArray(data?.sales) ? data.sales : [])
+            .map((sale: LojaPdvSale) => ({ ...sale, caixaName: rotulo(sale.lojaNome || "", sale.caixaName) }))
+            .filter((sale: LojaPdvSale) => !permitidos || permitidos.has(sale.caixaName))
           return [rows.filter((r: LojaPdvSale) => r.status === "finalizada"), rows.filter((r: LojaPdvSale) => r.status === "estornada")] as const
         })
       : storeId
@@ -371,7 +377,7 @@ export function RelatorioCaixa() {
     return () => {
       vivo = false
     }
-  }, [lugar.pathname, storeId])
+  }, [lugar.pathname, storeId, permissions, user])
 
   useEffect(() => {
     if (lugar.pathname.startsWith("/gestao/")) return

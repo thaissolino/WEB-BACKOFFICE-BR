@@ -50,6 +50,7 @@ export const permissionTabMap: Record<string, TabType> = {
   CAIXAS_PERMITIDOS: "caixas",
   OUTROS: "others",
   CAIXAS_BR_PERMITIDOS: "caixas-brl",
+  CAIXAS_LOJAS_PERMITIDOS: "caixas-lojas",
 };
 
 export type GestaoArea = "cadastro" | "compras" | "caixas";
@@ -254,7 +255,7 @@ export default function InvocesManagement({ area = "compras" }: { area?: GestaoA
     const perms = permissions?.GERENCIAR_INVOICES;
     if (!perms) return false;
 
-    if (key === "CAIXAS_PERMITIDOS" || key === "CAIXAS_BR_PERMITIDOS") {
+    if (key === "CAIXAS_PERMITIDOS" || key === "CAIXAS_BR_PERMITIDOS" || key === "CAIXAS_LOJAS_PERMITIDOS") {
       return Array.isArray(perms[key]) && perms[key].length > 0;
     }
 
@@ -297,7 +298,7 @@ export default function InvocesManagement({ area = "compras" }: { area?: GestaoA
               {activeTab === "relatorios" && canShowTab("RELATORIOS") && <ReportsTab />}
               {activeTab === "caixas" && canShowTab("CAIXAS_PERMITIDOS") && <CaixasTab />}
               {activeTab === "caixas-brl" && canShowTab("CAIXAS_BR_PERMITIDOS") && <CaixasTabBrl />}
-              {activeTab === "caixas-lojas" && (gestor || canShowTab("CAIXAS_PERMITIDOS") || canShowTab("CAIXAS_BR_PERMITIDOS")) && <CaixasLojas />}
+              {activeTab === "caixas-lojas" && (gestor || canShowTab("CAIXAS_LOJAS_PERMITIDOS")) && <CaixasLojas />}
               {activeTab === "melhores-precos" && (user?.role === "MASTER" || podeGestao(permissions?.GERENCIAR_INVOICES, "MELHORES_PRECOS")) && (
                 <MelhoresPrecos />
               )}

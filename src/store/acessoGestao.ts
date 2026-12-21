@@ -42,7 +42,7 @@ export function podeVendas(perms: { VENDAS_CONCLUIDAS?: { enabled?: boolean }; G
   return invoices?.enabled === true
 }
 
-export function podeCaixa(perms: PermissaoInvoice, chave: "CAIXAS_PERMITIDOS" | "CAIXAS_BR_PERMITIDOS") {
+export function podeCaixa(perms: PermissaoInvoice, chave: "CAIXAS_PERMITIDOS" | "CAIXAS_BR_PERMITIDOS" | "CAIXAS_LOJAS_PERMITIDOS") {
   const lista = perms?.[chave]
   return Array.isArray(lista) && lista.length > 0
 }

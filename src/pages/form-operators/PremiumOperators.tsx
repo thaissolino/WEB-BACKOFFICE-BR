@@ -33,7 +33,7 @@ const defaultPermissions = {
     enabled: false, INVOICES: false, PRODUTOS: false, FORNECEDORES: false, FRETEIROS: false, OUTROS: false, LOJISTAS: false, TABELA_PRECO: false,
     MEDIA_DOLAR: false, RELATORIOS: false, MELHORES_PRECOS: false, LISTAS_COMPRAS: false, PERDIDOS: false, BUSCAR_IMEI: false, ETIQUETAS: false,
     PLANO_CONTAS: false, DESPESAS: false, TRANSFERENCIAS: false, ALTERAR_ENTRE_LOJAS: false, VER_PRECO_CUSTO: false, RELATORIO_DRE: false, RELATORIO_DESPESA: false, RELATORIO_ITENS: false, RELATORIO_AUDITORIA: false, RELATORIO_ESTOQUE: false, RELATORIO_ETIQUETAS: false, RELATORIO_IMEI: false,
-    CAIXAS: [], CAIXAS_BR: [], CAIXAS_PERMITIDOS: [], CAIXAS_BR_PERMITIDOS: [],
+    CAIXAS: [], CAIXAS_BR: [], CAIXAS_LOJAS: [], CAIXAS_PERMITIDOS: [], CAIXAS_BR_PERMITIDOS: [], CAIXAS_LOJAS_PERMITIDOS: [],
   },
   GERENCIAR_TOKENS: { enabled: false, FORNECEDORES: [], RECOLHEDORES: [], OPERAÇÕES: false, LUCROS: false, LUCROS_RECOLHEDORES: false },
   GERENCIAR_BOLETOS: { enabled: false },
@@ -87,12 +87,13 @@ function normalizarPermissoes(saved?: Record<string, any>) {
   };
 }
 
-function permissoesParaSalvar(perms: Record<string, any>, caixa: string[] = [], caixaBR: string[] = []) {
+function permissoesParaSalvar(perms: Record<string, any>, caixa: string[] = [], caixaBR: string[] = [], caixaLojas: string[] = []) {
   const invoices = { ...(perms.GERENCIAR_INVOICES || {}) };
   // Caixa antigo/inexistente nao salva: so o que existe na lista atual.
   if (caixa.length && Array.isArray(invoices.CAIXAS_PERMITIDOS)) invoices.CAIXAS_PERMITIDOS = invoices.CAIXAS_PERMITIDOS.filter((nome: string) => caixa.includes(nome));
   if (caixaBR.length && Array.isArray(invoices.CAIXAS_BR_PERMITIDOS)) invoices.CAIXAS_BR_PERMITIDOS = invoices.CAIXAS_BR_PERMITIDOS.filter((nome: string) => caixaBR.includes(nome));
-  const algum = Object.entries(invoices).some(([chave, valor]) => chave !== "enabled" && chave !== "CAIXAS" && chave !== "CAIXAS_BR" && (valor === true || (Array.isArray(valor) && valor.length > 0)));
+  if (caixaLojas.length && Array.isArray(invoices.CAIXAS_LOJAS_PERMITIDOS)) invoices.CAIXAS_LOJAS_PERMITIDOS = invoices.CAIXAS_LOJAS_PERMITIDOS.filter((nome: string) => caixaLojas.includes(nome));
+  const algum = Object.entries(invoices).some(([chave, valor]) => chave !== "enabled" && chave !== "CAIXAS" && chave !== "CAIXAS_BR" && chave !== "CAIXAS_LOJAS" && (valor === true || (Array.isArray(valor) && valor.length > 0)));
   invoices.enabled = algum;
   return { ...perms, GERENCIAR_INVOICES: invoices };
 }
@@ -110,6 +111,7 @@ export default function PremiumOperators() {
   const [recolhedores, setRecolhedores] = useState<string[]>([]);
   const [caixa, setCaixa] = useState<string[]>([]);
   const [caixaBR, setCaixaBR] = useState<string[]>([]);
+  const [caixaLojas, setCaixaLojas] = useState<string[]>([]);
   const equipeInicial = lerOperadores() as Operator[];
   const [operators, setOperators] = useState<Operator[]>(equipeInicial);
   const [currentOperator, setCurrentOperator] = useState<Operator | null>(null);
@@ -152,6 +154,7 @@ export default function PremiumOperators() {
     { id: "ALTERAR_ENTRE_LOJAS", name: "Alterar entre lojas", description: "Permite ir para o estoque 2", category: "Movimentações", bucket: "invoices" },
     { id: "CAIXAS_PERMITIDOS", name: "Caixas", description: "Quais caixas esta pessoa abre", category: "Caixas", bucket: "invoices", kind: "list", subPermissions: [{ id: "CAIXAS_PERMITIDOS", label: "Caixas", options: caixa }] },
     { id: "CAIXAS_BR_PERMITIDOS", name: "Caixas BR", description: "Quais caixas BR esta pessoa abre", category: "Caixas", bucket: "invoices", kind: "list", subPermissions: [{ id: "CAIXAS_BR_PERMITIDOS", label: "Caixas BR", options: caixaBR }] },
+    { id: "CAIXAS_LOJAS_PERMITIDOS", name: "Caixas Lojas", description: "Quais caixas das lojas esta pessoa abre", category: "Caixas", bucket: "invoices", kind: "list", subPermissions: [{ id: "CAIXAS_LOJAS_PERMITIDOS", label: "Caixas Lojas", options: caixaLojas }] },
     { id: "VER_PRECO_CUSTO", name: "Visualizar preço de custo", description: "Mostra custo e lucro nos relatórios. Desmarcado, some.", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_DRE", name: "DRE gerencial", description: "Relatório DRE", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_DESPESA", name: "Despesa mensal", description: "Relatório de despesa por mês e centro de custo", category: "Relatórios", bucket: "invoices" },
@@ -205,10 +208,9 @@ export default function PremiumOperators() {
 
   useEffect(() => {
     const ids = acessoLoja.storeIds;
-    if (!ids.length) { setCaixa([]); setCaixaBR([]); return; }
     let vivo = true;
     api.get("/operadores/caixas", { params: { storeIds: ids.join(",") } })
-      .then(({ data }) => { if (vivo) { setCaixa(data.caixas || []); setCaixaBR(data.caixasBR || []); } })
+      .then(({ data }) => { if (vivo) { setCaixa(data.caixas || []); setCaixaBR(data.caixasBR || []); setCaixaLojas(data.caixasLojas || []); } })
       .catch(() => undefined);
     return () => { vivo = false; };
   }, [acessoLoja.storeIds.join(",")]);
@@ -290,7 +292,7 @@ export default function PremiumOperators() {
             ACESSO_LOJA: acessoLoja.ligado
               ? { enabled: true, storeIds: acessoLoja.storeIds, storeId: acessoLoja.storeIds[0] || "", grupo: acessoLoja.grupo }
               : { enabled: false, storeIds: [], storeId: "", grupo: "" },
-          }, caixa, caixaBR),
+          }, caixa, caixaBR, caixaLojas),
         });
         responseEmailSent = createdResponse.data?.emailSent === true;
       } else {
@@ -304,7 +306,7 @@ export default function PremiumOperators() {
             ACESSO_LOJA: acessoLoja.ligado
               ? { enabled: true, storeIds: acessoLoja.storeIds, storeId: acessoLoja.storeIds[0] || "", grupo: acessoLoja.grupo }
               : { enabled: false, storeIds: [], storeId: "", grupo: "" },
-          }, caixa, caixaBR),
+          }, caixa, caixaBR, caixaLojas),
           ...(password ? { password } : {}), ...(accessPassword ? { accessPassword } : {}),
         });
         responseEmailSent = updatedResponse.data?.emailSent === true;
@@ -418,7 +420,9 @@ export default function PremiumOperators() {
   function acessoLigado(item: Permission) {
     if (item.bucket === "invoices") {
       const valor = selectedPermissions.GERENCIAR_INVOICES?.[item.id];
-      return Array.isArray(valor) ? valor.length > 0 : Boolean(valor);
+      if (!Array.isArray(valor)) return Boolean(valor);
+      const opcoes = item.subPermissions?.[0]?.options;
+      return opcoes ? valor.some((nome: string) => opcoes.includes(nome)) : valor.length > 0;
     }
     return Boolean(selectedPermissions[item.id]?.enabled);
   }
@@ -444,7 +448,7 @@ export default function PremiumOperators() {
       map.set(item.category, list);
     });
     return CATEGORY_ORDER.filter((name) => map.has(name)).map((name) => ({ name, items: map.get(name)! }));
-  }, [fornecedores, recolhedores, caixa, caixaBR]);
+  }, [fornecedores, recolhedores, caixa, caixaBR, caixaLojas]);
 
   return (
     <div className="op-page">
@@ -611,7 +615,7 @@ export default function PremiumOperators() {
                           {permission.subPermissions.map((sub) => {
                             const value = selectedPermissions[permissionId]?.[sub.id];
                             if (sub.options) {
-                              const ehCaixa = sub.id === "CAIXAS_PERMITIDOS" || sub.id === "CAIXAS_BR_PERMITIDOS";
+                              const ehCaixa = sub.id === "CAIXAS_PERMITIDOS" || sub.id === "CAIXAS_BR_PERMITIDOS" || sub.id === "CAIXAS_LOJAS_PERMITIDOS";
                               const selected = (Array.isArray(value) ? value : []).filter((item: string) => !ehCaixa || sub.options!.includes(item));
                               const query = (listQuery[sub.id] || "").trim().toLowerCase();
                               const todas = ehCaixa ? sub.options : Array.from(new Set([...selected, ...sub.options]));

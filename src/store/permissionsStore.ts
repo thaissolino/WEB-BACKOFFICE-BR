@@ -29,6 +29,7 @@ export type PermissionType = {
     RELATORIOS: boolean;
     CAIXAS_PERMITIDOS: string[];
     CAIXAS_BR_PERMITIDOS: string[];
+    CAIXAS_LOJAS_PERMITIDOS: string[];
   };
   GERENCIAR_TOKENS: {
     enabled: boolean;
@@ -113,6 +114,7 @@ export interface UserPermissions {
     FORNECEDORES?: boolean;
     CAIXAS_PERMITIDOS?: string[];
     CAIXAS_BR_PERMITIDOS?: string[];
+    CAIXAS_LOJAS_PERMITIDOS?: string[];
   };
   GERENCIAR_USUARIOS: {
     enabled: boolean;

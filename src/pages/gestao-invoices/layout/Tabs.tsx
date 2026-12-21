@@ -37,7 +37,7 @@ const allTabs = [
     id: "caixas-lojas",
     icon: <Boxes className="mr-2" size={16} />,
     label: "Caixas Lojas",
-    permissionKey: null,
+    permissionKey: "CAIXAS_LOJAS_PERMITIDOS",
   },
   {
     id: "melhores-precos",
@@ -89,6 +89,9 @@ export function Tabs({ activeTab, setActiveTab, allowed }: TabsProps) {
     }
     if (key === "CAIXAS_BR_PERMITIDOS") {
       return Array.isArray(perms.CAIXAS_BR_PERMITIDOS) && perms.CAIXAS_BR_PERMITIDOS.length > 0;
+    }
+    if (key === "CAIXAS_LOJAS_PERMITIDOS") {
+      return Array.isArray(perms.CAIXAS_LOJAS_PERMITIDOS) && perms.CAIXAS_LOJAS_PERMITIDOS.length > 0;
     }
 
     return perms[key as keyof typeof perms] === true;
