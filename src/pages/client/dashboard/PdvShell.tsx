@@ -471,9 +471,9 @@ function StoreCluster({
           </>
         ) : null}
         <PdvTip
-          label="Lista de lojas"
-          title="Lista de lojas"
-          text="Selecione a loja que desejar gerenciar"
+          label={podeAbrir ? "Lista de lojas" : selected?.name || "Loja"}
+          title={podeAbrir ? "Lista de lojas" : selected?.name || "Loja"}
+          text={podeAbrir ? "Selecione a loja que desejar gerenciar" : "Loja atual"}
         >
           <button
             className="pdv-shop-trigger"

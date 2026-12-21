@@ -146,6 +146,7 @@ type Sessao = {
   login?: string
   loja?: string
   storeId?: string
+  grupo?: string
 }
 
 let sessao: Sessao = { pronto: false, catalogo: false, eventos: null, nome: "" }
@@ -215,7 +216,12 @@ export function acessoDaSessao(email: string, username: string) {
     sessao.pronto && ((mail && sessao.email === mail) || (login && sessao.login === login)),
   )
   if (!mesma) return { pronto: false, catalogo: false, pode: false, loja: "", storeId: "" }
-  const pode = !sessao.catalogo || eventoPermitido(sessao.eventos, EVENTO_ALTERAR_LOJA)
+  const grupo = String(sessao.grupo || "").trim().toUpperCase()
+  const pode =
+    !sessao.catalogo ||
+    grupo === "DIRETOR" ||
+    grupo === "SUPERVISOR" ||
+    eventoPermitido(sessao.eventos, EVENTO_ALTERAR_LOJA)
   return {
     pronto: true,
     catalogo: sessao.catalogo,
@@ -243,6 +249,7 @@ function montarSessao(
     nome: String(user.name || "").trim(),
     email: mail,
     login,
+    grupo: String(user.payload.grupo || "").trim(),
     loja: String(user.payload.loja || "").trim(),
     storeId: String(user.payload.storeId || "").trim(),
   }
