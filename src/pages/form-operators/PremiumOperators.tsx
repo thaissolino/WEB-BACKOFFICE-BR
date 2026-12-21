@@ -178,12 +178,9 @@ export default function PremiumOperators() {
     if (!jaTem) setLoading(true)
     const lista = buscarOperadores()
     const apoios = Promise.all([
-      api.get("/suppliers/list_suppliers"),
-      api.get("/collectors/list_collectors"),
-    ]).then(([suppliers, collectors]) => {
-      setFornecedores(suppliers.data.map((item: { name: string }) => item.name));
-      setRecolhedores(collectors.data.map((item: { name: string }) => item.name));
-    }).catch(() => undefined)
+      api.get("/suppliers/list_suppliers").then(({ data }) => setFornecedores(data.map((item: { name: string }) => item.name))).catch(() => undefined),
+      api.get("/collectors/list_collectors").then(({ data }) => setRecolhedores(data.map((item: { name: string }) => item.name))).catch(() => undefined),
+    ])
     void api.get("/operadores/lojas").then(({ data }) => setLojas(data.lojas || [])).catch(() => undefined)
     void api.get("/operadores/grupos").then(({ data }) => setGruposLoja(data.grupos || [])).catch(() => undefined)
     try {
@@ -203,18 +200,15 @@ export default function PremiumOperators() {
     loadOperatorsFromDB();
   }, []);
 
-  // Caixas só do lojista/lojas dele (antes vinha caixa de todo mundo e os
-  // caixas das lojas ficavam enterrados). Recarrega ao trocar de pessoa/loja.
-  const lojasSelecionadas = acessoLoja.storeIds.join(",");
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (currentOperator?.id) params.set("operatorId", currentOperator.id);
-    if (lojasSelecionadas) params.set("storeIds", lojasSelecionadas);
-    api.get(`/operadores/caixas?${params.toString()}`).then(({ data }) => {
-      setCaixa(Array.isArray(data.caixas) ? data.caixas : []);
-      setCaixaBR(Array.isArray(data.caixasBR) ? data.caixasBR : []);
-    }).catch(() => undefined);
-  }, [currentOperator?.id, lojasSelecionadas]);
+    const ids = acessoLoja.storeIds;
+    if (!ids.length) { setCaixa([]); setCaixaBR([]); return; }
+    let vivo = true;
+    api.get("/operadores/caixas", { params: { storeIds: ids.join(",") } })
+      .then(({ data }) => { if (vivo) { setCaixa(data.caixas || []); setCaixaBR(data.caixasBR || []); } })
+      .catch(() => undefined);
+    return () => { vivo = false; };
+  }, [acessoLoja.storeIds.join(",")]);
 
   useEffect(() => {
     if (!avisoSenha) return;
@@ -283,19 +277,13 @@ export default function PremiumOperators() {
       return;
     }
     setSaving(true);
-    // Caixa escolhido que não é das lojas dele não volta salvo.
-    const permissoesLimpas = JSON.parse(JSON.stringify(selectedPermissions));
-    if (permissoesLimpas.GERENCIAR_INVOICES) {
-      permissoesLimpas.GERENCIAR_INVOICES.CAIXAS_PERMITIDOS = (permissoesLimpas.GERENCIAR_INVOICES.CAIXAS_PERMITIDOS || []).filter((nome: string) => caixa.includes(nome));
-      permissoesLimpas.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS = (permissoesLimpas.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS || []).filter((nome: string) => caixaBR.includes(nome));
-    }
     let responseEmailSent = false;
     try {
       if (isNew) {
         const createdResponse = await api.post("/users_operators", {
           id: "", name, email, status, lastAccess: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
           permissions: permissoesParaSalvar({
-            ...permissoesLimpas,
+            ...JSON.parse(JSON.stringify(selectedPermissions)),
             ACESSO_LOJA: acessoLoja.ligado
               ? { enabled: true, storeIds: acessoLoja.storeIds, storeId: acessoLoja.storeIds[0] || "", grupo: acessoLoja.grupo }
               : { enabled: false, storeIds: [], storeId: "", grupo: "" },
@@ -309,7 +297,7 @@ export default function PremiumOperators() {
           id: operators[operatorIndex].id, name, email, status, lastAccess: null,
           createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
           permissions: permissoesParaSalvar({
-            ...permissoesLimpas,
+            ...JSON.parse(JSON.stringify(selectedPermissions)),
             ACESSO_LOJA: acessoLoja.ligado
               ? { enabled: true, storeIds: acessoLoja.storeIds, storeId: acessoLoja.storeIds[0] || "", grupo: acessoLoja.grupo }
               : { enabled: false, storeIds: [], storeId: "", grupo: "" },
@@ -622,7 +610,8 @@ export default function PremiumOperators() {
                             if (sub.options) {
                               const selected = Array.isArray(value) ? value : [];
                               const query = (listQuery[sub.id] || "").trim().toLowerCase();
-                              const options = sub.options.filter((item) => !query || item.toLowerCase().includes(query));
+                              const todas = Array.from(new Set([...selected, ...sub.options]));
+                              const options = todas.filter((item) => !query || item.toLowerCase().includes(query));
                               return (
                                 <div key={sub.id}>
                                   <div className="op-inline">
@@ -633,7 +622,7 @@ export default function PremiumOperators() {
                                   </div>
                                   <input className="op-filter" value={listQuery[sub.id] || ""} onChange={(event) => setListQuery((current) => ({ ...current, [sub.id]: event.target.value }))} placeholder={`Buscar em ${sub.label.toLowerCase()}`} />
                                   <div className="op-options">
-                                    {options.length === 0 ? <p className="op-empty">Nada com esse nome.</p> : null}
+                                    {options.length === 0 ? <p className="op-empty">{query ? "Nada com esse nome." : "Escolha as lojas do operador acima para ver os caixas delas."}</p> : null}
                                     {options.map((opt) => (
                                       <label className="op-check" key={opt}>
                                         <input
