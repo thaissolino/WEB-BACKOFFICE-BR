@@ -505,8 +505,14 @@ export function InvoiceHistoryReport({
           for (const id of ids) {
             const vendaTabela = precoTabela(id, tabelas.padrao);
             const lojasTabela = precoTabela(id, tabelas.lojas);
-            const venda = vendaTabela != null && vendaTabela > 0 ? vendaTabela : sales.get(id) || 0;
             const lojas = lojasTabela != null && lojasTabela > 0 ? lojasTabela : 0;
+            // Venda sugerida ja vem preenchida com o preco de venda cadastrado:
+            // tabela Padrao, cadastro do produto, catalogo ou tabela Lojas.
+            const catalogo = Number(productsRef.current.find((item) => item.id === id)?.salePrice) || 0;
+            const venda =
+              vendaTabela != null && vendaTabela > 0
+                ? vendaTabela
+                : sales.get(id) || catalogo || lojas;
             const atual = current[id];
             next[id] = {
               sale: atual && !vazio(atual.sale) ? atual.sale : venda > 0 ? formatMoneyBr(venda) : "",
@@ -618,8 +624,14 @@ export function InvoiceHistoryReport({
           for (const id of ids) {
             const vendaTabela = precoTabela(id, tabelas.padrao);
             const lojasTabela = precoTabela(id, tabelas.lojas);
-            const venda = vendaTabela != null && vendaTabela > 0 ? vendaTabela : sales.get(id) || 0;
             const lojas = lojasTabela != null && lojasTabela > 0 ? lojasTabela : 0;
+            // Venda sugerida ja vem preenchida com o preco de venda cadastrado:
+            // tabela Padrao, cadastro do produto, catalogo ou tabela Lojas.
+            const catalogo = Number(productsRef.current.find((item) => item.id === id)?.salePrice) || 0;
+            const venda =
+              vendaTabela != null && vendaTabela > 0
+                ? vendaTabela
+                : sales.get(id) || catalogo || lojas;
             const atual = current[id];
             next[id] = {
               sale: atual && !vazio(atual.sale) ? atual.sale : venda > 0 ? formatMoneyBr(venda) : "",
