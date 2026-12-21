@@ -934,6 +934,9 @@ function PdvBoard() {
   const [cameraOpen, setCameraOpen] = useState(false)
   const [pickerQuery, setPickerQuery] = useState("")
   const [pickerHits, setPickerHits] = useState<PdvProduct[]>([])
+  const [pickerBuscando, setPickerBuscando] = useState(false)
+  const [pickerBuscouPara, setPickerBuscouPara] = useState("")
+  const pickerCache = useRef(new Map<string, PdvProduct[]>())
   const [outrasLojas, setOutrasLojas] = useState<Record<string, Array<{ id: string; name: string; quantity: number }>>>({})
   const [estoqueProduto, setEstoqueProduto] = useState<PdvProduct | null>(null)
   const [clientModal, setClientModal] = useState(false)
@@ -1467,17 +1470,33 @@ function PdvBoard() {
     const q = pickerQuery.trim()
     if (q.length < 2) {
       setPickerHits([])
+      setPickerBuscando(false)
+      setPickerBuscouPara("")
       return
     }
+    const chave = `${storeId}|${q.toLowerCase()}`
+    const emCache = pickerCache.current.get(chave)
+    if (emCache) {
+      // Cache mostra na hora; a busca abaixo so atualiza preco/estoque.
+      setPickerHits(emCache)
+      setPickerBuscouPara(q)
+    }
     let ativo = true
+    setPickerBuscando(true)
     const timer = window.setTimeout(() => {
       api
         .get("/clients/products", { params: { search: q, ativo: "1", rapido: "1", storeId } })
         .then(({ data }) => {
-          if (ativo) setPickerHits((Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id).slice(0, 8))
+          if (!ativo) return
+          const hits = (Array.isArray(data?.products) ? data.products as PdvProduct[] : []).filter((item) => item && item.id).slice(0, 8)
+          pickerCache.current.set(chave, hits)
+          if (pickerCache.current.size > 60) pickerCache.current.delete(pickerCache.current.keys().next().value as string)
+          setPickerHits(hits)
+          setPickerBuscouPara(q)
         })
-        .catch(() => { if (ativo) flashToast("Não foi possível pesquisar produtos.") })
-    }, 250)
+        .catch(() => { if (ativo && !emCache) flashToast("Não foi possível pesquisar produtos.") })
+        .finally(() => { if (ativo) setPickerBuscando(false) })
+    }, emCache ? 400 : 80)
     return () => { ativo = false; window.clearTimeout(timer) }
   }, [pickerQuery, productSearchOpen, storeId])
 
@@ -3412,15 +3431,17 @@ function PdvBoard() {
                 autoFocus
               />
             </div>
-            <div className="cx-product-head" aria-hidden="true">
-              <span>Código</span>
-              <span>Produto</span>
-              <span>Preço</span>
-              <span title="Outras lojas">Lojas</span>
-            </div>
             <ul className="cx-client-picker-list cx-product-results">
+              <li className="cx-product-head" aria-hidden="true">
+                <span>Código</span>
+                <span>Produto</span>
+                <span>Preço</span>
+                <span title="Outras lojas">Lojas</span>
+              </li>
               {pickerQuery.trim().length < 2 ? (
                 <li className="cx-product-empty">Digite ao menos 2 letras para buscar.</li>
+              ) : pickerHits.length === 0 && (pickerBuscando || pickerBuscouPara !== pickerQuery.trim()) ? (
+                <li className="cx-product-empty">Buscando produtos...</li>
               ) : pickerHits.length === 0 ? (
                 <li className="cx-product-empty">Nenhum produto encontrado.</li>
               ) : pickerHits.map((product) => {
