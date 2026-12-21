@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { BarChart3, Clock3, RotateCcw, Store, TrendingUp, Users } from "lucide-react"
+import { BarChart3, Calculator, Clock3, LayoutGrid, List, Megaphone, Package, Receipt, RotateCcw, Search, ShoppingBag, Sparkles, Store, TrendingUp, Truck, Users, Wallet } from "lucide-react"
 import { parseError } from "../../services/api"
 import { salvarNomeEstoque, useNomeEstoque } from "../../services/nomeEstoque"
 import { useHomePainel } from "./useDashboardData"
@@ -83,6 +83,25 @@ function numero(loading: boolean, value: number | undefined) {
   return value.toLocaleString("pt-BR")
 }
 
+
+const ACESSO_RAPIDO = [
+  { to: "/gestao/movimentacoes/vendas/todas", label: "Vendas", icon: Receipt, feature: "esq" },
+  { to: "/gestao/compras", label: "Compras", icon: ShoppingBag, feature: "dir" },
+  { to: "/lojas", label: "Lojas", icon: Store },
+  { to: "/cadastro-lojistas", label: "Lojistas", icon: Users },
+  { to: "/cadastro-produtos", label: "Produtos", icon: List },
+  { to: "/cadastro-fornecedores", label: "Fornecedores", icon: Truck },
+  { to: "/gestao/caixas", label: "Caixas", icon: Wallet },
+  { to: "/operators-management", label: "Operadores", icon: Users },
+] as const
+
+const FERRAMENTAS = [
+  { to: "/gestao/relatorios/imei", label: "Buscar IMEI", texto: "Rastreio completo do aparelho", icon: Search },
+  { to: "/gestao/compras?aba=melhores-precos", label: "Melhores Preços", texto: "Comparar fornecedores e trânsito", icon: Calculator },
+  { to: "/gestao/caixas?aba=caixas-lojas", label: "Caixas das lojas", texto: "Conferir caixas liberados", icon: Package },
+  { to: "/backoffice/avisos", label: "Avisos", texto: "Avisos para os clientes", icon: Megaphone },
+] as const
+
 export default function PremiumDashboard() {
   const { painel, loading, error } = useHomePainel()
   const hoje = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })
@@ -158,6 +177,46 @@ export default function PremiumDashboard() {
         </header>
 
         {error ? <p className="pdv-error" role="alert">{error}</p> : null}
+
+        <nav className="adm-home-shortcuts" aria-label="Acesso rápido do backoffice">
+          <div className="adm-home-secao">
+            <LayoutGrid size={18} strokeWidth={1.8} aria-hidden="true" />
+            <p>Acesso rápido</p>
+            <span>Atalhos para as principais ações</span>
+          </div>
+          <div className="adm-home-shortcuts-grid">
+            {ACESSO_RAPIDO.map((item) => {
+              const Icon = item.icon
+              const feature = "feature" in item ? item.feature : ""
+              return (
+                <Link key={item.label} className={feature ? `adm-home-shortcut adm-home-feature adm-home-lado-${feature}` : "adm-home-shortcut"} to={item.to}>
+                  <span className="adm-home-shortcut-icon" aria-hidden="true"><Icon size={26} strokeWidth={1.75} /></span>
+                  <span className="adm-home-shortcut-label">{item.label}</span>
+                </Link>
+              )
+            })}
+          </div>
+        </nav>
+
+        <nav className="adm-home-ferramentas" aria-label="Ferramentas do backoffice">
+          <div className="adm-home-secao">
+            <Sparkles size={18} strokeWidth={1.8} aria-hidden="true" />
+            <p>Ferramentas</p>
+            <span>Utilitários rápidos para o dia a dia</span>
+          </div>
+          <div className="adm-home-ferramentas-grid">
+            {FERRAMENTAS.map((item) => {
+              const Icon = item.icon
+              return (
+                <Link key={item.label} className="adm-home-ferramenta" to={item.to}>
+                  <span className="adm-home-ferramenta-icon" aria-hidden="true"><Icon size={34} strokeWidth={1.6} /></span>
+                  <span className="adm-home-shortcut-label">{item.label}</span>
+                  <span className="adm-home-ferramenta-texto">{item.texto}</span>
+                </Link>
+              )
+            })}
+          </div>
+        </nav>
 
         <LiberacoesPainel />
 

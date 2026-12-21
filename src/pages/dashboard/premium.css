@@ -668,3 +668,22 @@
     transition: none;
   }
 }
+
+/* Dashboard backoffice no mesmo desenho do dashboard dos lojistas:
+   Acesso rápido primeiro, Ferramentas depois, painel extra embaixo. */
+.adm-home-shortcuts,.adm-home-ferramentas{margin-top:18px}
+.adm-home-secao{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;color:var(--board-filament)}
+.adm-home-secao p{margin:0;color:var(--board-ink);font-size:1.05rem;font-weight:800}
+.adm-home-secao span{color:var(--board-muted);font-size:.88rem}
+.adm-home-shortcuts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.adm-home-shortcut{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:118px;padding:16px 10px;border:1px solid var(--board-rule);border-radius:22px;background:var(--board-panel);color:var(--board-ink);text-decoration:none;text-align:center;box-shadow:0 10px 24px rgba(28,16,8,.14)}
+.adm-home-feature{min-height:148px;background:linear-gradient(145deg,rgba(199,134,46,.28),var(--board-panel) 62%)}
+.adm-home-shortcut:hover,.adm-home-ferramenta:hover{border-color:rgba(199,134,46,.6)}
+.adm-home-shortcut-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:rgba(199,134,46,.18);color:var(--board-filament)}
+.adm-home-shortcut-label{font-weight:800;line-height:1.15}
+.adm-home-ferramentas-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.adm-home-ferramenta{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:148px;padding:18px 12px;border:1px solid var(--board-rule);border-radius:22px;background:var(--board-panel);color:var(--board-ink);text-decoration:none;text-align:center;box-shadow:0 10px 24px rgba(28,16,8,.14)}
+.adm-home-ferramenta-icon{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:rgba(199,134,46,.16);color:var(--board-filament)}
+.adm-home-ferramenta-texto{color:var(--board-muted);font-size:.86rem;line-height:1.3}
+@media(max-width:980px){.adm-home-shortcuts-grid,.adm-home-ferramentas-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.adm-home-shortcut{min-height:104px;padding:12px 6px}.adm-home-feature{min-height:124px}.adm-home-ferramenta{min-height:132px;padding:14px 8px}.adm-home-secao span{flex-basis:100%}}

@@ -75,7 +75,8 @@ function lerCacheTabela(clientId: string, storeId: string): CacheTabelaPrecos | 
     if (!Array.isArray(dados.categorias)) return null;
     return {
       categorias: dados.categorias,
-      categoriaId: String(dados.categoriaId || ""),
+      // Categoria nunca vem selecionada ao abrir: cache só acelera categorias/produtos.
+      categoriaId: "",
       produtosPorCategoria: dados.produtosPorCategoria && typeof dados.produtosPorCategoria === "object" ? dados.produtosPorCategoria : {},
       titulo: String(dados.titulo || ""),
       temaId: String(dados.temaId || ""),
@@ -735,11 +736,11 @@ function TabelaPrecosConteudo() {
     cacheInicialRef.current = lerCacheTabela(client?.id || "", storeId || "");
   }
   const cacheInicial = cacheInicialRef.current;
-  const produtosIniciais = cacheInicial?.produtosPorCategoria[cacheInicial.categoriaId] || [];
+  const produtosIniciais: PdvProduct[] = []; // abre sem categoria selecionada
   const [acesso, setAcesso] = useState<"carregando" | "ok" | "bloqueado" | "erro">("carregando");
   const [erro, setErro] = useState("");
   const [categorias, setCategorias] = useState<ProductCategory[]>(cacheInicial?.categorias || []);
-  const [categoriaId, setCategoriaId] = useState(cacheInicial?.categoriaId || "");
+  const [categoriaId, setCategoriaId] = useState("");
   const [produtos, setProdutos] = useState<PdvProduct[]>(produtosIniciais);
   const [marcados, setMarcados] = useState<Record<string, boolean>>(
     () => Object.fromEntries(produtosIniciais.map((item) => [item.id, precoVista(item) > 0])),
@@ -778,7 +779,7 @@ function TabelaPrecosConteudo() {
   const blobsRef = useRef<Blob[]>([]);
   const buscaRef = useRef(0);
   const produtosCacheLocalRef = useRef<Record<string, PdvProduct[]>>(cacheInicial?.produtosPorCategoria || {});
-  const categoriaNaTelaRef = useRef(cacheInicial?.categoriaId || "");
+  const categoriaNaTelaRef = useRef("");
   const chaveSessaoRef = useRef(chaveCacheTabela(client?.id || "", storeId || ""));
 
   const tema = TEMAS[TEMAS.length - 1];
@@ -912,10 +913,10 @@ function TabelaPrecosConteudo() {
     const cache = lerCacheTabela(client?.id || "", storeId || "");
     cacheInicialRef.current = cache;
     produtosCacheLocalRef.current = cache?.produtosPorCategoria || {};
-    categoriaNaTelaRef.current = cache?.categoriaId || "";
-    const lista = cache?.produtosPorCategoria[cache.categoriaId] || [];
+    categoriaNaTelaRef.current = "";
+    const lista: PdvProduct[] = [];
     setCategorias(cache?.categorias || categoriasPreRef.current || []);
-    setCategoriaId(cache?.categoriaId || "");
+    setCategoriaId("");
     setProdutos(lista);
     setMarcados(Object.fromEntries(lista.map((item) => [item.id, precoVista(item) > 0])));
     setTaxas(cache?.taxas || null);
