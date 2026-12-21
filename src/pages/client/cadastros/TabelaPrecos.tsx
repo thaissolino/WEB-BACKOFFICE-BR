@@ -247,10 +247,11 @@ function realDeCima(valor: number) {
 }
 
 /** Mesmo cálculo da calculadora de taxas: total = vista / (1 - taxa), parcela arredondada para cima. */
-function precoCartaoTaxas(vista: number, taxa: number) {
+function precoCartaoTaxas(vista: number, taxa: number, parcelas = 10) {
   if (!(vista > 0) || !(taxa >= 0) || taxa >= 100) return 0;
+  const n = Math.min(18, Math.max(1, Math.round(parcelas) || 10));
   const total = vista / (1 - taxa / 100);
-  return Math.round(realDeCima(total / 10) * 10 * 100) / 100;
+  return Math.round(realDeCima(total / n) * n * 100) / 100;
 }
 
 function nomeProduto(produto: PdvProduct) {
@@ -430,6 +431,8 @@ async function desenharPagina(opcoes: {
   titulo: string;
   chamadaLivre: string;
   comCartao: boolean;
+  parcelas?: number;
+  precoFixoCartao?: boolean;
   destaquePreco?: boolean;
   colorido?: boolean;
   linhas: LinhaTabela[];
@@ -637,7 +640,7 @@ async function desenharPagina(opcoes: {
     ctx.fillText("PRODUTO", 64, topoSecao - 16);
     ctx.textAlign = "right";
     ctx.fillText("À VISTA", 1016 - (opcoes.comCartao ? 150 : 0), topoSecao - 16);
-    if (opcoes.comCartao) ctx.fillText("10X CARTÃO", 1016, topoSecao - 16);
+    if (opcoes.comCartao) ctx.fillText(opcoes.precoFixoCartao ? "FIXO CARTÃO" : `${opcoes.parcelas || 10}X CARTÃO`, 1016, topoSecao - 16);
     opcoes.linhas.forEach((linha, i) => {
       const yy = topoSecao + 30 + i * alturaLinha;
       if (linha.secao) {
@@ -671,7 +674,7 @@ async function desenharPagina(opcoes: {
       ctx.fillText("PRODUTO", x0, topoPrecos - 6);
       ctx.textAlign = "right";
       ctx.fillText("À VISTA", x0 + largura - (opcoes.comCartao ? 150 : 0), topoPrecos - 6);
-      if (opcoes.comCartao) ctx.fillText("10X", x0 + largura, topoPrecos - 6);
+      if (opcoes.comCartao) ctx.fillText(opcoes.precoFixoCartao ? "FIXO" : `${opcoes.parcelas || 10}X`, x0 + largura, topoPrecos - 6);
       linhas.forEach((linha, i) => {
         const yy = topoPrecos + 34 + i * alturaLinha;
         if (i % 2 === 0) {
@@ -752,8 +755,11 @@ function TabelaPrecosConteudo() {
   const temaId = cacheInicial?.temaId || temaInicial();
   const [titulo, setTitulo] = useState(""); // sem campo de título: usa a categoria; loja/logo da loja aberta
   const [chamadaLivre, setChamadaLivre] = useState("");
-  const comCartao = true; // pôster sempre à vista + parcelado
-  const origemCartao = "taxas" as const; // parcelado pela calculadora de taxas
+  const [modoPreco, setModoPreco] = useState<"vista" | "cartao">("cartao");
+  const [parcelas, setParcelas] = useState(10);
+  const [precoFixoCartao, setPrecoFixoCartao] = useState(false);
+  const comCartao = modoPreco === "cartao";
+  const origemCartao = "taxas" as const; // parcelado pela calculadora de taxas do sistema
   const [fixos, setFixos] = useState<Record<string, string>>({});
   const [taxas, setTaxas] = useState<number[] | null>(cacheInicial?.taxas || null);
   const [lojaApi, setLojaApi] = useState(cacheInicial?.lojaApi || "");
@@ -767,6 +773,7 @@ function TabelaPrecosConteudo() {
   const [iaGerando, setIaGerando] = useState(false);
   const iaMarcada = true; // pôster sempre com IA, chave por baixo dos panos
   const [fundoIA, setFundoIA] = useState("");
+  const [geradas, setGeradas] = useState<Array<{ id: string; loja: string; categoria: string; pedido: string; imagemUrl: string; criadoEm: string }>>([]);
   const [iaAviso, setIaAviso] = useState("");
   const blobsRef = useRef<Blob[]>([]);
   const buscaRef = useRef(0);
@@ -804,7 +811,8 @@ function TabelaPrecosConteudo() {
     setCarregandoMais(false);
     if (modo === "tabela") setTitulo(nova?.name || "");
   }
-  const taxa10x = taxas && taxas.length === 20 && Number.isFinite(Number(taxas[11])) ? Number(taxas[11]) : TAXA_10X_PADRAO;
+  const taxaCartao = taxas && taxas.length === 20 && Number.isFinite(Number(taxas[parcelas + 1])) ? Number(taxas[parcelas + 1]) : TAXA_10X_PADRAO;
+  const taxa10x = taxaCartao;
 
   useEffect(() => {
     if (!client) return;
@@ -833,6 +841,9 @@ function TabelaPrecosConteudo() {
       setLojaApi(String(data?.store?.name || ""));
       setIaConfigurada(Boolean(data?.iaConfigurada));
       setAcesso("ok");
+      api.get("/clients/tabela-precos/ia/geradas", { params: storeId ? { storeId } : undefined })
+        .then((resposta) => { if (vivo) setGeradas(Array.isArray(resposta.data?.geradas) ? resposta.data.geradas : []); })
+        .catch(() => undefined);
     })().catch((err) => {
       if (!vivo) return;
       const parsed = parseError(err);
@@ -1167,10 +1178,26 @@ function TabelaPrecosConteudo() {
 
   function cartaoDoProduto(produto: PdvProduct) {
     const vista = precoVista(produto);
-    if (origemCartao === "taxas") return precoCartaoTaxas(vista, taxa10x);
-    const digitado = fixos[produto.id];
-    if (digitado !== undefined && digitado.trim()) return parseMoneyBr(digitado);
-    return precoCartaoTaxas(vista, taxa10x);
+    if (precoFixoCartao) {
+      const digitado = fixos[produto.id];
+      if (digitado !== undefined && digitado.trim()) return parseMoneyBr(digitado);
+    }
+    return precoCartaoTaxas(vista, taxaCartao, parcelas);
+  }
+
+  function alternarPrecoFixo(ligado: boolean) {
+    setPrecoFixoCartao(ligado);
+    if (ligado) {
+      // Congela o preço do cartão atual de cada produto: mudar as
+      // parcelas depois não muda o preço fixo (editável na lista).
+      setFixos((atual) => {
+        const novo = { ...atual };
+        for (const produto of produtos) {
+          if (!novo[produto.id]?.trim()) novo[produto.id] = formatMoneyRs(precoCartaoTaxas(precoVista(produto), taxaCartao, parcelas)).replace("R$ ", "");
+        }
+        return novo;
+      });
+    }
   }
 
   /** Cores unificadas: mesmo modelo/capacidade/preço vira uma linha; cor separada sai sozinha. */
@@ -1197,7 +1224,7 @@ function TabelaPrecosConteudo() {
       if (indice >= linhas.length) break;
       const vista = precoGrupo(grupo);
       linhas[indice].vista = vista;
-      linhas[indice].cartao = origemCartao === "taxas" ? precoCartaoTaxas(vista, taxa10x) : cartaoDoProduto(grupo[0]);
+      linhas[indice].cartao = origemCartao === "taxas" ? precoCartaoTaxas(vista, taxaCartao, parcelas) : cartaoDoProduto(grupo[0]);
       indice += 1;
     }
     return linhas.filter((linha) => linha.vista > 0);
@@ -1211,7 +1238,7 @@ function TabelaPrecosConteudo() {
         : []
     : linhasDeProdutos(selecionados);
 
-  const assinaturaPoster = JSON.stringify({ loja: lojaApi || storeName, pedido: chamadaLivre, comCartao: comCartaoEfetivo, linhas: linhasPrevia });
+  const assinaturaPoster = JSON.stringify({ loja: lojaApi || storeName, pedido: chamadaLivre, comCartao: comCartaoEfetivo, parcelas, precoFixoCartao, linhas: linhasPrevia });
   const assinaturaPosterRef = useRef("");
   useEffect(() => {
     if (assinaturaPosterRef.current && assinaturaPosterRef.current !== assinaturaPoster) {
@@ -1247,7 +1274,9 @@ function TabelaPrecosConteudo() {
         categoria: categoria?.name || tituloEfetivo,
         titulo: tituloEfetivo.trim() || categoria?.name || "",
         comCartao: comCartaoEfetivo,
-        linhas: linhas.map((linha) => ({ nome: linha.nome, vista: linha.vista, cartao: linha.cartao, secao: linha.secao })),
+        parcelas,
+        precoFixoCartao,
+        linhas: linhas.slice(0, 12).map((linha) => ({ nome: linha.nome, vista: linha.vista, cartao: linha.cartao, secao: linha.secao })),
       }, { timeout: 30000 });
       const inicio = Date.now();
       while (!data?.imagem && !data?.imagemUrl && data?.previsaoId && Date.now() - inicio < 180000) {
@@ -1274,6 +1303,9 @@ function TabelaPrecosConteudo() {
       }
       if (imagem) {
         setFundoIA(imagem);
+        api.get("/clients/tabela-precos/ia/geradas", { params: storeId ? { storeId } : undefined })
+          .then((resposta) => setGeradas(Array.isArray(resposta.data?.geradas) ? resposta.data.geradas : []))
+          .catch(() => undefined);
         setIaAviso("Pôster pronto na prévia. Confira produtos e preços antes de baixar; se algo sair errado, gere outra arte.");
       } else {
         setErro("A IA respondeu sem a arte. Tente de novo em instantes.");
@@ -1370,7 +1402,7 @@ function TabelaPrecosConteudo() {
         ? await carregarImagem(urlFotoProduto(primeiroComFoto.id, primeiroComFoto.photoFileId), true)
         : null;
 
-      const porPagina = ehPanfleto ? 24 : POR_PAGINA;
+      const porPagina = iaMarcada && iaConfigurada ? 10 : ehPanfleto ? 24 : POR_PAGINA;
       const paginas: LinhaTabela[][] = [];
       for (let i = 0; i < linhas.length; i += porPagina) {
         let pagina = linhas.slice(i, i + porPagina);
@@ -1385,7 +1417,7 @@ function TabelaPrecosConteudo() {
       const tituloImagem = tituloEfetivo.trim() || (ehPanfleto ? "Panfleto de ofertas" : categoria?.name || "Tabela de preços");
       const blobs: Blob[] = [];
       if (iaMarcada && iaConfigurada) {
-        // Pôster completo da IA por página: cena, logo inventada e tabela
+        // Pôster completo da IA por página: cena, logo da loja e tabela
         // central já vêm na imagem; nada é desenhado por cima.
         for (let i = 0; i < paginas.length; i += 1) {
           const fundo = paginas.length === 1 && fundoIA ? fundoIA : await gerarArteIa(paginas[i]);
@@ -1402,6 +1434,8 @@ function TabelaPrecosConteudo() {
           titulo: tituloImagem,
           chamadaLivre: "",
           comCartao: comCartaoEfetivo,
+          parcelas,
+          precoFixoCartao,
           destaquePreco: pedido.destaquePreco,
           colorido: pedido.colorido,
           linhas: paginas[i],
@@ -1498,15 +1532,36 @@ function TabelaPrecosConteudo() {
                 rows={6}
               />
             </label>
-            {chamadaLivre.trim() ? (
-              <div className="tabela-precos-entendido" role="status">
-                <strong>Entendi:</strong>{" "}
-                {pedido.entendidos.length ? pedido.entendidos.join(" · ") : "pedido para a arte com IA (não aparece escrito na tabela)"}
-              </div>
-            ) : null}
+            <fieldset className="tabela-precos-origem">
+              <legend>Preços na tabela</legend>
+              <label>
+                <input type="radio" name="modo-preco" checked={modoPreco === "vista"} onChange={() => setModoPreco("vista")} />
+                Só à vista
+              </label>
+              <label>
+                <input type="radio" name="modo-preco" checked={modoPreco === "cartao"} onChange={() => setModoPreco("cartao")} />
+                À vista e cartão
+              </label>
+              {comCartao ? (
+                <>
+                  <label>
+                    Parcelas no cartão
+                    <select value={parcelas} onChange={(event) => setParcelas(Number(event.target.value))} aria-label="Parcelas no cartão">
+                      {Array.from({ length: 18 }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>{n}x{taxas && taxas.length === 20 ? ` — taxa ${Number(taxas[n + 1]).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}%` : ""}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <input type="checkbox" checked={precoFixoCartao} onChange={(event) => alternarPrecoFixo(event.target.checked)} />
+                    Preço fixo no cartão (não muda com as parcelas)
+                  </label>
+                </>
+              ) : null}
+            </fieldset>
 
             <div className="tabela-precos-ia">
-              <button type="button" className="tabela-precos-adicionar" disabled={iaGerando || acesso !== "ok"} onClick={() => void gerarArteIa()}>
+              <button type="button" className="tabela-precos-gerar tabela-precos-gerar-poster" disabled={iaGerando || acesso !== "ok"} onClick={() => void gerarArteIa()}>
                 {iaGerando ? "Gerando pôster…" : fundoIA ? "Gerar outro pôster" : "Gerar pôster"}
               </button>
               {iaAviso ? <p role="status">{iaAviso}</p> : null}
@@ -1601,11 +1656,9 @@ function TabelaPrecosConteudo() {
             {!carregando && categoria && !visiveis.length ? <p>Nenhum produto ativo nesta categoria.</p> : null}
             {!categoria ? <p>Os produtos da categoria aparecem aqui, já com os preços do sistema.</p> : null}
 
-            {comCartaoEfetivo ? (
-              <p className="tabela-precos-colunas">
-                <span>Produto</span><span>À vista</span><span>10x cartão</span>
-              </p>
-            ) : null}
+            <p className={`tabela-precos-colunas${comCartaoEfetivo ? "" : " so-vista"}`}>
+              <span>Produto</span><span>À vista</span>{comCartaoEfetivo ? <span>{precoFixoCartao ? "Fixo cartão" : `${parcelas}x cartão`}</span> : null}
+            </p>
             <div className="tabela-precos-lista">
               {gruposVisiveis.map((grupo) => {
                 const representante = grupo.produtos[0];
@@ -1635,9 +1688,20 @@ function TabelaPrecosConteudo() {
                       </label>
                       <span className="tabela-precos-preco">{vista > 0 ? formatMoneyRs(vista) : "sem preço"}</span>
                       {comCartaoEfetivo ? (
-                        <span className="tabela-precos-preco tabela-precos-cartao">
-                          {vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)) : "—"}
-                        </span>
+                        precoFixoCartao ? (
+                          <input
+                            className="tabela-precos-fixo"
+                            value={fixos[representante.id] || ""}
+                            placeholder={vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxaCartao, parcelas)).replace("R$ ", "") : "0,00"}
+                            aria-label={`Preço fixo no cartão de ${grupo.nome || representante.code}`}
+                            inputMode="decimal"
+                            onChange={(event) => setFixos((atual) => ({ ...atual, [representante.id]: event.target.value }))}
+                          />
+                        ) : (
+                          <span className="tabela-precos-preco tabela-precos-cartao">
+                            {vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxaCartao, parcelas)) : "—"}
+                          </span>
+                        )
                       ) : null}
                       {unificado ? (
                         <button
@@ -1778,6 +1842,25 @@ function TabelaPrecosConteudo() {
                 </div>
               ))}
               {!linhasPrevia.length ? <p>Adicione categorias para ver o panfleto montando aqui.</p> : null}
+            </div>
+          </div>
+        ) : null}
+
+        {geradas.length ? (
+          <div className="tabela-precos-geradas">
+            <h2>Imagens geradas</h2>
+            <div className="tabela-precos-geradas-grid">
+              {geradas.map((arte) => (
+                <figure key={arte.id}>
+                  <button type="button" onClick={() => setFundoIA(arte.imagemUrl)} title="Usar esta imagem na prévia">
+                    <img src={arte.imagemUrl} alt={`Pôster gerado ${arte.categoria || arte.loja}`} loading="lazy" />
+                  </button>
+                  <figcaption>
+                    <span>{[arte.loja, arte.categoria].filter(Boolean).join(" · ")}</span>
+                    <a href={arte.imagemUrl} target="_blank" rel="noreferrer">Abrir</a>
+                  </figcaption>
+                </figure>
+              ))}
             </div>
           </div>
         ) : null}
