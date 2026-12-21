@@ -6,6 +6,7 @@ import { avisarSalvo } from "../../avisoSalvo";
 import CadastroShell from "../CadastroShell";
 import { formatMoneyBr, parseMoneyBr, type PdvProduct, type PdvProductCategory } from "./types";
 import { useProductPhotoUrl } from "./GradePhotoThumb";
+import { usePdvSession } from "../../dashboard/PdvShell";
 
 export default function AlterarEstoque() {
   const { categoryId } = useParams();
@@ -147,6 +148,12 @@ function EstoqueCategorias() {
 
 function EstoqueProdutos({ categoryId }: { categoryId: string }) {
   const navigate = useNavigate();
+  const { storeId, storeName } = usePdvSession();
+  const [imeiOpenId, setImeiOpenId] = useState<string | null>(null);
+  const [imeiText, setImeiText] = useState("");
+  const [imeiFinal, setImeiFinal] = useState("");
+  const [imeiBusy, setImeiBusy] = useState(false);
+  const [imeiResults, setImeiResults] = useState<Array<{ imei: string; texto: string; ok: boolean }>>([]);
   const [categoryName, setCategoryName] = useState(categoryId);
   const [draft, setDraft] = useState({ code: "", grade: "", name: "" });
   const [applied, setApplied] = useState(draft);
@@ -164,7 +171,7 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
     setLoading(true);
     Promise.all([
       api.get("/clients/products", {
-        params: { ativo: "1", categoryId },
+        params: { ativo: "1", categoryId, storeId: storeId || undefined, stockField: "loja" },
       }),
       api.get("/clients/products/categories"),
     ])
@@ -173,7 +180,7 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
         setRows(products);
         const nextStock: Record<string, string> = {};
         products.forEach((item) => {
-          nextStock[item.id] = String(item.stockQuantity).replace(".", ",");
+          nextStock[item.id] = String(item.lojaStock ?? item.stockQuantity).replace(".", ",");
         });
         setStock(nextStock);
         const cat = ((catsRes.data.categories as PdvProductCategory[]) ?? []).find(
@@ -193,7 +200,7 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoryId]);
+  }, [categoryId, storeId]);
 
   useEffect(() => {
     if (!photoFile) {
@@ -229,18 +236,98 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
     try {
       const { data } = await api.patch(`/clients/products/${productId}/stock`, {
         stockQuantity: qty,
+        storeId: storeId || undefined,
       });
       const product = data.product as PdvProduct;
       setRows((current) => current.map((item) => (item.id === productId ? product : item)));
       setStock((current) => ({
         ...current,
-        [productId]: String(product.stockQuantity).replace(".", ","),
+        [productId]: String(product.lojaStock ?? product.stockQuantity).replace(".", ","),
       }));
       setToast("Estoque atualizado.");
       avisarSalvo("Estoque salvo.");
     } catch (err) {
       const parsed = parseError(err);
       setToast(parsed.friend || parsed.message || "Falha ao atualizar estoque.");
+    }
+  }
+
+  function abrirImeis(item: PdvProduct) {
+    if (imeiOpenId === item.id) return;
+    setImeiOpenId(item.id);
+    setImeiText("");
+    setImeiResults([]);
+    setImeiFinal(stock[item.id] ?? String(item.lojaStock ?? item.stockQuantity).replace(".", ","));
+  }
+
+  async function ligarImeis(item: PdvProduct) {
+    const lista = Array.from(
+      new Set(
+        imeiText
+          .split(/[\s,;]+/)
+          .map((parte) => parte.replace(/\D/g, ""))
+          .filter(Boolean),
+      ),
+    );
+    if (!lista.length) {
+      setToast("Cole pelo menos um IMEI, um por linha.");
+      return;
+    }
+    if (!storeId) {
+      setToast("Escolha a loja no topo antes de ligar os IMEIs.");
+      return;
+    }
+    const final = parseMoneyBr(imeiFinal);
+    if (!Number.isFinite(final) || final < 0) {
+      setToast("Informe o estoque final exato da loja.");
+      return;
+    }
+    setImeiBusy(true);
+    const resultados: Array<{ imei: string; texto: string; ok: boolean }> = [];
+    for (const imei of lista) {
+      if (imei.length < 8 || imei.length > 40) {
+        resultados.push({ imei, texto: "IMEI inválido, não entrou.", ok: false });
+        setImeiResults([...resultados]);
+        continue;
+      }
+      try {
+        const { data } = await api.post(`/clients/products/${item.id}/imeis`, { imei, storeId });
+        resultados.push({
+          imei,
+          texto: data?.jaEstava ? "Já estava ligado neste produto." : "Ligado agora.",
+          ok: true,
+        });
+      } catch (err) {
+        const parsed = parseError(err);
+        resultados.push({ imei, texto: parsed.friend || parsed.message || "Não entrou.", ok: false });
+      }
+      setImeiResults([...resultados]);
+    }
+    try {
+      const { data } = await api.patch(`/clients/products/${item.id}/stock`, {
+        stockQuantity: final,
+        storeId,
+      });
+      const product = data.product as PdvProduct;
+      setRows((current) => current.map((row) => (row.id === item.id ? product : row)));
+      setStock((current) => ({
+        ...current,
+        [item.id]: String(product.lojaStock ?? product.stockQuantity).replace(".", ","),
+      }));
+      const ligados = resultados.filter((r) => r.ok).length;
+      setToast(
+        `IMEIs: ${ligados} de ${lista.length} ligados. Estoque da loja ficou em ${String(final).replace(".", ",")}.`,
+      );
+      avisarSalvo("IMEIs e estoque salvos.");
+    } catch (err) {
+      const parsed = parseError(err);
+      setToast(
+        parsed.friend ||
+          parsed.message ||
+          "IMEIs ligados, mas não consegui deixar o estoque final exato. Confira o estoque.",
+      );
+    } finally {
+      setImeiBusy(false);
     }
   }
 
@@ -413,7 +500,12 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
                           className="pdv-cad-stock-num"
                           value={stock[item.id] ?? String(item.stockQuantity)}
                           onChange={(event) => setStock({ ...stock, [item.id]: event.target.value })}
-                          onBlur={(event) => void saveStock(item.id, event.target.value)}
+                          onFocus={() => abrirImeis(item)}
+                          onBlur={(event) => {
+                            if (parseMoneyBr(event.target.value) !== (item.lojaStock ?? item.stockQuantity)) {
+                              void saveStock(item.id, event.target.value);
+                            }
+                          }}
                           inputMode="decimal"
                           aria-label={`Alterar estoque de ${item.name}`}
                         />
@@ -433,6 +525,83 @@ function EstoqueProdutos({ categoryId }: { categoryId: string }) {
                         </button>
                       </td>
                     </tr>
+                    {imeiOpenId === item.id ? (
+                      <tr>
+                        <td colSpan={6} style={{ background: "#fffdf8", padding: "12px" }}>
+                          <div style={{ display: "grid", gap: "10px", maxWidth: "640px" }}>
+                            <strong>
+                              IMEIs de {item.code} - {item.name}
+                              {storeName ? ` na loja ${storeName}` : ""}
+                            </strong>
+                            <label style={{ display: "grid", gap: "6px" }}>
+                              Cole os IMEIs, um por linha
+                              <textarea
+                                value={imeiText}
+                                onChange={(event) => setImeiText(event.target.value)}
+                                rows={6}
+                                inputMode="numeric"
+                                placeholder={"3567...\n3567..."}
+                                style={{
+                                  width: "100%",
+                                  boxSizing: "border-box",
+                                  border: "1px solid #cfc6b8",
+                                  borderRadius: "10px",
+                                  padding: "10px",
+                                  background: "#fff",
+                                  color: "#1a1511",
+                                }}
+                              />
+                            </label>
+                            <label style={{ display: "grid", gap: "6px", maxWidth: "220px" }}>
+                              Estoque final exato da loja
+                              <input
+                                value={imeiFinal}
+                                onChange={(event) => setImeiFinal(event.target.value)}
+                                inputMode="decimal"
+                                style={{
+                                  border: "1px solid #cfc6b8",
+                                  borderRadius: "10px",
+                                  padding: "10px",
+                                  background: "#fff",
+                                  color: "#1a1511",
+                                }}
+                              />
+                            </label>
+                            <p className="pdv-cad-kicker" style={{ margin: 0 }}>
+                              Ligar IMEI não dobra o estoque: no fim ele fica exatamente no número
+                              acima. IMEI que já estiver ligado não entra de novo.
+                            </p>
+                            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                              <button
+                                className="pdv-cad-btn pdv-cad-btn-ink"
+                                type="button"
+                                disabled={imeiBusy}
+                                onClick={() => void ligarImeis(item)}
+                              >
+                                {imeiBusy ? "Ligando IMEIs…" : "Ligar IMEIs e deixar o estoque exato"}
+                              </button>
+                              <button
+                                className="pdv-cad-btn"
+                                type="button"
+                                disabled={imeiBusy}
+                                onClick={() => setImeiOpenId(null)}
+                              >
+                                Fechar
+                              </button>
+                            </div>
+                            {imeiResults.length ? (
+                              <ul style={{ margin: 0, paddingLeft: "18px", display: "grid", gap: "4px" }}>
+                                {imeiResults.map((resultado) => (
+                                  <li key={resultado.imei} style={{ color: resultado.ok ? "#1a1511" : "#9b1c1c" }}>
+                                    {resultado.imei} — {resultado.texto}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null}
                   </Fragment>
                 ))}
               </tbody>
