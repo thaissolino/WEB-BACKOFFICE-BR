@@ -515,8 +515,14 @@ export function InvoiceHistoryReport({
                 : sales.get(id) || catalogo || lojas;
             const atual = current[id];
             next[id] = {
-              sale: atual && !vazio(atual.sale) ? atual.sale : venda > 0 ? formatMoneyBr(venda) : "",
-              lojas: atual && !vazio(atual.lojas) ? atual.lojas : lojas > 0 ? formatMoneyBr(lojas) : "",
+              sale:
+                atual && !vazio(atual.sale)
+                  ? formatMoneyBr(parseMoneyBr(atual.sale))
+                  : formatMoneyBr(venda > 0 ? venda : 0),
+              lojas:
+                atual && !vazio(atual.lojas)
+                  ? formatMoneyBr(parseMoneyBr(atual.lojas))
+                  : formatMoneyBr(lojas > 0 ? lojas : 0),
             };
           }
           return next;
@@ -634,8 +640,14 @@ export function InvoiceHistoryReport({
                 : sales.get(id) || catalogo || lojas;
             const atual = current[id];
             next[id] = {
-              sale: atual && !vazio(atual.sale) ? atual.sale : venda > 0 ? formatMoneyBr(venda) : "",
-              lojas: atual && !vazio(atual.lojas) ? atual.lojas : lojas > 0 ? formatMoneyBr(lojas) : "",
+              sale:
+                atual && !vazio(atual.sale)
+                  ? formatMoneyBr(parseMoneyBr(atual.sale))
+                  : formatMoneyBr(venda > 0 ? venda : 0),
+              lojas:
+                atual && !vazio(atual.lojas)
+                  ? formatMoneyBr(parseMoneyBr(atual.lojas))
+                  : formatMoneyBr(lojas > 0 ? lojas : 0),
             };
           }
           return next;
@@ -1934,13 +1946,23 @@ export function InvoiceHistoryReport({
                                   className="w-full min-w-0 rounded border border-gray-300 px-2 py-1 text-right text-sm"
                                   inputMode="decimal"
                                   aria-label="Venda sugerida"
-                                  value={saleDrafts[product.productId]?.sale ?? ""}
+                                  onFocus={(event) => event.currentTarget.select()}
+                                  onBlur={(event) =>
+                                    setSaleDrafts((current) => ({
+                                      ...current,
+                                      [product.productId]: {
+                                        sale: formatMoneyBr(parseMoneyBr(event.target.value)),
+                                        lojas: current[product.productId]?.lojas || "0,00",
+                                      },
+                                    }))
+                                  }
+                                  value={saleDrafts[product.productId]?.sale || "0,00"}
                                   onChange={(event) =>
                                     setSaleDrafts((current) => ({
                                       ...current,
                                       [product.productId]: {
                                         sale: event.target.value,
-                                        lojas: current[product.productId]?.lojas ?? "",
+                                        lojas: current[product.productId]?.lojas || "0,00",
                                       },
                                     }))
                                   }
@@ -1961,12 +1983,22 @@ export function InvoiceHistoryReport({
                                 className="w-full min-w-0 rounded border border-gray-300 px-2 py-1 text-right text-sm"
                                 inputMode="decimal"
                                 aria-label="Tabela lojas"
-                                value={saleDrafts[product.productId]?.lojas ?? ""}
+                                onFocus={(event) => event.currentTarget.select()}
+                                onBlur={(event) =>
+                                  setSaleDrafts((current) => ({
+                                    ...current,
+                                    [product.productId]: {
+                                      sale: current[product.productId]?.sale || "0,00",
+                                      lojas: formatMoneyBr(parseMoneyBr(event.target.value)),
+                                    },
+                                  }))
+                                }
+                                value={saleDrafts[product.productId]?.lojas || "0,00"}
                                 onChange={(event) =>
                                   setSaleDrafts((current) => ({
                                     ...current,
                                     [product.productId]: {
-                                      sale: current[product.productId]?.sale ?? "",
+                                      sale: current[product.productId]?.sale || "0,00",
                                       lojas: event.target.value,
                                     },
                                   }))
@@ -2710,9 +2742,9 @@ export function InvoiceHistoryReport({
                             {(() => {
                               const draft = saleDrafts[item.id];
                               const venda =
-                                draft?.sale || (item.salePrice > 0 ? formatMoneyBr(item.salePrice) : "");
-                              const lojas = draft?.lojas || "";
-                              const texto = (valor: string) => (valor ? `R$ ${valor}` : "—");
+                                draft?.sale || formatMoneyBr(item.salePrice > 0 ? item.salePrice : 0);
+                              const lojas = draft?.lojas || "0,00";
+                              const texto = (valor: string) => `R$ ${formatMoneyBr(parseMoneyBr(valor))}`;
                               return `Venda ${texto(venda)} · Lojas ${texto(lojas)}`;
                             })()}
                           </span>

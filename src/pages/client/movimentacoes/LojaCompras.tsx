@@ -5,7 +5,6 @@ import { CheckCircle2, Clock, Plus, Printer, RotateCcw, Search, Trash2, UserRoun
 import { api, parseError } from "../../../services/api"
 import { CadastroFrame } from "../cadastros/CadastroShell"
 import { lojaAberta } from "../lojaAberta"
-import { AVISO_ESTORNAR_COMPRA } from "../cadastros/usuarios/groupEvents"
 import { usePodeEstornarCompra } from "../cadastros/usuarios/useVerCusto"
 import PdvOverlayModal from "../dashboard/PdvOverlayModal"
 import { imprimirEtiquetasPadrao, type EtiquetaOpcoes } from "../../gestao-invoices/components/utils/etiquetaPadrao"
@@ -186,6 +185,8 @@ export function NovasCompras() {
   const [imprimindo, setImprimindo] = useState("")
   const podeEstornar = usePodeEstornarCompra()
   const podeMarcar = faixa === "concluidas" && podeEstornar === true
+  // Sem o evento 50 a coluna Estornar nem aparece (nem o aviso do evento).
+  const mostrarAcao = faixa === "abertas" || podeMarcar
 
   function aplicar(rows: Compra[]) {
     setCompras(rows)
@@ -271,10 +272,7 @@ export function NovasCompras() {
   }
 
   async function estornar(compra: Compra) {
-    if (podeEstornar !== true) {
-      setAviso(AVISO_ESTORNAR_COMPRA)
-      return
-    }
+    if (podeEstornar !== true) return
     if (!window.confirm(`Estornar a compra ${rotuloPedido(compra.code)}?`)) return
     try {
       await api.post(`/clients/compras/${compra.id}/estornar`)
@@ -323,9 +321,6 @@ export function NovasCompras() {
             </button>
           </div>
           {aviso ? <p className="pdv-compra-aviso">{aviso}</p> : null}
-          {faixa === "concluidas" && podeEstornar === false ? (
-            <p className="pdv-compra-aviso">{AVISO_ESTORNAR_COMPRA}</p>
-          ) : null}
           {!aviso && visiveis.length === 0 ? <p className="pdv-compra-aviso">Nenhuma compra nesta lista.</p> : null}
           {visiveis.length > 0 ? (
             <div className="pdv-cad-table-wrap">
@@ -338,7 +333,9 @@ export function NovasCompras() {
                     <th>Valor</th>
                     <th>Status</th>
                     {faixa === "concluidas" ? <th className="pdv-col-num">Etiqueta</th> : null}
-                    <th className="pdv-col-num">{faixa === "abertas" ? "Excluir" : faixa === "concluidas" ? "Estornar" : ""}</th>
+                    {mostrarAcao ? (
+                      <th className="pdv-col-num">{faixa === "abertas" ? "Excluir" : "Estornar"}</th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -378,6 +375,7 @@ export function NovasCompras() {
                             </button>
                           </td>
                         ) : null}
+                        {mostrarAcao ? (
                         <td className="pdv-col-num">
                           {compra.status === "aberta" ? (
                             <button
@@ -408,6 +406,7 @@ export function NovasCompras() {
                             </button>
                           ) : null}
                         </td>
+                        ) : null}
                       </tr>
                   ))}
                 </tbody>
