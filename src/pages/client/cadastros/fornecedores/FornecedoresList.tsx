@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Calendar, Plus, RefreshCw, Search, UserRound, X } from "lucide-react";
+import { Calendar, Plus, RefreshCw, Search, Trash2, UserRound, X } from "lucide-react";
 import { api, parseError } from "../../../../services/api";
 import { avisarSalvo } from "../../avisoSalvo";
 import { formatCnpj } from "../../../../utils/brMasks";
@@ -85,6 +85,43 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
       setRows((atual) => atual.filter((item) => !gone.has(item.code)));
       setSelected({});
       avisarSalvo(action === "reativar" ? "Fornecedor reativado." : "Fornecedor inativado.");
+    } catch (err) {
+      const parsed = parseError(err);
+      setError(parsed.friend || parsed.message || "Não foi possível concluir.");
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function runOnOne(action: "inativar" | "reativar" | "excluir", item: PdvSupplier) {
+    if (acting) return;
+    const nome = item.fantasia || item.razao || String(item.code);
+    const pergunta =
+      action === "excluir"
+        ? `Excluir de vez o fornecedor ${nome} (código ${item.code})?`
+        : `${action === "reativar" ? "Reativar" : "Inativar"} o fornecedor ${nome}?`;
+    if (!window.confirm(pergunta)) return;
+    setActing(true);
+    setError("");
+    try {
+      if (action === "excluir") {
+        await api.delete(`/clients/suppliers/${item.code}`);
+      } else {
+        await api.put(`/clients/suppliers/${item.code}`, { active: action === "reativar" });
+      }
+      setRows((atual) => atual.filter((row) => row.code !== item.code));
+      setSelected((atual) => {
+        const next = { ...atual };
+        delete next[item.code];
+        return next;
+      });
+      avisarSalvo(
+        action === "excluir"
+          ? "Fornecedor excluído."
+          : action === "reativar"
+            ? "Fornecedor reativado."
+            : "Fornecedor inativado.",
+      );
     } catch (err) {
       const parsed = parseError(err);
       setError(parsed.friend || parsed.message || "Não foi possível concluir.");
@@ -191,6 +228,8 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
                       aria-label="Selecionar todos"
                     />
                   </th>
+                  <th className="pdv-col-num">{isInactive ? "Reativar" : "Inativar"}</th>
+                  <th className="pdv-col-num">Excluir</th>
                 </tr>
               </thead>
               <tbody>
@@ -231,6 +270,29 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
                         onChange={(event) => setSelected({ ...selected, [item.code]: event.target.checked })}
                         aria-label={`Selecionar ${item.fantasia || item.razao}`}
                       />
+                    </td>
+                    <td className="pdv-col-num">
+                      <button
+                        className={isInactive ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
+                        type="button"
+                        disabled={acting}
+                        onClick={() => void runOnOne(isInactive ? "reativar" : "inativar", item)}
+                      >
+                        {isInactive ? "Reativar" : "Inativar"}
+                      </button>
+                    </td>
+                    <td className="pdv-col-num">
+                      <button
+                        className="pdv-cad-btn pdv-cad-btn-red"
+                        type="button"
+                        disabled={acting}
+                        title="Excluir"
+                        aria-label={`Excluir ${item.fantasia || item.razao}`}
+                        onClick={() => void runOnOne("excluir", item)}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                        Excluir
+                      </button>
                     </td>
                   </tr>
                 ))}
