@@ -1,3 +1,4 @@
+import { sessaoGet } from "../../../services/sessaoAba";
 import { FormEvent, useEffect, useMemo, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { CheckCircle2, Clock, Plus, Printer, RotateCcw, Search, Trash2, UserRound } from "lucide-react"
@@ -171,7 +172,7 @@ function pedirCompras() {
 
 export function aquecerCompras() {
   if (comprasCache || comprasPedido) return
-  if (!localStorage.getItem("@client:token")) return
+  if (!sessaoGet("@client:token")) return
   void pedirCompras().catch(() => undefined)
 }
 

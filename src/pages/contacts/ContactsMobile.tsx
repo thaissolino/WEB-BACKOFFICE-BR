@@ -1,3 +1,4 @@
+import { sessaoGet } from "../../services/sessaoAba";
 import { useEffect, useState, useRef } from "react";
 import { api } from "../../services/api";
 import Header from "../../components/Header";
@@ -82,7 +83,7 @@ const ContactsMobile: React.FC = () => {
   // Função que será chamada ao clicar no botão de delete
   const handleDelete = async (userName: string) => {
     try {
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
       if (!token) {
         setMessage("Token não encontrado!");
         setSeverity("error");
@@ -108,7 +109,7 @@ const ContactsMobile: React.FC = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const token = localStorage.getItem("@backoffice:token");
+        const token = sessaoGet("@backoffice:token");
         if (!token) {
           setMessage("Token não encontrado!");
           setSeverity("error");

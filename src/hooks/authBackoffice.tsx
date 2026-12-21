@@ -1,3 +1,4 @@
+import { sessaoGet, sessaoRemove, sessaoSet } from "../services/sessaoAba";
 import {
   createContext,
   useCallback,
@@ -52,8 +53,8 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
   const [isAuthenticated, setIsAuthenticate] = useState(() => {
     try {
       return (
-        !!localStorage.getItem("@backoffice:token") &&
-        !!localStorage.getItem("@backoffice:user")
+        !!sessaoGet("@backoffice:token") &&
+        !!sessaoGet("@backoffice:user")
       );
     } catch {
       return false;
@@ -62,8 +63,8 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
 
   const [user, setUser] = useState<User | undefined>(() => {
     try {
-      const userString = localStorage.getItem("@backoffice:user");
-      const token = localStorage.getItem("@backoffice:token");
+      const userString = sessaoGet("@backoffice:user");
+      const token = sessaoGet("@backoffice:token");
 
       if (userString && token) {
         const userData = JSON.parse(userString);
@@ -83,11 +84,11 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
       const userData = response.data.user;
 
       setUser(userData);
-      localStorage.setItem("@backoffice:token", token);
-      localStorage.setItem("@backoffice:user", JSON.stringify(userData));
+      sessaoSet("@backoffice:token", token);
+      sessaoSet("@backoffice:user", JSON.stringify(userData));
 
-      const savedToken = localStorage.getItem("@backoffice:token");
-      const savedUser = localStorage.getItem("@backoffice:user");
+      const savedToken = sessaoGet("@backoffice:token");
+      const savedUser = sessaoGet("@backoffice:user");
       if (!savedToken || !savedUser) {
         throw new Error("Falha ao persistir os dados tente novamente.");
       }
@@ -104,7 +105,7 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
         message: err?.response?.data?.message,
         friend: err?.response?.data?.friend,
       });
-      localStorage.removeItem("@backoffice:token");
+      sessaoRemove("@backoffice:token");
       delete api.defaults.headers.common["Authorization"];
 
       const status = err?.response?.status;
@@ -142,13 +143,14 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
 
   const onLogout = useCallback((redirectToSessionExpired = false) => {
     try {
-      localStorage.removeItem("@backoffice:token");
-      localStorage.removeItem("@backoffice:account");
-      localStorage.removeItem("@backoffice:user");
-      localStorage.removeItem("@stricv2:token");
-      localStorage.removeItem("@stricv2:account");
-      localStorage.removeItem("@stricv2:user");
-      sessionStorage.clear();
+      sessaoRemove("@backoffice:token");
+      sessaoRemove("@backoffice:account");
+      sessaoRemove("@backoffice:user");
+      sessaoRemove("@stricv2:token");
+      sessaoRemove("@stricv2:account");
+      sessaoRemove("@stricv2:user");
+      // Sem sessionStorage.clear(): sair do operador nesta aba não apaga
+      // a sessão do lojista da mesma aba nem a de outras abas.
       delete api.defaults.headers.common["Authorization"];
       setIsAuthenticate(false);
       if (redirectToSessionExpired) {
@@ -158,9 +160,9 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
       }
     } catch (error) {
       console.error("Erro durante logout:", error);
-      localStorage.removeItem("@backoffice:token");
-      localStorage.removeItem("@backoffice:account");
-      localStorage.removeItem("@backoffice:user");
+      sessaoRemove("@backoffice:token");
+      sessaoRemove("@backoffice:account");
+      sessaoRemove("@backoffice:user");
       delete api.defaults.headers.common["Authorization"];
       setIsAuthenticate(false);
       if (redirectToSessionExpired) {
@@ -176,8 +178,8 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
   // refresh nas demais telas). Regra: no refresh o usuário só sai do sistema
   // se o token estiver expirado/inválido (401 / SESSION_EXPIRED).
   const initialize = useCallback(async () => {
-    const token = localStorage.getItem("@backoffice:token");
-    const userString = localStorage.getItem("@backoffice:user");
+    const token = sessaoGet("@backoffice:token");
+    const userString = sessaoGet("@backoffice:user");
 
     if (!token || !userString) {
       // Sem token/user: só desloga e deixa o app redirecionar para login (não manda para session-expired)
@@ -190,11 +192,11 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (data?.user?.access_token) {
-        localStorage.setItem("@backoffice:token", data.user.access_token);
+        sessaoSet("@backoffice:token", data.user.access_token);
         delete api.defaults.headers.common["Authorization"];
         if (data.user) {
           setUser(data.user);
-          localStorage.setItem("@backoffice:user", JSON.stringify(data.user));
+          sessaoSet("@backoffice:user", JSON.stringify(data.user));
         }
         setIsAuthenticate(true);
       } else {
@@ -221,12 +223,12 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
         if (url.includes("/clients/") || path.startsWith("/client") || path.startsWith("/lojista")) {
           return config;
         }
-        const token = localStorage.getItem("@backoffice:token");
+        const token = sessaoGet("@backoffice:token");
         if (!token && !isFetchingAccount && !url.includes("/auth/")) {
           isFetchingAccount = true;
           await initialize();
           isFetchingAccount = false;
-          const newToken = localStorage.getItem("@backoffice:token");
+          const newToken = sessaoGet("@backoffice:token");
           if (newToken && !config.headers.Authorization) {
             config.headers.Authorization = `Bearer ${newToken}`;
           }

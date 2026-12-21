@@ -1,3 +1,4 @@
+import { sessaoGet } from "../../../../services/sessaoAba";
 import { api } from "../../../../services/api"
 
 export type CatalogKind =
@@ -195,7 +196,7 @@ export function payloadStr(item: CatalogItem, key: string) {
 
 export function clientIdDoLojista() {
   try {
-    const raw = localStorage.getItem("@client:user")
+    const raw = sessaoGet("@client:user")
     return raw ? String(JSON.parse(raw).id || "") : ""
   } catch {
     return ""

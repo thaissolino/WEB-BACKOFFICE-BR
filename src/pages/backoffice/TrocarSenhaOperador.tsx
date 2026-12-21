@@ -1,3 +1,4 @@
+import { sessaoGet, sessaoSet } from "../../services/sessaoAba";
 import { FormEvent, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { api, parseError } from "../../services/api";
@@ -25,11 +26,11 @@ export default function TrocarSenhaOperador({ voluntaria = false }: { voluntaria
     setSalvando(true);
     try {
       await api.post("/auth/backoffice/change-password", { newPassword: senha });
-      const salvo = localStorage.getItem("@backoffice:user");
+      const salvo = sessaoGet("@backoffice:user");
       if (salvo) {
         const user = JSON.parse(salvo);
         user.mustChangePassword = false;
-        localStorage.setItem("@backoffice:user", JSON.stringify(user));
+        sessaoSet("@backoffice:user", JSON.stringify(user));
       }
       if (voluntaria) {
         setPronta(true);

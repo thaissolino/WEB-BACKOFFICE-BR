@@ -1,3 +1,4 @@
+import { sessaoSet } from "../../services/sessaoAba";
 import React, { useState } from "react";
 import { useAuthBackoffice } from "../../hooks/authBackoffice";
 import { useTheme } from "@mui/material";
@@ -70,7 +71,7 @@ const AdmManagementPerfilEdit: React.FC = () => {
 
       const newUser = {...user, name: updatedOperator2.name, email: updatedOperator2.email};
 
-      localStorage.setItem("@backoffice:user", JSON.stringify(newUser));
+      sessaoSet("@backoffice:user", JSON.stringify(newUser));
 
     setTimeout(() => {
       setLoading(false);

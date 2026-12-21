@@ -1,3 +1,4 @@
+import { sessaoGet } from "../../../services/sessaoAba";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthBackoffice } from "../../../hooks/authBackoffice";
@@ -11,7 +12,7 @@ function ultimoAdm() {
   try {
     const salvo = localStorage.getItem(ULTIMO_ADM);
     if (salvo) return salvo;
-    const user = JSON.parse(localStorage.getItem("@backoffice:user") || "");
+    const user = JSON.parse(sessaoGet("@backoffice:user") || "");
     return String(user?.email || "");
   } catch {
     return "";
@@ -111,7 +112,7 @@ export function SignIn() {
       setErrorMessage("");
       await onSignIn({ email: emailLower, password });
       localStorage.setItem(ULTIMO_ADM, emailLower);
-      const saved = JSON.parse(localStorage.getItem("@backoffice:user") || "{}");
+      const saved = JSON.parse(sessaoGet("@backoffice:user") || "{}");
       const next = saved?.mustChangePassword
         ? "/backoffice/trocar-senha"
         : isPrintOnlyAccount(saved)

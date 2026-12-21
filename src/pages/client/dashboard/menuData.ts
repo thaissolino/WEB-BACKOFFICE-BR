@@ -1,3 +1,4 @@
+import { sessaoGet } from "../../../services/sessaoAba";
 import { clienteSoCompras } from "../../../hooks/clientAuth";
 import { bloqueioDaRota } from "../cadastros/usuarios/acessoEvento";
 
@@ -82,7 +83,7 @@ export function rotaDeCompra(href: string) {
 
 function sessaoSoCompras() {
   try {
-    const salvo = localStorage.getItem("@client:user");
+    const salvo = sessaoGet("@client:user");
     if (!salvo) return false;
     return clienteSoCompras(JSON.parse(salvo) as { somenteCompras?: boolean });
   } catch {

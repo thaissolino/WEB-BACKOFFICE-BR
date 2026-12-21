@@ -1,3 +1,4 @@
+import { sessaoGet } from "../../services/sessaoAba";
 import type React from "react";
 
 import { useEffect, useState } from "react";
@@ -240,7 +241,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
   const handleListSnapshots = async () => {
     setSnapshotsLoading(true);
     try {
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
       
       if (!token) {
         setSnapshotErrorMessage("Token de autenticação não encontrado. Por favor, faça login novamente.");
@@ -311,7 +312,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
 
     setRestoringSnapshot(snapshot.name);
     try {
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
       
       if (!token) {
         setSnapshotErrorMessage("Token de autenticação não encontrado. Por favor, faça login novamente.");
@@ -412,7 +413,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
 
     setSnapshotLoading(true);
     try {
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
       
       if (!token) {
         setSnapshotErrorMessage("Token de autenticação não encontrado. Por favor, faça login novamente.");
@@ -456,7 +457,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isSidebar }) => {
           // Aguardar um pouco para o snapshot ser processado
           setTimeout(async () => {
             try {
-              const refreshToken = localStorage.getItem("@backoffice:token");
+              const refreshToken = sessaoGet("@backoffice:token");
               const params: { databaseId?: string } = {};
               
               // Usar o mesmo databaseId que foi usado para criar

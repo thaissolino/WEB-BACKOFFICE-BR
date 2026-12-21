@@ -1,3 +1,4 @@
+import { sessaoGet, sessaoRemove, sessaoSet } from "../services/sessaoAba";
 import {
   createContext,
   useCallback,
@@ -62,8 +63,8 @@ const CLIENT_USER_KEY = "@client:user";
 
 function clienteGuardado(): ClientUser | null {
   try {
-    const token = localStorage.getItem(CLIENT_TOKEN_KEY);
-    const raw = localStorage.getItem(CLIENT_USER_KEY);
+    const token = sessaoGet(CLIENT_TOKEN_KEY);
+    const raw = sessaoGet(CLIENT_USER_KEY);
     if (!token || !raw) return null;
     const parsed = JSON.parse(raw) as ClientUser;
     if (!parsed || typeof parsed !== "object") return null;
@@ -116,8 +117,8 @@ export function ClientAuthProvider({ children }: { children: React.ReactNode }) 
   const [loadingClient, setLoadingClient] = useState(false);
 
   const clientLogout = useCallback(() => {
-    localStorage.removeItem(CLIENT_TOKEN_KEY);
-    localStorage.removeItem(CLIENT_USER_KEY);
+    sessaoRemove(CLIENT_TOKEN_KEY);
+    sessaoRemove(CLIENT_USER_KEY);
     limparLojaDaSessao();
     setClient(null);
   }, []);
@@ -126,8 +127,8 @@ export function ClientAuthProvider({ children }: { children: React.ReactNode }) 
     async ({ identifier, password }: { identifier: string; password: string }) => {
       const { data } = await api.post("/clients/login", { identifier, password });
       limparLojaDaSessao();
-      localStorage.setItem(CLIENT_TOKEN_KEY, data.token);
-      localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(data.client));
+      sessaoSet(CLIENT_TOKEN_KEY, data.token);
+      sessaoSet(CLIENT_USER_KEY, JSON.stringify(data.client));
       setClient(data.client);
       return data.client as ClientUser;
     },
@@ -146,13 +147,13 @@ export function ClientAuthProvider({ children }: { children: React.ReactNode }) 
     setClient((current) => {
       if (!current) return current;
       const next = { ...current, mustChangePassword: false };
-      localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(next));
+      sessaoSet(CLIENT_USER_KEY, JSON.stringify(next));
       return next;
     });
   }, []);
 
   const refreshClient = useCallback(async () => {
-    const token = localStorage.getItem(CLIENT_TOKEN_KEY);
+    const token = sessaoGet(CLIENT_TOKEN_KEY);
     if (!token) {
       setClient(null);
       return;
@@ -160,13 +161,13 @@ export function ClientAuthProvider({ children }: { children: React.ReactNode }) 
     const { data } = await api.get("/clients/me", {
       headers: { Authorization: `Bearer ${token}` },
     });
-    localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(data.client));
+    sessaoSet(CLIENT_USER_KEY, JSON.stringify(data.client));
     setClient(data.client);
   }, []);
 
   const loadClient = useCallback(async () => {
-    const token = localStorage.getItem(CLIENT_TOKEN_KEY);
-    const cachedClient = localStorage.getItem(CLIENT_USER_KEY);
+    const token = sessaoGet(CLIENT_TOKEN_KEY);
+    const cachedClient = sessaoGet(CLIENT_USER_KEY);
 
     if (!token || !cachedClient) {
       setClient(null);
@@ -187,7 +188,7 @@ export function ClientAuthProvider({ children }: { children: React.ReactNode }) 
           Authorization: `Bearer ${token}`,
         },
       });
-      localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(data.client));
+      sessaoSet(CLIENT_USER_KEY, JSON.stringify(data.client));
       setClient(data.client);
     } catch (error: any) {
       const status = error?.response?.status;

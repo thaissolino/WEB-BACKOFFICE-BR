@@ -1,3 +1,4 @@
+import { sessaoGet } from "../../services/sessaoAba";
 import { DataGrid, GridToolbar } from "@mui/x-data-grid";
 import { tokens } from "../../theme";
 import { mockDataContacts, mockDataTeam } from "../../data/mockData";
@@ -230,7 +231,7 @@ export default function ContactsClassic() {
   const handleResetDevices = async (userName: string) => {
       try {
         // Obtendo o JWT token de localStorage
-        const token = localStorage.getItem("@backoffice:token");
+        const token = sessaoGet("@backoffice:token");
 
         if (!token) {
           console.error("Token não encontrado!");
@@ -267,7 +268,7 @@ export default function ContactsClassic() {
     const nextStatus = row.status?.toUpperCase() === "ACTIVE" ? "INACTIVE" : "ACTIVE";
 
     try {
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
       if (!token) {
         console.error("Token não encontrado!");
         return;
@@ -340,7 +341,7 @@ export default function ContactsClassic() {
   const   handleDelete = async (userName: string) => {
     try {
       // Obtendo o JWT token de localStorage
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
 
       if (!token) {
         console.error("Token não encontrado!");
@@ -377,7 +378,7 @@ export default function ContactsClassic() {
     const fetchData = async () => {
       try {
         // Obtendo o JWT token de localStorage
-        const token = localStorage.getItem("@backoffice:token");
+        const token = sessaoGet("@backoffice:token");
 
         if (!token) {
           console.error("Token não encontrado!");

@@ -1,3 +1,4 @@
+import { sessaoGet } from "../services/sessaoAba";
 import { create } from "zustand";
 import { api } from "../services/api";
 import { parseError } from "../utils/parseError";
@@ -169,7 +170,7 @@ export const usePermissionStore = create<PermissionStore>((set) => ({
   getPermissions: async () => {
     set({ isLoading: true, error: null });
     try {
-      const datauser = JSON.parse(localStorage.getItem("@backoffice:user") || "{}") || {};
+      const datauser = JSON.parse(sessaoGet("@backoffice:user") || "{}") || {};
       const response = await api.get(`/get_permission_by_id/${datauser.id}`);
       set({ user: datauser as UserData });
       set({ permissions: response.data, isLoading: false });

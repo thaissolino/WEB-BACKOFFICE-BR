@@ -1,3 +1,4 @@
+import { sessaoGet, sessaoRemove } from "./sessaoAba";
 import axios, { AxiosError, HeadersDefaults } from 'axios';
 
 export interface CommonHeaderProperties extends HeadersDefaults {
@@ -102,9 +103,9 @@ function onLojistaScreen() {
 function tokenForRequest(url: string) {
   // Na tela do lojista o token é o dele. No painel do operador, inclusive
   // em /clients/products (preço de venda), vale o token do backoffice.
-  if (onLojistaScreen()) return localStorage.getItem("@client:token");
-  if (isClientRequest(url)) return localStorage.getItem("@backoffice:token") || localStorage.getItem("@client:token");
-  return localStorage.getItem("@backoffice:token");
+  if (onLojistaScreen()) return sessaoGet("@client:token");
+  if (isClientRequest(url)) return sessaoGet("@backoffice:token") || sessaoGet("@client:token");
+  return sessaoGet("@backoffice:token");
 }
 
 // Sempre escolhe o token pelo endereço. O header padrão único misturava operador e lojista.
@@ -162,8 +163,8 @@ api.interceptors.response.use(
 
     // 401 do lojista não apaga o operador, e o contrário também não.
     if (is401 && hadAuthHeader && !isLoginRequest && isClientCall) {
-      localStorage.removeItem("@client:token");
-      localStorage.removeItem("@client:user");
+      sessaoRemove("@client:token");
+      sessaoRemove("@client:user");
       if (isOnClientPage && !currentPath.startsWith("/signin")) {
         window.location.href = "/signin/lojista";
       }
@@ -177,9 +178,9 @@ api.interceptors.response.use(
       !isOnSessionExpiredPage &&
       !isOnClientPage
     ) {
-      localStorage.removeItem("@backoffice:token");
-      localStorage.removeItem("@backoffice:user");
-      localStorage.removeItem("@backoffice:account");
+      sessaoRemove("@backoffice:token");
+      sessaoRemove("@backoffice:user");
+      sessaoRemove("@backoffice:account");
       delete api.defaults.headers.common["Authorization"];
       window.location.href = "/session-expired/backoffice";
     }

@@ -1,3 +1,4 @@
+import { sessaoRemove } from "../../../services/sessaoAba";
 import React, { useEffect } from "react";
 
 export function SessionExpiredBackoffice() {
@@ -24,15 +25,14 @@ export function SessionExpiredBackoffice() {
 
     keysToRemove.forEach((key) => {
       try {
-        localStorage.removeItem(key);
+        sessaoRemove(key);
         console.log(`🗑️ Removido: ${key}`);
       } catch (error) {
         console.warn(`⚠️ Erro ao remover ${key}:`, error);
       }
     });
 
-    // Limpa sessionStorage também
-    sessionStorage.clear();
+    // Só esta aba sai; outras abas/contas continuam logadas.
 
     // Força reload da página para limpar completamente o estado
     console.log("✅ Logout realizado com sucesso - recarregando página");

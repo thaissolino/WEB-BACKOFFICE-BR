@@ -1,3 +1,4 @@
+import { sessaoSet } from "../../services/sessaoAba";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { casaDoCliente } from "../../hooks/clientAuth";
@@ -25,8 +26,8 @@ export default function ClientSso() {
       .post("/clients/vila-vault/handoff/redeem", { code })
       .then(({ data }) => {
         if (cancelled) return;
-        localStorage.setItem(CLIENT_TOKEN_KEY, data.token);
-        localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(data.client));
+        sessaoSet(CLIENT_TOKEN_KEY, data.token);
+        sessaoSet(CLIENT_USER_KEY, JSON.stringify(data.client));
         window.location.replace(casaDoCliente(data.client));
       })
       .catch((error) => {

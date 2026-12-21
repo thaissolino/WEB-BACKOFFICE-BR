@@ -1,3 +1,4 @@
+import { sessaoGet } from "../../services/sessaoAba";
 import { useEffect, useState } from "react";
 import { BrToast, PremiumStage } from "../../components/premium/PremiumStage";
 import { api } from "../../services/api";
@@ -42,7 +43,7 @@ export default function PremiumUsers() {
 
   const handleResetDevices = async (userName: string) => {
     try {
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
       if (!token) return;
       await api.delete(`/userDevices/userGraphicDevice/${userName}`, { headers: { Authorization: `Bearer ${token}` } });
       setRows((prevRows) => prevRows.map((row) => (row.userName !== userName ? row : { ...row, devices: [], connectedDevices: 0 })));
@@ -55,7 +56,7 @@ export default function PremiumUsers() {
   const handleToggleStatus = async (row: RowData) => {
     const nextStatus = row.status?.toUpperCase() === "ACTIVE" ? "INACTIVE" : "ACTIVE";
     try {
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
       if (!token) return;
       const candidateRoutes = [`/graphic/status/${row.idGraphic}`, `/graphic/${row.idGraphic}/status`, `/status/${row.idGraphic}`];
       let updated = false;
@@ -92,7 +93,7 @@ export default function PremiumUsers() {
 
   const handleDelete = async (userName: string) => {
     try {
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
       if (!token) return;
       await api.delete("/graphic/delete", { data: { userName }, headers: { Authorization: `Bearer ${token}` } });
       setRows((prevRows) => prevRows.filter((row) => row.userName !== userName));
@@ -105,7 +106,7 @@ export default function PremiumUsers() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const token = localStorage.getItem("@backoffice:token");
+        const token = sessaoGet("@backoffice:token");
         if (!token) return;
         const response = await api.get("/graphic", { headers: { Authorization: `Bearer ${token}` } });
         setRows(

@@ -1,3 +1,4 @@
+import { sessaoGet } from "../services/sessaoAba";
 // src/components/PdfShareModal.tsx
 
 import React, { useEffect, useState, Fragment } from "react";
@@ -83,7 +84,7 @@ const PdfShareModal: React.FC<PdfShareModalProps> = ({ onClose, generatePDF, get
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const token = localStorage.getItem("@backoffice:token");
+        const token = sessaoGet("@backoffice:token");
 
         if (!token) {
           console.error("Token não encontrado!");
@@ -241,7 +242,7 @@ const PdfShareModal: React.FC<PdfShareModalProps> = ({ onClose, generatePDF, get
       setIsSendToPWA(true);
       console.log("Dados JSON obtidos, enviando para backend...");
 
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
       if (!token) {
         console.error("Token não encontrado!");
         setOpenNotification({
@@ -337,7 +338,7 @@ const PdfShareModal: React.FC<PdfShareModalProps> = ({ onClose, generatePDF, get
         return;
       }
 
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
       if (!token) {
         console.error("Token não encontrado!");
         setOpenNotification({

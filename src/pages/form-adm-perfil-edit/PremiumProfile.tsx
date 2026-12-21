@@ -1,3 +1,4 @@
+import { sessaoSet } from "../../services/sessaoAba";
 import { FormEvent, useState } from "react";
 import { useAuthBackoffice } from "../../hooks/authBackoffice";
 import { BrToast, PremiumStage } from "../../components/premium/PremiumStage";
@@ -33,7 +34,7 @@ export default function PremiumProfile() {
         ...(formData.password ? { password: formData.password } : {}),
         ...(formData.accessPassword ? { accessPassword: formData.accessPassword } : {}),
       });
-      localStorage.setItem("@backoffice:user", JSON.stringify({ ...user, name: formData.name, email: formData.email }));
+      sessaoSet("@backoffice:user", JSON.stringify({ ...user, name: formData.name, email: formData.email }));
       setToast({ open: true, message: "Perfil atualizado com sucesso!" });
     } catch {
       setToast({ open: true, message: "Erro ao atualizar perfil. Tente novamente." });
