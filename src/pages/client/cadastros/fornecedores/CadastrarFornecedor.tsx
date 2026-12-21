@@ -37,7 +37,7 @@ export default function CadastrarFornecedor() {
       avisarSalvo("Fornecedor salvo.")
       navigate("/client/fornecedores")
     } catch (err) {
-      setError(editing ? parseError(err).friend || "Não foi possível salvar o fornecedor." : "Não foi possível salvar o fornecedor. Confira o nome e tente de novo.")
+      setError(parseError(err).friend || "Não foi possível salvar o fornecedor. Confira o nome e tente de novo.")
     } finally {
       setSaving(false)
     }
