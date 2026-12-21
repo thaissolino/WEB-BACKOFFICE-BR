@@ -1234,3 +1234,30 @@
   border-color: rgba(138, 109, 31, 0.3);
   border-left-color: #cfc6b8;
 }
+
+/* Fim do link de troca: no resultado, logo e nome da loja
+   centralizados e um pouco maiores, com a pílula do passo também
+   no centro — fechamento bonito da simulação, igual no celular
+   e no computador. Os passos anteriores seguem como estavam. */
+.up-publico-popup.up-publico-no-resultado .up-publico-marca {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+.up-publico-popup.up-publico-no-resultado .up-publico-marca .up-publico-logo {
+  max-width: min(190px, 62%);
+  max-height: 92px;
+  border-radius: 18px;
+  box-shadow: 0 10px 26px rgba(60, 45, 15, 0.18);
+}
+.up-publico-popup.up-publico-no-resultado .up-publico-loja {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.up-publico-popup.up-publico-no-resultado .up-popup-topo {
+  justify-content: center;
+  margin-top: 10px;
+  text-align: center;
+}

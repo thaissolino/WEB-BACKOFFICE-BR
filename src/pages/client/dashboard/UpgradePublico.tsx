@@ -247,7 +247,7 @@ export default function UpgradePublico() {
 
   return (
     <main className="up-publico">
-      <section className="up-publico-card up-publico-popup">
+      <section className={`up-publico-card up-publico-popup${etapaAtual === "resultado" ? " up-publico-no-resultado" : ""}`}>
         <div className="up-publico-marca">
           {logo ? <img className="up-publico-logo" src={logo} alt={dados.lojaNome} /> : null}
           <p className="up-publico-loja">{dados.lojaNome}</p>
