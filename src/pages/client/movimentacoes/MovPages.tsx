@@ -338,7 +338,7 @@ export function RelatorioCaixa() {
   }
   const [draft, setDraft] = useState<SaleFilters>(EMPTY_SALE_FILTERS)
   const [filters, setFilters] = useState<SaleFilters>(EMPTY_SALE_FILTERS)
-  const [modo, setModo] = useState<"expandido" | "retraido">("expandido")
+  const [modo, setModo] = useState<"expandido" | "retraido">(lugar.pathname.startsWith("/gestao/") ? "retraido" : "expandido")
   const [forcado, setForcado] = useState<Record<string, boolean>>({})
   const [detail, setDetail] = useState<LojaPdvSale | null>(null)
   const [anexos, setAnexos] = useState<CaixaAnexo[]>([])
@@ -348,7 +348,13 @@ export function RelatorioCaixa() {
     let vivo = true
     const gestao = lugar.pathname.startsWith("/gestao/")
     const pedido = gestao
-      ? Promise.all([listVendasGestao("finalizada"), listVendasGestao("estornada")])
+      ? api.get("/backoffice/caixas-lojas", { params: { _t: Date.now() } }).then(({ data }) => {
+          const rotulo = (loja: string, caixa: string) => `${String(loja || "Loja").trim()} — ${String(caixa || "Sem caixa").trim()}`
+          const caixas = Array.isArray(data?.caixas) ? data.caixas : []
+          setCaixasCad([...new Set(caixas.map((c: { lojaNome?: string; name?: string }) => rotulo(c.lojaNome || "", c.name || "")).filter(Boolean))])
+          const rows = (Array.isArray(data?.sales) ? data.sales : []).map((sale: LojaPdvSale) => ({ ...sale, caixaName: rotulo(sale.lojaNome || "", sale.caixaName) }))
+          return [rows.filter((r: LojaPdvSale) => r.status === "finalizada"), rows.filter((r: LojaPdvSale) => r.status === "estornada")] as const
+        })
       : storeId
         ? Promise.all([listLojaSales("finalizada", storeId), listLojaSales("estornada", storeId)])
         : Promise.resolve([[] as LojaPdvSale[], [] as LojaPdvSale[]] as const)
@@ -368,7 +374,8 @@ export function RelatorioCaixa() {
   }, [lugar.pathname, storeId])
 
   useEffect(() => {
-    if (lugar.pathname.startsWith("/gestao/") || !storeId) {
+    if (lugar.pathname.startsWith("/gestao/")) return
+    if (!storeId) {
       setCaixasCad([])
       return
     }
@@ -414,6 +421,7 @@ export function RelatorioCaixa() {
       map.set(nome, list)
     })
     if (filters.caixa && filters.caixa !== "Todos" && !map.has(filters.caixa)) map.set(filters.caixa, [])
+    if (!filters.caixa || filters.caixa === "Todos") caixasCad.forEach((nome) => { if (!map.has(nome)) map.set(nome, []) })
     return [...map.entries()]
       .map(([nome, list]) => {
         const pays = new Map<string, number>()
@@ -431,7 +439,7 @@ export function RelatorioCaixa() {
         return { nome, list, pays, fechamento }
       })
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
-  }, [filters, sales])
+  }, [filters, sales, caixasCad])
 
   function aberto(nome: string) {
     if (nome in forcado) return forcado[nome]
