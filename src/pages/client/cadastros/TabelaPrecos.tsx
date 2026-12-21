@@ -218,17 +218,10 @@ function interpretarPedido(textoBruto: string, temaSelecionado: Tema): PedidoTab
   const destaquePreco = colorido || /(destaque|destacar|preco\s+(grande|maior|destacado|chamativo)|precos\s+(grandes|maiores|destacados|chamativos)|chamativa|chamativo)/.test(normal);
   if (destaquePreco) entendidos.push("preço em destaque");
 
-  const semDataFestiva = !campanha && temaSelecionado.id === "sem-data";
-  const limpo = limparPedido(texto, campanha);
-  let tituloPedido = "";
-  let chamadaPedido = "";
-  if (semDataFestiva && limpo) {
-    tituloPedido = limpo.charAt(0).toUpperCase() + limpo.slice(1);
-    entendidos.push("título usando o seu texto");
-  } else if (limpo) {
-    chamadaPedido = limpo;
-    entendidos.push("chamada usando o seu texto");
-  }
+  // O campo é prompt para a IA: nunca vira título/chamada impressa na arte.
+  const tituloPedido = "";
+  const chamadaPedido = "";
+  if (!entendidos.length) entendidos.push("pedido para a arte com IA (não aparece escrito na tabela)");
 
   return {
     tema,
@@ -464,12 +457,26 @@ async function desenharPagina(opcoes: {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Não consegui gerar a imagem neste aparelho.");
 
-  // Fundo: arte da IA quando houver; senão o desenho da casa no mesmo padrão.
+  // Pôster: topo festivo (arte IA ou desenho da casa), tabela limpa em creme.
+  ctx.fillStyle = tema.fundo;
+  ctx.fillRect(0, 0, W, H);
   if (opcoes.fundoIA) {
-    const escala = Math.max(W / opcoes.fundoIA.width, H / opcoes.fundoIA.height);
+    const alturaHero = 500;
+    const escala = Math.max(W / opcoes.fundoIA.width, alturaHero / opcoes.fundoIA.height);
     const w = opcoes.fundoIA.width * escala;
     const h = opcoes.fundoIA.height * escala;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, alturaHero); ctx.clip();
     ctx.drawImage(opcoes.fundoIA, (W - w) / 2, 0, w, h);
+    const veu = ctx.createLinearGradient(0, 300, 0, alturaHero);
+    veu.addColorStop(0, "rgba(247,236,215,0)"); veu.addColorStop(1, tema.fundo);
+    ctx.fillStyle = veu; ctx.fillRect(0, 300, W, alturaHero - 300);
+    ctx.restore();
+    // Bola da campanha sobre a arte, igual à referência.
+    ctx.beginPath(); ctx.fillStyle = tema.destaque; ctx.arc(245, 225, 158, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 10; ctx.strokeStyle = tema.enfeite; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; fonte(ctx, 700, 34);
+    ctx.fillText(tema.chamada, 245, 210);
+    ctx.fillText(caber(ctx, tema.titulo, 270, 800, 76), 245, 288);
   } else {
     ctx.fillStyle = tema.fundo;
     ctx.fillRect(0, 0, W, H);
@@ -525,33 +532,18 @@ async function desenharPagina(opcoes: {
     }
   }
 
-  // Logo real da loja no topo direito, sobre placa creme para ler em qualquer fundo.
-  const loja = (opcoes.loja || "GestorVix").trim();
-  ctx.save();
-  ctx.shadowColor = "rgba(26,21,17,0.25)";
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 6;
-  ctx.beginPath();
-  ctx.fillStyle = "rgba(255,253,248,0.96)";
-  ctx.roundRect(648, 56, 384, 252, 26);
-  ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = tema.enfeite;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(648, 56, 384, 252, 26);
-  ctx.stroke();
+  // Logo integrada ao topo direito, sem caixa creme solta.
   ctx.textAlign = "center";
   if (opcoes.logo) {
-    const maxW = 340;
-    const maxH = 168;
+    const maxW = 360;
+    const maxH = 210;
     const escala = Math.min(maxW / opcoes.logo.width, maxH / opcoes.logo.height);
     const w = opcoes.logo.width * escala;
     const h = opcoes.logo.height * escala;
-    ctx.drawImage(opcoes.logo, 840 - w / 2, 140 - h / 2, w, h);
+    ctx.save(); ctx.shadowColor="rgba(26,21,17,.35)"; ctx.shadowBlur=22; ctx.shadowOffsetY=8; ctx.beginPath(); ctx.roundRect(840-w/2,150-h/2,w,h,24); ctx.clip(); ctx.drawImage(opcoes.logo, 840 - w / 2, 150 - h / 2, w, h); ctx.restore();
     ctx.fillStyle = "#1a1511";
     const nomeLoja = caber(ctx, loja, 350, 800, 40);
-    ctx.fillText(nomeLoja, 840, 272);
+    ctx.fillText(nomeLoja, 840, 300);
   } else {
     ctx.beginPath();
     ctx.fillStyle = tema.enfeite;
@@ -568,13 +560,13 @@ async function desenharPagina(opcoes: {
   ctx.beginPath();
   ctx.moveTo(0, 520 + deslocTopo);
   ctx.lineTo(W, 430 + deslocTopo);
-  ctx.lineTo(W, H);
-  ctx.lineTo(0, H);
+  ctx.lineTo(W, 610 + deslocTopo);
+  ctx.lineTo(0, 700 + deslocTopo);
   ctx.closePath();
   const gradiente = ctx.createLinearGradient(0, 430 + deslocTopo, 0, H);
   gradiente.addColorStop(0, tema.faixa2);
   gradiente.addColorStop(1, tema.faixa);
-  ctx.globalAlpha = opcoes.fundoIA ? 0.93 : 1;
+  ctx.globalAlpha = 1;
   ctx.fillStyle = gradiente;
   ctx.fill();
   ctx.globalAlpha = 1;
@@ -586,7 +578,7 @@ async function desenharPagina(opcoes: {
     const x = ((i * 173) % W) + 30;
     const y = 560 + deslocTopo + ((i * 211) % Math.max(300, H - 620));
     ctx.beginPath();
-    ctx.fillStyle = "rgba(255,255,255,0.07)";
+    ctx.fillStyle = "rgba(255,255,255,0.10)";
     ctx.arc(x, y, 34 + (i % 4) * 18, 0, Math.PI * 2);
     ctx.fill();
   }
@@ -624,22 +616,22 @@ async function desenharPagina(opcoes: {
 
   const desenharLinha = (linha: LinhaTabela, x0: number, largura: number, yy: number, fonteNome: number) => {
     const xVista = x0 + largura - (opcoes.comCartao ? 150 : 0);
-    ctx.fillStyle = tema.textoFaixa;
+    ctx.fillStyle = "#1a1511";
     ctx.textAlign = "left";
     const nome = caber(ctx, linha.nome.toUpperCase(), Math.max(150, xVista - x0 - 158), 600, fonteNome);
     ctx.fillText(nome, x0, yy);
     ctx.textAlign = "right";
     fonte(ctx, 800, opcoes.destaquePreco ? fonteNome + 4 : fonteNome + 1);
-    if (opcoes.destaquePreco) ctx.fillStyle = tema.enfeite;
+    ctx.fillStyle = tema.faixa;
     ctx.fillText(formatMoneyRs(linha.vista), xVista, yy);
-    ctx.fillStyle = tema.textoFaixa;
+    ctx.fillStyle = "#1a1511";
     fonte(ctx, 800, fonteNome + 1);
     if (opcoes.comCartao) ctx.fillText(formatMoneyRs(linha.cartao), x0 + largura, yy);
   };
 
   if (comSecoes) {
     const topoSecao = Math.max(y + 24, topoPrecos);
-    ctx.fillStyle = tema.textoFaixa;
+    ctx.fillStyle = tema.faixa;
     fonte(ctx, 800, 21);
     ctx.textAlign = "left";
     ctx.fillText("PRODUTO", 64, topoSecao - 16);
@@ -649,7 +641,7 @@ async function desenharPagina(opcoes: {
     opcoes.linhas.forEach((linha, i) => {
       const yy = topoSecao + 30 + i * alturaLinha;
       if (linha.secao) {
-        ctx.fillStyle = "rgba(255,255,255,0.16)";
+        ctx.fillStyle = tema.faixa;
         ctx.fillRect(54, yy - alturaLinha + 12, 972, alturaLinha);
         ctx.fillStyle = tema.enfeite;
         ctx.textAlign = "left";
@@ -668,12 +660,12 @@ async function desenharPagina(opcoes: {
       const x0 = duasColunas ? 48 + indice * 508 : 64;
       const largura = duasColunas ? 476 : 952;
       if (duasColunas) {
-        ctx.fillStyle = tema.textoFaixa;
+        ctx.fillStyle = tema.faixa;
         ctx.textAlign = "center";
         fonte(ctx, 800, 30);
         ctx.fillText(rotulos[indice], x0 + largura / 2, topoPrecos - 34);
       }
-      ctx.fillStyle = tema.textoFaixa;
+      ctx.fillStyle = tema.faixa;
       fonte(ctx, 800, duasColunas ? 19 : 22);
       ctx.textAlign = "left";
       ctx.fillText("PRODUTO", x0, topoPrecos - 6);
@@ -683,7 +675,7 @@ async function desenharPagina(opcoes: {
       linhas.forEach((linha, i) => {
         const yy = topoPrecos + 34 + i * alturaLinha;
         if (i % 2 === 0) {
-          ctx.fillStyle = "rgba(255,255,255,0.06)";
+          ctx.fillStyle = "rgba(26,21,17,0.055)";
           ctx.fillRect(x0 - 10, yy - alturaLinha + 12, largura + 20, alturaLinha);
         }
         desenharLinha(linha, x0, largura, yy, Math.min(duasColunas ? 22 : 28, alturaLinha - 6));
@@ -699,8 +691,8 @@ async function desenharPagina(opcoes: {
     ctx.fill();
   }
   ctx.textAlign = "center";
-  ctx.fillStyle = tema.textoFaixa;
-  fonte(ctx, 500, 22);
+  ctx.fillStyle = "#3a2f22";
+  fonte(ctx, 600, 22);
   const hoje = new Date().toLocaleDateString("pt-BR");
   ctx.fillText(`Valores diários, sujeito a alterações. Atualizada em ${hoje}.`, W / 2, H - 72);
   ctx.fillText("Valores com recibo de venda - Pagamento dinheiro ou transferência.", W / 2, H - 40);
@@ -736,7 +728,7 @@ function TabelaPrecosConteudo() {
   const [busca, setBusca] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [carregandoMais, setCarregandoMais] = useState(false);
-  const [coresUnificadas, setCoresUnificadas] = useState(true);
+  const [coresUnificadas, setCoresUnificadas] = useState(false);
   const [coresSeparadas, setCoresSeparadas] = useState<Record<string, boolean>>({});
   const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({});
   const [logoUrl, setLogoUrl] = useState("");
@@ -744,13 +736,13 @@ function TabelaPrecosConteudo() {
   const [temaId, setTemaId] = useState(() => cacheInicial?.temaId || temaInicial());
   const [titulo, setTitulo] = useState(cacheInicial?.titulo || "");
   const [chamadaLivre, setChamadaLivre] = useState("");
-  const [comCartao, setComCartao] = useState(true);
-  const [origemCartao, setOrigemCartao] = useState<"taxas" | "fixo">("taxas");
+  const [comCartao, setComCartao] = useState(false);
+  const [origemCartao, setOrigemCartao] = useState<"taxas" | "fixo" | "">("");
   const [fixos, setFixos] = useState<Record<string, string>>({});
   const [taxas, setTaxas] = useState<number[] | null>(cacheInicial?.taxas || null);
   const [lojaApi, setLojaApi] = useState(cacheInicial?.lojaApi || "");
   const [modo, setModo] = useState<"tabela" | "panfleto">("tabela");
-  const [formato, setFormato] = useState<"imagem" | "pdf" | "ambos">("ambos");
+  const [formato, setFormato] = useState<"imagem" | "pdf" | "ambos" | "">("");
   const [blocos, setBlocos] = useState<BlocoPanfleto[]>([]);
   const arrastandoRef = useRef<{ tipo: "bloco" | "item"; blocoId: string; produtoId?: string } | null>(null);
   const [previews, setPreviews] = useState<string[]>([]);
@@ -772,8 +764,8 @@ function TabelaPrecosConteudo() {
   const tema = TEMAS.find((item) => item.id === temaId) || TEMAS[TEMAS.length - 1];
   const pedido = useMemo(() => interpretarPedido(chamadaLivre, tema), [chamadaLivre, tema]);
   const temaEfetivo = pedido.tema || tema;
-  const comCartaoEfetivo = pedido.comCartao ?? comCartao;
-  const tituloEfetivo = pedido.tituloPedido || titulo;
+  const comCartaoEfetivo = comCartao;
+  const tituloEfetivo = titulo;
   const categoria = categorias.find((item) => String(item.code) === categoriaId);
 
   function trocarCategoria(valor: string) {
@@ -1307,6 +1299,8 @@ function TabelaPrecosConteudo() {
 
   async function gerar() {
     if (acesso !== "ok") return;
+    if (!formato) { setErro("Escolha como quer baixar: imagem, PDF ou os dois."); return; }
+    if (comCartaoEfetivo && !origemCartao) { setErro("Escolha a origem do preço do cartão."); return; }
     const ehPanfleto = modo === "panfleto";
     if (ehPanfleto ? !totalPanfleto : (!categoria || !selecionados.length)) return;
     setGerando(true);
@@ -1374,7 +1368,7 @@ function TabelaPrecosConteudo() {
           loja: lojaApi || storeName,
           categoria: ehPanfleto ? tituloImagem : categoria?.name || tituloImagem,
           titulo: tituloImagem,
-          chamadaLivre: pedido.chamadaPedido,
+          chamadaLivre: "",
           comCartao: comCartaoEfetivo,
           destaquePreco: pedido.destaquePreco,
           colorido: pedido.colorido,
@@ -1502,7 +1496,7 @@ function TabelaPrecosConteudo() {
               <textarea
                 value={chamadaLivre}
                 onChange={(event) => setChamadaLivre(event.target.value)}
-                placeholder="Escreva como quer. Ex.: uma tabela maluca, azul sem cartão, natal com preço grande"
+                placeholder="Descreva a arte para a IA. Ex.: natal premium, bola vermelha, fundo creme. Esse texto não aparece na tabela"
                 maxLength={140}
                 rows={3}
               />
@@ -1510,7 +1504,7 @@ function TabelaPrecosConteudo() {
             {chamadaLivre.trim() ? (
               <div className="tabela-precos-entendido" role="status">
                 <strong>Entendi:</strong>{" "}
-                {pedido.entendidos.length ? pedido.entendidos.join(" · ") : "vou usar esse texto como chamada da tabela"}
+                {pedido.entendidos.length ? pedido.entendidos.join(" · ") : "pedido para a arte com IA (não aparece escrito na tabela)"}
               </div>
             ) : (
               <p className="tabela-precos-ajuda">
@@ -1620,7 +1614,7 @@ function TabelaPrecosConteudo() {
             <button
               type="button"
               className="tabela-precos-gerar"
-              disabled={acesso !== "ok" || (modo === "panfleto" ? !totalPanfleto : (!categoria || !selecionados.length)) || gerando || carregando}
+              disabled={acesso !== "ok" || !formato || (comCartaoEfetivo && !origemCartao) || (modo === "panfleto" ? !totalPanfleto : (!categoria || !selecionados.length)) || gerando || carregando}
               onClick={() => void gerar()}
             >
               {acesso === "carregando"
@@ -1765,14 +1759,13 @@ function TabelaPrecosConteudo() {
 
           <aside className="tabela-precos-previa" aria-label="Prévia ao vivo da campanha">
             <h2>Prévia da campanha</h2>
-            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: fundoIA ? `linear-gradient(rgba(7,60,25,0.88), rgba(7,60,25,0.94)), url(${fundoIA}) center/cover` : `linear-gradient(135deg, ${temaEfetivo.faixa2}, ${temaEfetivo.faixa})`, color: temaEfetivo.textoFaixa }}>
-              <div className="tabela-precos-mini-topo" style={{ background: temaEfetivo.fundo, color: "#1a1511" }}>
+            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: fundoIA ? `linear-gradient(180deg, rgba(247,236,215,0) 28%, ${temaEfetivo.fundo} 42%), url(${fundoIA}) center top/100% auto no-repeat, ${temaEfetivo.fundo}` : temaEfetivo.fundo, color: '#1a1511' }}>
+              <div className="tabela-precos-mini-topo" style={{ color: "#1a1511" }}>
                 {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
                 <span style={{ background: temaEfetivo.destaque, color: "#fff" }}>{temaEfetivo.chamada} {temaEfetivo.titulo}</span>
                 <strong>{lojaApi || storeName}</strong>
               </div>
               <h3>{(tituloEfetivo.trim() || (modo === "panfleto" && blocos.length ? "Panfleto de ofertas" : categoria?.name || (modo === "panfleto" ? "Panfleto de ofertas" : "Tabela de preços"))).toUpperCase()}</h3>
-              {pedido.chamadaPedido ? <p>{pedido.chamadaPedido}</p> : null}
               {linhasPrevia.map((linha, i) => linha.secao ? (
                 <h4 key={`secao-${i}`} style={{ color: temaEfetivo.enfeite }}>{linha.secao.toUpperCase()}</h4>
               ) : (
@@ -1848,14 +1841,13 @@ function TabelaPrecosConteudo() {
                 </div>
               ))}
             </div>
-            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: fundoIA ? `linear-gradient(rgba(7,60,25,0.88), rgba(7,60,25,0.94)), url(${fundoIA}) center/cover` : `linear-gradient(135deg, ${temaEfetivo.faixa2}, ${temaEfetivo.faixa})`, color: temaEfetivo.textoFaixa }} aria-label="Prévia do panfleto">
-              <div className="tabela-precos-mini-topo" style={{ background: temaEfetivo.fundo, color: "#1a1511" }}>
+            <div className={`tabela-precos-mini${pedido.destaquePreco ? " destaque-preco" : ""}`} style={{ background: fundoIA ? `linear-gradient(180deg, rgba(247,236,215,0) 28%, ${temaEfetivo.fundo} 42%), url(${fundoIA}) center top/100% auto no-repeat, ${temaEfetivo.fundo}` : temaEfetivo.fundo, color: '#1a1511' }} aria-label="Prévia do panfleto">
+              <div className="tabela-precos-mini-topo" style={{ color: "#1a1511" }}>
                 {logoUrl ? <img className="tabela-precos-logo" src={logoUrl} alt={`Logo da loja ${lojaApi || storeName}`} /> : null}
                 <span style={{ background: temaEfetivo.destaque, color: "#fff" }}>{temaEfetivo.chamada} {temaEfetivo.titulo}</span>
                 <strong>{lojaApi || storeName}</strong>
               </div>
               <h3>{(tituloEfetivo.trim() || (!blocos.length && categoria ? categoria.name : "Panfleto de ofertas")).toUpperCase()}</h3>
-              {pedido.chamadaPedido ? <p>{pedido.chamadaPedido}</p> : null}
               {linhasPrevia.map((linha, i) => linha.secao ? (
                 <h4 key={`secao-${i}`} style={{ color: temaEfetivo.enfeite }}>{linha.secao.toUpperCase()}</h4>
               ) : (

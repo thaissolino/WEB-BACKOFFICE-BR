@@ -130,3 +130,17 @@
   .tabela-precos-previa { display: none; }
   .tabela-precos-panfleto > .tabela-precos-mini { display: none; }
 }
+
+/* Pôster premium: topo festivo creme, bola, logo integrada, faixa diagonal e tabela limpa. */
+.tabela-precos-mini { padding:0; gap:0; border:1px solid #d8c9a8; }
+.tabela-precos-mini-topo { min-height:118px; padding:16px; box-shadow:none; align-items:flex-start; }
+.tabela-precos-mini-topo span { order:1; border-radius:50%; width:104px; height:104px; display:grid; place-items:center; text-align:center; border:4px solid #d4a017; font-size:15px; line-height:1.15; box-shadow:0 10px 24px rgba(26,21,17,.25); }
+.tabela-precos-mini-topo strong { display:none; }
+.tabela-precos-logo { order:2; max-width:150px; max-height:104px; border-radius:14px; filter:drop-shadow(0 8px 16px rgba(26,21,17,.3)); }
+.tabela-precos-mini h3 { margin:6px 0 10px; padding:14px 18px; color:#fff; background:linear-gradient(100deg,#07551f,#0b6b29); clip-path:polygon(0 18%,100% 0,100% 82%,0 100%); font-size:26px; letter-spacing:.02em; }
+.tabela-precos-mini h4 { margin:8px 14px 2px; padding:6px 10px; background:#07551f; color:#f2c94c !important; border-radius:6px; }
+.tabela-precos-mini-linha { margin:0 14px; padding:6px 8px; border-bottom:1px solid rgba(26,21,17,.12); align-items:baseline; }
+.tabela-precos-mini-linha:nth-of-type(even) { background:rgba(26,21,17,.045); }
+.tabela-precos-mini-linha strong { white-space:nowrap; }
+.tabela-precos-mini-vista { color:#07551f; }
+.tabela-precos-mini > p { margin:10px 16px; color:#5c5245; }
