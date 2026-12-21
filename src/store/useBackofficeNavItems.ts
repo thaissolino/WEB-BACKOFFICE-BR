@@ -243,7 +243,7 @@ export function useBackofficeNavItems() {
     if (child.id === "caixas") return podeCaixa(invoices, "CAIXAS_PERMITIDOS") ? child : null;
     if (child.id === "caixas-br") return podeCaixa(invoices, "CAIXAS_BR_PERMITIDOS") ? child : null;
     if (child.id === "caixas-lojas") {
-      return podeCaixa(invoices, "CAIXAS_PERMITIDOS") || podeCaixa(invoices, "CAIXAS_BR_PERMITIDOS") ? child : null;
+      return podeCaixa(invoices, "CAIXAS_LOJAS_PERMITIDOS") || podeCaixa(invoices, "CAIXAS_PERMITIDOS") || podeCaixa(invoices, "CAIXAS_BR_PERMITIDOS") ? child : null;
     }
     const chave = CHAVE_DO_MENU[child.id];
     if (chave) return podeGestao(invoices, chave) ? child : null;

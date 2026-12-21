@@ -12,6 +12,7 @@ import { useBalanceStore } from "../../../../store/useBalanceStore"
 import { useNotification } from "../../../../hooks/notification"
 import { formatDateIn } from "../../../tokens-management/components/format"
 import { usePermissionStore } from "../../../../store/permissionsStore"
+import { caixaLiberado, listaCaixasLiberadas, normalizarNomeCaixa } from "../../../../store/acessoGestao"
 
 interface Transaction {
   id: string
@@ -101,17 +102,16 @@ export const CaixasTab = () => {
 
   // Calcular totais baseado apenas nos itens permitidos
   const getFilteredItems = () => {
+    const semSoltos = combinedItems.filter((item) => !["JAIR BOLSONARO", "JESSICA DIAS", "NOVO"].includes(normalizarNomeCaixa(item.name)));
     // MASTER e ADMIN veem todos os itens
     if (user?.role === "MASTER" || user?.role === "ADMIN") {
-      return combinedItems;
+      return semSoltos;
     }
-    // Outros usuários veem apenas os permitidos
-    if (!permissions?.GERENCIAR_INVOICES?.CAIXAS_PERMITIDOS || permissions.GERENCIAR_INVOICES.CAIXAS_PERMITIDOS.length === 0) {
+    // Outros usuários veem apenas os permitidos (sem caixa/acento)
+    if (!listaCaixasLiberadas(permissions?.GERENCIAR_INVOICES, "CAIXAS_PERMITIDOS").length) {
       return [];
     }
-    return combinedItems.filter((item) => 
-      permissions.GERENCIAR_INVOICES.CAIXAS_PERMITIDOS.includes(item.name)
-    );
+    return semSoltos.filter((item) => caixaLiberado(permissions?.GERENCIAR_INVOICES, "CAIXAS_PERMITIDOS", [item.name]));
   };
 
   const calculateFilteredBalances = async () => {
@@ -358,7 +358,7 @@ export const CaixasTab = () => {
   }, [])
 
   useEffect(() => {
-    if (combinedItems.length > 0 && permissions && user && (user?.role === "MASTER" || user?.role === "ADMIN" || (permissions?.GERENCIAR_INVOICES?.CAIXAS_PERMITIDOS && permissions.GERENCIAR_INVOICES.CAIXAS_PERMITIDOS.length > 0))) {
+    if (combinedItems.length > 0 && permissions && user && (user?.role === "MASTER" || user?.role === "ADMIN" || (listaCaixasLiberadas(permissions?.GERENCIAR_INVOICES, "CAIXAS_PERMITIDOS").length > 0))) {
       calculateFilteredBalances()
     }
   }, [combinedItems, permissions, user, selectedEntity, selectedFilter])
@@ -831,7 +831,7 @@ export const CaixasTab = () => {
         <i className="fas fa-chart-line mr-2"></i> CONTROLE CENTRAL DE CAIXAS
       </h2>
       {/* Resumo */}
-      {(user?.role === "MASTER" || user?.role === "ADMIN" || (permissions?.GERENCIAR_INVOICES?.CAIXAS_PERMITIDOS && permissions?.GERENCIAR_INVOICES?.CAIXAS_PERMITIDOS.length > 0)) && (
+      {(user?.role === "MASTER" || user?.role === "ADMIN" || (listaCaixasLiberadas(permissions?.GERENCIAR_INVOICES, "CAIXAS_PERMITIDOS").length > 0)) && (
       <div className="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4">
         {selectedEntity ? (
           // Quando tem item selecionado, mostrar apenas o card relevante
@@ -1136,7 +1136,7 @@ export const CaixasTab = () => {
         )}
       </div>
       {/* Dados do caixa selecionado */}
-      {selectedEntity && (user?.role === "MASTER" || user?.role === "ADMIN" || permissions?.GERENCIAR_INVOICES?.CAIXAS_PERMITIDOS?.includes(selectedEntity.name)) && (
+      {selectedEntity && (user?.role === "MASTER" || user?.role === "ADMIN" || caixaLiberado(permissions?.GERENCIAR_INVOICES, "CAIXAS_PERMITIDOS", [selectedEntity.name])) && (
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mb-6">
           <div className="flex justify-between items-start mb-4">
             <h2 className="text-blue-600 font-semibold text-lg flex items-center space-x-2">

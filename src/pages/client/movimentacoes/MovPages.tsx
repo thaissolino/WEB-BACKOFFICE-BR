@@ -357,8 +357,9 @@ export function RelatorioCaixa() {
       const rotulo = (loja: string, caixa: string) => `${String(loja || "Loja").trim()} — ${String(caixa || "Sem caixa").trim()}`
       const caixas = Array.isArray(data?.caixas) ? data.caixas : []
       const gestor = user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG"
-      const permitidos = gestor ? null : new Set(permissions?.GERENCIAR_INVOICES?.CAIXAS_LOJAS_PERMITIDOS || [])
-      const validos = [...new Set<string>(caixas.map((c: { lojaNome?: string; name?: string }) => rotulo(c.lojaNome || "", c.name || "")).filter((nome: string) => nome && (!permitidos || permitidos.has(nome))))]
+      const normalizar = (nome: unknown) => String(nome ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").replace(/\s*[-–]\s*/g, " — ").trim().toLocaleUpperCase("pt-BR")
+      const liberados = gestor ? null : [...(permissions?.GERENCIAR_INVOICES?.CAIXAS_LOJAS_PERMITIDOS || []), ...((permissions?.GERENCIAR_INVOICES as any)?.CAIXAS_LOJAS || [])].map(normalizar).filter((nome: string) => nome && nome !== "JAIR BOLSONARO")
+      const validos = [...new Set<string>(caixas.map((c: { lojaNome?: string; name?: string }) => rotulo(c.lojaNome || "", c.name || "")).filter((nome: string) => nome && (!liberados || liberados.some((liberado: string) => liberado === normalizar(nome) || normalizar(nome).endsWith(` — ${liberado}`)))))]
       setCaixasCad(validos)
       if (!incluirVendas) return
       const validosSet = new Set(validos)

@@ -42,9 +42,49 @@ export function podeVendas(perms: { VENDAS_CONCLUIDAS?: { enabled?: boolean }; G
   return invoices?.enabled === true
 }
 
+const LEGADO_CAIXA: Record<string, string> = {
+  CAIXAS_PERMITIDOS: "CAIXAS",
+  CAIXAS_BR_PERMITIDOS: "CAIXAS_BR",
+  CAIXAS_LOJAS_PERMITIDOS: "CAIXAS_LOJAS",
+}
+
+export function normalizarNomeCaixa(nome: unknown) {
+  return String(nome ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s*[-–]\s*/g, " — ")
+    .trim()
+    .toLocaleUpperCase("pt-BR")
+}
+
+export function listaCaixasLiberadas(
+  perms: PermissaoInvoice,
+  chave: "CAIXAS_PERMITIDOS" | "CAIXAS_BR_PERMITIDOS" | "CAIXAS_LOJAS_PERMITIDOS",
+): string[] {
+  const nova = perms?.[chave]
+  const legada = perms?.[LEGADO_CAIXA[chave]]
+  const lista = Array.isArray(nova) && nova.length ? nova : legada
+  return Array.isArray(lista) ? lista.map(String).filter(Boolean) : []
+}
+
 export function podeCaixa(perms: PermissaoInvoice, chave: "CAIXAS_PERMITIDOS" | "CAIXAS_BR_PERMITIDOS" | "CAIXAS_LOJAS_PERMITIDOS") {
-  const lista = perms?.[chave]
-  return Array.isArray(lista) && lista.length > 0
+  return listaCaixasLiberadas(perms, chave).length > 0
+}
+
+/** Caixa liberado casa sem caixa/acento; nome solto antigo casa com
+ * "LOJA — CAIXA". JAIR BOLSONARO nunca entra. */
+export function caixaLiberado(
+  perms: PermissaoInvoice,
+  chave: "CAIXAS_PERMITIDOS" | "CAIXAS_BR_PERMITIDOS" | "CAIXAS_LOJAS_PERMITIDOS",
+  nomes: Array<string | null | undefined>,
+) {
+  const liberados = listaCaixasLiberadas(perms, chave).map(normalizarNomeCaixa).filter((nome) => nome && nome !== "JAIR BOLSONARO")
+  if (!liberados.length) return false
+  return nomes.filter(Boolean).some((nome) => {
+    const atual = normalizarNomeCaixa(nome)
+    return liberados.some((liberado) => liberado === atual || atual.endsWith(` — ${liberado}`) || liberado.endsWith(` — ${atual}`))
+  })
 }
 
 export const CHAVE_DO_MENU: Record<string, string> = {

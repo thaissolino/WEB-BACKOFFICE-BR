@@ -11,6 +11,7 @@ import { BalanceSharp } from "@mui/icons-material";
 import { useNotification } from "../../../../hooks/notification";
 import { formatDateIn } from "../../../tokens-management/components/format";
 import { usePermissionStore } from "../../../../store/permissionsStore";
+import { caixaLiberado, listaCaixasLiberadas, normalizarNomeCaixa } from "../../../../store/acessoGestao";
 import ModalVinculoBanco from "../modals/ModalVinculoBanco";
 import ModalAbatimentoBanco from "../modals/ModalAbatimentoBanco";
 import {
@@ -121,7 +122,7 @@ function contaDeDemonstracao(item?: { name?: string; clientName?: string; lojas?
   const nomes = [nomeClienteDe(item || {}), ...(item?.lojas || []).map((loja) => `${loja.name || ""} ${loja.storeLabel || ""}`)];
   return nomes.some((nome) => {
     const texto = String(nome || "").toLocaleUpperCase("pt-BR");
-    return texto.includes("SANDBOX") || texto.includes("TESTE");
+    return texto.includes("SANDBOX") || texto.includes("TESTE") || normalizarNomeCaixa(nome) === "JAIR BOLSONARO" || normalizarNomeCaixa(nome) === "JESSICA DIAS" || normalizarNomeCaixa(nome) === "NOVO";
   });
 }
 
@@ -491,20 +492,14 @@ export const CaixasTabBrl = () => {
 
   const caixaLiberada = (item?: { name?: string; clientId?: string | null; lojas?: LojaCaixa[] }) => {
     if (user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG") return true;
-    const allowed = (permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS || []).map((nome: string) =>
-      String(nome || "").toLocaleUpperCase("pt-BR"),
-    );
-    if (!allowed.length) return false;
-    const nomes = [item?.name, ...(item?.lojas || []).flatMap((loja) => [loja.name, loja.storeLabel])]
-      .filter(Boolean)
-      .map((nome) => String(nome).toLocaleUpperCase("pt-BR"));
-    return nomes.some((nome) => allowed.includes(nome));
+    const nomes = [item?.name, ...(item?.lojas || []).flatMap((loja) => [loja.name, loja.storeLabel, nomeCaixaDe(loja as any)])].filter(Boolean) as string[];
+    return caixaLiberado(permissions?.GERENCIAR_INVOICES, "CAIXAS_BR_PERMITIDOS", nomes);
   };
 
   const getFilteredItems = () => {
     const lista = user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG"
       ? combinedItems
-      : !permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS || permissions.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS.length === 0
+      : !listaCaixasLiberadas(permissions?.GERENCIAR_INVOICES, "CAIXAS_BR_PERMITIDOS").length
         ? []
         : combinedItems.filter((item) => caixaLiberada(item));
     return lista.filter((item) => !contaDeDemonstracao(item)).sort(porNome);

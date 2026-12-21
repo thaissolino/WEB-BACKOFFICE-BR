@@ -17,7 +17,7 @@ import { MelhoresPrecos } from "./components/sections/MelhoresPrecos";
 import { LostProductsTab } from "./components/sections/LostProductsTab";
 import { ImeiSearchTab } from "./components/sections/ImeiSearchTab";
 import { usePermissionStore } from "../../store/permissionsStore";
-import { ABA_GESTAO, podeGestao } from "../../store/acessoGestao";
+import { ABA_GESTAO, podeCaixa, podeGestao } from "../../store/acessoGestao";
 import { ESTOQUE_DOIS, estoqueAtual } from "../../services/estoqueAtual";
 import { api } from "../../services/api";
 import { ActionLoadingProvider } from "./context/ActionLoadingContext";
@@ -256,7 +256,7 @@ export default function InvocesManagement({ area = "compras" }: { area?: GestaoA
     if (!perms) return false;
 
     if (key === "CAIXAS_PERMITIDOS" || key === "CAIXAS_BR_PERMITIDOS" || key === "CAIXAS_LOJAS_PERMITIDOS") {
-      return Array.isArray(perms[key]) && perms[key].length > 0;
+      return podeCaixa(perms, key);
     }
 
     return perms[key as keyof typeof perms] === true;

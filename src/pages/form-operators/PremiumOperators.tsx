@@ -70,6 +70,9 @@ function normalizarPermissoes(saved?: Record<string, any>) {
   const base = structuredClone(defaultPermissions);
   const atual = saved || {};
   const invoices = { ...base.GERENCIAR_INVOICES, ...(atual.GERENCIAR_INVOICES || {}) };
+  if (!invoices.CAIXAS_PERMITIDOS?.length && invoices.CAIXAS?.length) invoices.CAIXAS_PERMITIDOS = invoices.CAIXAS;
+  if (!invoices.CAIXAS_BR_PERMITIDOS?.length && invoices.CAIXAS_BR?.length) invoices.CAIXAS_BR_PERMITIDOS = invoices.CAIXAS_BR;
+  if (!invoices.CAIXAS_LOJAS_PERMITIDOS?.length && invoices.CAIXAS_LOJAS?.length) invoices.CAIXAS_LOJAS_PERMITIDOS = invoices.CAIXAS_LOJAS;
   if (invoices.ALTERAR_ENTRE_LOJAS !== true) invoices.ALTERAR_ENTRE_LOJAS = false;
   if (invoices.VER_PRECO_CUSTO !== true) invoices.VER_PRECO_CUSTO = false;
   if (atual.GERENCIAR_INVOICES?.enabled && typeof atual.GERENCIAR_INVOICES?.MELHORES_PRECOS !== "boolean") {
@@ -87,12 +90,40 @@ function normalizarPermissoes(saved?: Record<string, any>) {
   };
 }
 
+function normalizarCaixa(nome: unknown) {
+  return String(nome ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").replace(/\s*[-–]\s*/g, " — ").trim().toLocaleUpperCase("pt-BR");
+}
+// JAIR BOLSONARO e JESSICA DIAS soltos nao existem nas liberacoes:
+// o caixa real entra como "VILASTORE — JESSICA DIAS".
+function semCaixaSolto(nomes: string[]) {
+  return nomes.filter((nome) => {
+    const normalizado = normalizarCaixa(nome);
+    return normalizado !== "JAIR BOLSONARO" && normalizado !== "JESSICA DIAS" && normalizado !== "NOVO";
+  });
+}
+function canonizarCaixas(escolhidos: unknown, validos: string[]) {
+  if (!Array.isArray(escolhidos) || !validos.length) return escolhidos;
+  const resultado: string[] = [];
+  for (const bruto of escolhidos) {
+    const nome = normalizarCaixa(bruto);
+    if (!nome || nome === "JAIR BOLSONARO") continue;
+    let canonico = validos.find((valido) => normalizarCaixa(valido) === nome);
+    if (!canonico) {
+      const candidatos = validos.filter((valido) => normalizarCaixa(valido).endsWith(` — ${nome}`));
+      if (candidatos.length === 1) canonico = candidatos[0];
+    }
+    if (canonico && !resultado.includes(canonico)) resultado.push(canonico);
+  }
+  return resultado;
+}
+
 function permissoesParaSalvar(perms: Record<string, any>, caixa: string[] = [], caixaBR: string[] = [], caixaLojas: string[] = []) {
   const invoices = { ...(perms.GERENCIAR_INVOICES || {}) };
-  // Caixa antigo/inexistente nao salva: so o que existe na lista atual.
-  if (caixa.length && Array.isArray(invoices.CAIXAS_PERMITIDOS)) invoices.CAIXAS_PERMITIDOS = invoices.CAIXAS_PERMITIDOS.filter((nome: string) => caixa.includes(nome));
-  if (caixaBR.length && Array.isArray(invoices.CAIXAS_BR_PERMITIDOS)) invoices.CAIXAS_BR_PERMITIDOS = invoices.CAIXAS_BR_PERMITIDOS.filter((nome: string) => caixaBR.includes(nome));
-  if (caixaLojas.length && Array.isArray(invoices.CAIXAS_LOJAS_PERMITIDOS)) invoices.CAIXAS_LOJAS_PERMITIDOS = invoices.CAIXAS_LOJAS_PERMITIDOS.filter((nome: string) => caixaLojas.includes(nome));
+  // Caixa antigo/inexistente nao salva; nome solto antigo vira o rotulo
+  // com loja quando unico, sem apagar liberacao ja feita.
+  invoices.CAIXAS_PERMITIDOS = canonizarCaixas(invoices.CAIXAS_PERMITIDOS, caixa);
+  invoices.CAIXAS_BR_PERMITIDOS = canonizarCaixas(invoices.CAIXAS_BR_PERMITIDOS, caixaBR);
+  invoices.CAIXAS_LOJAS_PERMITIDOS = canonizarCaixas(invoices.CAIXAS_LOJAS_PERMITIDOS, caixaLojas);
   const algum = Object.entries(invoices).some(([chave, valor]) => chave !== "enabled" && chave !== "CAIXAS" && chave !== "CAIXAS_BR" && chave !== "CAIXAS_LOJAS" && (valor === true || (Array.isArray(valor) && valor.length > 0)));
   invoices.enabled = algum;
   return { ...perms, GERENCIAR_INVOICES: invoices };
@@ -114,7 +145,7 @@ function lerCaixasGuardadas(): ListasCaixasCache {
   try {
     const bruto = JSON.parse(localStorage.getItem(CAIXAS_CACHE) || "{}");
     const lista = (valor: unknown) => Array.isArray(valor) ? valor.filter((item) => typeof item === "string") : [];
-    return { caixas: lista(bruto.caixas), caixasBR: lista(bruto.caixasBR), caixasLojas: lista(bruto.caixasLojas) };
+    return { caixas: semCaixaSolto(lista(bruto.caixas)), caixasBR: semCaixaSolto(lista(bruto.caixasBR)), caixasLojas: semCaixaSolto(lista(bruto.caixasLojas)) };
   } catch { return { caixas: [], caixasBR: [], caixasLojas: [] }; }
 }
 function guardarCaixas(listas: ListasCaixasCache) {
@@ -229,7 +260,7 @@ export default function PremiumOperators() {
     api.get("/operadores/caixas", { params: { storeIds: ids.join(",") } })
       .then(({ data }) => {
         if (!vivo) return;
-        const listas = { caixas: data.caixas || [], caixasBR: data.caixasBR || [], caixasLojas: data.caixasLojas || [] };
+        const listas = { caixas: semCaixaSolto(data.caixas || []), caixasBR: semCaixaSolto(data.caixasBR || []), caixasLojas: semCaixaSolto(data.caixasLojas || []) };
         setCaixa(listas.caixas); setCaixaBR(listas.caixasBR); setCaixaLojas(listas.caixasLojas);
         guardarCaixas(listas);
       })
