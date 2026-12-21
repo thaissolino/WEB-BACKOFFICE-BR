@@ -180,14 +180,9 @@ export default function PremiumOperators() {
     const apoios = Promise.all([
       api.get("/suppliers/list_suppliers"),
       api.get("/collectors/list_collectors"),
-      api.get("/invoice/carriers"),
-      api.get("/invoice/supplier"),
-      api.get("/invoice/partner"),
-    ]).then(([suppliers, collectors, caixa1, caixa2, caixaBrRes]) => {
+    ]).then(([suppliers, collectors]) => {
       setFornecedores(suppliers.data.map((item: { name: string }) => item.name));
       setRecolhedores(collectors.data.map((item: { name: string }) => item.name));
-      setCaixa([...caixa1.data.map((item: { name: string }) => item.name), ...caixa2.data.map((item: { name: string }) => item.name)]);
-      setCaixaBR(caixaBrRes.data.brl.map((item: { name: string }) => item.name));
     }).catch(() => undefined)
     void api.get("/operadores/lojas").then(({ data }) => setLojas(data.lojas || [])).catch(() => undefined)
     void api.get("/operadores/grupos").then(({ data }) => setGruposLoja(data.grupos || [])).catch(() => undefined)
@@ -207,6 +202,19 @@ export default function PremiumOperators() {
   useEffect(() => {
     loadOperatorsFromDB();
   }, []);
+
+  // Caixas só do lojista/lojas dele (antes vinha caixa de todo mundo e os
+  // caixas das lojas ficavam enterrados). Recarrega ao trocar de pessoa/loja.
+  const lojasSelecionadas = acessoLoja.storeIds.join(",");
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (currentOperator?.id) params.set("operatorId", currentOperator.id);
+    if (lojasSelecionadas) params.set("storeIds", lojasSelecionadas);
+    api.get(`/operadores/caixas?${params.toString()}`).then(({ data }) => {
+      setCaixa(Array.isArray(data.caixas) ? data.caixas : []);
+      setCaixaBR(Array.isArray(data.caixasBR) ? data.caixasBR : []);
+    }).catch(() => undefined);
+  }, [currentOperator?.id, lojasSelecionadas]);
 
   useEffect(() => {
     if (!avisoSenha) return;
@@ -275,13 +283,19 @@ export default function PremiumOperators() {
       return;
     }
     setSaving(true);
+    // Caixa escolhido que não é das lojas dele não volta salvo.
+    const permissoesLimpas = JSON.parse(JSON.stringify(selectedPermissions));
+    if (permissoesLimpas.GERENCIAR_INVOICES) {
+      permissoesLimpas.GERENCIAR_INVOICES.CAIXAS_PERMITIDOS = (permissoesLimpas.GERENCIAR_INVOICES.CAIXAS_PERMITIDOS || []).filter((nome: string) => caixa.includes(nome));
+      permissoesLimpas.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS = (permissoesLimpas.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS || []).filter((nome: string) => caixaBR.includes(nome));
+    }
     let responseEmailSent = false;
     try {
       if (isNew) {
         const createdResponse = await api.post("/users_operators", {
           id: "", name, email, status, lastAccess: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
           permissions: permissoesParaSalvar({
-            ...JSON.parse(JSON.stringify(selectedPermissions)),
+            ...permissoesLimpas,
             ACESSO_LOJA: acessoLoja.ligado
               ? { enabled: true, storeIds: acessoLoja.storeIds, storeId: acessoLoja.storeIds[0] || "", grupo: acessoLoja.grupo }
               : { enabled: false, storeIds: [], storeId: "", grupo: "" },
@@ -295,7 +309,7 @@ export default function PremiumOperators() {
           id: operators[operatorIndex].id, name, email, status, lastAccess: null,
           createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
           permissions: permissoesParaSalvar({
-            ...JSON.parse(JSON.stringify(selectedPermissions)),
+            ...permissoesLimpas,
             ACESSO_LOJA: acessoLoja.ligado
               ? { enabled: true, storeIds: acessoLoja.storeIds, storeId: acessoLoja.storeIds[0] || "", grupo: acessoLoja.grupo }
               : { enabled: false, storeIds: [], storeId: "", grupo: "" },
