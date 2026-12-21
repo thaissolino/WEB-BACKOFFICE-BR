@@ -71,13 +71,13 @@
 }
 
 .gestao-page .melhores-grade col.melhores-cod { width: 5%; }
-.gestao-page .melhores-grade col.melhores-nome { width: 12%; }
+.gestao-page .melhores-grade col.melhores-nome { width: 11%; }
 .gestao-page .melhores-grade col.melhores-qtd { width: 6%; }
 .gestao-page .melhores-grade col.melhores-transito { width: 6%; }
-.gestao-page .melhores-grade col.melhores-valor { width: 9%; }
-.gestao-page .melhores-grade col.melhores-custo { width: 11%; }
-.gestao-page .melhores-grade col.melhores-loja { width: 8%; }
-.gestao-page .melhores-grade col.melhores-ganha { width: 8%; }
+.gestao-page .melhores-grade col.melhores-valor { width: 8.5%; }
+.gestao-page .melhores-grade col.melhores-custo { width: 10%; }
+.gestao-page .melhores-grade col.melhores-loja { width: 9.5%; }
+.gestao-page .melhores-grade col.melhores-ganha { width: 7.5%; }
 .gestao-page .melhores-grade col.melhores-flag { width: 4%; }
 
 .gestao-page .melhores-grade th.melhores-flag,
@@ -235,7 +235,7 @@ button.melhores-menu-fora {
 .pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table {
   table-layout: fixed;
   width: 100%;
-  min-width: 1180px;
+  min-width: 1380px;
   font-size: 0.82rem;
   color: #1a1511;
 }
@@ -299,6 +299,15 @@ button.melhores-menu-fora {
 .pdv-chrome .gestao-page .melhores-grade td.gestao-prod-sale {
   overflow: visible;
   text-overflow: clip;
+}
+
+/* Preço do fornecedor com respiro das linhas divisórias (Fire cell colava na borda). */
+.gestao-page .melhores-grade table.gestao-prod-table th.gestao-prod-sale,
+.gestao-page .melhores-grade table.gestao-prod-table td.gestao-prod-sale,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table th.gestao-prod-sale,
+.pdv-chrome .gestao-page .melhores-grade table.gestao-prod-table td.gestao-prod-sale {
+  padding-left: 14px;
+  padding-right: 14px;
 }
 
 .gestao-page .melhores-grade table.gestao-prod-table th.gestao-prod-sale .gestao-prod-money-title,
