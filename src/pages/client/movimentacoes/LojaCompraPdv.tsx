@@ -317,6 +317,7 @@ export function NovaCompra() {
   const [buscou, setBuscou] = useState(false)
   const [falta, setFalta] = useState("")
   const [aviso, setAviso] = useState("")
+  const [tentando, setTentando] = useState("")
   const [imeiAlvo, setImeiAlvo] = useState("")
   const [imeiErro, setImeiErro] = useState("")
   const [busy, setBusy] = useState(false)
@@ -678,10 +679,13 @@ export function NovaCompra() {
     }
     setBusy(true)
     setAviso("")
+    setTentando("")
     // Servidor reiniciando (deploy) derruba a conexao sem resposta: tenta de
-    // novo sozinho. Finalizar e idempotente/retomavel na API, nao duplica
-    // a entrada no estoque.
-    const esperas = [3000, 6000, 10000, 15000]
+    // novo sozinho por ate ~2 minutos, sem modal com Ok no meio (a pessoa
+    // clicava Ok e achava que tinha parado). Finalizar e
+    // idempotente/retomavel na API, nao duplica a entrada no estoque.
+    // Preco de venda 0,00 (capa/pelicula nova) nao trava: entra sem preco.
+    const esperas = [3000, 6000, 10000, 15000, 20000, 30000, 30000]
     for (let tentativa = 0; ; tentativa += 1) {
       try {
         await api.post(`/clients/compras/${id}/finalizar`, {
@@ -689,6 +693,7 @@ export function NovaCompra() {
           meta: { ...meta, storeId: storeId || undefined },
           storeId: storeId || undefined,
         })
+        setTentando("")
         pronto.current = false
         navigate("/client/movimentacoes/compras/concluidas")
         return
@@ -696,11 +701,16 @@ export function NovaCompra() {
         const erro = parseError(err)
         const semResposta = erro.code === "sem_conexao" || erro.code === "servidor_instavel" || erro.code === "COMPRA_FINALIZANDO"
         if (!semResposta || tentativa >= esperas.length) {
+          setTentando("")
           setAviso(erro.friend || erro.message || "Não foi possível finalizar a compra.")
           setBusy(false)
           return
         }
-        setAviso("O servidor não respondeu. Tentando de novo, não feche esta tela...")
+        setTentando(
+          erro.code === "COMPRA_FINALIZANDO"
+            ? "Compra finalizando no servidor, aguardando concluir. Não feche esta tela..."
+            : "O servidor não respondeu. Tentando de novo sozinho, não feche esta tela...",
+        )
         await new Promise((resolve) => window.setTimeout(resolve, esperas[tentativa]))
       }
     }
@@ -1248,9 +1258,12 @@ export function NovaCompra() {
                   {compra.status === "estornada" ? "Esta compra já foi estornada." : "Esta compra já foi concluída."}
                 </p>
               ) : (
-                <button className="pdv-cad-btn pdv-cad-btn-green" type="button" disabled={busy} onClick={() => void finalizar()}>
-                  {busy ? "Salvando..." : "Finalizar compra"}
-                </button>
+                <>
+                  {tentando ? <p className="pdv-compra-foot-msg" role="status">{tentando}</p> : null}
+                  <button className="pdv-cad-btn pdv-cad-btn-green" type="button" disabled={busy} onClick={() => void finalizar()}>
+                    {busy ? "Finalizando..." : "Finalizar compra"}
+                  </button>
+                </>
               )}
             </div>
           </footer>
