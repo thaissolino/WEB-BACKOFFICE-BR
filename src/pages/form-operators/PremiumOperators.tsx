@@ -106,12 +106,29 @@ function errorText(error: unknown, fallback: string) {
   return fallback;
 }
 
+// Caixas das liberacoes guardados no navegador: a ficha ja abre preenchida
+// com a ultima lista e a busca nova atualiza atras, sem tela vazia.
+const CAIXAS_CACHE = "@operadores:caixas";
+type ListasCaixasCache = { caixas: string[]; caixasBR: string[]; caixasLojas: string[] };
+function lerCaixasGuardadas(): ListasCaixasCache {
+  try {
+    const bruto = JSON.parse(localStorage.getItem(CAIXAS_CACHE) || "{}");
+    const lista = (valor: unknown) => Array.isArray(valor) ? valor.filter((item) => typeof item === "string") : [];
+    return { caixas: lista(bruto.caixas), caixasBR: lista(bruto.caixasBR), caixasLojas: lista(bruto.caixasLojas) };
+  } catch { return { caixas: [], caixasBR: [], caixasLojas: [] }; }
+}
+function guardarCaixas(listas: ListasCaixasCache) {
+  try { localStorage.setItem(CAIXAS_CACHE, JSON.stringify(listas)); } catch { /* sem cache, segue */ }
+}
+
 export default function PremiumOperators() {
   const [fornecedores, setFornecedores] = useState<string[]>([]);
   const [recolhedores, setRecolhedores] = useState<string[]>([]);
-  const [caixa, setCaixa] = useState<string[]>([]);
-  const [caixaBR, setCaixaBR] = useState<string[]>([]);
-  const [caixaLojas, setCaixaLojas] = useState<string[]>([]);
+  const caixasGuardadas = lerCaixasGuardadas();
+  const [caixa, setCaixa] = useState<string[]>(caixasGuardadas.caixas);
+  const [caixaBR, setCaixaBR] = useState<string[]>(caixasGuardadas.caixasBR);
+  const [caixaLojas, setCaixaLojas] = useState<string[]>(caixasGuardadas.caixasLojas);
+  const [carregandoCaixas, setCarregandoCaixas] = useState(true);
   const equipeInicial = lerOperadores() as Operator[];
   const [operators, setOperators] = useState<Operator[]>(equipeInicial);
   const [currentOperator, setCurrentOperator] = useState<Operator | null>(null);
@@ -210,8 +227,14 @@ export default function PremiumOperators() {
     const ids = acessoLoja.storeIds;
     let vivo = true;
     api.get("/operadores/caixas", { params: { storeIds: ids.join(",") } })
-      .then(({ data }) => { if (vivo) { setCaixa(data.caixas || []); setCaixaBR(data.caixasBR || []); setCaixaLojas(data.caixasLojas || []); } })
-      .catch(() => undefined);
+      .then(({ data }) => {
+        if (!vivo) return;
+        const listas = { caixas: data.caixas || [], caixasBR: data.caixasBR || [], caixasLojas: data.caixasLojas || [] };
+        setCaixa(listas.caixas); setCaixaBR(listas.caixasBR); setCaixaLojas(listas.caixasLojas);
+        guardarCaixas(listas);
+      })
+      .catch(() => undefined)
+      .finally(() => { if (vivo) setCarregandoCaixas(false); });
     return () => { vivo = false; };
   }, [acessoLoja.storeIds.join(",")]);
 
@@ -630,7 +653,7 @@ export default function PremiumOperators() {
                                   </div>
                                   <input className="op-filter" value={listQuery[sub.id] || ""} onChange={(event) => setListQuery((current) => ({ ...current, [sub.id]: event.target.value }))} placeholder={`Buscar em ${sub.label.toLowerCase()}`} />
                                   <div className="op-options">
-                                    {options.length === 0 ? <p className="op-empty">{query ? "Nada com esse nome." : "Nenhum caixa encontrado."}</p> : null}
+                                    {options.length === 0 ? <p className="op-empty">{query ? "Nada com esse nome." : carregandoCaixas ? "Carregando caixas..." : "Nenhum caixa encontrado."}</p> : null}
                                     {options.map((opt) => (
                                       <label className="op-check" key={opt}>
                                         <input
