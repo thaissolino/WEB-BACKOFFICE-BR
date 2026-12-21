@@ -744,7 +744,7 @@ function TabelaPrecosConteudo() {
   const [busca, setBusca] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [carregandoMais, setCarregandoMais] = useState(false);
-  const [coresUnificadas, setCoresUnificadas] = useState(false);
+  const coresUnificadas = false; // produtos como selecionados, sem unificar cores
   const [coresSeparadas, setCoresSeparadas] = useState<Record<string, boolean>>({});
   const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({});
   const [logoUrl, setLogoUrl] = useState("");
@@ -752,8 +752,8 @@ function TabelaPrecosConteudo() {
   const temaId = cacheInicial?.temaId || temaInicial();
   const [titulo, setTitulo] = useState(cacheInicial?.titulo || "");
   const [chamadaLivre, setChamadaLivre] = useState("");
-  const [comCartao, setComCartao] = useState(false);
-  const [origemCartao, setOrigemCartao] = useState<"taxas" | "fixo" | "">("");
+  const comCartao = true; // pôster sempre à vista + parcelado
+  const origemCartao = "taxas" as const; // parcelado pela calculadora de taxas
   const [fixos, setFixos] = useState<Record<string, string>>({});
   const [taxas, setTaxas] = useState<number[] | null>(cacheInicial?.taxas || null);
   const [lojaApi, setLojaApi] = useState(cacheInicial?.lojaApi || "");
@@ -1578,40 +1578,6 @@ function TabelaPrecosConteudo() {
               {iaAviso ? <p role="status">{iaAviso}</p> : null}
             </div>
 
-            <label className="tabela-precos-check">
-              <input type="checkbox" checked={comCartaoEfetivo} onChange={(event) => setComCartao(event.target.checked)} />
-              Colocar também o preço do cartão
-            </label>
-
-            <label className="tabela-precos-check">
-              <input type="checkbox" checked={coresUnificadas} onChange={(event) => setCoresUnificadas(event.target.checked)} />
-              Cores unificadas (mesmo modelo vira uma linha só)
-            </label>
-
-            {comCartaoEfetivo ? (
-              <fieldset className="tabela-precos-origem">
-                <legend>Origem do preço do cartão</legend>
-                <label>
-                  <input
-                    type="radio"
-                    name="origem-cartao"
-                    checked={origemCartao === "taxas"}
-                    onChange={() => setOrigemCartao("taxas")}
-                  />
-                  Calculadora de taxas do sistema (10x a {String(taxa10x).replace(".", ",")}%)
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="origem-cartao"
-                    checked={origemCartao === "fixo"}
-                    onChange={() => setOrigemCartao("fixo")}
-                  />
-                  Preço fixo em 10x (editar na lista)
-                </label>
-              </fieldset>
-            ) : null}
-
             <fieldset className="tabela-precos-origem">
               <legend>Ao gerar, baixar</legend>
               <label>
@@ -1729,15 +1695,7 @@ function TabelaPrecosConteudo() {
                         </span>
                       </label>
                       <span className="tabela-precos-preco">{vista > 0 ? formatMoneyRs(vista) : "sem preço"}</span>
-                      {comCartaoEfetivo && origemCartao === "fixo" ? (
-                        <input
-                          className="tabela-precos-fixo"
-                          inputMode="decimal"
-                          aria-label={`Preço fixo em 10x de ${grupo.nome}`}
-                          value={fixos[representante.id] ?? (vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)).replace("R$ ", "") : "")}
-                          onChange={(event) => setFixos((atual) => ({ ...atual, [representante.id]: event.target.value }))}
-                        />
-                      ) : comCartaoEfetivo ? (
+                      {comCartaoEfetivo ? (
                         <span className="tabela-precos-preco tabela-precos-cartao">
                           {vista > 0 ? formatMoneyRs(precoCartaoTaxas(vista, taxa10x)) : "—"}
                         </span>
