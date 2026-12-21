@@ -327,43 +327,60 @@ function AnexosCaixa({
 
 export function RelatorioCaixa() {
   const lugar = useLocation()
+  const gestao = lugar.pathname.startsWith("/gestao/")
   const { storeId } = usePdvSession()
   const { permissions, user } = usePermissionStore()
   const [sales, setSales] = useState<LojaPdvSale[]>([])
   const [lojaDaLista, setLojaDaLista] = useState(storeId)
   const [caixasCad, setCaixasCad] = useState<string[]>([])
-  const [hint, setHint] = useState("Carregando...")
+  // Caixas Lojas (gestao) NAO busca ao abrir: espera a pessoa fazer o
+  // filtro e clicar em Filtrar. Ao abrir so vem a lista leve de caixas
+  // do seletor (ativos que finalizam venda, igual as liberacoes).
+  const [buscou, setBuscou] = useState(!gestao)
+  const buscouRef = useRef(!gestao)
+  const [hint, setHint] = useState(gestao ? "Escolha o filtro e clique em Filtrar para buscar." : "Carregando...")
   if (lojaDaLista !== storeId) {
     setLojaDaLista(storeId)
     setSales([])
-    setHint("Carregando...")
+    setHint(gestao && !buscouRef.current ? "Escolha o filtro e clique em Filtrar para buscar." : "Carregando...")
   }
   const [draft, setDraft] = useState<SaleFilters>(EMPTY_SALE_FILTERS)
   const [filters, setFilters] = useState<SaleFilters>(EMPTY_SALE_FILTERS)
-  const [modo, setModo] = useState<"expandido" | "retraido">(lugar.pathname.startsWith("/gestao/") ? "retraido" : "expandido")
+  const [modo, setModo] = useState<"expandido" | "retraido">(gestao ? "retraido" : "expandido")
   const [forcado, setForcado] = useState<Record<string, boolean>>({})
   const [detail, setDetail] = useState<LojaPdvSale | null>(null)
   const [anexos, setAnexos] = useState<CaixaAnexo[]>([])
   const [anexoAlvo, setAnexoAlvo] = useState<{ caixa: string; method: string } | null>(null)
 
+  function carregarGestao(incluirVendas: boolean) {
+    return api.get("/backoffice/caixas-lojas", { params: { _t: Date.now(), vendas: incluirVendas ? 1 : 0 } }).then(({ data }) => {
+      const rotulo = (loja: string, caixa: string) => `${String(loja || "Loja").trim()} — ${String(caixa || "Sem caixa").trim()}`
+      const caixas = Array.isArray(data?.caixas) ? data.caixas : []
+      const gestor = user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG"
+      const permitidos = gestor ? null : new Set(permissions?.GERENCIAR_INVOICES?.CAIXAS_LOJAS_PERMITIDOS || [])
+      const validos = [...new Set<string>(caixas.map((c: { lojaNome?: string; name?: string }) => rotulo(c.lojaNome || "", c.name || "")).filter((nome: string) => nome && (!permitidos || permitidos.has(nome))))]
+      setCaixasCad(validos)
+      if (!incluirVendas) return
+      const validosSet = new Set(validos)
+      const rows = (Array.isArray(data?.sales) ? data.sales : [])
+        .map((sale: LojaPdvSale) => ({ ...sale, caixaName: rotulo(sale.lojaNome || "", sale.caixaName) }))
+        .filter((sale: LojaPdvSale) => validosSet.has(sale.caixaName))
+      setSales(rows)
+      setHint(rows.length ? "" : "Nenhuma movimentação para o filtro atual.")
+    })
+  }
+
   useEffect(() => {
     let vivo = true
-    const gestao = lugar.pathname.startsWith("/gestao/")
-    const pedido = gestao
-      ? api.get("/backoffice/caixas-lojas", { params: { _t: Date.now() } }).then(({ data }) => {
-          const rotulo = (loja: string, caixa: string) => `${String(loja || "Loja").trim()} — ${String(caixa || "Sem caixa").trim()}`
-          const caixas = Array.isArray(data?.caixas) ? data.caixas : []
-          const gestor = user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG"
-          const permitidos = gestor ? null : new Set(permissions?.GERENCIAR_INVOICES?.CAIXAS_LOJAS_PERMITIDOS || [])
-          setCaixasCad([...new Set(caixas.map((c: { lojaNome?: string; name?: string }) => rotulo(c.lojaNome || "", c.name || "")).filter((nome: string) => nome && (!permitidos || permitidos.has(nome))))])
-          const rows = (Array.isArray(data?.sales) ? data.sales : [])
-            .map((sale: LojaPdvSale) => ({ ...sale, caixaName: rotulo(sale.lojaNome || "", sale.caixaName) }))
-            .filter((sale: LojaPdvSale) => !permitidos || permitidos.has(sale.caixaName))
-          return [rows.filter((r: LojaPdvSale) => r.status === "finalizada"), rows.filter((r: LojaPdvSale) => r.status === "estornada")] as const
-        })
-      : storeId
-        ? Promise.all([listLojaSales("finalizada", storeId), listLojaSales("estornada", storeId)])
-        : Promise.resolve([[] as LojaPdvSale[], [] as LojaPdvSale[]] as const)
+    if (gestao) {
+      carregarGestao(buscouRef.current).catch((err) => {
+        if (vivo && buscouRef.current) setHint(parseError(err).friend || "Não foi possível carregar o caixa.")
+      })
+      return () => { vivo = false }
+    }
+    const pedido = storeId
+      ? Promise.all([listLojaSales("finalizada", storeId), listLojaSales("estornada", storeId)])
+      : Promise.resolve([[] as LojaPdvSale[], [] as LojaPdvSale[]] as const)
     pedido
       .then(([fechadas, estornadas]) => {
         if (!vivo) return
@@ -377,10 +394,11 @@ export function RelatorioCaixa() {
     return () => {
       vivo = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lugar.pathname, storeId, permissions, user])
 
   useEffect(() => {
-    if (lugar.pathname.startsWith("/gestao/")) return
+    if (gestao) return
     if (!storeId) {
       setCaixasCad([])
       return
@@ -388,23 +406,28 @@ export function RelatorioCaixa() {
     listLojaCaixas(true, storeId)
       .then((items) => setCaixasCad(items.map((item) => item.name.trim()).filter(Boolean)))
       .catch(() => setCaixasCad([]))
-  }, [lugar.pathname, storeId])
+  }, [gestao, storeId])
 
   useEffect(() => {
+    if (gestao && !buscou) {
+      setAnexos([])
+      return
+    }
     api
       .get("/clients/caixa-anexos", { params: { inicio: filters.inicio, fim: filters.fim } })
       .then(({ data }) => setAnexos(data.items || []))
       .catch(() => setAnexos([]))
-  }, [filters.inicio, filters.fim])
+  }, [gestao, buscou, filters.inicio, filters.fim])
 
   const nomesCaixa = useMemo(() => {
     const nomes = new Set<string>(caixasCad)
+    if (gestao) return [...nomes].sort((a, b) => a.localeCompare(b, "pt-BR"))
     sales.forEach((sale) => {
       const nome = sale.caixaName.trim()
       if (nome) nomes.add(nome)
     })
     return [...nomes].sort((a, b) => a.localeCompare(b, "pt-BR"))
-  }, [caixasCad, sales])
+  }, [gestao, caixasCad, sales])
 
   const formas = useMemo(() => {
     const nomes = new Set<string>()
@@ -418,6 +441,7 @@ export function RelatorioCaixa() {
   }, [sales])
 
   const grupos = useMemo(() => {
+    if (gestao && !buscou) return []
     const filtered = filterLojaSales(sales, filters)
     const map = new Map<string, LojaPdvSale[]>()
     filtered.forEach((sale) => {
@@ -445,7 +469,7 @@ export function RelatorioCaixa() {
         return { nome, list, pays, fechamento }
       })
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
-  }, [filters, sales, caixasCad])
+  }, [gestao, buscou, filters, sales, caixasCad])
 
   function aberto(nome: string) {
     if (nome in forcado) return forcado[nome]
@@ -467,6 +491,12 @@ export function RelatorioCaixa() {
             onSubmit={(event) => {
               event.preventDefault()
               setFilters(draft)
+              if (gestao) {
+                buscouRef.current = true
+                setBuscou(true)
+                setHint("Buscando...")
+                carregarGestao(true).catch((err) => setHint(parseError(err).friend || "Não foi possível carregar o caixa."))
+              }
             }}
           >
             <label>
@@ -528,11 +558,11 @@ export function RelatorioCaixa() {
               <button type="button" aria-pressed={modo === "retraido"} onClick={() => escolherModo("retraido")}>Retraído</button>
             </div>
             <div className="pdv-caixa-rel-go">
-              <button className="pdv-cad-btn pdv-caixa-rel-limpar" type="button" onClick={() => { setDraft(EMPTY_SALE_FILTERS); setFilters(EMPTY_SALE_FILTERS) }}>Limpar</button>
+              <button className="pdv-cad-btn pdv-caixa-rel-limpar" type="button" onClick={() => { setDraft(EMPTY_SALE_FILTERS); setFilters(EMPTY_SALE_FILTERS); if (gestao) { buscouRef.current = false; setBuscou(false); setSales([]); setHint("Escolha o filtro e clique em Filtrar para buscar.") } }}>Limpar</button>
               <button className="pdv-cad-btn pdv-cad-btn-ink" type="submit">Filtrar</button>
             </div>
           </form>
-          <p className="pdv-caixa-rel-filtros-resumo">{resumoFiltrosCaixa(filters)}</p>
+          <p className="pdv-caixa-rel-filtros-resumo">{gestao && !buscou ? "Aguardando filtro." : resumoFiltrosCaixa(filters)}</p>
 
           {grupos.length === 0 ? <p className="pdv-caixa-rel-vazio">{hint || "Nenhuma movimentação para o filtro atual."}</p> : null}
 
