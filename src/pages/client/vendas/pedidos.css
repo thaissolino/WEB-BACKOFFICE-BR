@@ -1204,6 +1204,10 @@
   gap: 8px;
 }
 
+.loja-confirm-actions-center {
+  justify-content: center;
+}
+
 .loja-confirm-status {
   display: grid;
   justify-items: center;

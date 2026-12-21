@@ -883,11 +883,12 @@ function Venda() {
   }
 
   useEffect(() => {
-    if (!confirmClose || closeStep !== "done") return;
+    if (!confirmClose || closeStep === "sending") return;
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      sairDoParabens();
+      if (closeStep === "done") sairDoParabens();
+      else setConfirmClose(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1263,11 +1264,7 @@ function Venda() {
         </LojaScrim>
       ) : null}
       {confirmClose ? (
-        <LojaScrim
-          onClick={() => {
-            if (closeStep === "ask") setConfirmClose(false);
-          }}
-        >
+        <LojaScrim>
           <div
             className="loja-confirm-card"
             role="dialog"
@@ -1308,6 +1305,9 @@ function Venda() {
             ) : null}
             {closeStep === "ask" ? (
               <>
+                <button className="loja-order-close" type="button" aria-label="Fechar" onClick={() => setConfirmClose(false)}>
+                  <X size={18} />
+                </button>
                 <div className="loja-confirm-head">
                   <span className="loja-confirm-icon" aria-hidden="true">
                     <ShoppingBag size={22} strokeWidth={1.8} />
@@ -1336,10 +1336,7 @@ function Venda() {
                   ))}
                 </ul>
                 {closeError ? <p className="loja-confirm-error" role="alert">{closeError}</p> : null}
-                <div className="loja-confirm-actions">
-                  <button type="button" className="loja-btn" onClick={() => setConfirmClose(false)}>
-                    Voltar
-                  </button>
+                <div className="loja-confirm-actions loja-confirm-actions-center">
                   <button type="button" className="loja-btn primary" onClick={finish}>
                     <CircleCheck size={16} strokeWidth={2} aria-hidden="true" />
                     {closeError ? "Tentar de novo" : "Confirmar"}

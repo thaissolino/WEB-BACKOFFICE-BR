@@ -1056,11 +1056,14 @@ function PdvShellView({
   useEffect(() => {
     if (!soCompras) return;
     function bloquear(event: MouseEvent) {
+      // Gestão de pedidos é liberada para quem só compra: nunca travar aqui,
+      // nem nos modais dela (portal fora de .loja-pedidos, ex. Fechar pedido).
+      if (window.location.pathname.startsWith("/client/pedidos")) return;
       const alvo = event.target as HTMLElement | null;
       if (!alvo) return;
-      if (alvo.closest(".pdv-liberacao-card, .aviso-trava, .aviso-celular, #pdv-main, .loja-pedidos, .loja-back, [aria-label='Sair']")) return;
+      if (alvo.closest(".pdv-liberacao-card, .aviso-trava, .aviso-celular, #pdv-main, .loja-pedidos, .loja-confirm, .loja-back, [aria-label='Sair']")) return;
       const interativo = alvo.closest("a, button, input, select, textarea, label, [role='button']");
-      if (!interativo || interativo.closest(".pdv-liberacao-card, .aviso-trava, .aviso-celular, #pdv-main, .loja-pedidos")) return;
+      if (!interativo || interativo.closest(".pdv-liberacao-card, .aviso-trava, .aviso-celular, #pdv-main, .loja-pedidos, .loja-confirm")) return;
       event.preventDefault();
       event.stopPropagation();
       setLiberacaoAberta(true);
@@ -1071,8 +1074,9 @@ function PdvShellView({
 
   useEffect(() => {
     const estado = location.state as { liberacao?: boolean } | null;
-    if (estado?.liberacao) setLiberacaoAberta(true);
-  }, [location.key, location.state]);
+    if (location.pathname.startsWith("/client/pedidos")) setLiberacaoAberta(false);
+    else if (estado?.liberacao) setLiberacaoAberta(true);
+  }, [location.key, location.pathname, location.state]);
 
   useEffect(() => {
     if (!liberacaoAberta) return;
