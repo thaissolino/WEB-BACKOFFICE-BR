@@ -8209,14 +8209,13 @@
 
 .cx-stock-head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 28px;
+  grid-template-columns: minmax(0, 1fr) 28px;
   align-items: start;
   gap: 10px;
   margin-bottom: 10px;
 }
 
 .cx-stock-code {
-  margin-top: 4px;
   color: #1c140c;
   font-size: 15px;
   font-weight: 800;
@@ -8234,8 +8233,18 @@
   text-transform: none;
 }
 
-.cx-stock-head h2 span {
-  display: block;
+.gestao-prod-so-backoffice {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #f4f1ea;
+  color: #8a6d1f;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .pdv-root .cx-stock-card .cx-stock-tool {

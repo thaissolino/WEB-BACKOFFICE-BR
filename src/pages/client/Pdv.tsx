@@ -28,7 +28,6 @@ import PdvShell, { PdvLoading, usePdvSession } from "./dashboard/PdvShell"
 import { api, parseError } from "../../services/api"
 import { consultarImeiCompleto } from "../../services/sickwApi"
 import { buscaDoModelo, linhaImpedeSeguir, linhasDoTexto, motivosDeBloqueio, valorDaLinha } from "../../services/sickwTexto"
-import { useNomeEstoque } from "../../services/nomeEstoque"
 import { formatMoneyBr, formatMoneyRs, lojaProductName, parseMoneyBr, precoDaVenda, precoEhCusto, produtoRotulo, type PdvProduct } from "./cadastros/produtos/types"
 import { formatCep, formatCpfCnpj, formatPhoneBr, PHONE_BR_MAX_LENGTH } from "../../utils/brMasks"
 import { buscarEnderecoPorCep } from "../../utils/buscarCep"
@@ -922,7 +921,6 @@ function PdvBoard() {
   const { storeId, storeName } = usePdvSession()
   const aberto = useState(() => caixaAberto(storeId))[0]
   const [telaGuardada] = useState(() => telaDesteCaixa(aberto?.name || ""))
-  const nomeEstoque = useNomeEstoque("loja")
   const [emitente, setEmitente] = useState<Emitente>({ name: "", document: "", phone: "", address: "", city: "" })
   const navigate = useNavigate()
   const [cliente, setCliente] = useState(telaGuardada?.cliente || "CONSUMIDOR FINAL")
@@ -1497,21 +1495,23 @@ function PdvBoard() {
   }, [pickerQuery, productSearchOpen, storeId])
 
   useEffect(() => {
-    if (!productSearchOpen || !storeId || pickerHits.length === 0) {
-      setOutrasLojas({})
-      return
-    }
+    if (!productSearchOpen || !storeId || pickerHits.length === 0) return
     let ativo = true
     api.post("/clients/products/outras-lojas", {
       storeId,
       products: pickerHits.map((item) => ({ id: item.id, code: item.code, barcode: item.barcode })),
     })
       .then(({ data }) => {
-        if (ativo) setOutrasLojas((data.lojas || {}) as Record<string, Array<{ id: string; name: string; quantity: number }>>)
+        // Mescla sem limpar: o + abre na hora com o que ja chegou e nao
+        // troca de loja enquanto a resposta nova vem.
+        if (ativo) {
+          setOutrasLojas((atual) => ({
+            ...atual,
+            ...((data.lojas || {}) as Record<string, Array<{ id: string; name: string; quantity: number }>>),
+          }))
+        }
       })
-      .catch(() => {
-        if (ativo) setOutrasLojas({})
-      })
+      .catch(() => undefined)
     return () => { ativo = false }
   }, [pickerHits, productSearchOpen, storeId])
 
@@ -3470,10 +3470,10 @@ function PdvBoard() {
         <div className="pdv-caixa-confirm cx-stock-layer">
           <div className="cx-stock-card" role="dialog" aria-modal="true" aria-labelledby="cx-stock-title" onClick={(event) => event.stopPropagation()}>
             <header className="cx-stock-head">
-              <strong className="cx-stock-code">{estoqueProduto.code || estoqueProduto.barcode}</strong>
               <h2 id="cx-stock-title">
-                ESTOQUE DO PRODUTO:
-                <span>{lojaProductName(estoqueProduto).toLocaleUpperCase("pt-BR")}</span>
+                <span className="cx-stock-code">{estoqueProduto.code || estoqueProduto.barcode}</span>
+                {" - "}
+                {lojaProductName(estoqueProduto).toLocaleUpperCase("pt-BR")}
               </h2>
               <button className="cx-stock-tool cx-stock-close" type="button" aria-label="Fechar" onClick={() => setEstoqueProduto(null)}>
                 <X size={16} />
@@ -3491,7 +3491,6 @@ function PdvBoard() {
                 {(() => {
                   const linhas = (outrasLojas[estoqueProduto.id] || []).filter((loja) => loja.id)
                   const lojas = linhas.filter((loja) => loja.id !== "geral")
-                  const geral = Math.max(0, Math.floor(Number(estoqueProduto.lojaStock ?? estoqueProduto.stockQuantity) || 0))
                   const total = lojas.length && lojas.every((loja) => loja.quantity === lojas[0].quantity)
                     ? lojas[0].quantity
                     : lojas.reduce((soma, loja) => soma + (Number(loja.quantity) || 0), 0)
@@ -3505,14 +3504,12 @@ function PdvBoard() {
                         </tr>
                       )) : (
                         <tr>
-                          <td>{nomeEstoque}</td>
-                          <td className="cx-stock-num">{geral}</td>
-                          <td className="cx-stock-num">-</td>
+                          <td colSpan={3} className="cx-stock-empty">Carregando estoque das lojas...</td>
                         </tr>
                       )}
                       <tr className="cx-stock-total">
                         <td>Total em Estoque:</td>
-                        <td className="cx-stock-num">{lojas.length ? total : geral}</td>
+                        <td className="cx-stock-num">{lojas.length ? total : "..."}</td>
                         <td />
                       </tr>
                     </>

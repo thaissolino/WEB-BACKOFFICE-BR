@@ -49,6 +49,7 @@ export interface Product {
   gender?: string;
   supplierCode?: string;
   supplierName?: string;
+  somenteBackoffice?: boolean;
 }
 
 type FixedColumn = "code" | "category" | "photo" | "name" | "sale" | "cost" | "stock" | "weight";
@@ -935,6 +936,7 @@ export function ProductsTab() {
           categoryId,
           category,
           priceweightAverage: Number(currentProduct.priceweightAverage) || 0,
+          somenteBackoffice: currentProduct.somenteBackoffice === true,
           ...(costChanged ? { costPrice: nextCost } : {}),
           ...(salePrice != null ? { salePrice } : {}),
         });
@@ -965,6 +967,8 @@ export function ProductsTab() {
               weightAverage: Number(currentProduct.weightAverage) || 0,
               ...(created?.code ? { code: String(created.code) } : {}),
               costPrice: parseMoneyDraft(costDraft) ?? 0,
+              somenteBackoffice: currentProduct.somenteBackoffice === true
+                || /(^|\s)MIX$/i.test(currentProduct.name.trim()),
               ...(salePrice != null ? { salePrice } : {}),
             }),
             api.put(`/clients/products/${created.id}/table-prices`, {
@@ -1523,7 +1527,16 @@ export function ProductsTab() {
                           );
                         }
                         if (id === "name") {
-                          return <td key={id} className="gestao-prod-name text-sm">{product.name}</td>;
+                          return (
+                            <td key={id} className="gestao-prod-name text-sm">
+                              {product.name}
+                              {product.somenteBackoffice ? (
+                                <span className="gestao-prod-so-backoffice" title="Só aparece dentro do backoffice; lojista não vê">
+                                  Só backoffice
+                                </span>
+                              ) : null}
+                            </td>
+                          );
                         }
                         if (id.startsWith("table:")) {
                           const tableId = id.slice(6);
@@ -1804,6 +1817,17 @@ export function ProductsTab() {
                   className="w-full border border-gray-200 rounded-xl p-3 bg-gray-50 cursor-not-allowed"
                 />
               </div>
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={currentProduct.somenteBackoffice === true}
+                  onChange={(event) => setCurrentProduct({ ...currentProduct, somenteBackoffice: event.target.checked })}
+                  disabled={isActionLoading}
+                  className="h-4 w-4 rounded"
+                />
+                Só backoffice
+                <span className="font-normal text-gray-500">(lojista não vê; fica só nas compras do backoffice)</span>
+              </label>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="produto-categoria">
                   Categoria
