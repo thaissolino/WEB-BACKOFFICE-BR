@@ -909,7 +909,15 @@ function ProdutosBoard() {
                                 />
                               </td>
                             ) : null}
-                            <td className="pdv-prod-code text-sm">{texto(item.code) || "—"}</td>
+                            <td
+                              className="pdv-prod-code text-sm"
+                              title="Selecione para copiar o código"
+                              style={{ cursor: "text", userSelect: "text" }}
+                              onClick={(event) => event.stopPropagation()}
+                              onDoubleClick={(event) => event.stopPropagation()}
+                            >
+                              {texto(item.code) || "—"}
+                            </td>
                             <td className="pdv-prod-cat text-sm">{texto(item.category).trim() || categoryLabel(texto(item.categoryId), categoryOptions)}</td>
                             <td className="gestao-prod-photo">
                               <FotoSegura>
@@ -1141,7 +1149,14 @@ function ProdutosBoard() {
                             data-selected={selected ? "true" : undefined}
                             onClick={() => selectProduct(item)}
                           >
-                            <td>{item.code}</td>
+                            <td
+                              title="Selecione para copiar o código"
+                              style={{ cursor: "text", userSelect: "text" }}
+                              onClick={(event) => event.stopPropagation()}
+                              onDoubleClick={(event) => event.stopPropagation()}
+                            >
+                              {item.code}
+                            </td>
                             <td>
                               <GradePhotoThumb
                                 productId={item.id}
