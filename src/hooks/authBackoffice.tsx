@@ -4,10 +4,8 @@ import {
   useContext,
   useEffect,
   useState,
-  useRef,
 } from "react";
 import { api } from "../services/api";
-import IdleTimeoutModal from "./handleSignoutInactivy";
 
 export type User = {
   id: string;
@@ -46,8 +44,6 @@ interface AuthBackofficeProviderProps {
 
 const AuthBackofficeContext = createContext({} as AuthBackofficeContextProps);
 
-const INACTIVITY_LIMIT = 300000; // 5 minutos
-
 const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
   // Hidrata a sessão do localStorage no primeiro render: com token + user
   // salvos, o usuário permanece logado após um refresh (F5). O initialize()
@@ -63,8 +59,6 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
       return false;
     }
   });
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const lastActivityTimeRef = useRef<number>(Date.now());
 
   const [user, setUser] = useState<User | undefined>(() => {
     try {
@@ -145,11 +139,6 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
       throw new Error(backendFriend || backendMessage || "Não foi possível realizar login.");
     }
   };
-
-  const closeModal = useCallback(() => {
-    lastActivityTimeRef.current = Date.now();
-    setIsModalOpen(false);
-  }, []);
 
   const onLogout = useCallback((redirectToSessionExpired = false) => {
     try {
@@ -255,74 +244,6 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
     initialize();
   }, [initialize]);
 
-  // Inatividade: 5 min, modal, redirecionamento para session-expired
-  useEffect(() => {
-    const currentPath = window.location.pathname || "";
-    const isBackofficeRoute = currentPath.startsWith("/backoffice");
-    const isPublicRoute =
-      currentPath.startsWith("/signin") ||
-      currentPath.startsWith("/session-expired") ||
-      currentPath.startsWith("/forgot") ||
-      currentPath.startsWith("/new-password") ||
-      currentPath.startsWith("/privacy") ||
-      currentPath.startsWith("/recoveryPassword") ||
-      currentPath.startsWith("/create-account");
-      // currentPath.startsWith("/home"); // /home desativado
-
-    const CAN_ACTIVATE =
-      isAuthenticated &&
-      isBackofficeRoute &&
-      !isPublicRoute;
-
-    if (!CAN_ACTIVATE) {
-      setIsModalOpen(false);
-      return;
-    }
-
-    lastActivityTimeRef.current = Date.now();
-
-    const handleUserActivity = () => {
-      lastActivityTimeRef.current = Date.now();
-    };
-
-    const checkForInactivity = () => {
-      const timeElapsed = Date.now() - lastActivityTimeRef.current;
-      const pathCheck = window.location.pathname || "";
-      const stillBackoffice = pathCheck.startsWith("/backoffice");
-      const stillPublic =
-        pathCheck.startsWith("/signin") ||
-        pathCheck.startsWith("/session-expired") ||
-        pathCheck.startsWith("/forgot") ||
-        pathCheck.startsWith("/new-password") ||
-        pathCheck.startsWith("/privacy") ||
-        pathCheck.startsWith("/recoveryPassword") ||
-        pathCheck.startsWith("/create-account");
-        // pathCheck.startsWith("/home"); // /home desativado
-
-      if (!stillBackoffice || stillPublic || !isAuthenticated) {
-        setIsModalOpen(false);
-        return;
-      }
-      if (timeElapsed >= INACTIVITY_LIMIT) {
-        setIsModalOpen(true);
-      }
-    };
-
-    window.addEventListener("mousemove", handleUserActivity, { passive: true });
-    window.addEventListener("click", handleUserActivity, { passive: true });
-    window.addEventListener("keydown", handleUserActivity, { passive: true });
-    window.addEventListener("scroll", handleUserActivity, { passive: true });
-    const inactivityInterval = setInterval(checkForInactivity, 1000);
-
-    return () => {
-      window.removeEventListener("mousemove", handleUserActivity);
-      window.removeEventListener("click", handleUserActivity);
-      window.removeEventListener("keydown", handleUserActivity);
-      window.removeEventListener("scroll", handleUserActivity);
-      clearInterval(inactivityInterval);
-    };
-  }, [isAuthenticated]);
-
   return (
     <AuthBackofficeContext.Provider
       value={{
@@ -333,13 +254,6 @@ const AuthBackofficeProvider = ({ children }: AuthBackofficeProviderProps) => {
       }}
     >
       {children}
-      {isModalOpen && (
-        <IdleTimeoutModal
-          isOpen={isModalOpen}
-          onClose={closeModal}
-          onSignOut={() => onLogout(true)}
-        />
-      )}
     </AuthBackofficeContext.Provider>
   );
 };
