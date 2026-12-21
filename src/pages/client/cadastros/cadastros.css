@@ -16845,3 +16845,9 @@ body > .nf-emitir-veil .nf-emitir button.nf-emitir-ok {
 .pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-head,
 .pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-row{grid-template-columns:52px minmax(0,1fr) 92px 48px!important}
 }
+
+/* PDV Buscar produto: Preco da esquerda p/ direita, + centralizado sob Lojas, sem circulo */
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-head>span:nth-child(3){grid-column:3;text-align:left!important}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-search .cx-hit-price{grid-column:3;text-align:left!important;justify-self:start}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-head>span:nth-child(4){grid-column:4;text-align:center!important}
+.pdv-root[data-surface="cream"] .pdv-main .cx-pdv .cx-product-search button.pdv-prod-mais{grid-column:4;justify-self:center!important;margin:0 auto!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#8a6d1f!important;-webkit-text-fill-color:#8a6d1f!important}
