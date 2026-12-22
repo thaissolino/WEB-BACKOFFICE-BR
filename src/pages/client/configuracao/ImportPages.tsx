@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom"
 import CadastroShell from "../cadastros/CadastroShell"
 import { api, parseError } from "../../../services/api"
 import { usePdvSession } from "../dashboard/PdvShell"
+import { lojaAberta } from "../lojaAberta"
 
 export type ImportKind =
   | "cliente"
@@ -176,7 +177,7 @@ export default function ImportacaoPage() {
               document: row[8] || "",
               financialCode: row[9] || "",
               active: true,
-            })
+            }, { params: { storeId: lojaAberta() } })
             ok += 1
           } catch {
             fail += 1

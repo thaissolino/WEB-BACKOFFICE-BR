@@ -17,7 +17,7 @@ export default function StoreParamStubPage({ kind }: { kind: keyof typeof TITLES
   const body = <StoreParamStub title={TITLES[kind]} basePath={basePath} current={kind} />
   if (!premium) return body
   return (
-    <PremiumStage title={TITLES[kind]} hint="em breve">
+    <PremiumStage title={TITLES[kind]} hint="em construção">
       {body}
     </PremiumStage>
   )

@@ -42,6 +42,9 @@ export function OverlaySearch({
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault()
+        }}
         placeholder="Pesquisar..."
         autoComplete="off"
       />

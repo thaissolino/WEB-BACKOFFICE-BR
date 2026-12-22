@@ -9,23 +9,37 @@ import { CadastroFrame } from "../client/cadastros/CadastroShell";
 import SearchableSelect from "../client/cadastros/produtos/SearchableSelect";
 import GestaoShell from "./GestaoShell";
 import { usePdvSession } from "../client/dashboard/PdvShell";
-import { useVerCusto } from "../client/cadastros/usuarios/useVerCusto";
+import { useVerCusto, useVerCustoGestao } from "../client/cadastros/usuarios/useVerCusto";
+import { completarCustos } from "./custoProduto";
 import "./gestao-pages.css";
+import { classificarDespesa } from "./classificarDespesa";
 
 type DreScope = "backoffice" | "loja";
 
 type Line = { name: string; code: string; price: number; qty: number; cost?: number; discount?: number };
 type Order = { id: string; lines: Line[]; total: number; createdAt: string; closedAt: string | null; estornada?: boolean };
-type LojaSale = { id: string; lines: Line[]; createdAt: string; finalizedAt: string | null; status?: string };
-type Lojista = { id: string; name: string; stores?: Array<{ name: string }> };
+type LojaSale = { id: string; lines: Line[]; createdAt: string; finalizedAt: string | null; status?: string; lojaNome?: string };
+type Lojista = { id: string; name: string; stores?: Array<{ id: string; name: string }> };
+type LojaOpcao = { id: string; clientId: string; name: string; label: string };
 
 function donosDeLoja(rows: Lojista[]) {
   return rows.filter((item) => item.id && item.name && (item.stores || []).some((store) => store.name.trim()));
 }
 
-function rotuloDaLoja(item: Lojista) {
-  const lojas = (item.stores || []).map((store) => store.name.trim()).filter(Boolean);
-  return lojas.length ? `${item.name} / ${lojas.join(", ")}` : "";
+function opcoesDasLojas(rows: Lojista[]): LojaOpcao[] {
+  const lista: LojaOpcao[] = [];
+  for (const item of donosDeLoja(rows)) {
+    for (const store of item.stores || []) {
+      const nome = (store.name || "").trim();
+      if (!store.id || !nome) continue;
+      lista.push({ id: store.id, clientId: item.id, name: nome, label: `${item.name} / ${nome}` });
+    }
+  }
+  return lista.sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+}
+
+function mesmoNome(a: string, b: string) {
+  return a.trim().localeCompare(b.trim(), "pt-BR", { sensitivity: "accent" }) === 0;
 }
 
 type Conta = { nome: string; planejado: number; realizado: number };
@@ -41,14 +55,21 @@ const GRUPOS_BASE = [
   "RETIRADA DOS SÓCIOS",
 ];
 
-function despesaEntra(item: CatalogItem, scope: DreScope, loja: string, clientId: string, storeId = "") {
+function despesaEntra(item: CatalogItem, scope: DreScope, loja: string, clientId: string, storeId = "", opcoes: LojaOpcao[] = []) {
   const dono = String(item.payload.clientId || "");
   if (scope === "loja") return lancamentoDaLoja(item, clientId, storeId);
   const painel = lancamentoDoPainel(item);
   if (loja === "estoque") return painel;
   if (painel) return loja === "todas";
-  if (loja !== "todas") return dono === loja;
-  return true;
+  if (loja === "todas") return true;
+  const escolhida = opcoes.find((opcao) => opcao.id === loja);
+  if (escolhida) {
+    const gastoLoja = String(item.payload.storeId || "");
+    if (gastoLoja && gastoLoja !== escolhida.id) return false;
+    if (dono && dono !== escolhida.clientId) return false;
+    return true;
+  }
+  return dono === loja;
 }
 
 type Filtros = {
@@ -128,8 +149,7 @@ function custoDe(lines: Line[]) {
 }
 
 function grupoDaDespesa(item: CatalogItem) {
-  const bruto = String(item.payload.grupo || item.payload.plano || item.payload.planoConta || "").trim().toUpperCase();
-  return GRUPOS_BASE.find((nome) => nome === bruto) || "DESPESAS OPERACIONAIS";
+  return classificarDespesa(item).grupo;
 }
 
 function casaPlano(item: CatalogItem, plano: string) {
@@ -202,7 +222,8 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
   const { storeId } = usePdvSession();
   const nomeEstoque = useNomeEstoque(scope === "loja" ? "loja" : "backoffice");
   const podeCusto = useVerCusto();
-  const verCusto = scope !== "loja" || podeCusto;
+  const podeCustoGestao = useVerCustoGestao();
+  const verCusto = scope === "loja" ? podeCusto : podeCustoGestao;
   const filtroKey = scope === "loja" ? "loja-dre-ultimo-filtro" : "gestao-dre-ultimo-filtro";
   const lojaId = scope === "loja" ? clientIdDoLojista() : "";
   const base = filtrosDoMes();
@@ -211,6 +232,7 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
   const [draft, setDraft] = useState<Filtros>(base);
   const [filtros, setFiltros] = useState<Filtros>(base);
   const [receita, setReceita] = useState(0);
+  const [outrasReceitas, setOutrasReceitas] = useState(0);
   const [cmv, setCmv] = useState(0);
   const [grupos, setGrupos] = useState<Grupo[]>(GRUPOS_BASE.map((nome) => ({ nome, contas: [] })));
   const [abertos, setAbertos] = useState<Record<string, boolean>>({});
@@ -238,31 +260,39 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
     () => grupos.reduce((total, grupo) => total + grupo.contas.reduce((soma, conta) => soma + conta.realizado, 0), 0),
     [grupos],
   );
-  const lucroLiquido = lucroBruto + despesas;
-  const pctLiquido = receita ? (lucroLiquido / receita) * 100 : 0;
+  const lucroLiquido = lucroBruto + outrasReceitas + despesas;
+  const baseReceita = receita + outrasReceitas;
+  const pctLiquido = baseReceita ? (lucroLiquido / baseReceita) * 100 : 0;
 
   function setCampo<K extends keyof Filtros>(key: K, value: Filtros[K]) {
     setDraft((atual) => ({ ...atual, [key]: value }));
   }
 
-  async function vendasDaLoja(loja: string, lista: Lojista[]) {
+  async function vendasDaLoja(loja: string, lista: Lojista[], opcoes: LojaOpcao[]) {
     if (scope === "loja") {
       const resposta = await api.get("/clients/pdv-vendas", { params: { status: "finalizada" } });
-      return ((resposta.data?.sales || []) as LojaSale[])
+      return completarCustos(((resposta.data?.sales || []) as LojaSale[])
         .filter((sale) => !sale.status || sale.status === "finalizada")
-        .map((sale) => ({ at: sale.finalizedAt || sale.createdAt, lines: sale.lines || [], estornada: false }));
+        .map((sale) => ({ at: sale.finalizedAt || sale.createdAt, lines: sale.lines || [], estornada: false })), "loja");
+    }
+    const escolhida = opcoes.find((item) => item.id === loja);
+    if (escolhida) {
+      const resposta = await api.get("/backoffice/pdv-vendas", { params: { status: "finalizada" } });
+      return completarCustos(((resposta.data?.sales || []) as LojaSale[])
+        .filter((sale) => (!sale.status || sale.status === "finalizada") && mesmoNome(sale.lojaNome || "", escolhida.name))
+        .map((sale) => ({ at: sale.finalizedAt || sale.createdAt, lines: sale.lines || [], estornada: false })), "loja");
     }
     if (loja !== "todas" && loja !== "estoque") {
       const resposta = await api.get(`/backoffice/lojistas/${loja}/vendas`);
-      return ((resposta.data?.sales || []) as LojaSale[])
+      return completarCustos(((resposta.data?.sales || []) as LojaSale[])
         .filter((sale) => !sale.status || sale.status === "finalizada")
-        .map((sale) => ({ at: sale.finalizedAt || sale.createdAt, lines: sale.lines || [], estornada: false }));
+        .map((sale) => ({ at: sale.finalizedAt || sale.createdAt, lines: sale.lines || [], estornada: false })), "loja");
     }
     const { data } = await api.get("/backoffice/vendas-concluidas");
     const atacado = ((data?.orders || []) as Order[])
       .filter((order) => !order.estornada)
       .map((order) => ({ at: order.closedAt || order.createdAt, lines: order.lines || [], estornada: false }));
-    if (loja === "estoque") return atacado;
+    if (loja === "estoque") return completarCustos(atacado, "estoque");
     const dasLojas = await Promise.all(
       lista.map(async (lojista) => {
         try {
@@ -275,7 +305,11 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
         }
       }),
     );
-    return [...atacado, ...dasLojas.flat()];
+    const [pedidos, vendasLoja] = await Promise.all([
+      completarCustos(atacado, "estoque"),
+      completarCustos(dasLojas.flat(), "loja"),
+    ]);
+    return [...pedidos, ...vendasLoja];
   }
 
   async function buscar(event?: FormEvent, origem?: Filtros) {
@@ -290,8 +324,9 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
         lista = donosDeLoja((cadastro.data?.lojistas || []) as Lojista[]);
         setLojistas(lista);
       }
+      const opcoesAtuais = opcoesDasLojas(lista);
       const [movimentos, lancamentos] = await Promise.all([
-        vendasDaLoja(pedido.loja, lista),
+        vendasDaLoja(pedido.loja, lista, opcoesAtuais),
         listCatalog("expense").catch(() => [] as CatalogItem[]),
       ]);
       const noPeriodo = movimentos.filter((item) => inPeriod(item.at, pedido));
@@ -299,19 +334,24 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
       const cmvNovo = noPeriodo.reduce((total, item) => total + custoDe(item.lines), 0);
       const contas = new Map<string, Conta[]>();
       for (const nome of GRUPOS_BASE) contas.set(nome, []);
+      let receitasLancadas = 0;
       for (const item of lancamentos) {
-        if (String(item.payload.tipo || "despesa") === "receita") continue;
-        if (!despesaEntra(item, scope, pedido.loja, lojaId, storeId)) continue;
+        if (!despesaEntra(item, scope, pedido.loja, lojaId, storeId, opcoesAtuais)) continue;
         if (!casaPlano(item, pedido.plano)) continue;
         const data = String(item.payload.data || item.createdAt || "");
         if (!inPeriod(data.length === 10 ? `${data}T12:00:00` : data, pedido)) continue;
         const valor = parseValor(item.payload.total);
         if (!valor) continue;
+        if (String(item.payload.tipo || "despesa") === "receita") {
+          receitasLancadas += Math.abs(valor);
+          continue;
+        }
         const grupo = grupoDaDespesa(item);
-        contas.get(grupo)?.push({ nome: item.name, planejado: 0, realizado: -Math.abs(valor) });
+        contas.get(grupo)?.push({ nome: item.name.toLocaleUpperCase("pt-BR"), planejado: 0, realizado: -Math.abs(valor) });
       }
       const montados = GRUPOS_BASE.map((nome) => ({ nome, contas: contas.get(nome) || [] }));
       setReceita(receitaNova);
+      setOutrasReceitas(receitasLancadas);
       setCmv(cmvNovo);
       setGrupos(montados);
       setVendas(noPeriodo.length);
@@ -327,25 +367,18 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
     }
   }
 
-  useEffect(() => {
-    void buscar(undefined, base);
-    // a primeira leitura é o mês corrente, sem esperar o clique
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   function limpar() {
-    const proximo = filtrosDoMes();
-    setDraft(proximo);
-    void buscar(undefined, proximo);
+    setDraft(filtrosDoMes());
+    setPronto(false);
+    setErro("");
   }
 
   function ultimo() {
     const salvo = sessionStorage.getItem(filtroKey);
     if (!salvo) return;
     try {
-      const proximo = { ...filtrosDoMes(), ...JSON.parse(salvo) } as Filtros;
-      setDraft(proximo);
-      void buscar(undefined, proximo);
+      setDraft({ ...filtrosDoMes(), ...JSON.parse(salvo) } as Filtros);
+      setErro("");
     } catch {
       setErro("Não foi possível recuperar o último filtro.");
     }
@@ -355,13 +388,13 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
     setAbertos((atual) => ({ ...atual, [nome]: !atual[nome] }));
   }
 
-  const lojaNome = scope === "loja"
-    ? "Esta loja"
-    : filtros.loja === "todas"
-      ? "Todas"
-      : filtros.loja === "estoque"
-        ? nomeEstoque
-        : rotuloDaLoja(lojistas.find((item) => item.id === filtros.loja) || { id: "", name: "" }) || "Loja";
+  const opcoes = useMemo(() => opcoesDasLojas(lojistas), [lojistas]);
+  const rotuloLoja = (id: string) => {
+    if (id === "todas") return "Todas";
+    if (id === "estoque") return nomeEstoque;
+    return opcoes.find((item) => item.id === id)?.label || "Todas";
+  };
+  const lojaNome = scope === "loja" ? "Esta loja" : rotuloLoja(filtros.loja);
 
   const corpo = (
     <>
@@ -371,12 +404,12 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
             Loja
             <SearchableSelect
               hideEmpty
-              value={draft.loja === "estoque" ? nomeEstoque : draft.loja === "todas" ? "Todas" : rotuloDaLoja(lojistas.find((item) => item.id === draft.loja) || { id: "", name: "" }) || "Todas"}
-              options={["Todas", nomeEstoque, ...lojistas.map((item) => rotuloDaLoja(item)).filter(Boolean)]}
+              value={rotuloLoja(draft.loja)}
+              options={["Todas", nomeEstoque, ...opcoes.map((item) => item.label)]}
               onChange={(nome) => {
-                if (nome === nomeEstoque) setCampo("loja", "estoque")
-                else if (nome === "Todas") setCampo("loja", "todas")
-                else setCampo("loja", lojistas.find((item) => rotuloDaLoja(item) === nome)?.id || "todas")
+                if (nome === nomeEstoque) setCampo("loja", "estoque");
+                else if (nome === "Todas") setCampo("loja", "todas");
+                else setCampo("loja", opcoes.find((item) => item.label === nome)?.id || "todas");
               }}
             />
           </label>
@@ -466,6 +499,10 @@ export default function DreGerencial({ scope = "backoffice" }: { scope?: DreScop
                 </p>
               </>
             ) : null}
+            <p>
+              <span>OUTRAS RECEITAS</span>
+              <strong className={tone(outrasReceitas)}>{money(outrasReceitas)}</strong>
+            </p>
             <p>
               <span>DESPESAS</span>
               <strong className={tone(despesas)}>{money(despesas)}</strong>

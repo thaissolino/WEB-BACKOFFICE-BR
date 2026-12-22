@@ -1,10 +1,13 @@
-import { CSSProperties, FormEvent, useEffect, useRef, useState } from "react";
+import { Component, CSSProperties, FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Ban, Settings, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
+import Swal from "sweetalert2";
+import "sweetalert2/dist/sweetalert2.min.css";
 import { api, parseError } from "../../../../services/api";
-import { avisarSalvo } from "../../avisoSalvo";
+import { avisarSalvo, textoPrecoLojas } from "../../avisoSalvo";
 import { scrollPageToTop } from "../../dashboard/PageJumps";
+import { usePdvSession } from "../../dashboard/PdvShell";
 import CadastroShell from "../CadastroShell";
 // import EstoqueGradeModal from "./EstoqueGradeModal";
 import { urlFotoProduto, useProductPhotoUrl } from "./GradePhotoThumb";
@@ -18,11 +21,14 @@ import {
   EMPTY_PRODUCT_FILTERS,
   PRODUCT_PAGE_SIZE,
   ProductFilterForm,
+  filtrosDaCategoria,
   productFilterParams,
   readProductFilters,
+  type CatalogoModo,
   type ProductFacets,
   type ProductFilters,
 } from "./productFilters";
+import { imprimirCatalogoPreco } from "./catalogoPreco";
 import { lojaProductTitle, moneyWidthCh, type PdvProduct } from "./types";
 import { usePermissoesProduto, useVerCusto } from "../usuarios/useVerCusto";
 
@@ -32,17 +38,65 @@ function tabFromSearch(_raw: string | null): ProdutoTab {
   return "produto";
 }
 
+class BlocoSeguro extends Component<{ children: ReactNode; chave: string }, { erro: boolean }> {
+  state = { erro: false };
+
+  static getDerivedStateFromError() {
+    return { erro: true };
+  }
+
+  componentDidUpdate(prev: { chave: string }) {
+    if (prev.chave !== this.props.chave && this.state.erro) this.setState({ erro: false });
+  }
+
+  render() {
+    if (!this.state.erro) return this.props.children;
+    return <p className="pdv-cad-error" role="alert">Não foi possível mostrar esta lista. Ajuste o filtro e busque de novo.</p>;
+  }
+}
+
+function TabelaBusca({ montar }: { montar: () => ReactNode }) {
+  return montar();
+}
+
+class FotoSegura extends Component<{ children: ReactNode }, { erro: boolean }> {
+  state = { erro: false };
+
+  static getDerivedStateFromError() {
+    return { erro: true };
+  }
+
+  render() {
+    if (this.state.erro) return <span className="text-[11px] text-gray-400">Sem foto</span>;
+    return this.props.children;
+  }
+}
+
+function texto(value: unknown) {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "";
+}
+
 function categoryLabel(id: string, options: FlatOption[]) {
-  return options.find((item) => item.id === id)?.label ?? id;
+  const achou = options.find((item) => item && item.id === id)?.label;
+  return texto(achou) || texto(id) || "—";
 }
 
 function uniqField(rows: PdvProduct[], key: keyof PdvProduct) {
   const set = new Set<string>();
-  for (const row of rows) {
-    const value = String(row[key] ?? "").trim();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row) continue;
+    const value = texto(row[key]).trim();
     if (value) set.add(value);
   }
-  return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" }));
+  return Array.from(set).sort((a, b) => {
+    try {
+      return a.localeCompare(b, "pt-BR", { sensitivity: "base" });
+    } catch {
+      return a < b ? -1 : a > b ? 1 : 0;
+    }
+  });
 }
 
 export default function ListarProdutos() {
@@ -54,11 +108,39 @@ export default function ListarProdutos() {
   );
 }
 
-type PriceTable = { id: string; name: string; isDefault: boolean };
-type CellField = "sale" | "cost" | "stock" | "weight" | `table:${string}`;
+type PriceTable = { id: string; name: string; slug?: string; isDefault: boolean };
 
-function money(value: number) {
-  return (Number(value) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function tabelaLojas(table: PriceTable) {
+  const slug = String(table?.slug || "").trim().toLowerCase();
+  const name = String(table?.name || "").trim().toLowerCase();
+  return slug === "lojas" || name === "lojas" || name === "preço lojas" || name === "preco lojas";
+}
+type CellField = "sale" | "cost" | "stock" | "fixed" | "weight" | `table:${string}`;
+
+type SomaLoja = { estoque: number; manutencao: number; fixo: number; venda: number; compra: number; peso: number };
+
+function somaLojaVazia(): SomaLoja {
+  return { estoque: 0, manutencao: 0, fixo: 0, venda: 0, compra: 0, peso: 0 };
+}
+
+function somarItemLoja(acc: SomaLoja, item: { lojaStock?: number; manutencao?: number; fixedStock?: number; lojaSalePrice?: number; lojaCostAverage?: number; weightAverage?: number }) {
+  const qtde = Math.floor(Number(item.lojaStock) || 0);
+  acc.estoque += qtde;
+  acc.manutencao += Math.floor(Number(item.manutencao) || 0);
+  acc.fixo += Math.floor(Number(item.fixedStock) || 0);
+  acc.venda += (Number(item.lojaSalePrice) || 0) * qtde;
+  acc.compra += (Number(item.lojaCostAverage) || 0) * qtde;
+  acc.peso += (Number(item.weightAverage) || 0) * qtde;
+}
+
+function money(value: unknown) {
+  const n = typeof value === "number" ? value : Number(texto(value).replace(/\./g, "").replace(",", "."));
+  const safe = Number.isFinite(n) ? n : 0;
+  try {
+    return safe.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  } catch {
+    return safe.toFixed(2).replace(".", ",");
+  }
 }
 
 function rememberProductList(filters: ProductFilters, nextPage: number) {
@@ -110,32 +192,44 @@ function takeReturnedProduct(fromBack: boolean, stateId: string) {
 }
 
 function ProdutosBoard() {
+  const { storeId, storeName } = usePdvSession();
   const verCusto = useVerCusto();
-  const { verVenda, editarVenda, editarEstoque, editarPeso } = usePermissoesProduto();
+  const { verVenda, editarVenda, editarEstoque, editarFixo, editarPeso, editarLista, editarProduto, verOutras } = usePermissoesProduto();
   const navigate = useNavigate();
   const location = useLocation();
   const backState = location.state as { returnedProductId?: string } | null;
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<ProdutoTab>(() => tabFromSearch(params.get("tipo")));
   const [returned] = useState(() => takeReturnedProduct(Boolean(backState?.returnedProductId), backState?.returnedProductId || ""));
-  const [draft, setDraft] = useState<ProductFilters>(EMPTY_PRODUCT_FILTERS);
-  const [applied, setApplied] = useState<ProductFilters>(EMPTY_PRODUCT_FILTERS);
+  const categoriaUrl = (params.get("categoria") || "").trim();
+  const categoriaNomeUrl = (params.get("categoriaNome") || "").trim();
+  const filtroCategoria = !returned.id && categoriaUrl ? filtrosDaCategoria(categoriaUrl, categoriaNomeUrl) : null;
+  const [draft, setDraft] = useState<ProductFilters>(filtroCategoria || EMPTY_PRODUCT_FILTERS);
+  const [applied, setApplied] = useState<ProductFilters>(filtroCategoria || EMPTY_PRODUCT_FILTERS);
   const [rows, setRows] = useState<PdvProduct[]>(() => (returned.product ? [returned.product] : []));
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(() => (returned.product ? 1 : 0));
+  const [somaLista, setSomaLista] = useState<{ geral: SomaLoja; pagina: SomaLoja; completo: boolean } | null>(null);
   const [facets, setFacets] = useState<ProductFacets>({ brands: [], collections: [], genders: [], suppliers: [] });
-  const [loading, setLoading] = useState(Boolean(returned.id) && !returned.product);
-  const [searched, setSearched] = useState(Boolean(returned.id));
+  const [loading, setLoading] = useState((Boolean(returned.id) && !returned.product) || Boolean(filtroCategoria));
+  const [searched, setSearched] = useState(Boolean(returned.id) || Boolean(filtroCategoria));
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState(() => (returned.id ? "" : params.get("cod") || ""));
   // const [estoqueProduct, setEstoqueProduct] = useState<PdvProduct | null>(null);
   const [photoProduct, setPhotoProduct] = useState<PdvProduct | null>(null);
   const [categoryOptions, setCategoryOptions] = useState<FlatOption[]>([]);
+  const categoryOptionsRef = useRef(categoryOptions);
+  categoryOptionsRef.current = categoryOptions;
+  const categoriaNomeRef = useRef(filtroCategoria ? categoriaNomeUrl : "");
   const [gridTables, setGridTables] = useState<PriceTable[]>([]);
   const [gridPrices, setGridPrices] = useState<Record<string, Record<string, number>>>({});
   const [editingCell, setEditingCell] = useState<{ id: string; field: CellField } | null>(null);
   const [editingValue, setEditingValue] = useState("");
+  const [outras, setOutras] = useState<{ nome: string; linhas: Array<{ id: string; loja: string; qtde: number }> } | null>(null);
   const [sortBy, setSortBy] = useState<"name" | "code">("name");
+  const [marcados, setMarcados] = useState<string[]>([]);
+  const [mediaSalvando, setMediaSalvando] = useState(false);
+  const [catalogoGerando, setCatalogoGerando] = useState(false);
   const sortRef = useRef(sortBy);
   sortRef.current = sortBy;
   const appliedRef = useRef(applied);
@@ -165,6 +259,8 @@ function ProdutosBoard() {
   }
 
   const buscaRef = useRef(0);
+  const lojaAtual = useRef(storeId);
+  lojaAtual.current = storeId;
   const primeiraOrdem = useRef(true);
 
   useEffect(() => {
@@ -177,6 +273,23 @@ function ProdutosBoard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortBy]);
 
+  const lojaVista = useRef(storeId);
+  useEffect(() => {
+    if (lojaVista.current === storeId) return;
+    lojaVista.current = storeId;
+    buscaRef.current += 1;
+    setRows([]);
+    setTotal(0);
+    setSomaLista(null);
+    setGridTables([]);
+    setGridPrices({});
+    setMarcados([]);
+    setPage(1);
+    setError("");
+    setLoading(false);
+    setSearched(false);
+  }, [storeId]);
+
   async function loadGrid(ids: string[]) {
     if (!ids.length) {
       setGridTables([]);
@@ -185,7 +298,7 @@ function ProdutosBoard() {
     }
     try {
       const { data } = await api.get("/clients/price-tables/grid", { params: { ids: ids.join(",") } });
-      const tables = ((data.tables || []) as PriceTable[]).filter((table) => !table.isDefault);
+      const tables = ((data.tables || []) as PriceTable[]).filter((table) => table && table.id && !table.isDefault);
       const prices: Record<string, Record<string, number>> = {};
       for (const row of (data.prices || []) as Array<{ productId: string; priceTableId: string; price: number }>) {
         if (!prices[row.productId]) prices[row.productId] = {};
@@ -199,38 +312,85 @@ function ProdutosBoard() {
     }
   }
 
-  function load(nextPage: number, filters: ProductFilters, remember = true, scrollTop = false) {
+  function load(nextPage: number, filters: ProductFilters, remember = true, scrollTop = false, lojaId = lojaAtual.current) {
     const token = ++buscaRef.current;
     if (scrollTop) scrollPageToTop();
     if (remember) rememberProductList(filters, nextPage);
     setLoading(true);
     setError("");
+    setMarcados([]);
     setPage(nextPage);
     api
-      .get("/clients/products", { params: productFilterParams(filters, nextPage, "loja", { order: sortRef.current }) })
-      .then(({ data }) => {
-        if (token !== buscaRef.current) return;
-        setRows((data.products as PdvProduct[]) ?? []);
-        setTotal(Number(data.total) || 0);
-        if (data.facets) setFacets(data.facets as ProductFacets);
+      .get("/clients/products", { params: { ...productFilterParams(filters, nextPage, "loja", { order: sortRef.current, categoryOptions: categoryOptionsRef.current, categoryNames: categoriaNomeRef.current ? [categoriaNomeRef.current] : [] }), storeId: lojaId, soma: "1" } })
+      .then(async ({ data }) => {
+        if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
+        const products = (Array.isArray(data?.products) ? data.products : []).filter((item: PdvProduct) => item && item.id);
+        const totalNum = Number(data.total) || products.length;
+        setTotal(totalNum);
+        const pagina = somaLojaVazia();
+        for (const item of products) somarItemLoja(pagina, item);
+        const somaServidor = data?.soma as Partial<SomaLoja> | undefined;
+        if (somaServidor && ["estoque", "manutencao", "fixo", "venda", "compra", "peso"].every((campo) => Number.isFinite(Number(somaServidor[campo as keyof SomaLoja])))) {
+          // Total de todos os filtrados vem somado do servidor, numa chamada so.
+          const geral = somaLojaVazia();
+          for (const campo of Object.keys(geral) as Array<keyof SomaLoja>) geral[campo] = Number(somaServidor[campo]) || 0;
+          setSomaLista({ geral, pagina, completo: true });
+        } else if (totalNum <= products.length) {
+          setSomaLista({ geral: { ...pagina }, pagina, completo: true });
+        } else {
+          setSomaLista(null);
+          void (async () => {
+            const geral = { ...pagina };
+            const vistos = new Set(products.map((item) => item.id));
+            const paginas = Math.min(40, Math.ceil(totalNum / PRODUCT_PAGE_SIZE));
+            try {
+              for (let paginaNum = 2; paginaNum <= paginas; paginaNum += 1) {
+                const resposta = await api.get("/clients/products", {
+                  params: { ...productFilterParams(filters, paginaNum, "loja", { order: sortRef.current, categoryOptions: categoryOptionsRef.current, categoryNames: categoriaNomeRef.current ? [categoriaNomeRef.current] : [] }), storeId: lojaId },
+                });
+                if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
+                for (const item of (Array.isArray(resposta.data?.products) ? resposta.data.products : []) as PdvProduct[]) {
+                  if (!item?.id || vistos.has(item.id)) continue;
+                  vistos.add(item.id);
+                  somarItemLoja(geral, item);
+                }
+              }
+              if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
+              setSomaLista({ geral, pagina, completo: true });
+            } catch {
+              if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
+              setSomaLista({ geral: { ...pagina }, pagina, completo: false });
+            }
+          })();
+        }
+        if (data.facets && Array.isArray(data.facets.brands)) setFacets(data.facets as ProductFacets);
         setError("");
-        void loadGrid(((data.products as PdvProduct[]) ?? []).map((item) => item.id));
+        // A lista aparece ja; a grade de precos chega atras sem segurar a tela.
+        setRows(products);
+        await loadGrid(products.map((item: PdvProduct) => String(item.id)));
       })
       .catch((err) => {
-        if (token !== buscaRef.current) return;
+        if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
         const parsed = parseError(err);
-        setError(parsed.friend || parsed.message || "Não foi possível carregar os produtos.");
+        setError(typeof parsed.friend === "string" && parsed.friend.trim() ? parsed.friend : typeof parsed.message === "string" && parsed.message.trim() ? parsed.message : "Não foi possível carregar os produtos.");
         setRows([]);
         setTotal(0);
+        setSomaLista(null);
         setGridTables([]);
         setGridPrices({});
       })
       .finally(() => {
-        if (token !== buscaRef.current) return;
+        if (token !== buscaRef.current || lojaId !== lojaAtual.current) return;
         setLoading(false);
         if (scrollTop) requestAnimationFrame(() => scrollPageToTop());
       });
   }
+
+  useEffect(() => {
+    if (!filtroCategoria || returned.id) return;
+    load(1, filtroCategoria);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!returned.id) return;
@@ -241,7 +401,7 @@ function ProdutosBoard() {
     }
     if (!returned.product) setLoading(true);
     api
-      .get(`/clients/products/${returned.id}`)
+      .get(`/clients/products/${returned.id}`, { params: { storeId } })
       .then(({ data }) => {
         const product = data.product as PdvProduct;
         if (!product?.id) return;
@@ -273,17 +433,45 @@ function ProdutosBoard() {
     selectedRef.current.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [selectedId, tab, loading]);
 
-  const brands = facets.brands.length ? facets.brands : uniqField(rows, "brand");
-  const collections = facets.collections.length ? facets.collections : uniqField(rows, "collection");
-  const genders = facets.genders.length ? facets.genders : uniqField(rows, "gender");
-  const suppliers = facets.suppliers.length ? facets.suppliers : uniqField(rows, "supplierName");
-  const visible = rows;
+  const brands = Array.isArray(facets?.brands) && facets.brands.length ? facets.brands.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "brand");
+  const collections = Array.isArray(facets?.collections) && facets.collections.length ? facets.collections.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "collection");
+  const genders = Array.isArray(facets?.genders) && facets.genders.length ? facets.genders.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "gender");
+  const suppliers = Array.isArray(facets?.suppliers) && facets.suppliers.length ? facets.suppliers.map((item) => texto(item)).filter(Boolean) : uniqField(rows, "supplierName");
+  const visible = (Array.isArray(rows) ? rows : []).filter(
+    (item) => item && item.id && (!applied.comEstoque || (Number(item.lojaStock) || 0) > 0),
+  );
+  const tabelas = gridTables.filter((table) => !tabelaLojas(table));
   const pageCount = Math.max(1, Math.ceil(total / PRODUCT_PAGE_SIZE));
+  const totais = visible.reduce(
+    (acc, item) => {
+      const qtde = Math.floor(Number(item.lojaStock) || 0);
+      acc.estoque += qtde;
+      acc.manutencao += Math.floor(Number(item.manutencao) || 0);
+      acc.fixo += Math.floor(Number(item.fixedStock) || 0);
+      acc.venda += (Number(item.lojaSalePrice) || 0) * qtde;
+      acc.compra += (Number(item.lojaCostAverage) || 0) * qtde;
+      acc.peso += (Number(item.weightAverage) || 0) * qtde;
+      for (const table of tabelas) {
+        const preco = Number(gridPrices[item.id]?.[table.id]);
+        if (!Number.isFinite(preco)) continue;
+        acc.tabelas[table.id] = (acc.tabelas[table.id] || 0) + preco * qtde;
+      }
+      return acc;
+    },
+    { estoque: 0, manutencao: 0, fixo: 0, venda: 0, compra: 0, peso: 0, tabelas: {} as Record<string, number> },
+  );
+  const somaPronta = Boolean(somaLista?.completo);
+  const aguardandoTotal = visible.length < total && !somaPronta;
+  function rodape(campo: keyof SomaLoja) {
+    if (!somaLista?.completo) return totais[campo];
+    return somaLista.geral[campo] - somaLista.pagina[campo] + totais[campo];
+  }
 
   function onSearch(event: FormEvent) {
     event.preventDefault();
     sessionStorage.removeItem(CLIENT_PRODUCT_RETURN_CODE_KEY);
     sessionStorage.removeItem(CLIENT_PRODUCT_RETURN_ID_KEY);
+    categoriaNomeRef.current = "";
     setApplied(draft);
     setSearched(true);
     load(1, draft);
@@ -293,6 +481,7 @@ function ProdutosBoard() {
     sessionStorage.removeItem(CLIENT_PRODUCT_LIST_PAGE_KEY);
     sessionStorage.removeItem(CLIENT_PRODUCT_RETURN_CODE_KEY);
     sessionStorage.removeItem(CLIENT_PRODUCT_RETURN_ID_KEY);
+    categoriaNomeRef.current = "";
     setDraft(EMPTY_PRODUCT_FILTERS);
     setApplied(EMPTY_PRODUCT_FILTERS);
     setSearched(false);
@@ -306,21 +495,28 @@ function ProdutosBoard() {
 
   function onLastFilter() {
     const last = readProductFilters(CLIENT_PRODUCT_FILTER_KEY);
+    categoriaNomeRef.current = "";
     setDraft(last);
     setApplied(last);
     setSearched(true);
     load(1, last);
   }
 
-  async function saveAmount(item: PdvProduct, field: "sale" | "cost" | "stock" | "weight", next: number) {
-    const key = field === "stock" ? "lojaStock" : field === "sale" ? "lojaSalePrice" : field === "cost" ? "lojaCostAverage" : "weightAverage";
+  async function saveAmount(item: PdvProduct, field: "sale" | "cost" | "stock" | "fixed" | "weight", next: number) {
+    const key = field === "stock" ? "lojaStock" : field === "fixed" ? "fixedStock" : field === "sale" ? "lojaSalePrice" : field === "cost" ? "lojaCostAverage" : "weightAverage";
     const previous = Number(item[key]) || 0;
     setRows((current) => current.map((row) => (row.id === item.id ? { ...row, [key]: next } : row)));
     try {
-      if (field === "stock") await api.patch(`/clients/products/${item.id}/stock`, { stockQuantity: next });
+      if (field === "stock") await api.patch(`/clients/products/${item.id}/stock`, { stockQuantity: next, storeId });
+      else if (field === "fixed") await api.patch(`/clients/products/${item.id}/fixed-stock`, { fixedStock: next, storeId });
       else if (field === "weight") await api.put(`/clients/products/${item.id}`, { weightAverage: next });
-      else await api.put(`/clients/products/${item.id}`, field === "sale" ? { lojaSalePrice: next } : { lojaCostAverage: next });
-      avisarSalvo("Salvo.");
+      else if (field === "sale") {
+        const { data } = await api.put(`/clients/products/${item.id}`, { lojaSalePrice: next, storeId });
+        avisarSalvo(textoPrecoLojas(data?.lojas) || "Salvo.");
+      } else {
+        await api.put(`/clients/products/${item.id}`, { lojaCostAverage: next });
+        avisarSalvo("Salvo.");
+      }
       setError("");
     } catch (err) {
       setRows((current) => current.map((row) => (row.id === item.id ? { ...row, [key]: previous } : row)));
@@ -356,10 +552,18 @@ function ProdutosBoard() {
     }
   }
 
+  function podeEditarCelula(field: CellField) {
+    if (!editarLista) return false;
+    if (field === "sale" || field.startsWith("table:")) return editarVenda;
+    if (field === "stock") return editarEstoque;
+    if (field === "fixed") return editarFixo;
+    if (field === "cost") return verCusto;
+    if (field === "weight") return editarPeso;
+    return false;
+  }
+
   function startCellEdit(item: PdvProduct, field: CellField) {
-    if (field === "sale" && !editarVenda) return;
-    if (field === "stock" && !editarEstoque) return;
-    if (field === "weight" && !editarPeso) return;
+    if (!podeEditarCelula(field)) return;
     if (field.startsWith("table:")) {
       const current = gridPrices[item.id]?.[field.slice(6)];
       setEditingCell({ id: item.id, field });
@@ -370,6 +574,7 @@ function ProdutosBoard() {
       field === "sale" ? Number(item.lojaSalePrice) || 0
       : field === "cost" ? Number(item.lojaCostAverage) || 0
       : field === "stock" ? Number(item.lojaStock) || 0
+      : field === "fixed" ? Number(item.fixedStock) || 0
       : Number(item.weightAverage) || 0;
     setEditingCell({ id: item.id, field });
     setEditingValue(current === 0 ? "" : String(current));
@@ -400,8 +605,8 @@ function ProdutosBoard() {
       return;
     }
     cancelCellEdit();
-    if ((field === "sale" && !editarVenda) || (field === "stock" && !editarEstoque) || (field === "weight" && !editarPeso)) return;
-    if (field === "sale" || field === "cost" || field === "stock" || field === "weight") {
+    if (!podeEditarCelula(field)) return;
+    if (field === "sale" || field === "cost" || field === "stock" || field === "fixed" || field === "weight") {
       void saveAmount(item, field, parsed);
     }
   }
@@ -442,17 +647,32 @@ function ProdutosBoard() {
     );
   }
 
-  async function inactivateProduct(item: PdvProduct) {
-    if (!window.confirm(`Inativar ${item.name}? Ele sai da lista principal.`)) return;
+  useEffect(() => {
+    if (!outras) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOutras(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [outras]);
+
+  async function verOutrasLojas(item: PdvProduct) {
     try {
-      await api.put(`/clients/products/${item.id}`, { name: item.name, active: false });
-      setRows((current) => current.filter((row) => row.id !== item.id));
-      setError("");
-    } catch (err) {
-      const parsed = parseError(err);
-      setError(parsed.friend || parsed.message || "Não foi possível inativar o produto.");
+      const { data } = await api.post("/clients/products/outras-lojas", {
+        storeId: storeId || item.id,
+        products: [{ id: item.id, code: item.code, barcode: item.barcode }],
+      });
+      const linhas = ((data?.lojas?.[item.id] || []) as Array<{ id: string; name: string; quantity: number }>)
+        .filter((loja) => loja.id && (loja.id === "geral" || loja.id !== storeId))
+        .map((loja) => ({ id: loja.id, loja: loja.name, qtde: Math.max(0, Math.floor(Number(loja.quantity) || 0)) }));
+      setOutras({ nome: lojaProductTitle(item).main, linhas });
+    } catch (error) {
+      setOutras({ nome: lojaProductTitle(item).main, linhas: [] });
+      void error;
     }
   }
+
 
   function openProduct(item: PdvProduct) {
     heldReturn = null;
@@ -470,6 +690,114 @@ function ProdutosBoard() {
     nextParams.set("cod", item.code);
     setParams(nextParams, { replace: true });
     setTab("produto");
+  }
+
+  const escolhidos = visible.filter((item) => marcados.includes(item.id));
+  const naMedia = escolhidos.filter((item) => (Number(item.lojaCostAverage) || 0) > 0 && (Number(item.lojaStock) || 0) > 0);
+  const foraDaMedia = escolhidos.length - naMedia.length;
+  const qtdeMedia = naMedia.reduce((soma, item) => soma + (Number(item.lojaStock) || 0), 0);
+  const valorMedia = naMedia.reduce((soma, item) => soma + (Number(item.lojaStock) || 0) * (Number(item.lojaCostAverage) || 0), 0);
+  const media = qtdeMedia > 0 ? Math.round((valorMedia / qtdeMedia) * 100) / 100 : 0;
+  const todosMarcados = visible.length > 0 && visible.every((item) => marcados.includes(item.id));
+
+  function marcarPagina() {
+    const ids = visible.map((item) => item.id);
+    setMarcados(todosMarcados ? marcados.filter((id) => !ids.includes(id)) : [...new Set([...marcados, ...ids])]);
+  }
+
+  function marcarUm(id: string) {
+    setMarcados((atual) => (atual.includes(id) ? atual.filter((item) => item !== id) : [...atual, id]));
+  }
+
+  async function confirmarMedia() {
+    if (mediaSalvando || marcados.length < 2) return;
+    const reais = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const nomeDe = (item: PdvProduct) => lojaProductTitle({ name: texto(item.name), lojaName: texto(item.lojaName) }).main
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    const linhas = naMedia
+      .slice(0, 6)
+      .map((item) => `${nomeDe(item)}: ${Math.floor(Number(item.lojaStock) || 0)} un. a ${reais(Number(item.lojaCostAverage) || 0)}`)
+      .join("<br>");
+    const mais = naMedia.length > 6 ? `<br>e mais ${naMedia.length - 6} produto(s)` : "";
+    const junto = naMedia.length > 1
+      ? `<br><br>A média pelo estoque fica ${reais(media)} e entra só nos produtos acima.`
+      : "<br><br>Precisa de pelo menos dois produtos com preço de compra e estoque maiores que zero.";
+    const fora = foraDaMedia
+      ? `<br><br>${foraDaMedia} marcado(s) com preço ou estoque zero ficam de fora e não mudam.`
+      : "";
+    const resultado = await Swal.fire({
+      title: "Calcular custo médio?",
+      html: `${linhas}${mais}${junto}${fora}`,
+      icon: "question",
+      showCancelButton: true,
+      buttonsStyling: false,
+      customClass: {
+        confirmButton: "!bg-blue-600 !text-white hover:!bg-blue-700 px-5 py-2.5 rounded-md font-semibold shadow-sm mr-2",
+        cancelButton: "!bg-gray-500 !text-white hover:!bg-gray-600 px-5 py-2.5 rounded-md font-semibold shadow-sm",
+      },
+      confirmButtonText: "Calcular",
+      cancelButtonText: "Cancelar",
+    });
+    if (!resultado.isConfirmed || naMedia.length < 2 || !(media > 0)) return;
+    setMediaSalvando(true);
+    setError("");
+    try {
+      await Promise.all(naMedia.map((item) => api.put(`/clients/products/${item.id}`, { lojaCostAverage: media })));
+      avisarSalvo("Custo médio salvo.");
+      load(page, applied, false);
+    } catch (err) {
+      const parsed = parseError(err);
+      const textoErro = parsed.friend || parsed.message || "Não foi possível calcular o custo médio.";
+      setError(textoErro);
+      void Swal.fire({
+        icon: "error",
+        title: "Erro!",
+        text: textoErro,
+        confirmButtonText: "OK",
+        buttonsStyling: false,
+        customClass: {
+          confirmButton: "!bg-blue-600 !text-white hover:!bg-blue-700 px-5 py-2.5 rounded-md font-semibold shadow-sm",
+        },
+      });
+    } finally {
+      setMediaSalvando(false);
+    }
+  }
+
+  async function gerarCatalogo(modo: CatalogoModo) {
+    setCatalogoGerando(true);
+    setError("");
+    try {
+      const produtos: PdvProduct[] = [];
+      const vistos = new Set<string>();
+      let pagina = 1;
+      let totalNum = 0;
+      do {
+        const { data } = await api.get("/clients/products", {
+          params: { ...productFilterParams(draft, pagina, "loja", { order: sortBy, categoryOptions, categoryNames: categoriaNomeRef.current ? [categoriaNomeRef.current] : [] }), storeId },
+        });
+        const lista = (Array.isArray(data?.products) ? data.products : []) as PdvProduct[];
+        for (const item of lista) {
+          if (!item?.id || vistos.has(item.id)) continue;
+          vistos.add(item.id);
+          produtos.push(item);
+        }
+        totalNum = Number(data?.total) || produtos.length;
+        pagina += 1;
+      } while (produtos.length < totalNum && pagina <= 30);
+      if (!produtos.length) {
+        setError("Nenhum produto para montar o catálogo.");
+        return;
+      }
+      await imprimirCatalogoPreco(produtos, modo, storeName);
+    } catch (err) {
+      const parsed = parseError(err);
+      setError(parsed.friend || parsed.message || "Não foi possível gerar o catálogo.");
+    } finally {
+      setCatalogoGerando(false);
+    }
   }
 
   const showForm = tab === "produto" || tab === "grade";
@@ -496,8 +824,20 @@ function ProdutosBoard() {
               genders={genders}
               suppliers={suppliers}
               busy={loading}
+              onCatalog={(modo) => void gerarCatalogo(modo)}
+              catalogBusy={catalogoGerando}
               exibirPor={sortBy}
               onExibirPor={setSortBy}
+              acoes={verCusto && tab === "produto" && marcados.length > 1 ? (
+                <button
+                  className="pdv-prod-btn pdv-prod-btn-ink"
+                  type="button"
+                  disabled={mediaSalvando}
+                  onClick={() => void confirmarMedia()}
+                >
+                  Custo médio
+                </button>
+              ) : null}
             />
           ) : null}
           {error ? <p className="pdv-cad-error">{error}</p> : null}
@@ -508,6 +848,8 @@ function ProdutosBoard() {
                 <p className="pdv-cad-kicker">Nenhum produto para esse filtro.</p>
               ) : null}
               {searched && visible.length > 0 ? (
+                <BlocoSeguro chave={`${page}:${visible.length}:${texto(visible[0]?.id)}`}>
+                <TabelaBusca montar={() => (
                 <div className={`pdv-cad-table-wrap${loading ? " pdv-prod-refreshing" : ""}`}>
                   <table
                     className="pdv-cad-table"
@@ -518,61 +860,95 @@ function ProdutosBoard() {
                   >
                     <thead>
                       <tr>
-                        <th>Cód</th>
-                        <th>Categoria</th>
-                        <th className="gestao-prod-photo">Foto</th>
-                        <th>Nome</th>
-                        {verVenda ? (
-                          <th className="num gestao-prod-sale">
-                            <span className="gestao-prod-money-title">Preço de venda</span>
+                        {verCusto ? (
+                          <th className="pdv-prod-mark">
+                            <input
+                              type="checkbox"
+                              aria-label="Marcar os produtos desta página"
+                              checked={todosMarcados}
+                              onChange={marcarPagina}
+                            />
                           </th>
                         ) : null}
-                        {gridTables.map((table) => (
-                          <th
-                            key={table.id}
-                            className="num gestao-prod-sale gestao-prod-table-price"
-                            style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}
-                          >
-                            <span className="gestao-prod-money-title">{table.name}</span>
-                          </th>
-                        ))}
+                        <th className="pdv-prod-code">Cód</th>
+                        <th className="pdv-prod-cat">Categoria</th>
+                        <th className="gestao-prod-photo">Foto</th>
+                        <th className="gestao-prod-name">Nome</th>
+                        <th className="num">Estoque</th>
+                        <th className="num pdv-prod-manut">Manutenção</th>
+                        <th className="num" title="Quantidade que a loja precisa manter">Estoque fixo</th>
                         {verCusto ? (
                           <th className="num gestao-prod-cost">
                             <span className="gestao-prod-money-title">Preço de compra</span>
                           </th>
                         ) : null}
-                        <th className="num">Estoque</th>
+                        {verVenda ? (
+                          <th className="num gestao-prod-sale">
+                            <span className="gestao-prod-money-title">Preço de venda</span>
+                          </th>
+                        ) : null}
+                        {tabelas.map((table) => (
+                          <th
+                            key={table.id}
+                            className="num gestao-prod-sale gestao-prod-table-price"
+                            style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}
+                          >
+                            <span className="gestao-prod-money-title">{texto(table?.name) || "Tabela"}</span>
+                          </th>
+                        ))}
                         <th className="num">Peso</th>
-                        <th className="act">Ações</th>
+                        {verOutras ? <th className="act">Ações</th> : null}
                       </tr>
                     </thead>
                     <tbody>
                       {visible.map((item) => {
-                        const title = lojaProductTitle(item);
+                        const title = lojaProductTitle({ name: texto(item.name), lojaName: texto(item.lojaName) });
+                        const foto = texto(item.photoFileId);
                         return (
                           <tr
-                            key={item.id}
+                            key={texto(item.id) || "produto"}
                             ref={selectedId === item.id ? selectedRef : undefined}
                             data-pick="true"
                             data-selected={selectedId === item.id ? "true" : undefined}
                             onClick={() => selectProduct(item)}
                           >
-                            <td className="text-sm">{item.code}</td>
-                            <td className="text-sm">{item.category || categoryLabel(item.categoryId, categoryOptions) || "—"}</td>
+                            {verCusto ? (
+                              <td className="pdv-prod-mark" onClick={(event) => event.stopPropagation()}>
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Marcar ${title.main}`}
+                                  checked={marcados.includes(item.id)}
+                                  onChange={() => marcarUm(item.id)}
+                                />
+                              </td>
+                            ) : null}
+                            <td
+                              className="pdv-prod-code text-sm"
+                              title="Selecione para copiar o código"
+                              style={{ cursor: "text", userSelect: "text" }}
+                              onClick={(event) => event.stopPropagation()}
+                              onDoubleClick={(event) => event.stopPropagation()}
+                            >
+                              {texto(item.code) || "—"}
+                            </td>
+                            <td className="pdv-prod-cat text-sm">{texto(item.category).trim() || categoryLabel(texto(item.categoryId), categoryOptions)}</td>
                             <td className="gestao-prod-photo">
-                              <ListPhoto
-                                productId={item.id}
-                                photoFileId={item.photoFileId}
-                                name={title.main}
-                                onOpen={() => setPhotoProduct(item)}
-                              />
+                              <FotoSegura>
+                                <ListPhoto
+                                  productId={texto(item.id)}
+                                  photoFileId={foto || null}
+                                  name={title.main}
+                                  onOpen={() => setPhotoProduct(item)}
+                                />
+                              </FotoSegura>
                             </td>
                             <td className="gestao-prod-name text-sm">
                               <button
                                 type="button"
-                                className="pdv-prod-name-link"
+                                className={editarProduto ? "pdv-prod-name-link" : "pdv-prod-name-text"}
                                 onClick={(event) => {
                                   event.stopPropagation();
+                                  if (!editarProduto) return;
                                   openProduct(item);
                                 }}
                               >
@@ -580,10 +956,47 @@ function ProdutosBoard() {
                               </button>
                               {title.linked ? <span className="pdv-prod-linked">Vinculado: {title.linked}</span> : null}
                             </td>
+                            <td
+                              className="num text-sm pdv-prod-estoque"
+                              title={editarLista && editarEstoque ? "Clique duas vezes para editar o estoque" : "Estoque"}
+                              onClick={(event) => event.stopPropagation()}
+                              onDoubleClick={() => startCellEdit(item, "stock")}
+                            >
+                              {editingCell?.id === item.id && editingCell.field === "stock" ? cellInput(item) : <span className="cursor-text">{String(Number(item.lojaStock) || 0)}</span>}
+                            </td>
+                            <td
+                              className="num text-sm pdv-prod-manut"
+                              title="Quantidade em manutenção"
+                              onClick={(event) => event.stopPropagation()}
+                              onDoubleClick={(event) => event.stopPropagation()}
+                            >
+                              {String(Math.floor(Number(item.manutencao) || 0))}
+                            </td>
+                            <td
+                              className="num text-sm pdv-prod-fixo"
+                              title={editarLista && editarFixo ? "Clique duas vezes para definir o estoque fixo" : "Estoque fixo"}
+                              onClick={(event) => event.stopPropagation()}
+                              onDoubleClick={() => startCellEdit(item, "fixed")}
+                            >
+                              {editingCell?.id === item.id && editingCell.field === "fixed" ? cellInput(item) : <span className="cursor-text">{String(Number(item.fixedStock) || 0)}</span>}
+                            </td>
+                            {verCusto ? (
+                              <td
+                                className="num text-sm gestao-prod-cost"
+                                title={editarLista ? "Clique duas vezes para editar o preço de compra" : "Preço de compra"}
+                                onClick={(event) => event.stopPropagation()}
+                                onDoubleClick={() => startCellEdit(item, "cost")}
+                              >
+                                <span className="gestao-prod-money">
+                                  <span className="gestao-prod-rs">R$</span>
+                                  {editingCell?.id === item.id && editingCell.field === "cost" ? cellInput(item) : <span className="cursor-text">{money(Number(item.lojaCostAverage) || 0)}</span>}
+                                </span>
+                              </td>
+                            ) : null}
                             {verVenda ? (
                               <td
                                 className="num text-sm gestao-prod-sale"
-                                title={editarVenda ? "Clique duas vezes para editar o preço de venda" : "Preço de venda"}
+                                title={editarLista && editarVenda ? "Clique duas vezes para editar o preço de venda" : "Preço de venda"}
                                 onClick={(event) => event.stopPropagation()}
                                 onDoubleClick={() => startCellEdit(item, "sale")}
                               >
@@ -593,15 +1006,15 @@ function ProdutosBoard() {
                                 </span>
                               </td>
                             ) : null}
-                            {gridTables.map((table) => {
+                            {tabelas.map((table) => {
                               const value = gridPrices[item.id]?.[table.id];
                               const editing = editingCell?.id === item.id && editingCell.field === `table:${table.id}`;
                               return (
                                 <td
                                   key={table.id}
-                                  className="num text-sm gestao-prod-sale"
+                                  className="num text-sm gestao-prod-sale gestao-prod-table-price"
                                   style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}
-                                  title={value == null ? `Usa o preço de venda. Duplo clique para definir ${table.name}.` : `Clique duas vezes para editar ${table.name}`}
+                                  title={editarLista && editarVenda ? (value == null ? `Usa o preço de venda. Duplo clique para definir ${texto(table?.name) || "a tabela"}.` : `Clique duas vezes para editar ${texto(table?.name) || "a tabela"}`) : (texto(table?.name) || "Preço")}
                                   onClick={(event) => event.stopPropagation()}
                                   onDoubleClick={() => startCellEdit(item, `table:${table.id}`)}
                                 >
@@ -621,30 +1034,9 @@ function ProdutosBoard() {
                                 </td>
                               );
                             })}
-                            {verCusto ? (
-                              <td
-                                className="num text-sm gestao-prod-cost"
-                                title="Clique duas vezes para editar o preço de compra"
-                                onClick={(event) => event.stopPropagation()}
-                                onDoubleClick={() => startCellEdit(item, "cost")}
-                              >
-                                <span className="gestao-prod-money">
-                                  <span className="gestao-prod-rs">R$</span>
-                                  {editingCell?.id === item.id && editingCell.field === "cost" ? cellInput(item) : <span className="cursor-text">{money(Number(item.lojaCostAverage) || 0)}</span>}
-                                </span>
-                              </td>
-                            ) : null}
                             <td
-                              className="num text-sm"
-                              title={editarEstoque ? "Clique duas vezes para editar o estoque" : "Estoque"}
-                              onClick={(event) => event.stopPropagation()}
-                              onDoubleClick={() => startCellEdit(item, "stock")}
-                            >
-                              {editingCell?.id === item.id && editingCell.field === "stock" ? cellInput(item) : <span className="cursor-text">{String(Number(item.lojaStock) || 0)}</span>}
-                            </td>
-                            <td
-                              className="num text-sm"
-                              title={editarPeso ? "Clique duas vezes para editar o peso" : "Peso"}
+                              className="num text-sm pdv-prod-peso"
+                              title={editarLista && editarPeso ? "Clique duas vezes para editar o peso" : "Peso"}
                               onClick={(event) => event.stopPropagation()}
                               onDoubleClick={() => startCellEdit(item, "weight")}
                             >
@@ -652,39 +1044,74 @@ function ProdutosBoard() {
                                 ? cellInput(item)
                                 : <span className="cursor-text">{`${money(Number(item.weightAverage) || 0)} kg`}</span>}
                             </td>
+                            {verOutras ? (
                             <td className="act pdv-prod-actions-cell">
                               <div className="pdv-prod-row-actions">
-                                <button
-                                  type="button"
-                                  className="pdv-prod-gear"
-                                  title="Abrir produto"
-                                  aria-label={`Abrir ${title.main}`}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    openProduct(item);
-                                  }}
-                                >
-                                  <Settings size={16} aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="pdv-prod-off"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    void inactivateProduct(item);
-                                  }}
-                                >
-                                  <Ban size={14} aria-hidden="true" />
-                                  Inativar
-                                </button>
+                                  <button
+                                    type="button"
+                                    className="pdv-prod-mais"
+                                    title="Outras lojas"
+                                    aria-label={`Outras lojas de ${title.main}`}
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      void verOutrasLojas(item);
+                                    }}
+                                  >
+                                    <Plus size={15} aria-hidden="true" />
+                                  </button>
                               </div>
                             </td>
+                            ) : null}
                           </tr>
                         );
                       })}
                     </tbody>
+                    <tfoot>
+                      <tr className="pdv-prod-total">
+                        {verCusto ? <td className="pdv-prod-mark" /> : null}
+                        <td className="pdv-prod-code" />
+                        <td />
+                        <td className="gestao-prod-photo" />
+                        <td className="gestao-prod-name">Total</td>
+                        <td className="num pdv-prod-estoque">{aguardandoTotal ? "…" : String(rodape("estoque"))}</td>
+                        <td className="num pdv-prod-manut">{aguardandoTotal ? "…" : String(rodape("manutencao"))}</td>
+                        <td className="num pdv-prod-fixo">{aguardandoTotal ? "…" : String(rodape("fixo"))}</td>
+                        {verCusto ? (
+                          <td className="num gestao-prod-cost">
+                            <span className="gestao-prod-money">
+                              <span className="gestao-prod-rs">R$</span>
+                              <span>{aguardandoTotal ? "…" : money(rodape("compra"))}</span>
+                            </span>
+                          </td>
+                        ) : null}
+                        {verVenda ? (
+                          <td className="num gestao-prod-sale">
+                            <span className="gestao-prod-money">
+                              <span className="gestao-prod-rs">R$</span>
+                              <span>{aguardandoTotal ? "…" : money(rodape("venda"))}</span>
+                            </span>
+                          </td>
+                        ) : null}
+                        {tabelas.map((table) => (
+                          <td key={table.id} className="num gestao-prod-sale gestao-prod-table-price" style={{ "--money-ch": `${moneyWidthCh(visible.map((product) => gridPrices[product.id]?.[table.id]))}ch` } as CSSProperties}>
+                            {totais.tabelas[table.id] == null ? (
+                              <span>—</span>
+                            ) : (
+                              <span className="gestao-prod-money">
+                                <span className="gestao-prod-rs">R$</span>
+                                <span>{money(totais.tabelas[table.id])}</span>
+                              </span>
+                            )}
+                          </td>
+                        ))}
+                        <td className="num pdv-prod-peso">{aguardandoTotal ? "…" : `${money(rodape("peso"))} kg`}</td>
+                        {verOutras ? <td className="act" /> : null}
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
+                )} />
+                </BlocoSeguro>
               ) : null}
             </>
           ) : null}
@@ -735,7 +1162,14 @@ function ProdutosBoard() {
                             data-selected={selected ? "true" : undefined}
                             onClick={() => selectProduct(item)}
                           >
-                            <td>{item.code}</td>
+                            <td
+                              title="Selecione para copiar o código"
+                              style={{ cursor: "text", userSelect: "text" }}
+                              onClick={(event) => event.stopPropagation()}
+                              onDoubleClick={(event) => event.stopPropagation()}
+                            >
+                              {item.code}
+                            </td>
                             <td>
                               <GradePhotoThumb
                                 productId={item.id}
@@ -819,6 +1253,32 @@ function ProdutosBoard() {
 
       {photoProduct ? (
         <PhotoPreview product={photoProduct} onClose={() => setPhotoProduct(null)} />
+      ) : null}
+      {outras ? (
+        <div className="pdv-caixa-confirm" onClick={() => setOutras(null)}>
+          <div className="pdv-caixa-confirm-card pdv-prod-ajuste" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+            <h2>Outras lojas</h2>
+            <p>{outras.nome}</p>
+            <ul>
+              {outras.linhas.map((linha) => (
+                <li key={linha.id || linha.loja}>
+                  <span>{linha.loja}</span>
+                  <b>{linha.qtde}</b>
+                </li>
+              ))}
+              <li className="pdv-prod-outras-total">
+                <span>Total</span>
+                <b>{(() => {
+                  const lojas = outras.linhas.filter((linha) => linha.id !== "geral");
+                  return lojas.length && lojas.every((linha) => linha.qtde === lojas[0].qtde) ? lojas[0].qtde : lojas.reduce((soma, linha) => soma + (Number(linha.qtde) || 0), 0);
+                })()}</b>
+              </li>
+            </ul>
+            <div className="pdv-caixa-confirm-actions">
+              <button className="pdv-cad-btn pdv-cad-btn-ink" type="button" onClick={() => setOutras(null)}>Fechar</button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </>
   );

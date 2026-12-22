@@ -55,6 +55,10 @@ export default function CadastrarFormStub({ entity = "cliente" }: { entity?: "cl
             </ul>
           ) : null}
           {id ? <p className="pdv-cad-kicker">Código: {id}</p> : null}
+          <p className="pdv-cad-kicker" role="status">
+            Em construção: esta tela ainda não está ligada aos dados da loja,
+            então nada pode ser cadastrado ou alterado por aqui por enquanto.
+          </p>
         </div>
       </section>
     </CadastroShell>

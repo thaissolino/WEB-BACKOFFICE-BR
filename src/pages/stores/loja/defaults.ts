@@ -23,6 +23,7 @@ export const EMPTY_DADOS: StoreDados = {
     emailContato: "",
     emailCobranca: "",
     nomeMatriz: "",
+    ocultarRecibo: {},
   },
   responsavel: { nome: "", telefone: "" },
   proprietario: {

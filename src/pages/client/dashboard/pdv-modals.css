@@ -440,7 +440,10 @@ a.pdv-sup-tube:focus-visible {
 @media (max-width: 720px) {
   .pdv-modal-scrim {
     align-items: flex-start;
-    padding: 0.75rem;
+    padding:
+      max(0.75rem, env(safe-area-inset-top))
+      0.75rem
+      max(0.75rem, env(safe-area-inset-bottom));
   }
 
   .pdv-modal-card,
@@ -726,6 +729,32 @@ a.pdv-sup-tube:focus-visible {
   gap: 12px;
 }
 
+.pdv-forn-abas {
+  display: flex;
+  gap: 8px;
+}
+
+.pdv-modal-card .pdv-forn-abas button {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px;
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pdv-modal-card .pdv-forn-abas button.is-on {
+  background: #9a4e24 !important;
+  border-color: #9a4e24 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
 .pdv-forn-kicker {
   margin: 0;
   font-size: 0.78rem;
@@ -870,10 +899,34 @@ a.pdv-sup-tube:focus-visible {
   font-weight: 700;
 }
 
-.pdv-forn-modal .pdv-forn-form {
-  gap: 8px;
+.pdv-forn-voltar {
+  justify-self: start;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 999px !important;
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem;
+  font-weight: 700;
 }
 
-.pdv-forn-modal .pdv-cad-form-row {
-  grid-template-columns: 10rem minmax(0, 1fr);
+.pdv-modal-card button.pdv-forn-voltar:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-forn-modal .cli-edit {
+  overflow: visible;
+}
+
+.pdv-modal-card .cli-edit-save button.pdv-cad-btn-green {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px !important;
+  font-size: 0.82rem;
+  font-weight: 700;
 }

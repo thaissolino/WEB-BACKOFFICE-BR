@@ -9,9 +9,11 @@ const ABERTOS_NO_ACESSO_ANTIGO = new Set([
   "PLANO_CONTAS",
   "DESPESAS",
   "RELATORIO_DRE",
+  "RELATORIO_DESPESA",
   "RELATORIO_ITENS",
   "RELATORIO_AUDITORIA",
   "RELATORIO_ESTOQUE",
+  "RELATORIO_ETIQUETAS",
   "RELATORIO_IMEI",
   "ETIQUETAS",
 ])
@@ -23,6 +25,10 @@ export function acessoGestaoNovo(perms: PermissaoInvoice) {
 export function podeGestao(perms: PermissaoInvoice, chave: string) {
   if (!perms) return false
   const valor = perms[chave]
+  if (chave === "RELATORIO_ETIQUETAS" && valor == null) return podeGestao(perms, "RELATORIO_ESTOQUE")
+  if (chave === "RELATORIO_DESPESA" && valor == null) {
+    return perms.DESPESAS === true || perms.RELATORIO_DRE === true || (!acessoGestaoNovo(perms) && perms.enabled === true)
+  }
   if (valor === true) return true
   if (valor === false) return false
   if (acessoGestaoNovo(perms)) return false
@@ -36,13 +42,54 @@ export function podeVendas(perms: { VENDAS_CONCLUIDAS?: { enabled?: boolean }; G
   return invoices?.enabled === true
 }
 
-export function podeCaixa(perms: PermissaoInvoice, chave: "CAIXAS_PERMITIDOS" | "CAIXAS_BR_PERMITIDOS") {
-  const lista = perms?.[chave]
-  return Array.isArray(lista) && lista.length > 0
+const LEGADO_CAIXA: Record<string, string> = {
+  CAIXAS_PERMITIDOS: "CAIXAS",
+  CAIXAS_BR_PERMITIDOS: "CAIXAS_BR",
+  CAIXAS_LOJAS_PERMITIDOS: "CAIXAS_LOJAS",
+}
+
+export function normalizarNomeCaixa(nome: unknown) {
+  return String(nome ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s*[-–]\s*/g, " — ")
+    .trim()
+    .toLocaleUpperCase("pt-BR")
+}
+
+export function listaCaixasLiberadas(
+  perms: PermissaoInvoice,
+  chave: "CAIXAS_PERMITIDOS" | "CAIXAS_BR_PERMITIDOS" | "CAIXAS_LOJAS_PERMITIDOS",
+): string[] {
+  const nova = perms?.[chave]
+  const legada = perms?.[LEGADO_CAIXA[chave]]
+  const lista = Array.isArray(nova) && nova.length ? nova : legada
+  return Array.isArray(lista) ? lista.map(String).filter(Boolean) : []
+}
+
+export function podeCaixa(perms: PermissaoInvoice, chave: "CAIXAS_PERMITIDOS" | "CAIXAS_BR_PERMITIDOS" | "CAIXAS_LOJAS_PERMITIDOS") {
+  return listaCaixasLiberadas(perms, chave).length > 0
+}
+
+/** Caixa liberado casa sem caixa/acento; nome solto antigo casa com
+ * "LOJA — CAIXA". JAIR BOLSONARO nunca entra. */
+export function caixaLiberado(
+  perms: PermissaoInvoice,
+  chave: "CAIXAS_PERMITIDOS" | "CAIXAS_BR_PERMITIDOS" | "CAIXAS_LOJAS_PERMITIDOS",
+  nomes: Array<string | null | undefined>,
+) {
+  const liberados = listaCaixasLiberadas(perms, chave).map(normalizarNomeCaixa).filter((nome) => nome && nome !== "JAIR BOLSONARO")
+  if (!liberados.length) return false
+  return nomes.filter(Boolean).some((nome) => {
+    const atual = normalizarNomeCaixa(nome)
+    return liberados.some((liberado) => liberado === atual || atual.endsWith(` — ${liberado}`) || liberado.endsWith(` — ${atual}`))
+  })
 }
 
 export const CHAVE_DO_MENU: Record<string, string> = {
   "cadastro-lojistas": "LOJISTAS",
+  "cadastro-lojas": "LOJISTAS",
   "cadastro-fornecedores": "FORNECEDORES",
   "cadastro-produtos": "PRODUTOS",
   "cadastro-freteiros": "FRETEIROS",
@@ -58,10 +105,13 @@ export const CHAVE_DO_MENU: Record<string, string> = {
   "compras-etiquetas": "ETIQUETAS",
   "mov-fin-plano": "PLANO_CONTAS",
   "mov-fin-despesas": "DESPESAS",
+  "mov-transferencias": "TRANSFERENCIAS",
   "relatorio-dre": "RELATORIO_DRE",
+  "relatorio-despesa": "RELATORIO_DESPESA",
   "relatorio-itens-vendas": "RELATORIO_ITENS",
   "relatorio-auditoria-estoque": "RELATORIO_AUDITORIA",
   "relatorio-estoque": "RELATORIO_ESTOQUE",
+  "relatorio-etiquetas": "RELATORIO_ETIQUETAS",
   "relatorio-imei": "RELATORIO_IMEI",
 }
 

@@ -8,19 +8,50 @@ export function scrollPageToTop() {
   window.scrollTo(0, 0);
 }
 
+function canScroll(node: HTMLElement) {
+  if (node === document.scrollingElement) return true;
+  const flow = getComputedStyle(node).overflowY;
+  return flow === "auto" || flow === "scroll" || flow === "overlay";
+}
+
+function medidas(node: HTMLElement) {
+  if (node === document.scrollingElement) {
+    const scrolled = window.scrollY || node.scrollTop || document.body.scrollTop || 0;
+    const altura = Math.max(node.scrollHeight, document.body.scrollHeight);
+    return { room: altura - window.innerHeight, scrolled };
+  }
+  return { room: node.scrollHeight - node.clientHeight, scrolled: node.scrollTop };
+}
+
 function scrollBox() {
-  return (
+  const pagina = document.scrollingElement as HTMLElement | null;
+  const main =
     document.getElementById("pdv-main") ||
     document.querySelector<HTMLElement>(".pdv-chrome-main") ||
     document.querySelector<HTMLElement>(".app .content") ||
-    (document.scrollingElement as HTMLElement | null)
-  );
+    pagina;
+  if (!main) return null;
+  const candidatos = [
+    main.querySelector<HTMLElement>(".pdv-cli-scroll"),
+    main.querySelector<HTMLElement>(".cli-edit-scroll"),
+    main.querySelector<HTMLElement>(".pdv-cli-page"),
+    main,
+  ];
+  for (const node of candidatos) {
+    if (node && canScroll(node) && medidas(node).room > 48) return node;
+  }
+  if (pagina && medidas(pagina).room > 48) return pagina;
+  return main;
 }
 
 function arrowTop(node: HTMLElement) {
   const box = node.getBoundingClientRect();
   const header = node.querySelector<HTMLElement>(":scope > .pdv-chrome-header");
   if (header) return Math.max(8, box.top + header.getBoundingClientRect().height + 8);
+  if (node === document.scrollingElement) {
+    const topo = document.querySelector<HTMLElement>(".pdv-root .pdv-header, .pdv-chrome-header");
+    if (topo) return Math.max(8, topo.getBoundingClientRect().bottom + 8);
+  }
   if (node.classList.contains("content") && node.scrollTop < 8 && node.firstElementChild) {
     return Math.max(8, box.top + node.firstElementChild.getBoundingClientRect().height + 8);
   }
@@ -32,43 +63,54 @@ export function PageJumps() {
   const [edge, setEdge] = useState({ spot: "none" as "none" | "top" | "mid" | "bottom", top: 120 });
 
   useEffect(() => {
-    const main = scrollBox();
-    if (!main) return;
+    const root = document.getElementById("pdv-main") || document.querySelector<HTMLElement>(".pdv-chrome-main");
+    if (!root) return;
+    let bound: HTMLElement | null = null;
+    const watch = new ResizeObserver(() => measure());
+    function bind(node: HTMLElement) {
+      if (bound === node) return;
+      if (bound) bound.removeEventListener("scroll", measure);
+      bound = node;
+      node.addEventListener("scroll", measure, { passive: true });
+      watch.observe(node);
+    }
     function measure() {
       const node = scrollBox();
       if (!node) return;
-      const flow = getComputedStyle(node).overflowY;
-      const canScroll = node === document.scrollingElement || flow === "auto" || flow === "scroll" || flow === "overlay";
-      const room = node.scrollHeight - node.clientHeight;
-      const scrolled = node.scrollTop;
+      bind(node);
+      const { room, scrolled } = medidas(node);
       const spot =
-        !canScroll || room <= 48 ? "none" : scrolled <= 48 ? "top" : scrolled >= room - 48 ? "bottom" : "mid";
+        !canScroll(node) || room <= 48 ? "none" : scrolled <= 48 ? "top" : scrolled >= room - 48 ? "bottom" : "mid";
       const top = arrowTop(node);
       setEdge((current) =>
         current.spot === spot && Math.abs(current.top - top) < 1 ? current : { spot, top },
       );
     }
     measure();
-    main.addEventListener("scroll", measure, { passive: true });
-    const watch = new ResizeObserver(measure);
-    watch.observe(main);
-    const page = main.querySelector(".gestao-page") || main.firstElementChild;
+    const page = root.querySelector(".gestao-page") || root.firstElementChild;
     if (page) watch.observe(page);
     const changes = new MutationObserver(measure);
-    changes.observe(main, { childList: true, subtree: true });
+    changes.observe(root, { childList: true, subtree: true });
     window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, { passive: true });
     return () => {
-      main.removeEventListener("scroll", measure);
+      if (bound) bound.removeEventListener("scroll", measure);
       watch.disconnect();
       changes.disconnect();
       window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure);
     };
   }, [location.pathname, location.search]);
 
   function jump(where: "start" | "end") {
     const main = scrollBox();
     if (!main) return;
-    main.scrollTo({ top: where === "start" ? 0 : main.scrollHeight, behavior: "smooth" });
+    const top = where === "start" ? 0 : main.scrollHeight;
+    if (main === document.scrollingElement) {
+      window.scrollTo({ top, behavior: "smooth" });
+      return;
+    }
+    main.scrollTo({ top, behavior: "smooth" });
   }
 
   return (

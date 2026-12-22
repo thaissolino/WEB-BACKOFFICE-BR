@@ -56,11 +56,14 @@ export function CategoryCoverImage({
   code,
   coverFileId,
   name,
+  fallback = "",
 }: {
   code: number;
   coverFileId: string | null;
   name: string;
+  fallback?: string;
 }) {
   const src = useCategoryCover(code, coverFileId);
-  return src ? <img src={src} alt={name} /> : <span className="loja-photo-empty" aria-hidden="true" />;
+  const shown = src || fallback;
+  return shown ? <img src={shown} alt={name} /> : <span className="loja-photo-empty" aria-hidden="true" />;
 }

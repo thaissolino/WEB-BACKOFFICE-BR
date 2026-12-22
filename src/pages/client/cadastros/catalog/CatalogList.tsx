@@ -1,20 +1,24 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { Landmark, Pencil, Plus } from "lucide-react"
+import { Landmark, Pencil, Plus, RefreshCw, Ban, Check } from "lucide-react"
 import { CadastroFrame } from "../CadastroShell"
 import { colunaNumero } from "../../pdv/FilterPage"
 import "../cadastros.css"
 import { AtivoToggle } from "../produtos/QuickCadWindows"
 import {
+  aquecerCatalogo,
+  catalogoPronto,
   deleteCatalog,
   formatCadDate,
-  listCatalog,
   payloadStr,
   updateCatalog,
+  lojaPrincipalDaConta,
+  usuarioDaLojaDeCadastro,
   type CatalogItem,
   type CatalogKind,
 } from "./catalogApi"
 import { parseError } from "../../../../services/api"
+import { usePdvSession } from "../../dashboard/PdvShell"
 
 export type CatalogColumn = {
   key: string
@@ -53,8 +57,16 @@ export type CatalogListConfig = {
 }
 
 function classeColuna(column: CatalogColumn) {
-  if (column.from === "action" || column.key === "atualizar") return "pdv-col-num"
-  return colunaNumero(column.label) ? "pdv-col-num" : undefined
+  if (
+    column.from === "action" ||
+    column.from === "active" ||
+    column.key === "senha" ||
+    column.key === "eventos" ||
+    column.key === "atualizar" ||
+    column.key === "inativar"
+  ) return "pdv-col-num"
+  if (column.from === "createdAt" || column.key === "createdAt") return "pdv-col-texto"
+  return colunaNumero(column.label) ? "pdv-col-num" : "pdv-col-texto"
 }
 
 export default function CatalogList({
@@ -68,10 +80,13 @@ export default function CatalogList({
 }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { storeId, storeName, stores } = usePdvSession()
   const showAll = new URLSearchParams(location.search).get("todos") === "1"
   const isInactive = !showAll && (inactive || location.pathname === config.inativosPath)
-  const [rows, setRows] = useState<CatalogItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const ativoConsulta = config.listarTodos || showAll ? undefined : isInactive ? false : true
+  const listaPronta = catalogoPronto(config.kind, ativoConsulta)
+  const [rows, setRows] = useState<CatalogItem[]>(listaPronta || [])
+  const [loading, setLoading] = useState(!listaPronta)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [applied, setApplied] = useState<Record<string, string>>({})
   const [error, setError] = useState("")
@@ -81,8 +96,15 @@ export default function CatalogList({
   const [deleting, setDeleting] = useState(false)
 
   function load() {
-    setLoading(true)
-    listCatalog(config.kind, config.listarTodos || showAll ? undefined : isInactive ? false : true)
+    const ativo = config.listarTodos || showAll ? undefined : isInactive ? false : true
+    const pronto = catalogoPronto(config.kind, ativo)
+    if (pronto) {
+      setRows(pronto)
+      setLoading(false)
+    } else {
+      setLoading(true)
+    }
+    aquecerCatalogo(config.kind, ativo)
       .then((items) => {
         setRows(items)
         setError("")
@@ -162,7 +184,11 @@ export default function CatalogList({
   }
 
   const visible = useMemo(() => {
-    const filtered = rows.filter((item) => {
+    const principal = lojaPrincipalDaConta(stores)
+    const daLoja = config.kind === "user" && layout !== "gestao"
+      ? rows.filter((item) => usuarioDaLojaDeCadastro(item, storeId, storeName, principal))
+      : rows
+    const filtered = daLoja.filter((item) => {
       for (const filter of config.filters ?? []) {
         const q = (applied[filter.key] || "").trim().toLowerCase()
         if (!q) continue
@@ -178,7 +204,7 @@ export default function CatalogList({
     if (!config.columns.some((column) => column.key === "ordem")) return filtered
     const ordemDe = (item: CatalogItem) => Number(payloadStr(item, "ordem").replace(/\D/g, "")) || 9999
     return [...filtered].sort((a, b) => ordemDe(a) - ordemDe(b) || a.name.localeCompare(b.name, "pt-BR"))
-  }, [applied, config.columns, config.filters, rows])
+  }, [applied, config.columns, config.filters, config.kind, layout, rows, storeId, storeName, stores])
 
   async function saveOrdem(item: CatalogItem, raw: string) {
     const ordem = raw.replace(/\D/g, "")
@@ -218,9 +244,22 @@ export default function CatalogList({
       if (custom !== undefined) return custom
     }
     if (column.from === "action" || column.key === "atualizar") {
+      if (layout !== "gestao") {
+        return (
+          <button
+            className="pdv-prod-gear"
+            type="button"
+            aria-label={`${column.label} ${item.name}`}
+            title={column.label}
+            onClick={() => navigate(`${config.cadastrarPath}?id=${item.code}`)}
+          >
+            <RefreshCw size={15} aria-hidden="true" />
+          </button>
+        )
+      }
       return (
         <button
-          className={layout === "gestao" ? "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-700" : "pdv-cad-icon-btn"}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-700"
           type="button"
           aria-label={`${column.label} ${item.name}`}
           title={column.label}
@@ -251,6 +290,20 @@ export default function CatalogList({
           </button>
         )
       }
+      if (config.kind !== "group") {
+        const ligado = item.active
+        return (
+          <button
+            className={ligado ? "pdv-prod-off" : "pdv-prod-gear"}
+            type="button"
+            title={ligado ? "Inativar" : "Ativar"}
+            aria-label={ligado ? `Inativar ${item.name}` : `Ativar ${item.name}`}
+            onClick={() => void toggleActive(item, !item.active)}
+          >
+            {ligado ? <Ban size={15} aria-hidden="true" /> : <Check size={15} aria-hidden="true" />}
+          </button>
+        )
+      }
       return <AtivoToggle value={item.active} onChange={(next) => toggleActive(item, next)} />
     }
     if (column.key === "ordem") {
@@ -277,7 +330,7 @@ export default function CatalogList({
   }
 
   const page = (
-      <section className={["pdv-cad-page", config.pageClass].filter(Boolean).join(" ")} aria-labelledby={`pdv-cat-${config.kind}`}>
+      <section className={["pdv-cad-page", "pdv-padrao-lista", config.pageClass].filter(Boolean).join(" ")} aria-labelledby={`pdv-cat-${config.kind}`}>
         <div className="pdv-cad-sheet pdv-cad-sheet-wide">
           <h1 id={`pdv-cat-${config.kind}`}>{config.title}</h1>
           <div className="pdv-cad-actions">

@@ -1,18 +1,39 @@
 {
-  "name": "GestorVix",
-  "short_name": "GestorVix",
-  "description": "GestorVix no computador e no celular",
-  "theme_color": "#1a1511",
-  "background_color": "#f4f1ea",
-  "display": "standalone",
-  "start_url": "/",
-  "scope": "/",
-  "icons": [
-    {
-      "src": "/favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon",
-      "purpose": "any"
-    }
-  ]
+    "background_color": "#f4f1ea",
+    "description": "GestorVix no computador e no celular",
+    "dir": "ltr",
+    "display": "standalone",
+    "icons": [
+        {
+            "purpose": "any",
+            "sizes": "192x192",
+            "src": "/icon-192.png",
+            "type": "image/png"
+        },
+        {
+            "purpose": "any",
+            "sizes": "512x512",
+            "src": "/icon-512.png",
+            "type": "image/png"
+        },
+        {
+            "purpose": "maskable",
+            "sizes": "192x192",
+            "src": "/icon-192.png",
+            "type": "image/png"
+        },
+        {
+            "purpose": "maskable",
+            "sizes": "512x512",
+            "src": "/icon-512.png",
+            "type": "image/png"
+        }
+    ],
+    "id": "/",
+    "lang": "pt-BR",
+    "name": "GestorVix",
+    "scope": "/",
+    "short_name": "GestorVix",
+    "start_url": "/",
+    "theme_color": "#1a1511"
 }

@@ -1,3 +1,4 @@
+import { sessaoGet, sessaoRemove, sessaoSet } from "../services/sessaoAba";
 import {
   createContext,
   useCallback,
@@ -20,7 +21,20 @@ export type ClientUser = {
   updatedAt: string;
   /** true = senha provisória gerada pela Central; PDV exige troca no 1º acesso. */
   mustChangePassword?: boolean;
+  /** true = entra só na gestão de pedidos. */
+  somenteCompras?: boolean;
 };
+
+export function clienteSoCompras(client: { somenteCompras?: boolean | number | string } | null | undefined) {
+  const valor = client?.somenteCompras;
+  return valor === true || valor === 1 || valor === "true" || valor === "1";
+}
+
+export function casaDoCliente(client: { mustChangePassword?: boolean; somenteCompras?: boolean | number | string } | null | undefined) {
+  if (client?.mustChangePassword) return "/client/trocar-senha";
+  if (clienteSoCompras(client)) return "/client/pedidos";
+  return "/client/dashboard";
+}
 
 type RegisterClientParams = {
   name?: string;
@@ -47,23 +61,74 @@ type ClientAuthContextData = {
 const CLIENT_TOKEN_KEY = "@client:token";
 const CLIENT_USER_KEY = "@client:user";
 
+function clienteGuardado(): ClientUser | null {
+  try {
+    const token = sessaoGet(CLIENT_TOKEN_KEY);
+    const raw = sessaoGet(CLIENT_USER_KEY);
+    if (!token || !raw) return null;
+    const parsed = JSON.parse(raw) as ClientUser;
+    if (!parsed || typeof parsed !== "object") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function limparCachesDoPainel() {
+  // O cache do painel fica por lojista. Na próxima entrada a loja já abre com os números.
+  // Só a cópia antiga da calculadora, sem dono, sai daqui.
+  try {
+    localStorage.removeItem("gv-upgrade-cache");
+  } catch { /* segue o logout */ }
+}
+
+function limparLojaDaSessao() {
+  limparCachesDoPainel();
+  try {
+    const apagar: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i += 1) {
+      const chave = sessionStorage.key(i);
+      if (!chave) continue;
+      if (
+        chave === "pdv-store-id" ||
+        chave === "gv-lojas-painel" ||
+        chave === "gv-caixas" ||
+        chave === "gv-catalogo" ||
+        chave.startsWith("pdv-store-nome:") ||
+        chave.startsWith("pdv-selected-caixa") ||
+        chave === "pdv-loja-rotulo" ||
+        chave.startsWith("gv:pedido-historico") ||
+        chave.startsWith("gv:pedido-conta")
+      ) {
+        apagar.push(chave);
+      }
+    }
+    apagar.forEach((chave) => sessionStorage.removeItem(chave));
+  } catch {
+    /* a próxima entrada busca a loja de novo */
+  }
+}
+
 const ClientAuthContext = createContext({} as ClientAuthContextData);
 
 export function ClientAuthProvider({ children }: { children: React.ReactNode }) {
-  const [client, setClient] = useState<ClientUser | null>(null);
-  const [loadingClient, setLoadingClient] = useState(true);
+  const guardado = clienteGuardado();
+  const [client, setClient] = useState<ClientUser | null>(guardado);
+  const [loadingClient, setLoadingClient] = useState(false);
 
   const clientLogout = useCallback(() => {
-    localStorage.removeItem(CLIENT_TOKEN_KEY);
-    localStorage.removeItem(CLIENT_USER_KEY);
+    sessaoRemove(CLIENT_TOKEN_KEY);
+    sessaoRemove(CLIENT_USER_KEY);
+    limparLojaDaSessao();
     setClient(null);
   }, []);
 
   const clientSignIn = useCallback(
     async ({ identifier, password }: { identifier: string; password: string }) => {
       const { data } = await api.post("/clients/login", { identifier, password });
-      localStorage.setItem(CLIENT_TOKEN_KEY, data.token);
-      localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(data.client));
+      limparLojaDaSessao();
+      sessaoSet(CLIENT_TOKEN_KEY, data.token);
+      sessaoSet(CLIENT_USER_KEY, JSON.stringify(data.client));
       setClient(data.client);
       return data.client as ClientUser;
     },
@@ -82,13 +147,13 @@ export function ClientAuthProvider({ children }: { children: React.ReactNode }) 
     setClient((current) => {
       if (!current) return current;
       const next = { ...current, mustChangePassword: false };
-      localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(next));
+      sessaoSet(CLIENT_USER_KEY, JSON.stringify(next));
       return next;
     });
   }, []);
 
   const refreshClient = useCallback(async () => {
-    const token = localStorage.getItem(CLIENT_TOKEN_KEY);
+    const token = sessaoGet(CLIENT_TOKEN_KEY);
     if (!token) {
       setClient(null);
       return;
@@ -96,13 +161,13 @@ export function ClientAuthProvider({ children }: { children: React.ReactNode }) 
     const { data } = await api.get("/clients/me", {
       headers: { Authorization: `Bearer ${token}` },
     });
-    localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(data.client));
+    sessaoSet(CLIENT_USER_KEY, JSON.stringify(data.client));
     setClient(data.client);
   }, []);
 
   const loadClient = useCallback(async () => {
-    const token = localStorage.getItem(CLIENT_TOKEN_KEY);
-    const cachedClient = localStorage.getItem(CLIENT_USER_KEY);
+    const token = sessaoGet(CLIENT_TOKEN_KEY);
+    const cachedClient = sessaoGet(CLIENT_USER_KEY);
 
     if (!token || !cachedClient) {
       setClient(null);
@@ -111,12 +176,19 @@ export function ClientAuthProvider({ children }: { children: React.ReactNode }) 
     }
 
     try {
+      setClient(JSON.parse(cachedClient));
+    } catch {
+      setClient(null);
+    }
+    setLoadingClient(false);
+
+    try {
       const { data } = await api.get("/clients/me", {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
-      localStorage.setItem(CLIENT_USER_KEY, JSON.stringify(data.client));
+      sessaoSet(CLIENT_USER_KEY, JSON.stringify(data.client));
       setClient(data.client);
     } catch (error: any) {
       const status = error?.response?.status;

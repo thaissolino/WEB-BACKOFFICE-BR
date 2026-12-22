@@ -4,6 +4,19 @@ import { api } from "../../../../services/api";
 import { Invoice } from "../types/invoice";
 import { CarrierRateBadge } from "./CarrierRateBadge";
 
+function numeroInvoiceSp(nome: string) {
+  const sigla = nome.split("-")[0].replace(/\bsp\b/gi, "").trim().replace(/\s+/g, " ").toUpperCase();
+  if (!sigla) return "";
+  const hoje = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+  }).formatToParts(new Date());
+  const parte = (tipo: string) => hoje.find((item) => item.type === tipo)?.value || "";
+  return `${sigla}-${parte("day")}${parte("month")}${parte("year")}`;
+}
+
 interface NewInvoiceFormProps {
   currentInvoice: Invoice;
   setCurrentInvoice: (invoice: Invoice) => void;
@@ -59,11 +72,15 @@ export function NewInvoiceForm({
     }
     if (name === "supplierId") {
       const newSupplier = suppliers.find((s) => s.id === value);
+      const anterior = suppliers.find((s) => s.id === currentInvoice.supplierId);
+      const numeroAutoAnterior = anterior?.currency === "BRL" ? numeroInvoiceSp(anterior.name) : "";
+      const limparAuto = Boolean(numeroAutoAnterior && currentInvoice.number === numeroAutoAnterior);
       if (newSupplier?.currency === "BRL") {
-        // Limpa os freteiros ao selecionar fornecedor em R$
+        // Fornecedor de SP não tem nota: o número é a sigla mais a data de hoje.
         setCurrentInvoice({
           ...currentInvoice,
           supplierId: value,
+          number: isNumberFromPdf ? currentInvoice.number : numeroInvoiceSp(newSupplier.name),
           carrierId: "",
           carrier2Id: "",
           carrierRateSnapshot: null,
@@ -71,7 +88,11 @@ export function NewInvoiceForm({
         });
         return;
       }
-      setCurrentInvoice({ ...currentInvoice, supplierId: value });
+      setCurrentInvoice({
+        ...currentInvoice,
+        supplierId: value,
+        ...(limparAuto && !isNumberFromPdf ? { number: "" } : {}),
+      });
       return;
     }
     if (name === "taxaSpEs") {

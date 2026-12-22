@@ -12,6 +12,7 @@ export type InvoicesPermission = BasePermission & {
   GUIAS_PERMITIDAS: string[];
   CAIXAS_PERMITIDOS: string[];
   CAIXAS_BR_PERMITIDOS: string[];
+  CAIXAS_LOJAS_PERMITIDOS: string[];
 };
 
 export type Permissions = {

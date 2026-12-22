@@ -2,7 +2,8 @@ import { ChangeEvent, CSSProperties, Fragment, FormEvent, useEffect, useMemo, us
 import { useLocation } from "react-router-dom"
 import { ChevronDown } from "lucide-react"
 import { api, parseError } from "../../../../services/api"
-import { avisarSalvo } from "../../avisoSalvo"
+import { avisarSalvo, textoPrecoLojas } from "../../avisoSalvo"
+import { usePdvSession } from "../../dashboard/PdvShell"
 import { CadastroFrame } from "../CadastroShell"
 import { loadProductCategories, toFlatOptions, type FlatOption } from "./categoryModel"
 import {
@@ -134,6 +135,7 @@ function filled(rows: PdvProduct[], key: keyof PdvProduct) {
 
 export default function GerenciarLote() {
   const gestao = useLocation().pathname.startsWith("/gestao/")
+  const { storeId } = usePdvSession()
   const podeCusto = useVerCusto()
   const verCusto = gestao || podeCusto
   const [draft, setDraft] = useState<ProductFilters>(EMPTY_PRODUCT_FILTERS)
@@ -344,6 +346,7 @@ export default function GerenciarLote() {
         value: adjusting ? value : action === "qty" ? qty : action === "priceTable" ? tablePrice : undefined,
         priceTableId: action === "priceTable" ? tableId : undefined,
         saleScope: action === "sale" && gestao ? "backoffice" : undefined,
+        storeId: action === "sale" && !gestao ? storeId : undefined,
         qtyScope: action === "qty" && gestao ? "backoffice" : undefined,
         categoryId: category?.id,
         category: category?.label,
@@ -374,7 +377,7 @@ export default function GerenciarLote() {
         })
       }
       setStatus(`${Number(data.updated) || selected.length} produto(s) atualizado(s).`)
-      avisarSalvo("Alteração salva.")
+      avisarSalvo(action === "sale" ? (textoPrecoLojas(data?.lojas) || "Alteração salva.") : "Alteração salva.")
     } catch (err) {
       setError(parseError(err).friend || "Não foi possível aplicar.")
     } finally {

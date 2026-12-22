@@ -1,5 +1,6 @@
 import { api } from "../../../services/api"
-import { createCatalog, deleteCatalog, listCatalog } from "../cadastros/catalog/catalogApi"
+import { lojaAberta } from "../lojaAberta"
+import { createCatalog, deleteCatalog, listCatalog, updateCatalog } from "../cadastros/catalog/catalogApi"
 import { formatMoneyRs } from "../cadastros/produtos/types"
 
 export type ReciboEmitente = {
@@ -16,6 +17,9 @@ export type ReciboDestinatario = {
   documento?: string
   email?: string
   endereco?: string
+  logradouro?: string
+  numero?: string
+  bairro?: string
   cep?: string
   cidade?: string
   uf?: string
@@ -28,6 +32,7 @@ export type ReciboLinha = {
   price: number
   discount: number
   serials?: string[]
+  baterias?: Array<number | null>
   category?: string
 }
 
@@ -36,7 +41,7 @@ export type ReciboPagamento = {
   amount: number
   parcelas?: number
   detalhe?: string
-  troca?: { code?: string; name?: string; imei?: string }
+  troca?: { code?: string; name?: string; imei?: string; bateria?: number | null }
 }
 
 function docMascara(raw: string) {
@@ -51,28 +56,89 @@ function texto(value?: string) {
   return limpo && limpo !== "—" ? limpo : ""
 }
 
+const destinatariosProntos = new Map<string, ReciboDestinatario>()
+const destinatariosEmCurso = new Map<string, Promise<ReciboDestinatario>>()
+
+function chaveDestinatario(nome: string) {
+  return nome.trim().toLocaleUpperCase("pt-BR")
+}
+
+export function destinatarioPronto(nome: string) {
+  return destinatariosProntos.get(chaveDestinatario(nome))
+}
+
 export async function destinatarioPorNome(nome: string): Promise<ReciboDestinatario> {
+  const chave = chaveDestinatario(nome)
+  const pronto = destinatariosProntos.get(chave)
+  if (pronto) return pronto
+  const emCurso = destinatariosEmCurso.get(chave)
+  if (emCurso) return emCurso
+  return guardarDestinatario(nome)
+}
+
+export function esquecerDestinatario(nome?: string) {
+  if (!nome?.trim()) {
+    destinatariosProntos.clear()
+    return
+  }
+  destinatariosProntos.delete(chaveDestinatario(nome))
+}
+
+export async function destinatarioAtual(nome: string, documento = "", storeId = ""): Promise<ReciboDestinatario> {
+  return guardarDestinatario(nome, documento, storeId)
+}
+
+function guardarDestinatario(nome: string, documento = "", storeId = "") {
+  const doc = documento.replace(/\D/g, "")
+  const chave = doc.length === 11 || doc.length === 14 ? `doc:${doc}` : chaveDestinatario(nome)
+  const pedido = buscarDestinatario(nome, documento, storeId).then((pessoa) => {
+    destinatariosProntos.set(chaveDestinatario(pessoa.nome || nome), pessoa)
+    if (pessoa.documento) destinatariosProntos.set(`doc:${pessoa.documento.replace(/\D/g, "")}`, pessoa)
+    if (destinatariosEmCurso.get(chave) === pedido) destinatariosEmCurso.delete(chave)
+    return pessoa
+  })
+  destinatariosEmCurso.set(chave, pedido)
+  return pedido
+}
+
+function pessoaDoCliente(achou: Record<string, string>, nome: string): ReciboDestinatario {
+  const rua = [achou.address, achou.number].map((parte) => texto(parte)).filter(Boolean).join(", ")
+  const extra = [achou.neighborhood, achou.complement].map((parte) => texto(parte)).filter(Boolean).join(" · ")
+  return {
+    nome: texto(achou.name) || nome || "Consumidor final",
+    documento: texto(achou.document),
+    telefone: texto(achou.phone),
+    email: texto(achou.email),
+    endereco: [rua, extra].filter(Boolean).join(" — "),
+    logradouro: texto(achou.address),
+    numero: texto(achou.number),
+    bairro: texto(achou.neighborhood),
+    cep: texto(achou.cep),
+    cidade: texto(achou.city),
+    uf: texto(achou.state),
+  }
+}
+
+async function buscarDestinatario(nome: string, documento = "", storeId = ""): Promise<ReciboDestinatario> {
   const base: ReciboDestinatario = { nome: nome || "Consumidor final" }
-  const termo = nome.trim()
-  if (!termo || termo.toLocaleUpperCase("pt-BR") === "CONSUMIDOR FINAL") return base
+  const doc = documento.replace(/\D/g, "")
+  const loja = storeId.trim() || lojaAberta()
   try {
-    const { data } = await api.get("/clients/customers", { params: { search: termo } })
+    if (doc.length === 11 || doc.length === 14) {
+      const { data } = await api.get("/clients/customers", { params: { document: doc, storeId: loja } })
+      const achou = ((data.customers || []) as Array<Record<string, string>>)[0]
+      if (achou) return pessoaDoCliente(achou, nome)
+    }
+    const termo = nome.trim()
+    if (!termo || termo.toLocaleUpperCase("pt-BR") === "CONSUMIDOR FINAL") return base
+    const { data } = await api.get("/clients/customers", { params: { search: termo, storeId: loja } })
     const lista = (data.customers || []) as Array<Record<string, string>>
     const alvo = termo.toLocaleUpperCase("pt-BR")
     const achou = lista.find((item) => (item.name || "").trim().toLocaleUpperCase("pt-BR") === alvo)
+      || lista.find((item) => (item.name || "").trim().toLocaleUpperCase("pt-BR").includes(alvo))
+      || (lista.length === 1 ? lista[0] : undefined)
     if (!achou) return base
-    const rua = [achou.address, achou.number].map((parte) => texto(parte)).filter(Boolean).join(", ")
-    const extra = [achou.neighborhood, achou.complement].map((parte) => texto(parte)).filter(Boolean).join(" · ")
-    return {
-      nome: texto(achou.name) || base.nome,
-      documento: texto(achou.document),
-      telefone: texto(achou.phone),
-      email: texto(achou.email),
-      endereco: [rua, extra].filter(Boolean).join(" — "),
-      cep: texto(achou.cep),
-      cidade: texto(achou.city),
-      uf: texto(achou.state),
-    }
+    return pessoaDoCliente(achou, nome)
   } catch {
     return base
   }
@@ -84,7 +150,12 @@ function detalheTroca(pay: ReciboPagamento) {
     code: texto(pay.troca.code),
     name: texto(pay.troca.name),
     imei: texto(pay.troca.imei),
+    bateria: pay.troca.bateria == null ? null : Number(pay.troca.bateria),
   }
+}
+
+function textoImei(imei: string, bateria: number | null | undefined) {
+  return bateria == null || Number.isNaN(Number(bateria)) ? imei : `${imei} · Bateria ${bateria}%`
 }
 
 function rotuloDocumento(raw: string) {
@@ -201,23 +272,48 @@ function termoNovo(loja: string) {
   ]
 }
 
+export const TITULO_MANUTENCAO = "Termo de guarda para manutenção"
+export const CORPO_MANUTENCAO = "A {{loja}} fica com o aparelho do cliente para manutenção. O aparelho será devolvido ao cliente ao fim do serviço."
+
 export type TextoImpressao = {
+  code: number
   nome: string
   titulo: string
   categoria: string
   corpo: string
   chave: string
+  destino: string
+  ordem: string
+  ativo: boolean
 }
 
 export async function carregarTextosRecibo() {
   const items = await listCatalog("letter")
   return items.map((item) => ({
+    code: item.code,
     nome: item.name,
     titulo: String(item.payload.titulo || ""),
     categoria: String(item.payload.categoria || ""),
     corpo: String(item.payload.corpo || ""),
     chave: String(item.payload.chave || ""),
+    destino: String(item.payload.destino || ""),
+    ordem: String(item.payload.ordem || ""),
+    ativo: item.active !== false,
   }))
+}
+
+export function preencherTermoManutencao(corpo: string, dados: Record<string, string>) {
+  let texto = corpo
+  for (const [chave, valor] of Object.entries(dados)) {
+    texto = texto.replaceAll(`{{${chave}}}`, valor || "")
+  }
+  return texto.trim()
+}
+
+export function textoDaManutencao(textos: TextoImpressao[]) {
+  const lista = textos.filter((texto) => texto.ativo && texto.corpo.trim() && (texto.destino === "Manutenção" || (texto.chave === "manutencao" && texto.destino !== "Vendas")))
+  lista.sort((a, b) => b.code - a.code)
+  return lista[0]
 }
 
 let garantiaRecibo: Promise<void> | null = null
@@ -258,6 +354,28 @@ async function criarTextosRecibo() {
         corpo: corpoDoTermo(par.condicao),
         categoria,
         chave,
+        destino: "Vendas",
+      },
+    })
+  }
+  for (const carta of cartas) {
+    const chave = String(carta.payload.chave || "")
+    if (String(carta.payload.destino || "")) continue
+    if (chave !== "recibo-seminovo" && chave !== "recibo-novo") continue
+    await updateCatalog("letter", carta.code, { payload: { destino: "Vendas" } })
+  }
+  if (!cartas.some((item) => String(item.payload.chave || "") === "manutencao")) {
+    await createCatalog("letter", {
+      name: "TERMO DE MANUTENÇÃO",
+      active: true,
+      payload: {
+        tipo: "Impressão",
+        titulo: TITULO_MANUTENCAO,
+        ordem: "4",
+        corpo: CORPO_MANUTENCAO,
+        categoria: "",
+        chave: "manutencao",
+        destino: "Manutenção",
       },
     })
   }
@@ -345,6 +463,7 @@ export function ReciboNota({
   total,
   received,
   changeAmount,
+  taxaEntrega = 0,
   textos = [],
 }: {
   codigo: string
@@ -358,6 +477,7 @@ export function ReciboNota({
   total: number
   received: number
   changeAmount: number
+  taxaEntrega?: number
   textos?: TextoImpressao[]
 }) {
   const loja = emitente.name || "Loja"
@@ -365,6 +485,7 @@ export function ReciboNota({
   const rotuloLoja = rotuloDocumento(documentoLoja)
   const pago = payments.reduce((sum, pay) => sum + pay.amount, 0)
   const desconto = lines.reduce((sum, line) => sum + Math.max(0, line.discount) * line.qty, 0)
+  const entrega = Math.max(0, Number(taxaEntrega) || 0)
   const documento = texto(destinatario.documento)
   return (
     <article className="nf-sheet">
@@ -434,8 +555,8 @@ export function ReciboNota({
           </thead>
           <tbody>
             {lines.map((line, index) => {
-              const unit = Math.max(0, line.price)
               const ajuste = Number(line.discount) || 0
+              const unit = Math.max(0, line.price - (ajuste < 0 ? ajuste : 0))
               const off = ajuste > 0 ? ajuste : 0
               const seriais = (line.serials || []).map((item) => item.trim()).filter(Boolean)
               return (
@@ -443,15 +564,25 @@ export function ReciboNota({
                   <td>{line.code || "—"}</td>
                   <td>
                     {line.name}
-                    {seriais.length ? <div>IMEI/Serial: {seriais.join(" · ")}</div> : null}
+                    {seriais.length ? <div>IMEI/Serial: {seriais.map((item, serialIndex) => textoImei(item, line.baterias?.[serialIndex])).join(" · ")}</div> : null}
                   </td>
                   <td className="nf-num">{line.qty}</td>
                   <td className="nf-num">{formatMoneyRs(unit)}</td>
-                  <td className="nf-num">{ajuste < 0 ? `+ ${formatMoneyRs(-ajuste)}` : off > 0 ? formatMoneyRs(off) : ""}</td>
-                  <td className="nf-num">{formatMoneyRs(line.qty * Math.max(0, unit - ajuste))}</td>
+                  <td className="nf-num">{ajuste < 0 ? "" : off > 0 ? formatMoneyRs(off) : ""}</td>
+                  <td className="nf-num">{formatMoneyRs(line.qty * Math.max(0, unit - (ajuste > 0 ? ajuste : 0)))}</td>
                 </tr>
               )
             })}
+            {entrega > 0 ? (
+              <tr>
+                <td />
+                <td>Taxa de entrega</td>
+                <td className="nf-num">1</td>
+                <td className="nf-num">{formatMoneyRs(entrega)}</td>
+                <td />
+                <td className="nf-num">{formatMoneyRs(entrega)}</td>
+              </tr>
+            ) : null}
           </tbody>
           <tfoot>
             <tr>
@@ -489,7 +620,7 @@ export function ReciboNota({
                       <>
                         {troca.code ? <div>Cód. {troca.code}</div> : null}
                         <div>{troca.name || "Aparelho da troca"}</div>
-                        {troca.imei ? <div>IMEI: {troca.imei}</div> : null}
+                        {troca.imei ? <div>IMEI: {textoImei(troca.imei, troca.bateria)}</div> : null}
                       </>
                     ) : (texto(pay.detalhe) || "")}
                   </td>

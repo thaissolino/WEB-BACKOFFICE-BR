@@ -7,7 +7,8 @@ import { createCatalog, getCatalog, updateCatalog } from "../catalog/catalogApi"
 import { api, parseError } from "../../../../services/api";
 import { avisarSalvo } from "../../avisoSalvo";
 import { CategoryCoverThumb } from "./categoryCover";
-import { categoryFromCatalog, categoryPaths, slugifyCategory, type ProductCategory } from "./categoryModel";
+import { esquecerCatalogoPedido } from "../../vendas/pedidoCatalogo";
+import { categoryFromCatalog, categoryPaths, clearProductCategoryCache, slugifyCategory, type ProductCategory } from "./categoryModel";
 import { CATEGORY_TYPE_OPTIONS, GRADE_OPTIONS } from "./productOptions";
 
 const EMPTY = {
@@ -24,6 +25,7 @@ const EMPTY = {
   grade: "Sem Grade",
   type: "Produto c/ Controle de Estoque",
   requireSerial: true,
+  mostraPedido: true,
 };
 
 export default function CadastrarCategoria() {
@@ -67,6 +69,7 @@ export default function CadastrarCategoria() {
           grade: row.grade,
           type: row.type,
           requireSerial: row.requireSerial,
+          mostraPedido: row.mostraPedido,
         });
       })
       .catch(() => setStatus("Não foi possível carregar a categoria."));
@@ -105,6 +108,7 @@ export default function CadastrarCategoria() {
       defaultDiscount: form.defaultDiscount,
       defaultDiscountValue: form.defaultDiscountValue,
       requireSerial: form.requireSerial,
+      mostraPedido: form.mostraPedido,
     };
     setSaving(true);
     try {
@@ -123,6 +127,8 @@ export default function CadastrarCategoria() {
         body.append("file", coverFile);
         await api.post(`/clients/catalog/product_category/${saved.code}/cover`, body);
       }
+      clearProductCategoryCache();
+      esquecerCatalogoPedido();
       avisarSalvo("Categoria salva.");
       navigate(paths.list);
     } catch (err) {
@@ -331,6 +337,19 @@ export default function CadastrarCategoria() {
                 onClick={() => setForm({ ...form, requireSerial: !form.requireSerial })}
               >
                 {form.requireSerial ? "Obrigatório" : "Não obrigatório"}
+              </button>
+            </div>
+
+            <div className="pdv-cad-form-row">
+              <span className="pdv-cad-form-label">Mostra ao cliente</span>
+              <button
+                className="pdv-prod-toggle"
+                type="button"
+                role="switch"
+                aria-checked={form.mostraPedido}
+                onClick={() => setForm({ ...form, mostraPedido: !form.mostraPedido })}
+              >
+                {form.mostraPedido ? "No pedido" : "Não mostra"}
               </button>
             </div>
 

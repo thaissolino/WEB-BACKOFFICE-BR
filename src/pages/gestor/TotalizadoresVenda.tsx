@@ -28,7 +28,7 @@ export function PainelTotalizadores({ resumo, mostrarCusto }: { resumo: ResumoVe
           <strong className={resumo.lucro < 0 ? "dre-neg" : "dre-pos"}>{money(resumo.lucro)}</strong>
         </p>
       ) : null}
-      {mostrarCusto ? <p className="iv-total-pct"><span /><strong>{numero(pct)} %</strong></p> : null}
+      {mostrarCusto ? <p className="iv-total-pct"><span>% de Lucro:</span><strong>{numero(pct)}%</strong></p> : null}
       {mostrarCusto ? <p><span>Markup Médio:</span><strong>{numero(markup)}</strong></p> : null}
       <p><span>Total Itens:</span><strong>{resumo.itens.toLocaleString("pt-BR")}</strong></p>
       <p><span>Ticket Médio:</span><strong>{money(ticket)}</strong></p>

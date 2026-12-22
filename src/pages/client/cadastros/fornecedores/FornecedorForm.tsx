@@ -148,7 +148,7 @@ export function FornecedorFields({
 
   if (layout === "page") {
     return (
-      <form className="cli-edit-scroll" onSubmit={onSubmit}>
+      <form className="cli-edit-scroll" onSubmit={onSubmit} noValidate>
         <fieldset>
           <legend>Dados</legend>
           <div className="cli-edit-grid">
@@ -174,11 +174,11 @@ export function FornecedorFields({
               {docLabel}
               <input value={form.document} onChange={(event) => onDocument(event.target.value)} autoComplete="off" />
             </label>
-            <label>
+            <label className="cli-edit-span">
               Razão
               <input value={form.razao} onChange={(event) => setField("razao", event.target.value)} autoComplete="organization" />
             </label>
-            <label>
+            <label className="cli-edit-span">
               Fantasia
               <input value={form.fantasia} onChange={(event) => setField("fantasia", event.target.value)} autoComplete="off" />
             </label>
@@ -262,7 +262,7 @@ export function FornecedorFields({
             </label>
             <label>
               E-mail
-              <input value={form.email} onChange={(event) => setField("email", event.target.value)} type="email" autoComplete="off" placeholder="fornecedor@email.com" />
+              <input value={form.email} onChange={(event) => setField("email", event.target.value)} type="text" inputMode="email" autoComplete="off" placeholder="fornecedor@email.com" />
             </label>
           </div>
         </fieldset>
@@ -294,7 +294,7 @@ export function FornecedorFields({
   }
 
   return (
-    <form className="pdv-cad-form pdv-forn-form" onSubmit={onSubmit}>
+    <form className="pdv-cad-form pdv-forn-form" onSubmit={onSubmit} noValidate>
       <div className="pdv-cad-form-row">
         <span className="pdv-cad-form-label">Tipo de Pessoa</span>
         <fieldset className="pdv-cad-radios">

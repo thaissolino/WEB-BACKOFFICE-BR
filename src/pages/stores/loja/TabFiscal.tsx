@@ -1,3 +1,4 @@
+import CertificadoA1 from "./CertificadoA1"
 import SimNaoToggle from "./SimNaoToggle"
 import type { StoreFiscal } from "./types"
 
@@ -54,21 +55,24 @@ export default function TabFiscal({
   value,
   onChange,
   notice,
+  storeId,
 }: {
   value: StoreFiscal
   onChange: (next: StoreFiscal) => void
   notice?: string
+  certificadoSefaz?: boolean
+  storeId?: string
 }) {
-  const c = value.certificado
-
   return (
-    <div>
+    <div className="loja-fiscal">
       <section className="loja-panel" aria-labelledby="loja-fiscal-geral">
         <div className="loja-panel-head">
           <span id="loja-fiscal-geral">Geral</span>
-          <button className="loja-btn loja-btn-blue" type="button" title="Paramêtros Fiscais">
-            Paramêtros Fiscais
-          </button>
+          <div className="pdv-cad-actions">
+            <button className="pdv-cad-btn pdv-cad-btn-ink" type="button" title="Paramêtros Fiscais">
+              Paramêtros Fiscais
+            </button>
+          </div>
         </div>
         <div className="loja-panel-body loja-grid">
           <SelectField
@@ -227,90 +231,12 @@ export default function TabFiscal({
           <span id="loja-cert-title">Certificado Digital</span>
         </div>
         <div className="loja-panel-body">
-          <div className="loja-btn-row" style={{ marginBottom: 12 }}>
-            <button className="loja-btn loja-btn-green" type="button">
-              + Novo Certificado
-            </button>
-            <button className="loja-btn loja-btn-blue" type="button">
-              Carregar Logo
-            </button>
-            <button className="loja-btn loja-btn-orange" type="button">
-              Testar NF-e
-            </button>
-            <button className="loja-btn loja-btn-orange" type="button">
-              Testar NFC-e
-            </button>
-          </div>
           {notice ? (
             <p className="loja-status" data-tone="ok" role="status">
               {notice}
             </p>
           ) : null}
-          <div className="loja-grid">
-            <Field
-              id="cod-interno"
-              label="Código Interno"
-              value={c.codigoInterno}
-              onChange={(v) => onChange({ ...value, certificado: { ...c, codigoInterno: v } })}
-            />
-            <Field
-              id="cert-nome"
-              label="Nome"
-              value={c.nome}
-              onChange={(v) => onChange({ ...value, certificado: { ...c, nome: v } })}
-            />
-            <Field
-              id="cert-email"
-              label="E-mail"
-              value={c.email}
-              onChange={(v) => onChange({ ...value, certificado: { ...c, email: v } })}
-            />
-            <Field
-              id="token-prod"
-              label="ID/Token Produção"
-              value={c.tokenProducao}
-              onChange={(v) => onChange({ ...value, certificado: { ...c, tokenProducao: v } })}
-            />
-            <Field
-              id="token-hom"
-              label="ID/Token Homologação"
-              value={c.tokenHomologacao}
-              onChange={(v) => onChange({ ...value, certificado: { ...c, tokenHomologacao: v } })}
-            />
-          </div>
-          <div className="loja-logos" style={{ marginTop: 12 }}>
-            <div className="loja-logo-box">Logo NF-e</div>
-            <div className="loja-logo-box">Logo NFC-e</div>
-          </div>
-          <p className="loja-help">Ao subir um novo certificado, automaticamente o antigo será inativado.</p>
-          <div className="loja-table-wrap" style={{ marginTop: 12 }}>
-            <table className="loja-table">
-              <thead>
-                <tr>
-                  <th>Cod</th>
-                  <th>Modelo</th>
-                  <th>Cadastro</th>
-                  <th>Vencimento</th>
-                </tr>
-              </thead>
-              <tbody>
-                {c.certificados.length === 0 ? (
-                  <tr>
-                    <td colSpan={4}>Nenhum certificado cadastrado.</td>
-                  </tr>
-                ) : (
-                  c.certificados.map((row) => (
-                    <tr key={row.cod}>
-                      <td>{row.cod}</td>
-                      <td>{row.modelo}</td>
-                      <td>{row.cadastro}</td>
-                      <td>{row.vencimento}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <CertificadoA1 value={value} onChange={onChange} storeId={storeId} />
         </div>
       </section>
     </div>

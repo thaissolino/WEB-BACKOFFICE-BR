@@ -5,6 +5,12 @@ export function avisarSalvo(message = "Salvo com sucesso.") {
   window.dispatchEvent(new CustomEvent("pdv-salvo", { detail: message }))
 }
 
+export function textoPrecoLojas(lojas: unknown) {
+  const n = Number(lojas) || 0
+  if (n <= 0) return ""
+  return n === 1 ? "Preço atualizado em 1 loja." : `Preço atualizado em ${n} lojas.`
+}
+
 export function AvisoSalvo() {
   const [message, setMessage] = useState("")
   const [tick, setTick] = useState(0)

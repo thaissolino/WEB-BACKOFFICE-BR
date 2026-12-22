@@ -1,8 +1,9 @@
-import { listCatalog } from "../catalog/catalogApi"
-import { GROUP_EVENTS, eventoPermitido, type GroupEvent } from "./groupEvents"
+import { catalogoPronto, listCatalog } from "../catalog/catalogApi"
+import { EVENTO_ALTERAR_LOJA, GROUP_EVENTS, eventoPermitido, type GroupEvent } from "./groupEvents"
 
 /** Caminho da tela que já existe, do mais específico para o geral. */
 const ROTAS: Array<[prefix: string, key: string]> = [
+  ["/client/tabela-precos", "wm10.937"],
   ["/client/relatorios/imei", "wm10.904"],
   ["/client/relatorios/auditoria/autorizacao-venda", "wm10.905"],
   ["/client/relatorios/auditoria/itens-excluido", "wm10.906"],
@@ -134,13 +135,21 @@ const ROTAS: Array<[prefix: string, key: string]> = [
   ["/client/trocar-senha", "wm10.102"],
 ]
 
+export const CHAVES_DE_TELA = [...new Set(ROTAS.map((item) => item[1]))]
+
 type Sessao = {
   pronto: boolean
   catalogo: boolean
   eventos: unknown
+  nome: string
+  email?: string
+  login?: string
+  loja?: string
+  storeId?: string
+  grupo?: string
 }
 
-let sessao: Sessao = { pronto: false, catalogo: false, eventos: null }
+let sessao: Sessao = { pronto: false, catalogo: false, eventos: null, nome: "" }
 const ouvintes = new Set<() => void>()
 
 function avisar() {
@@ -188,16 +197,104 @@ export function bloqueioDaRota(href: string) {
   return avisoDoEvento(event)
 }
 
-export async function carregarEventos(email: string, username: string): Promise<Sessao> {
-  const [users, groups] = await Promise.all([listCatalog("user", true), listCatalog("group", true)])
+/** Número do evento que precisa ser ligado para abrir a tela bloqueada. */
+export function eventoBloqueado(href: string) {
+  if (!bloqueioDaRota(href)) return null
+  return eventoDaRota(href)
+}
+
+export function textoDoEventoBloqueado(href: string) {
+  const event = eventoBloqueado(href)
+  return event?.code ? `Evento ${event.code}` : ""
+}
+
+/** Evento 65. Sem catálogo (dono da conta fora da lista), a troca continua liberada. */
+export function acessoDaSessao(email: string, username: string) {
   const mail = email.trim().toLowerCase()
   const login = username.trim().toLowerCase()
-  const user = users.find((item) => {
-    const itemMail = String(item.payload.email || "").trim().toLowerCase()
-    const itemLogin = String(item.payload.usuario || "").trim().toLowerCase()
-    return (mail && itemMail === mail) || (login && itemLogin === login)
-  })
-  if (!user) return { pronto: true, catalogo: false, eventos: null }
-  const group = groups.find((item) => item.name === String(user.payload.grupo || ""))
-  return { pronto: true, catalogo: true, eventos: group?.payload.eventos ?? null }
+  const mesma = Boolean(
+    sessao.pronto && ((mail && sessao.email === mail) || (login && sessao.login === login)),
+  )
+  if (!mesma) return { pronto: false, catalogo: false, pode: false, loja: "", storeId: "" }
+  const grupo = String(sessao.grupo || "").trim().toUpperCase()
+  const pode =
+    !sessao.catalogo ||
+    grupo === "DIRETOR" ||
+    grupo === "SUPERVISOR" ||
+    eventoPermitido(sessao.eventos, EVENTO_ALTERAR_LOJA)
+  return {
+    pronto: true,
+    catalogo: sessao.catalogo,
+    pode,
+    loja: sessao.loja || "",
+    storeId: sessao.storeId || "",
+  }
+}
+
+function montarSessao(
+  users: Awaited<ReturnType<typeof listCatalog>>,
+  groups: Awaited<ReturnType<typeof listCatalog>>,
+  email: string,
+  username: string,
+): Sessao {
+  const mail = email.trim().toLowerCase()
+  const login = username.trim().toLowerCase()
+  const user = usuarioDaConta(users, mail, login)
+  if (!user) return { pronto: true, catalogo: false, eventos: null, nome: "", email: mail, login, loja: "", storeId: "" }
+  const nomeGrupo = String(user.payload.grupo || "").trim().toLocaleUpperCase("pt-BR")
+  const group = groups.find((item) => item.name.trim().toLocaleUpperCase("pt-BR") === nomeGrupo)
+  return {
+    pronto: true,
+    catalogo: true,
+    eventos: group?.payload.eventos ?? null,
+    nome: String(user.name || "").trim(),
+    email: mail,
+    login,
+    grupo: String(user.payload.grupo || "").trim(),
+    loja: String(user.payload.loja || "").trim(),
+    storeId: String(user.payload.storeId || "").trim(),
+  }
+}
+
+export function usuarioDaConta<T extends { payload: Record<string, unknown> }>(users: T[], email: string, username: string) {
+  const mail = email.trim().toLowerCase()
+  const login = username.trim().toLowerCase()
+  if (mail) {
+    const porEmail = users.find((item) => String(item.payload.email || "").trim().toLowerCase() === mail)
+    if (porEmail) return porEmail
+  }
+  if (!login) return undefined
+  const porLogin = users.filter((item) => String(item.payload.usuario || "").trim().toLowerCase() === login)
+  return porLogin.length === 1 ? porLogin[0] : undefined
+}
+
+export function sessaoProntaPara(email: string, username: string) {
+  const mail = email.trim().toLowerCase()
+  const login = username.trim().toLowerCase()
+  return Boolean(sessao.pronto && ((mail && sessao.email === mail) || (login && sessao.login === login)))
+}
+
+/** Permissão já guardada nesta sessão, sem esperar a rede. */
+export function sessaoDoCache(email: string, username: string): Sessao | null {
+  const users = catalogoPronto("user", true)
+  const groups = catalogoPronto("group", true)
+  if (!users || !groups) return null
+  return montarSessao(users, groups, email, username)
+}
+
+function liberadoNaSessao(item: Sessao, key: string) {
+  return !item.catalogo || eventoPermitido(item.eventos, key)
+}
+
+/** true ou false se a permissão já está na memória. null enquanto a sessão ainda não chegou. */
+export function permissaoDaSessao(email: string, username: string, key: string): boolean | null {
+  if (sessaoProntaPara(email, username)) return liberadoNaSessao(sessao, key)
+  const cache = sessaoDoCache(email, username)
+  if (!cache) return null
+  return liberadoNaSessao(cache, key)
+}
+
+export async function carregarEventos(email: string, username: string): Promise<Sessao> {
+  const [users, groups] = await Promise.all([listCatalog("user", true), listCatalog("group", true)])
+  return montarSessao(users, groups, email, username)
 }

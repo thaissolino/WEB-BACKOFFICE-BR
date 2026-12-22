@@ -1,7 +1,7 @@
 import { TabType } from "../InvocesManagement";
 import { FileText, Boxes, Truck, DollarSign, ChartBar, Users, Package, ShoppingCart, AlertTriangle, Search } from "lucide-react";
 import { usePermissionStore } from "../../../store/permissionsStore";
-import { ABA_GESTAO, podeGestao } from "../../../store/acessoGestao";
+import { ABA_GESTAO, podeCaixa, podeGestao } from "../../../store/acessoGestao";
 
 interface TabsProps {
   activeTab: TabType;
@@ -32,6 +32,12 @@ const allTabs = [
     icon: <Boxes className="mr-2" size={16} />,
     label: "Caixas BR",
     permissionKey: "CAIXAS_BR_PERMITIDOS",
+  },
+  {
+    id: "caixas-lojas",
+    icon: <Boxes className="mr-2" size={16} />,
+    label: "Caixas Lojas",
+    permissionKey: "CAIXAS_LOJAS_PERMITIDOS",
   },
   {
     id: "melhores-precos",
@@ -78,11 +84,8 @@ export function Tabs({ activeTab, setActiveTab, allowed }: TabsProps) {
     const perms = permissions?.GERENCIAR_INVOICES;
     if (!perms) return false;
 
-    if (key === "CAIXAS_PERMITIDOS") {
-      return Array.isArray(perms.CAIXAS_PERMITIDOS) && perms.CAIXAS_PERMITIDOS.length > 0;
-    }
-    if (key === "CAIXAS_BR_PERMITIDOS") {
-      return Array.isArray(perms.CAIXAS_BR_PERMITIDOS) && perms.CAIXAS_BR_PERMITIDOS.length > 0;
+    if (key === "CAIXAS_PERMITIDOS" || key === "CAIXAS_BR_PERMITIDOS" || key === "CAIXAS_LOJAS_PERMITIDOS") {
+      return podeCaixa(perms, key);
     }
 
     return perms[key as keyof typeof perms] === true;

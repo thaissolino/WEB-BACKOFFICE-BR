@@ -9,7 +9,7 @@ import {
   type PdvMenuItem,
   type PdvMenuRoot,
 } from "./menuData";
-import { bloqueioDaRota } from "../cadastros/usuarios/acessoEvento";
+import { bloqueioDaRota, textoDoEventoBloqueado } from "../cadastros/usuarios/acessoEvento";
 import { filterMenuItems, isNavVisible, type PdvNavId, type PdvUiConfig } from "./pdvUiConfig";
 
 function pathStartsWith(openPath: string[], prefix: string[]) {
@@ -92,6 +92,7 @@ function MenuRow({
   const flyoutOpen = canOpen && pathStartsWith(openPath, itemPath);
   const showArrow = showsSubmenuArrow(item);
   const aviso = item.href ? bloqueioDaRota(item.href) : "";
+  const evento = aviso && item.href ? textoDoEventoBloqueado(item.href) : "";
 
   function openBranch() {
     if (canOpen) setOpenPath(itemPath);
@@ -128,7 +129,7 @@ function MenuRow({
           title={aviso || undefined}
           data-locked={aviso ? "true" : undefined}
           aria-disabled={aviso ? true : undefined}
-          aria-label={item.starred ? `${item.label}, favorito` : aviso || undefined}
+          aria-label={item.starred ? `${item.label}, favorito` : evento ? `${item.label}. Não dá para abrir. ${evento}.` : undefined}
           onClick={(event) => {
             event.preventDefault();
             if (aviso) return;
@@ -142,6 +143,7 @@ function MenuRow({
               <Star className="pdv-menu-star" size={14} fill="currentColor" aria-hidden="true" />
             ) : null}
           </span>
+          {evento ? <small className="pdv-menu-evento">{evento}</small> : null}
         </Link>
       ) : (
         <button
@@ -210,10 +212,10 @@ export default function MenuBar({ uiConfig }: { uiConfig: PdvUiConfig }) {
   const navRef = useRef<HTMLElement>(null);
   const closeTimer = useRef<number>();
   const visibleMenus = PDV_MENUS.flatMap((root) => {
-    if (!isNavVisible(uiConfig, root.id as PdvNavId)) return [];
-    const items = filterMenuItems(root.items, uiConfig, root.id as PdvNavId);
-    return [{ ...root, items } satisfies PdvMenuRoot];
-  });
+        if (!isNavVisible(uiConfig, root.id as PdvNavId)) return [];
+        const items = filterMenuItems(root.items, uiConfig, root.id as PdvNavId);
+        return [{ ...root, items } satisfies PdvMenuRoot];
+      });
 
   function cancelClose() {
     window.clearTimeout(closeTimer.current);

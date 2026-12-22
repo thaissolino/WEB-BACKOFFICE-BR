@@ -37,7 +37,7 @@ export default function CadastrarFornecedor() {
       avisarSalvo("Fornecedor salvo.")
       navigate("/client/fornecedores")
     } catch (err) {
-      setError(parseError(err).friend || "Não foi possível salvar o fornecedor.")
+      setError(parseError(err).friend || "Não foi possível salvar o fornecedor. Confira o nome e tente de novo.")
     } finally {
       setSaving(false)
     }
@@ -45,7 +45,7 @@ export default function CadastrarFornecedor() {
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page pdv-cli-page" aria-labelledby="pdv-cad-forn-form-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista" aria-labelledby="pdv-cad-forn-form-title">
         <div className="pdv-cad-sheet cli-edit">
           <div className="cli-edit-head">
             <h1 id="pdv-cad-forn-form-title">{editing ? "ATUALIZAR FORNECEDOR" : "CADASTRAR FORNECEDOR"}</h1>
@@ -59,9 +59,9 @@ export default function CadastrarFornecedor() {
             <FornecedorFields
               layout="page"
               form={form}
-              onChange={setForm}
+              onChange={(next) => { setForm(next); if (!editing) setError("") }}
               saving={saving}
-              submitLabel={editing ? "Salvar" : "Cadastrar Fornecedor"}
+              submitLabel={editing ? "Salvar" : "Cadastrar"}
               onSubmit={onSubmit}
             />
           ) : null}

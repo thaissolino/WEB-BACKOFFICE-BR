@@ -1,3 +1,4 @@
+import { sessaoGet, sessaoRemove } from "./sessaoAba";
 import axios, { AxiosError, HeadersDefaults } from 'axios';
 
 export interface CommonHeaderProperties extends HeadersDefaults {
@@ -21,6 +22,25 @@ interface ResponseError {
 export function parseError(err: any): ResponseError {
   const error = err as AxiosError;
 
+  // 502/504 do proxy ou queda de rede vêm sem JSON: a tela precisa de uma
+  // mensagem clara, e não de um erro vazio que vira texto genérico.
+  const status = error.response?.status;
+  const dados = error.response?.data as any;
+  if (!error.response) {
+    return {
+      code: "sem_conexao",
+      message: "Não consegui falar com o servidor. Confira a internet e tente de novo.",
+      friend: "Não consegui falar com o servidor. Confira a internet e tente de novo.",
+    }
+  }
+  if ((status === 502 || status === 503 || status === 504) && !dados?.message) {
+    return {
+      code: "servidor_instavel",
+      message: `O servidor não respondeu agora (${status}). Tente de novo em instantes.`,
+      friend: `O servidor não respondeu agora (${status}). Tente de novo em instantes.`,
+    }
+  }
+
   if (error.response?.data) {
     const dataError = error.response.data as any;
     if (dataError?.message === 'Validation failed') {
@@ -40,6 +60,14 @@ export function parseError(err: any): ResponseError {
         code: dataError.code || "",
         message: dataError.message || "",
         friend: dataError.friend || "",
+      }
+    }
+
+    if (typeof dataError !== "object") {
+      return {
+        code: "",
+        message: "O servidor respondeu de um jeito inesperado. Tente de novo.",
+        friend: "O servidor respondeu de um jeito inesperado. Tente de novo.",
       }
     }
 
@@ -75,9 +103,9 @@ function onLojistaScreen() {
 function tokenForRequest(url: string) {
   // Na tela do lojista o token é o dele. No painel do operador, inclusive
   // em /clients/products (preço de venda), vale o token do backoffice.
-  if (onLojistaScreen()) return localStorage.getItem("@client:token");
-  if (isClientRequest(url)) return localStorage.getItem("@backoffice:token") || localStorage.getItem("@client:token");
-  return localStorage.getItem("@backoffice:token");
+  if (onLojistaScreen()) return sessaoGet("@client:token");
+  if (isClientRequest(url)) return sessaoGet("@backoffice:token") || sessaoGet("@client:token");
+  return sessaoGet("@backoffice:token");
 }
 
 // Sempre escolhe o token pelo endereço. O header padrão único misturava operador e lojista.
@@ -85,6 +113,9 @@ api.interceptors.request.use(
   (config) => {
     delete api.defaults.headers.common["Authorization"];
     const url = String(config.url || "");
+    // Header explícito da chamada (ex.: retry com token do lojista) prevalece.
+    const jaTem = (config.headers as any)?.Authorization || (config.headers as any)?.authorization;
+    if (jaTem) return config;
     const token = tokenForRequest(url);
     const headers = config.headers as { set?: (k: string, v: string, rewrite?: boolean) => void; delete?: (k: string) => void; Authorization?: string };
     if (token && typeof headers?.set === "function") {
@@ -132,8 +163,8 @@ api.interceptors.response.use(
 
     // 401 do lojista não apaga o operador, e o contrário também não.
     if (is401 && hadAuthHeader && !isLoginRequest && isClientCall) {
-      localStorage.removeItem("@client:token");
-      localStorage.removeItem("@client:user");
+      sessaoRemove("@client:token");
+      sessaoRemove("@client:user");
       if (isOnClientPage && !currentPath.startsWith("/signin")) {
         window.location.href = "/signin/lojista";
       }
@@ -147,9 +178,9 @@ api.interceptors.response.use(
       !isOnSessionExpiredPage &&
       !isOnClientPage
     ) {
-      localStorage.removeItem("@backoffice:token");
-      localStorage.removeItem("@backoffice:user");
-      localStorage.removeItem("@backoffice:account");
+      sessaoRemove("@backoffice:token");
+      sessaoRemove("@backoffice:user");
+      sessaoRemove("@backoffice:account");
       delete api.defaults.headers.common["Authorization"];
       window.location.href = "/session-expired/backoffice";
     }

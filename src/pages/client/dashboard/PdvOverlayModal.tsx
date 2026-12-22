@@ -14,6 +14,7 @@ export default function PdvOverlayModal({
   icon,
   footer,
   lock = false,
+  className = "",
   onClose,
   children,
 }: {
@@ -24,6 +25,7 @@ export default function PdvOverlayModal({
   icon: ReactNode;
   footer?: ReactNode;
   lock?: boolean;
+  className?: string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -78,7 +80,7 @@ export default function PdvOverlayModal({
 
   return createPortal(
     <div
-      className="pdv-modal-scrim"
+      className={`pdv-modal-scrim${className ? ` ${className}` : ""}`}
       data-size={size}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) event.preventDefault();
@@ -86,7 +88,7 @@ export default function PdvOverlayModal({
     >
       <div
         ref={cardRef}
-        className="pdv-modal-card"
+        className={`pdv-modal-card${className ? ` ${className}` : ""}`}
         data-size={size}
         role="dialog"
         aria-modal="true"

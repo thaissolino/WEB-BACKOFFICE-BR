@@ -1,4 +1,4 @@
-import { createContext, useState, useMemo } from "react";
+import { createContext, useEffect, useState, useMemo } from "react";
 import { createTheme } from "@mui/material/styles";
 import { useLocation } from "react-router-dom"; // ✅ Adicionado
 import { useUiModeStore } from "./store/uiModeStore";
@@ -204,19 +204,15 @@ export const ColorModeContext = createContext({
 export const useMode = () => {
   const location = useLocation();
   const globalMode = useUiModeStore((state) => state.globalMode);
-  const stored = typeof localStorage === "undefined" ? "" : localStorage.getItem("@backoffice:color-mode");
-  const [mode, setMode] = useState(stored === "light" || stored === "dark" ? stored : "dark");
+  const [mode, setMode] = useState("light");
+
+  useEffect(() => {
+    try { localStorage.removeItem("@backoffice:color-mode"); } catch { /* preferência antiga não vale mais */ }
+  }, []);
 
   const colorMode = useMemo(
     () => ({
-      toggleColorMode: () =>
-        setMode((prev) => {
-          const next = prev === "light" ? "dark" : "light";
-          const label = next === "dark" ? "escuro" : "claro";
-          const keep = window.confirm(`Definir o tema ${label} como padrão sempre que entrar?`);
-          if (keep) localStorage.setItem("@backoffice:color-mode", next);
-          return next;
-        }),
+      toggleColorMode: () => setMode((prev) => (prev === "light" ? "dark" : "light")),
     }),
     []
   );

@@ -1,22 +1,37 @@
 import { CSSProperties, FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, Ban, Boxes, CircleCheck, ClipboardList, LoaderCircle, PackageX, PartyPopper, Search, ShoppingBag, ShoppingCart, Trash2, Wallet, X } from "lucide-react";
+import { ArrowLeft, Ban, Boxes, CircleCheck, ClipboardList, List, LoaderCircle, MousePointerClick, PackageX, PartyPopper, Search, ShoppingBag, ShoppingCart, Trash2, Wallet, X } from "lucide-react";
 import { api, parseError } from "../../../services/api";
-import { isOpenStoreCategory, openCategoryRank } from "../cadastros/produtos/categoryModel";
+import { categoriaMostraNoPedido, openCategoryRank } from "../cadastros/produtos/categoryModel";
 function supplierOrderPrice(product: { tableSalePrice?: number | null; salePrice?: number | null }) {
-  if (product.tableSalePrice != null && Number.isFinite(Number(product.tableSalePrice))) {
-    return Number(product.tableSalePrice);
+  const tabela = Number(product.tableSalePrice);
+  if (product.tableSalePrice != null && Number.isFinite(tabela) && tabela > 0) {
+    return tabela;
   }
   return Number(product.salePrice) || 0;
 }
 import { ProductPhoto } from "../cadastros/produtos/GradePhotoThumb";
 import { CategoryCoverImage } from "../cadastros/produtos/categoryCover";
-import PdvShell from "../dashboard/PdvShell";
-import { useClientAuth } from "../../../hooks/clientAuth";
-import { carregarCatalogoPedido, carregarHistoricoPedido, lerCategoriasPedido, lerHistoricoPedido, lerProdutosPedido } from "./pedidoCatalogo";
+import { pedirLiberacaoLoja } from "../dashboard/menuData";
+import PdvShell, { usePdvSession } from "../dashboard/PdvShell";
+import { DatePreset } from "../cadastros/catalog/FormBits";
+import { clienteSoCompras, useClientAuth } from "../../../hooks/clientAuth";
+import { carregarCatalogoPedido, carregarCategoriasPedido, carregarContaPedido, carregarHistoricoPedido, lerCategoriasPedido, lerContaPedido, lerHistoricoPedido, lerProdutosPedido } from "./pedidoCatalogo";
 import "../dashboard/dashboard.css";
 import "./pedidos.css";
+
+function capaDaCategoria(id: string, name: string) {
+  const texto = `${id} ${name}`.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (texto.includes("seminovo")) return "/capa-seminovos.png?v=6";
+  if (texto.includes("airpod")) return "/capa-airpods.png?v=6";
+  if (texto.includes("mac")) return "/capa-macbook.png?v=6";
+  if (texto.includes("ipad")) return "/capa-ipad.png?v=6";
+  if (texto.includes("watch")) return "/capa-watch.png?v=6";
+  if (texto.includes("novo")) return "/capa-novos.png?v=6";
+  if (texto.includes("iten") || texto.includes("acessor")) return "/capa-itens.png?v=6";
+  return "";
+}
 
 function LojaScrim({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
   return createPortal(
@@ -51,6 +66,7 @@ type StoreCategory = {
   name: string;
   code: number;
   coverFileId: string | null;
+  mostraPedido: boolean;
 };
 
 type CartLine = CatalogProduct & { qty: number; imeis?: string[] };
@@ -99,6 +115,21 @@ function orderDone(value?: string) {
   return value === "ENVIADO" || value === "CONFERIDO";
 }
 
+function lojaDaSessao() {
+  try {
+    return sessionStorage.getItem("pdv-store-id") || "";
+  } catch {
+    return "";
+  }
+}
+
+function faixaDoHistorico(lista: SavedOrder[]): "separacao" | "concluidas" | "estornadas" {
+  if (lista.some((order) => !order.estornada && !orderDone(order.dispatchStatus))) return "separacao";
+  if (lista.some((order) => !order.estornada && orderDone(order.dispatchStatus))) return "concluidas";
+  if (lista.some((order) => order.estornada)) return "estornadas";
+  return "separacao";
+}
+
 function orderStatus(value?: string) {
   return orderDone(value) ? "Concluído" : "Em separação";
 }
@@ -110,7 +141,8 @@ function StatusLabel({ value, estornada }: { value?: string; estornada?: boolean
 }
 
 function money(value: number) {
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const numero = Number(value);
+  return (Number.isFinite(numero) ? numero : 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 function signedMoney(value: number) {
@@ -135,13 +167,62 @@ function stockLabel(quantity: number) {
   return "Alto";
 }
 
-async function loadOpen(): Promise<SavedOrder | null> {
-  const { data } = await api.get("/clients/pre-vendas/aberta");
-  return (data?.order as SavedOrder | null) ?? null;
+const PEDIDO_ABERTO = "gv:pedido-aberto";
+let pedidoMemoria: SavedOrder | null | undefined;
+let pedidoVoo: Promise<SavedOrder | null> | null = null;
+let pedidoGeracao = 0;
+
+function lerPedidoMemoria() {
+  if (pedidoMemoria !== undefined) return pedidoMemoria;
+  try {
+    const salvo = sessionStorage.getItem(PEDIDO_ABERTO);
+    pedidoMemoria = salvo ? (JSON.parse(salvo) as SavedOrder) : null;
+  } catch {
+    pedidoMemoria = null;
+  }
+  return pedidoMemoria;
 }
 
-function saveOpen(lines: CartLine[], address: Address, observacao?: string) {
-  return api.put("/clients/pre-vendas/aberta", { lines, address, observacao });
+function gravarPedidoMemoria(order: SavedOrder | null) {
+  pedidoGeracao += 1;
+  pedidoMemoria = order;
+  try {
+    if (order) sessionStorage.setItem(PEDIDO_ABERTO, JSON.stringify(order));
+    else sessionStorage.removeItem(PEDIDO_ABERTO);
+  } catch {
+    /* a memória segue */
+  }
+}
+
+async function loadOpen(): Promise<SavedOrder | null> {
+  if (pedidoVoo) return pedidoVoo;
+  const geracao = pedidoGeracao;
+  const pedido = api
+    .get("/clients/pre-vendas/aberta")
+    .then(({ data }) => {
+      const order = (data?.order as SavedOrder | null) ?? null;
+      if (pedidoGeracao === geracao) gravarPedidoMemoria(order);
+      return order;
+    })
+    .finally(() => {
+      if (pedidoVoo === pedido) pedidoVoo = null;
+    });
+  pedidoVoo = pedido;
+  return pedido;
+}
+
+function saveOpen(lines: CartLine[], address: Address, observacao?: string, storeId?: string) {
+  const atual = lerPedidoMemoria();
+  gravarPedidoMemoria({
+    id: atual?.id || "",
+    lines,
+    address,
+    observacao,
+    total: cartTotal(lines),
+    createdAt: atual?.createdAt || new Date().toISOString(),
+    closedAt: null,
+  });
+  return api.put("/clients/pre-vendas/aberta", { lines, address, observacao, storeId: storeId || undefined });
 }
 
 function cartTotal(lines: CartLine[], discount = 0) {
@@ -187,7 +268,7 @@ function QtyField({
   const knownStock = Math.floor(Number(stock));
   const max = Math.max(qty, Number.isFinite(knownStock) && knownStock > 0 ? knownStock : qty);
   const shown = Math.min(qty, max);
-  const presets = [1, 2, 3, 4, 5, 6].filter((item) => item <= max);
+  const presets = [1, 2, 3, 4, 5].filter((item) => item <= max);
   return (
     <div className="loja-qty-field">
       <label>
@@ -199,7 +280,7 @@ function QtyField({
           onChange={(event) => {
             if (event.target.value === "more") {
               setMore(true);
-              setDraft(String(Math.min(max, Math.max(shown, 7))));
+              setDraft(String(Math.min(max, Math.max(shown, 6))));
               return;
             }
             setMore(false);
@@ -211,8 +292,8 @@ function QtyField({
               {item} {item === 1 ? "unidade" : "unidades"}
             </option>
           ))}
-          {shown > 6 ? <option value={shown}>{shown} unidades</option> : null}
-          {max > 6 ? <option value="more">Mais de 6 unidades</option> : null}
+          {shown > 5 ? <option value={shown}>{shown} unidades</option> : null}
+          {max > 5 ? <option value="more">Mais de 5 unidades</option> : null}
         </select>
       </label>
       {more ? (
@@ -244,6 +325,21 @@ function QtyField({
 }
 
 function LojaFrame({ children }: { children: ReactNode }) {
+  const { client } = useClientAuth();
+  useEffect(() => {
+    const header = document.querySelector(".loja-vitrine .pdv-header");
+    if (!header) return;
+    const aplicar = () => {
+      document.documentElement.style.setProperty("--loja-head-top", `${header.getBoundingClientRect().height}px`);
+    };
+    aplicar();
+    const obs = new ResizeObserver(aplicar);
+    obs.observe(header);
+    return () => obs.disconnect();
+  }, []);
+  useEffect(() => {
+    void loadOpen().catch(() => undefined);
+  }, []);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const cart = useCartBadge();
@@ -256,7 +352,8 @@ function LojaFrame({ children }: { children: ReactNode }) {
       return;
     }
     if (onHome) {
-      navigate("/client/dashboard");
+      if (clienteSoCompras(client)) pedirLiberacaoLoja();
+      else navigate("/client/dashboard");
       return;
     }
     if (pathname.includes("/historico/") || pathname.includes("/imprimir")) {
@@ -276,31 +373,31 @@ function LojaFrame({ children }: { children: ReactNode }) {
             </button>
             <p className="loja-kicker">Gestão de pedidos</p>
           </div>
+          <nav className="loja-nav" aria-label="Pedidos do lojista">
+            {NAV.map((item) => {
+              const current = item.end ? pathname === item.to : pathname.startsWith(item.to);
+              return (
+                <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined}>
+                  {item.label}
+                </Link>
+              );
+            })}
+            {pathname.includes("/imprimir") ? (
+              <button type="button" className="loja-print-btn" onClick={() => window.print()}>
+                Imprimir
+              </button>
+            ) : null}
+          </nav>
           <div className="loja-top-actions">
             {onSale ? (
               <button type="button" className="loja-cart-top" onClick={cart.open} aria-label="Abrir carrinho">
-                <ShoppingCart size={18} strokeWidth={1.9} aria-hidden="true" />
+                <ShoppingCart size={16} strokeWidth={1.9} aria-hidden="true" />
                 <span>Carrinho</span>
                 {cart.count > 0 ? <b>{cart.count}</b> : null}
               </button>
             ) : null}
           </div>
         </div>
-        <nav className="loja-nav" aria-label="Pedidos do lojista">
-          {NAV.map((item) => {
-            const current = item.end ? pathname === item.to : pathname.startsWith(item.to);
-            return (
-              <Link key={item.to} to={item.to} aria-current={current ? "page" : undefined}>
-                {item.label}
-              </Link>
-            );
-          })}
-          {pathname.includes("/imprimir") ? (
-            <button type="button" className="loja-print-btn" onClick={() => window.print()}>
-              Imprimir
-            </button>
-          ) : null}
-        </nav>
         </div>
         {children}
       </div>
@@ -337,6 +434,13 @@ function Home() {
           </span>
         </Link>
         <div className="loja-side-actions">
+          <Link className="loja-action" to="/client/pedidos/criar-vendas">
+            <span className="loja-action-ico" aria-hidden="true">
+              <MousePointerClick size={30} strokeWidth={1.75} />
+            </span>
+            <strong>Criar vendas</strong>
+            <span>Seu pedido com 1 clique.</span>
+          </Link>
           <Link className="loja-action" to="/client/pedidos/historico">
             <span className="loja-action-ico" aria-hidden="true">
               <ClipboardList size={30} strokeWidth={1.75} />
@@ -375,42 +479,149 @@ function mapCatalog(list: Record<string, unknown>[]): CatalogProduct[] {
   }));
 }
 
-function mapStoreCategories(items: Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string } }>): StoreCategory[] {
+function produtoNaCategoria(product: { categoryId?: string; category?: string }, item: { id: string; name: string; code?: number }) {
+  const id = String(product.categoryId || "").trim();
+  const name = String(product.category || "").trim().toLowerCase();
+  return id === item.id || (item.code ? id === String(item.code) : false) || name === item.name.trim().toLowerCase();
+}
+
+function mapStoreCategories(items: Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string; mostraPedido?: unknown } }>): StoreCategory[] {
   return items
     .map((item) => ({
       id: String(item.payload?.slug || item.name || ""),
       name: String(item.name || ""),
       code: Number(item.code) || 0,
       coverFileId: item.payload?.coverFileId ? String(item.payload.coverFileId) : null,
+      mostraPedido: item.payload?.mostraPedido !== false && item.payload?.mostraPedido !== "false",
     }))
     .filter((item) => item.id && item.name);
 }
 
+function precoDoPedido(item: { tableSalePrice?: number | null; salePrice?: number | null; lojaSalePrice?: number | null; costPrice?: number | null }) {
+  const tabela = supplierOrderPrice(item);
+  if (tabela > 0) return tabela;
+  return Number(item.lojaSalePrice) || Number(item.salePrice) || Number(item.costPrice) || 0;
+}
+
+function CriarVendas() {
+  const navigate = useNavigate();
+  const { storeId } = usePdvSession();
+  const feito = useRef(false);
+
+  useEffect(() => {
+    if (!storeId || feito.current) return;
+    let cancelado = false;
+    (async () => {
+      let aviso = "";
+      let linhas: CartLine[] = (lerPedidoMemoria()?.lines || []).map((line) => ({ ...line }));
+      try {
+        const [reposicaoRes, aberto] = await Promise.all([
+          api.get("/clients/products/reposicao", { params: { storeId } }),
+          loadOpen().catch(() => null),
+        ]);
+        const faltas = (reposicaoRes.data?.items || []) as Array<Record<string, unknown>>;
+        linhas = (aberto?.lines || linhas).map((line) => ({ ...line }));
+        let entrou = 0;
+        for (const falta of faltas) {
+          const fixo = Math.max(0, Math.floor(Number(falta.fixedStock) || 0));
+          const aCaminho = Math.max(0, Math.floor(Number(falta.aCaminho) || 0));
+          const naLoja = Math.max(0, Math.floor(Number(falta.estoqueLoja ?? falta.lojaStock) || 0));
+          const alvo = Math.max(0, fixo - naLoja - (falta.estoqueLoja == null ? 0 : aCaminho));
+          const geral = Math.max(0, Math.floor(Number(falta.stockQuantity) || 0));
+          if (alvo <= 0 || geral <= 0) continue;
+          const produto = mapCatalog([falta])[0];
+          const preco = precoDoPedido(falta as { tableSalePrice?: number | null; salePrice?: number | null; lojaSalePrice?: number | null; costPrice?: number | null });
+          if (!produto || !(preco > 0)) continue;
+          produto.price = preco;
+          const querer = Math.min(alvo, geral);
+          const atual = linhas.find((line) => line.id === produto.id);
+          if (atual) {
+            if (atual.qty >= querer) continue;
+            atual.qty = querer;
+            atual.stockQuantity = geral;
+            atual.price = preco;
+          } else {
+            linhas.push({ ...produto, stockQuantity: geral, qty: querer });
+          }
+          entrou += 1;
+        }
+        if (entrou) {
+          gravarPedidoMemoria({
+            id: aberto?.id || "",
+            lines: linhas,
+            address: aberto?.address || EMPTY_ADDRESS,
+            observacao: aberto?.observacao,
+            total: cartTotal(linhas),
+            createdAt: aberto?.createdAt || new Date().toISOString(),
+            closedAt: null,
+          });
+          void saveOpen(linhas, aberto?.address || EMPTY_ADDRESS, aberto?.observacao, storeId);
+        } else {
+          aviso = faltas.length
+            ? "Nenhum produto abaixo do estoque fixo está disponível no estoque geral."
+            : "Nenhum produto está abaixo do estoque fixo.";
+        }
+      } catch (err) {
+        const parsed = parseError(err);
+        aviso = parsed.friend || parsed.message || "Não foi possível montar o pedido.";
+      }
+      if (cancelado) return;
+      feito.current = true;
+      navigate("/client/pedidos/venda", { replace: true, state: { abrirCarrinho: true, aviso, linhas } });
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [navigate, storeId]);
+
+  return (
+    <section className="loja-panel">
+      <h1 className="loja-title">Criar vendas</h1>
+      <p className="loja-lede">Montando o pedido e abrindo o carrinho…</p>
+    </section>
+  );
+}
+
 function Venda() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { storeId } = usePdvSession();
   const [products, setProducts] = useState<CatalogProduct[]>(() => mapCatalog(lerProdutosPedido() || []));
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Todas");
   const [onlyInStock, setOnlyInStock] = useState(true);
-  const [storeCategories, setStoreCategories] = useState<StoreCategory[]>(() => mapStoreCategories((lerCategoriasPedido() || []) as Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string } }>));
-  const [lines, setLines] = useState<CartLine[]>([]);
+  const [listView, setListView] = useState(false);
+  const [storeCategories, setStoreCategories] = useState<StoreCategory[]>(() => mapStoreCategories((lerCategoriasPedido() || []) as Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string; mostraPedido?: unknown } }>));
+  const pedidoInicial = (() => {
+    const estado = location.state as { linhas?: CartLine[] } | null;
+    if (estado?.linhas?.length) return { lines: estado.linhas, address: lerPedidoMemoria()?.address || EMPTY_ADDRESS, observacao: lerPedidoMemoria()?.observacao || "" };
+    const salvo = lerPedidoMemoria();
+    return { lines: salvo?.lines || [], address: salvo?.address || EMPTY_ADDRESS, observacao: salvo?.observacao || "" };
+  })();
+  const [lines, setLines] = useState<CartLine[]>(pedidoInicial.lines);
   const [picks, setPicks] = useState<Record<string, number>>({});
-  const [cartOpen, setCartOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(() => Boolean((location.state as { abrirCarrinho?: boolean } | null)?.abrirCarrinho));
   const [addedPopup, setAddedPopup] = useState<{ product: CatalogProduct; qty: number } | null>(null);
-  const [address, setAddress] = useState<Address>(EMPTY_ADDRESS);
-  const [observacao, setObservacao] = useState("");
+  const [address, setAddress] = useState<Address>(pedidoInicial.address);
+  const [observacao, setObservacao] = useState(pedidoInicial.observacao);
   const [ready, setReady] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [closeStep, setCloseStep] = useState<"ask" | "sending" | "done">("ask");
   const [closedFlash, setClosedFlash] = useState<{ id: string; total: number; qty: number } | null>(null);
   const [error, setError] = useState("");
+  const [closeError, setCloseError] = useState("");
   const [blockedNotice, setBlockedNotice] = useState<CatalogProduct[]>([]);
   const hadOpen = useRef(false);
   const closing = useRef(false);
 
   useEffect(() => {
+    if (pedidoInicial.lines.length) {
+      hadOpen.current = true;
+      setReady(true);
+    }
     loadOpen()
       .then((order) => {
+        if (pedidoInicial.lines.length) return;
         if (order) {
           hadOpen.current = true;
           setLines(order.lines || []);
@@ -418,7 +629,9 @@ function Venda() {
           setObservacao(order.observacao || "");
         }
       })
-      .catch(() => setError("Não foi possível abrir o pedido gravado."))
+      .catch(() => {
+        if (!pedidoInicial.lines.length) setError("Não foi possível abrir o pedido gravado.");
+      })
       .finally(() => setReady(true));
   }, []);
 
@@ -427,28 +640,46 @@ function Venda() {
     if (!lines.length && !hadOpen.current) return;
     const timer = window.setTimeout(() => {
       hadOpen.current = true;
-      saveOpen(lines, address, observacao).catch(() => setError("Não foi possível gravar o pedido."));
+      saveOpen(lines, address, observacao, storeId).catch(() => setError("Não foi possível gravar o pedido."));
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [lines, address, observacao, ready]);
+  }, [lines, address, observacao, ready, storeId]);
 
   useEffect(() => {
     let ativo = true;
-    carregarCatalogoPedido()
-      .then(() => {
-        if (!ativo) return;
-        setProducts(mapCatalog(lerProdutosPedido() || []));
-        setStoreCategories(
-          mapStoreCategories(
-            (lerCategoriasPedido() || []) as Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string } }>,
-          ),
-        );
-      })
-      .catch(() => {
-        if (ativo && !(lerProdutosPedido() || []).length) setError("Não foi possível carregar o catálogo da central.");
-      });
+    function aplicarCategorias() {
+      if (!ativo) return;
+      setStoreCategories(
+        mapStoreCategories(
+          (lerCategoriasPedido() || []) as Array<{ code?: number; name?: string; payload?: { slug?: string; coverFileId?: string; mostraPedido?: unknown } }>,
+        ),
+      );
+    }
+    function atualizar() {
+      if (document.visibilityState === "hidden") return;
+      aplicarCategorias();
+      void carregarCategoriasPedido().then(aplicarCategorias).catch(() => undefined);
+    }
+    const timer = window.setTimeout(() => {
+      carregarCatalogoPedido()
+        .then(() => {
+          if (!ativo) return;
+          setProducts(mapCatalog(lerProdutosPedido() || []));
+          aplicarCategorias();
+        })
+        .catch(() => {
+          if (ativo && !(lerProdutosPedido() || []).length) setError("Não foi possível carregar o catálogo da central.");
+        });
+    }, cartOpen ? 700 : 0);
+    window.addEventListener("gv-categorias-pedido", aplicarCategorias);
+    window.addEventListener("focus", atualizar);
+    document.addEventListener("visibilitychange", atualizar);
     return () => {
       ativo = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("gv-categorias-pedido", aplicarCategorias);
+      window.removeEventListener("focus", atualizar);
+      document.removeEventListener("visibilitychange", atualizar);
     };
   }, []);
 
@@ -481,54 +712,55 @@ function Venda() {
   }, [products]);
 
   const categories = useMemo(() => {
-    const listed = products.filter((item) => item.stockQuantity > 0);
-    const usedIds = new Set(listed.map((item) => item.categoryId).filter(Boolean));
-    const usedNames = new Set(listed.map((item) => item.category).filter(Boolean));
-    const fromStore = storeCategories.filter((item) => usedIds.has(item.id) || usedNames.has(item.name));
-    const known = new Set(fromStore.flatMap((item) => [item.id, item.name]));
-    const extras = Array.from(usedNames)
-      .filter((name) => !known.has(name))
-      .map((name) => ({ id: name, name, code: 0, coverFileId: null as string | null }));
-    const ordered = [...fromStore, ...extras]
-      .filter((item) => isOpenStoreCategory(item.id, item.name))
-      .sort((a, b) => openCategoryRank(a.id, a.name) - openCategoryRank(b.id, b.name));
-    return [{ id: "Todas", name: "Todas", code: 0, coverFileId: null }, ...ordered];
-  }, [products, storeCategories]);
+    const ordered = storeCategories
+      .filter((item) => item.mostraPedido !== false)
+      .sort((a, b) => {
+        const rankA = openCategoryRank(a.id, a.name);
+        const rankB = openCategoryRank(b.id, b.name);
+        if (rankA !== -1 || rankB !== -1) {
+          if (rankA === -1) return 1;
+          if (rankB === -1) return -1;
+          return rankA - rankB;
+        }
+        return a.code - b.code || a.name.localeCompare(b.name, "pt-BR");
+      });
+    return [{ id: "Todas", name: "Todas", code: 0, coverFileId: null, mostraPedido: true }, ...ordered];
+  }, [storeCategories]);
 
   const categoryCards = useMemo(() => {
     return categories
       .filter((item) => item.id !== "Todas" && item.id !== "papelaria" && item.name.toLowerCase() !== "papelaria")
       .map((item) => {
-        const inCategory = products.filter(
-          (product) =>
-            product.stockQuantity > 0 &&
-            (product.categoryId === item.id || product.category === item.name),
-        );
-        const sample = inCategory.find((product) => product.photoFileId) || inCategory[0];
+        const inCategory = products.filter((product) => produtoNaCategoria(product, item));
+        const comEstoque = inCategory.filter((product) => product.stockQuantity > 0);
+        const sample = comEstoque.find((product) => product.photoFileId) || inCategory.find((product) => product.photoFileId) || comEstoque[0] || inCategory[0];
         return {
           ...item,
           productId: sample?.id || "",
-          photoFileId: item.coverFileId ? null : sample?.photoFileId || null,
-          inStock: inCategory.length,
+          photoFileId: sample?.photoFileId || null,
+          inStock: comEstoque.length,
         };
-      })
-      .filter((item) => item.inStock > 0);
+      });
   }, [categories, products]);
 
   const showCategories = category === "Todas" && !query.trim();
 
-  const visible = products.filter((item) => {
-    const text = item.search || `${item.name} ${item.code} ${item.category}`.toLowerCase();
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const matchesQuery = !terms.length || terms.every((term) => text.includes(term));
-    const matchesCategory =
-      category === "Todas"
-        ? Boolean(query.trim()) || isOpenStoreCategory(item.categoryId, item.category)
-        : item.categoryId === category || item.category === category;
-    const hasBackofficeStock = item.stockQuantity > 0;
-    const matchesStock = onlyInStock ? hasBackofficeStock : !hasBackofficeStock;
-    return matchesQuery && matchesCategory && matchesStock;
-  });
+  const visible = products
+    .filter((item) => {
+      if (!item) return false;
+      const text = String(item.search || `${item.name || ""} ${item.code || ""} ${item.category || ""}`).toLowerCase();
+      const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const matchesQuery = !terms.length || terms.every((term) => text.includes(term));
+      const visivelNoPedido = categoriaMostraNoPedido(item.categoryId, item.category, storeCategories);
+      const matchesCategory =
+        category === "Todas"
+          ? visivelNoPedido
+          : visivelNoPedido && storeCategories.some((row) => (row.id === category || row.name === category) && produtoNaCategoria(item, row));
+      const hasBackofficeStock = item.stockQuantity > 0;
+      const matchesStock = !onlyInStock || hasBackofficeStock;
+      return matchesQuery && matchesCategory && matchesStock;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true }));
 
   function add(product: CatalogProduct, amount = 1) {
     if (!(Number(product.price) > 0)) return false;
@@ -556,32 +788,70 @@ function Venda() {
   }
 
   async function finish() {
-    if (!lines.length || closing.current) return;
-    const blocked = lines.filter((line) => saleBelowCost(line.price, line.costPrice));
-    if (blocked.length) {
-      setConfirmClose(false);
+    // Confirmar nunca pode ficar mudo: qualquer caminho mostra enviando,
+    // sucesso ou o motivo do erro dentro do modal.
+    if (!lines.length) {
       setCloseStep("ask");
-      setBlockedNotice(blocked);
+      setCloseError("O pedido está vazio. Volte e escolha os produtos de novo.");
+      return;
+    }
+    if (closing.current) {
+      setCloseStep("sending");
       return;
     }
     closing.current = true;
-    const payload = {
-      lines: lines.map((line) => ({
-        id: line.id,
-        name: line.name,
-        code: String(line.code || ""),
-        price: Number(line.price) || 0,
-        qty: Math.max(1, Math.round(Number(line.qty) || 0)),
-        category: line.category || undefined,
-      })),
-      address,
-      observacao,
-    };
-    const qty = payload.lines.reduce((sum, line) => sum + line.qty, 0);
-    const total = payload.lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+    setCloseError("");
     setCloseStep("sending");
     try {
-      const { data } = await api.post("/clients/pre-vendas/fechar", payload, { timeout: 12000 });
+      const blocked = lines.filter((line) => saleBelowCost(line.price, line.costPrice));
+      if (blocked.length) {
+        setCloseStep("ask");
+        setCloseError(`Compra bloqueada: ${blocked.map((line) => line.name).join(", ")}. Produto abaixo do preço de custo. Entre em contato com o suporte.`);
+        return;
+      }
+      const texto = (valor: unknown) => (valor == null ? undefined : String(valor));
+      const payload = {
+        lines: lines.map((line) => ({
+          id: String(line.id || ""),
+          name: String(line.name || ""),
+          code: String(line.code || ""),
+          price: Number(line.price) || 0,
+          qty: Math.max(1, Math.round(Number(line.qty) || 0)),
+          category: texto(line.category),
+        })),
+        address: {
+          titulo: texto(address?.titulo),
+          nome: texto(address?.nome),
+          cep: texto(address?.cep),
+          rua: texto(address?.rua),
+          numero: texto(address?.numero),
+          bairro: texto(address?.bairro),
+          cidade: texto(address?.cidade),
+          obs: texto(address?.obs),
+        },
+        observacao: texto(observacao),
+        storeId: storeId || undefined,
+      };
+      const qty = payload.lines.reduce((sum, line) => sum + line.qty, 0);
+      const total = payload.lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+      let data: any;
+      try {
+        ({ data } = await api.post("/clients/pre-vendas/fechar", payload, { timeout: 20000 }));
+      } catch (err) {
+        // Loja guardada na aba pode ser de outra conta que usou o aparelho:
+        // nesse caso tenta uma vez sem loja e o servidor usa a loja da conta.
+        const parsed = parseError(err);
+        const lojaVelha =
+          parsed.code === "STORE_FORBIDDEN" ||
+          parsed.code === "STORE_REQUIRED" ||
+          /loja não está no seu acesso|escolha a loja/i.test(parsed.message || parsed.friend || "");
+        if (!lojaVelha || !payload.storeId) throw err;
+        ({ data } = await api.post(
+          "/clients/pre-vendas/fechar",
+          { ...payload, storeId: undefined },
+          { timeout: 20000 },
+        ));
+      }
       const order = (data?.order || {}) as { id?: string; total?: number };
       setLines([]);
       setClosedFlash({
@@ -590,22 +860,16 @@ function Venda() {
         qty,
       });
       setCloseStep("done");
-      closing.current = false;
     } catch (err) {
-      closing.current = false;
       setCloseStep("ask");
-      setConfirmClose(false);
       if ((err as { code?: string })?.code === "ECONNABORTED") {
-        setError("A confirmação demorou demais. Olha o histórico antes de tentar de novo.");
+        setCloseError("A confirmação demorou demais. Olha o histórico antes de tentar de novo.");
         return;
       }
       const parsed = parseError(err);
-      if (parsed.code === "BELOW_COST") {
-        const blocked = lines.filter((line) => saleBelowCost(line.price, line.costPrice));
-        setBlockedNotice(blocked.length ? blocked : lines);
-        return;
-      }
-      setError(parsed.friend || parsed.message || "Não foi possível gravar o pedido fechado.");
+      setCloseError(parsed.friend || parsed.message || "Não foi possível gravar o pedido fechado. Tente de novo.");
+    } finally {
+      closing.current = false;
     }
   }
 
@@ -619,11 +883,12 @@ function Venda() {
   }
 
   useEffect(() => {
-    if (!confirmClose || closeStep !== "done") return;
+    if (!confirmClose || closeStep === "sending") return;
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      sairDoParabens();
+      if (closeStep === "done") sairDoParabens();
+      else setConfirmClose(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -683,16 +948,19 @@ function Venda() {
     <div className={showCategories && !cartOpen ? "loja-split loja-split-cats" : "loja-split loja-split-full"} ref={splitRef}>
       <section className={cartOpen ? "loja-cart-section" : undefined}>
         <h1 className="loja-title">{cartOpen ? "Carrinho" : showCategories ? "Categoria" : "Pedido"}</h1>
+        {showCategories && !cartOpen ? null : (
         <p className="loja-lede">
           {cartOpen
             ? cartUnits
               ? `${cartUnits} ${cartUnits === 1 ? "unidade" : "unidades"} no carrinho.`
               : "O carrinho está vazio."
-            : showCategories
-              ? "Escolha a categoria."
-              : "Escolha o produto e a quantidade."}
+            : "Escolha o produto e a quantidade."}
         </p>
+        )}
         {error ? <p className="loja-note">{error}</p> : null}
+        {cartOpen && (location.state as { aviso?: string } | null)?.aviso ? (
+          <p className="loja-note" role="status">{(location.state as { aviso?: string }).aviso}</p>
+        ) : null}
         {cartOpen ? null : (
         <div className="loja-tools loja-search-line">
           <label className="loja-search">
@@ -704,18 +972,34 @@ function Venda() {
               aria-label={category === "Todas" ? "Buscar em todas as categorias" : "Buscar nesta categoria"}
             />
           </label>
-          <button
-            type="button"
-            className="loja-stock-switch"
-            aria-pressed={onlyInStock}
-            onClick={() => setOnlyInStock((current) => !current)}
-          >
-            {onlyInStock ? <Boxes size={16} aria-hidden="true" /> : <PackageX size={16} aria-hidden="true" />}
-            <span>EXIBIR DISPONÍVEIS</span>
-            <span className="loja-switch" aria-hidden="true">
-              <span className="loja-switch-knob" />
-            </span>
-          </button>
+          {showCategories ? null : (
+            <>
+              <button
+                type="button"
+                className="loja-stock-switch"
+                aria-pressed={onlyInStock}
+                onClick={() => setOnlyInStock((current) => !current)}
+              >
+                {onlyInStock ? <Boxes size={16} aria-hidden="true" /> : <PackageX size={16} aria-hidden="true" />}
+                <span>EXIBIR DISPONÍVEIS</span>
+                <span className="loja-switch" aria-hidden="true">
+                  <span className="loja-switch-knob" />
+                </span>
+              </button>
+              <button
+                type="button"
+                className="loja-stock-switch"
+                aria-pressed={listView}
+                onClick={() => setListView((current) => !current)}
+              >
+                <List size={16} aria-hidden="true" />
+                <span>EXIBIR EM LISTA</span>
+                <span className="loja-switch" aria-hidden="true">
+                  <span className="loja-switch-knob" />
+                </span>
+              </button>
+            </>
+          )}
         </div>
         )}
         {cartOpen ? (
@@ -780,6 +1064,7 @@ function Venda() {
                     setBlockedNotice(blocked);
                     return;
                   }
+                  setCloseError("");
                   setCloseStep("ask");
                   setConfirmClose(true);
                 }}
@@ -805,14 +1090,14 @@ function Venda() {
             aria-label="Categorias"
             style={
               {
-                "--cat-cols": String(categoryCards.length > 6 ? Math.ceil(categoryCards.length / 2) : Math.max(categoryCards.length, 1)),
-                "--cat-rows": String(categoryCards.length > 6 ? 2 : 1),
+                "--cat-cols": String(categoryCards.length > 4 ? 4 : Math.max(categoryCards.length, 1)),
+                "--cat-rows": String(Math.ceil(categoryCards.length / (categoryCards.length > 4 ? 4 : Math.max(categoryCards.length, 1)))),
               } as CSSProperties
             }
           >
             {categoryCards.map((item) => {
-              const fallbackCover = !item.coverFileId && !item.photoFileId && /ipad/i.test(`${item.id} ${item.name}`) ? "/capa-ipad.jpg" : "";
-              const hasCover = Boolean(item.coverFileId || item.photoFileId || fallbackCover);
+              const capa = capaDaCategoria(item.id, item.name);
+              const hasCover = Boolean(capa || item.photoFileId || item.coverFileId);
               return (
               <button
                 key={item.id}
@@ -822,15 +1107,15 @@ function Venda() {
               >
                 {item.coverFileId && item.code ? (
                   <span className="loja-photo">
-                    <CategoryCoverImage code={item.code} coverFileId={item.coverFileId} name={item.name} />
+                    <CategoryCoverImage code={item.code} coverFileId={item.coverFileId} name={item.name} fallback={capa} />
                   </span>
-                ) : fallbackCover ? (
+                ) : capa ? (
                   <span className="loja-photo">
-                    <img src={fallbackCover} alt="" />
+                    <img src={capa} alt="" />
                   </span>
-                ) : (
+                ) : item.photoFileId ? (
                   <ProductPhoto productId={item.productId} photoFileId={item.photoFileId} name={item.name} />
-                )}
+                ) : null}
                 <strong>{item.name}</strong>
               </button>
               );
@@ -838,24 +1123,28 @@ function Venda() {
           </div>
         ) : (
           <>
-            <div className="loja-products">
-          {visible.slice(0, 80).map((product) => {
-            const inCart = lines.find((item) => item.id === product.id)?.qty ?? 0;
-            const stock = Math.max(0, Math.floor(product.stockQuantity));
-            const semPreco = !(product.price > 0);
+            <div className={listView ? "loja-products loja-products-list" : "loja-products"}>
+          {visible.map((product) => {
+            const nome = String(product.name || "");
+            const inCart = (Array.isArray(lines) ? lines : []).find((item) => item.id === product.id)?.qty ?? 0;
+            const stock = Math.max(0, Math.floor(Number(product.stockQuantity) || 0));
+            const semPreco = !(Number(product.price) > 0);
             const pick = Math.min(Math.max(1, picks[product.id] || 1), Math.max(stock, 1));
+            const nivel = product.stockQuantity <= 0 ? "indisponivel" : stockLevel(product.stockQuantity);
+            const nivelTexto = product.stockQuantity <= 0 ? "Indisponível" : stockLabel(product.stockQuantity);
             return (
-              <article key={product.id} className="loja-product">
-                <ProductPhoto productId={product.id} photoFileId={product.photoFileId} name={product.name} />
+              <article key={product.id || nome} className="loja-product">
+                {listView ? <span className="loja-list-code">Cód. {product.code}</span> : null}
+                <ProductPhoto productId={product.id} photoFileId={product.photoFileId} name={nome} />
                 <div className="loja-product-body">
                   <div className="loja-product-title">
-                    <strong
-                      title={product.name}
-                      style={{ "--chars": String(Math.max(product.name.length, 1)) } as CSSProperties}
-                    >
-                      {product.name}
+                    <strong title={nome}>
+                      {nome}
                     </strong>
                   </div>
+                  {listView ? (
+                    <b className={`loja-stock loja-list-level loja-stock-${nivel}`}>{nivelTexto}</b>
+                  ) : (
                   <p className="loja-meta">
                     <span className="loja-stock">
                       Estoque:{" "}
@@ -867,6 +1156,7 @@ function Venda() {
                     </span>
                     <small>Cód. {product.code}</small>
                   </p>
+                  )}
                   <div className="loja-buy loja-buy-actions">
                     <span className="loja-money">{money(product.price)}</span>
                     <QtyField
@@ -920,8 +1210,8 @@ function Venda() {
               <span className="loja-confirm-icon loja-confirm-block" aria-hidden="true">
                 <Ban size={28} strokeWidth={1.8} />
               </span>
-              <h2 id="loja-blocked-title">Produto bloqueado para compra</h2>
-              <p>Entre em contato com o suporte.</p>
+              <h2 id="loja-blocked-title">Compra bloqueada</h2>
+              <p>Produto abaixo do preço de custo. Entre em contato com o suporte.</p>
               <ul>
                 {blockedNotice.map((item) => (
                   <li key={item.id}>
@@ -974,11 +1264,7 @@ function Venda() {
         </LojaScrim>
       ) : null}
       {confirmClose ? (
-        <LojaScrim
-          onClick={() => {
-            if (closeStep === "ask") setConfirmClose(false);
-          }}
-        >
+        <LojaScrim>
           <div
             className="loja-confirm-card"
             role="dialog"
@@ -1019,6 +1305,9 @@ function Venda() {
             ) : null}
             {closeStep === "ask" ? (
               <>
+                <button className="loja-order-close" type="button" aria-label="Fechar" onClick={() => setConfirmClose(false)}>
+                  <X size={18} />
+                </button>
                 <div className="loja-confirm-head">
                   <span className="loja-confirm-icon" aria-hidden="true">
                     <ShoppingBag size={22} strokeWidth={1.8} />
@@ -1046,13 +1335,11 @@ function Venda() {
                     </li>
                   ))}
                 </ul>
-                <div className="loja-confirm-actions">
-                  <button type="button" className="loja-btn" onClick={() => setConfirmClose(false)}>
-                    Voltar
-                  </button>
+                {closeError ? <p className="loja-confirm-error" role="alert">{closeError}</p> : null}
+                <div className="loja-confirm-actions loja-confirm-actions-center">
                   <button type="button" className="loja-btn primary" onClick={finish}>
                     <CircleCheck size={16} strokeWidth={2} aria-hidden="true" />
-                    Confirmar
+                    {closeError ? "Tentar de novo" : "Confirmar"}
                   </button>
                 </div>
               </>
@@ -1087,6 +1374,17 @@ function ledgerDay(value: string) {
   }).format(date);
 }
 
+function ledgerIso(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
 function addressLine(address: Address) {
   const street = [address.rua, address.numero, address.bairro].filter(Boolean).join(", ");
   const city = [address.cidade, address.cep].filter(Boolean).join(" · ");
@@ -1096,22 +1394,35 @@ function addressLine(address: Address) {
 function Historico() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { client } = useClientAuth();
+  const { storeId } = usePdvSession();
+  const semLoja = clienteSoCompras(client);
+  const loja = semLoja ? "" : (storeId || lojaDaSessao());
   const justClosed = (location.state as { justClosed?: { id: string; total: number; qty: number } } | null)?.justClosed || null;
-  const [orders, setOrders] = useState<SavedOrder[]>(() => (lerHistoricoPedido() || []) as SavedOrder[]);
-  const [faixa, setFaixa] = useState<"separacao" | "concluidas" | "estornadas">("separacao");
+  const [orders, setOrders] = useState<SavedOrder[]>(() => (lerHistoricoPedido(loja) || []) as SavedOrder[]);
+  const [faixa, setFaixa] = useState<"separacao" | "concluidas" | "estornadas">(() => faixaDoHistorico((lerHistoricoPedido(loja) || []) as SavedOrder[]));
+  const faixaEscolhida = useRef(false);
   useEffect(() => {
+    if (!semLoja && !loja) {
+      setOrders([]);
+      return;
+    }
     let ativo = true;
-    carregarHistoricoPedido(Boolean(justClosed))
+    setOrders((lerHistoricoPedido(loja) || []) as SavedOrder[]);
+    carregarHistoricoPedido(loja, Boolean(justClosed))
       .then((lista) => {
-        if (ativo) setOrders(lista as SavedOrder[]);
+        if (!ativo) return;
+        const pedidos = lista as SavedOrder[];
+        setOrders(pedidos);
+        if (!faixaEscolhida.current) setFaixa(faixaDoHistorico(pedidos));
       })
       .catch(() => {
-        if (ativo && !(lerHistoricoPedido() || []).length) setOrders([]);
+        if (ativo && !(lerHistoricoPedido(loja) || []).length) setOrders([]);
       });
     return () => {
       ativo = false;
     };
-  }, [justClosed]);
+  }, [justClosed, loja, semLoja]);
   const grupos = useMemo(() => ({
     separacao: orders.filter((order) => !order.estornada && !orderDone(order.dispatchStatus)),
     concluidas: orders.filter((order) => !order.estornada && orderDone(order.dispatchStatus)),
@@ -1148,7 +1459,10 @@ function Historico() {
             key={id}
             type="button"
             className={`hist-card ${tone}${faixa === id ? " is-on" : ""}`}
-            onClick={() => setFaixa(id)}
+            onClick={() => {
+              faixaEscolhida.current = true;
+              setFaixa(id);
+            }}
           >
             <span>{label}</span>
             <strong>{total}</strong>
@@ -1191,28 +1505,84 @@ function Historico() {
   );
 }
 
+function TrocaImeiPedido({
+  orderId,
+  productId,
+  value,
+  storeId,
+  onTrocou,
+}: {
+  orderId: string;
+  productId: string;
+  value: string;
+  storeId: string;
+  onTrocou: (imeisPorCodigo: Map<string, string[]>) => void;
+}) {
+  const [lista, setLista] = useState<string[]>([]);
+  const [erro, setErro] = useState("");
+  useEffect(() => {
+    if (!productId) return;
+    let vivo = true;
+    api.get(`/clients/products/${productId}/imeis`).then(({ data }) => {
+      if (!vivo) return;
+      const imeis = ((data?.imeis || []) as string[]).map((item) => String(item || "").trim()).filter((item) => item.length >= 8);
+      setLista(imeis);
+    }).catch(() => {
+      if (vivo) setLista([]);
+    });
+    return () => { vivo = false; };
+  }, [productId]);
+  const atual = value.trim();
+  const opcoes = [...new Set([atual, ...lista].filter((item) => item.length >= 8))];
+  return (
+    <li>
+      <select
+        value={atual}
+        aria-label="Trocar IMEI"
+        onChange={(event) => {
+          const novo = event.target.value.trim();
+          if (!novo || novo === atual) return;
+          setErro("");
+          void api.put(`/clients/transferencias/${orderId}/imei`, { antigo: atual, novo, storeId }).then(({ data }) => {
+            const lines = (data?.order?.lines || []) as Array<{ code?: string; imeis?: string[] }>;
+            const mapa = new Map<string, string[]>();
+            for (const line of lines) mapa.set(String(line.code || ""), line.imeis || []);
+            onTrocou(mapa);
+          }).catch((err) => {
+            setErro(parseError(err).friend || parseError(err).message || "Não foi possível trocar o IMEI.");
+          });
+        }}
+      >
+        {opcoes.map((imei) => <option key={imei} value={imei}>{imei}</option>)}
+      </select>
+      {erro ? <span>{erro}</span> : null}
+    </li>
+  );
+}
+
 function PedidoDetalhe() {
   const { pathname } = useLocation();
   const { client } = useClientAuth();
+  const { storeId } = usePdvSession();
   const orderId = pathname.split("/historico/")[1]?.split("/")[0] || "";
   const [order, setOrder] = useState<SavedOrder | null>(null);
   const [missing, setMissing] = useState(false);
   const [openLines, setOpenLines] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    if (!orderId) {
+    if (!orderId || !storeId) {
       setMissing(true);
       return;
     }
     api
-      .get("/clients/pre-vendas/fechadas")
+      .get("/clients/pre-vendas/fechadas", { params: { storeId } })
       .then(({ data }) => {
         const found = ((data?.orders || []) as SavedOrder[]).find((item) => item.id === orderId) || null;
         setOrder(found);
         setMissing(!found);
       })
       .catch(() => setMissing(true));
-  }, [orderId]);
+  }, [orderId, storeId]);
 
   if (missing) {
     return (
@@ -1274,7 +1644,7 @@ function PedidoDetalhe() {
         </thead>
         <tbody>
           {lines.map((line) => {
-            const imeis = orderDone(order.dispatchStatus) ? line.imeis || [] : [];
+            const imeis = line.imeis || [];
             const open = !!openLines[line.id];
             return (
               <tr key={line.id}>
@@ -1297,7 +1667,20 @@ function PedidoDetalhe() {
                   {open && imeis.length ? (
                     <ul className="loja-imeis">
                       {imeis.map((serial) => (
-                        <li key={serial}>{serial}</li>
+                        <TrocaImeiPedido
+                          key={serial}
+                          orderId={order.id}
+                          productId={line.id}
+                          value={serial}
+                          storeId={storeId}
+                          onTrocou={(mapa) => setOrder((current) => current ? {
+                            ...current,
+                            lines: current.lines.map((item) => ({
+                              ...item,
+                              imeis: mapa.get(item.code) || item.imeis,
+                            })),
+                          } : current)}
+                        />
                       ))}
                     </ul>
                   ) : null}
@@ -1331,27 +1714,65 @@ function PedidoDetalhe() {
   );
 }
 
+function mesAtualFinanceiro() {
+  const hoje = new Date();
+  const iso = (data: Date) => {
+    const mes = String(data.getMonth() + 1).padStart(2, "0");
+    const dia = String(data.getDate()).padStart(2, "0");
+    return `${data.getFullYear()}-${mes}-${dia}`;
+  };
+  return {
+    de: iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1)),
+    ate: iso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0)),
+  };
+}
+
+function pagamentosDaConta(lines: unknown) {
+  const lista = Array.isArray(lines) ? lines : [];
+  return lista.filter(
+    (line: { description?: string }) => !/^(pedido|estorno pedido)\b/i.test(line.description || ""),
+  ) as { date: string; description: string; value: number }[];
+}
+
 function Financeiro() {
-  const [orders, setOrders] = useState<SavedOrder[]>([]);
-  const [payments, setPayments] = useState<{ date: string; description: string; value: number }[]>([]);
+  const { client } = useClientAuth();
+  const { storeId } = usePdvSession();
+  const semLoja = clienteSoCompras(client);
+  const loja = semLoja ? "" : (storeId || lojaDaSessao());
+  const [orders, setOrders] = useState<SavedOrder[]>(() => (lerHistoricoPedido(loja) || []) as SavedOrder[]);
+  const [payments, setPayments] = useState(() => pagamentosDaConta(lerContaPedido(loja)));
   const [openId, setOpenId] = useState<string | null>(null);
+  const inicial = mesAtualFinanceiro();
+  const [de, setDe] = useState(inicial.de);
+  const [ate, setAte] = useState(inicial.ate);
+  const [periodo, setPeriodo] = useState(inicial);
   useEffect(() => {
-    api
-      .get("/clients/pre-vendas/fechadas")
-      .then(({ data }) => setOrders((data?.orders || []) as SavedOrder[]))
-      .catch(() => setOrders([]));
-    api
-      .get("/clients/conta")
-      .then(({ data }) => {
-        const lines = Array.isArray(data?.lines) ? data.lines : [];
-        setPayments(
-          lines.filter(
-            (line: { description?: string }) => !/^(pedido|estorno pedido)\b/i.test(line.description || ""),
-          ),
-        );
+    if (!semLoja && !loja) {
+      setOrders([]);
+      setPayments([]);
+      return;
+    }
+    let ativo = true;
+    setOrders((lerHistoricoPedido(loja) || []) as SavedOrder[]);
+    setPayments(pagamentosDaConta(lerContaPedido(loja)));
+    carregarHistoricoPedido(loja)
+      .then((lista) => {
+        if (ativo) setOrders(lista as SavedOrder[]);
       })
-      .catch(() => setPayments([]));
-  }, []);
+      .catch(() => {
+        if (ativo && !(lerHistoricoPedido(loja) || []).length) setOrders([]);
+      });
+    carregarContaPedido(loja)
+      .then((lista) => {
+        if (ativo) setPayments(pagamentosDaConta(lista));
+      })
+      .catch(() => {
+        if (ativo && !(lerContaPedido(loja) || []).length) setPayments([]);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [loja, semLoja]);
 
   const groups = useMemo(() => {
     const sorted = [...orders].sort(
@@ -1380,15 +1801,26 @@ function Financeiro() {
         orderId: "",
       })),
     ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+    let anterior = 0;
     events.forEach((event) => {
+      const key = ledgerIso(event.at);
+      if (!key) return;
+      if (periodo.de && key < periodo.de) anterior += event.amount;
+    });
+    balance = anterior;
+    events.forEach((event) => {
+      const key = ledgerIso(event.at);
+      if (!key) return;
+      if (periodo.de && key < periodo.de) return;
+      if (periodo.ate && key > periodo.ate) return;
       const date = ledgerDay(event.at);
       balance += event.amount;
       const rows = byDate.get(date) || [];
       rows.push({ label: event.label, amount: event.amount, balance, orderId: event.orderId });
       byDate.set(date, rows);
     });
-    return { balance, dates: [...byDate.entries()] };
-  }, [orders, payments]);
+    return { balance, anterior, dates: [...byDate.entries()] };
+  }, [orders, payments, periodo]);
 
   const openOrder = orders.find((order) => order.id === openId) || null;
 
@@ -1402,47 +1834,107 @@ function Financeiro() {
   }, [openOrder]);
 
   return (
-    <section className="loja-panel loja-ledger">
-      <h1 className="loja-title">Financeiro</h1>
-      <p className="loja-lede">Conta desta loja com o atacado. Pedido fechado entra como débito. Estorno e pagamento lançado no caixa entram como crédito.</p>
-      {groups.dates.length === 0 ? <p>Nenhum movimento nesta conta.</p> : null}
-      {groups.dates.length > 0 ? (
-        <p className="loja-ledger-open">
-          <span>Saldo anterior</span>
-          <strong>{signedMoney(0)}</strong>
-        </p>
-      ) : null}
-      {groups.dates.map(([date, rows]) => {
-        const dayBalance = rows[rows.length - 1]?.balance || 0;
-        return (
-          <div key={date} className="loja-ledger-day">
-            <h2>{date}</h2>
-            <p className="loja-ledger-head">
-              <span>Movimento</span>
-              <span>Valor</span>
-              <span>Saldo</span>
-            </p>
-            {rows.map((row) => (
-              <p key={`${row.orderId}-${row.label}`} className="loja-ledger-row">
-                {row.orderId ? (
-                  <button type="button" onClick={() => setOpenId(row.orderId)}>{row.label}</button>
-                ) : (
-                  <span>{row.label}</span>
-                )}
-                <span className={row.amount < 0 ? "neg" : "pos"}>{signedMoney(row.amount)}</span>
-                <strong className={row.balance < 0 ? "neg" : "pos"}>{signedMoney(row.balance)}</strong>
-              </p>
-            ))}
-            <p className="loja-ledger-close">
-              <span>Saldo do dia</span>
-              <strong className={dayBalance < 0 ? "neg" : "pos"}>{signedMoney(dayBalance)}</strong>
-            </p>
+    <section className="pdv-cad-page pdv-cli-page pdv-padrao-lista loja-page loja-fin" aria-labelledby="loja-fin-title">
+      <div className="pdv-cad-sheet">
+        <h1 id="loja-fin-title">FINANCEIRO</h1>
+        <form
+          className="pdv-cad-filters pdv-cad-filters-linha"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const inicio = de && ate && de > ate ? ate : de;
+            const fim = de && ate && de > ate ? de : ate;
+            setDe(inicio);
+            setAte(fim);
+            setPeriodo({ de: inicio, ate: fim });
+          }}
+        >
+          <label>
+            De
+            <span className="pdv-date-field">
+              <input type="date" value={de} onChange={(event) => setDe(event.target.value)} />
+              <DatePreset
+                onPick={(inicio, fim) => {
+                  setDe(inicio);
+                  setAte(fim);
+                  setPeriodo({ de: inicio, ate: fim });
+                }}
+              />
+            </span>
+          </label>
+          <label>
+            Até
+            <span className="pdv-date-field">
+              <input type="date" value={ate} onChange={(event) => setAte(event.target.value)} />
+              <DatePreset
+                onPick={(inicio, fim) => {
+                  setDe(inicio);
+                  setAte(fim);
+                  setPeriodo({ de: inicio, ate: fim });
+                }}
+              />
+            </span>
+          </label>
+          <div className="pdv-cad-filters-go">
+            <button className="pdv-cad-btn pdv-cad-btn-ink" type="submit">Filtrar</button>
           </div>
-        );
-      })}
-      {groups.dates.length > 0 ? (
-        <p className={`loja-ledger-final ${groups.balance < 0 ? "neg" : "pos"}`}>{signedMoney(groups.balance)}</p>
-      ) : null}
+        </form>
+        {groups.dates.length === 0 ? <p className="pdv-cad-hint">{periodo.de || periodo.ate ? "Nenhum movimento neste período." : "Nenhum movimento nesta conta."}</p> : null}
+        {groups.dates.length > 0 ? (
+          <p className="loja-fin-saldo">
+            <span>Saldo anterior</span>
+            <strong className={groups.anterior < 0 ? "pdv-valor-neg" : "pdv-valor-pos"}>{signedMoney(groups.anterior)}</strong>
+          </p>
+        ) : null}
+        {groups.dates.map(([date, rows]) => {
+          const dayBalance = rows[rows.length - 1]?.balance || 0;
+          return (
+            <div key={date} className="pdv-cad-table-wrap">
+              <h2 className="loja-fin-dia">{date}</h2>
+              <table className="pdv-cad-table">
+                <thead>
+                  <tr>
+                    <th className="pdv-col-texto">Movimento</th>
+                    <th className="pdv-col-num">Valor</th>
+                    <th className="pdv-col-num">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={`${row.orderId}-${row.label}`}>
+                      <td className="pdv-col-texto">
+                        {row.orderId ? (
+                          <button type="button" onClick={() => setOpenId(row.orderId)}>{row.label}</button>
+                        ) : row.label}
+                      </td>
+                      <td className="pdv-col-num">
+                        <span className={row.amount < 0 ? "pdv-valor-neg" : "pdv-valor-pos"}>{signedMoney(row.amount)}</span>
+                      </td>
+                      <td className="pdv-col-num">
+                        <span className={row.balance < 0 ? "pdv-valor-neg" : "pdv-valor-pos"}>{signedMoney(row.balance)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td className="pdv-col-texto">Saldo do dia</td>
+                    <td className="pdv-col-num" />
+                    <td className="pdv-col-num">
+                      <span className={dayBalance < 0 ? "pdv-valor-neg" : "pdv-valor-pos"}>{signedMoney(dayBalance)}</span>
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          );
+        })}
+        {groups.dates.length > 0 ? (
+          <p className="loja-fin-final">
+            <span>Saldo</span>
+            <strong className={groups.balance < 0 ? "pdv-valor-neg" : "pdv-valor-pos"}>{signedMoney(groups.balance)}</strong>
+          </p>
+        ) : null}
+      </div>
       {openOrder ? (
         <LojaScrim onClick={() => setOpenId(null)}>
           <div
@@ -1580,6 +2072,7 @@ function Observacao() {
 
 function Endereco() {
   const navigate = useNavigate();
+  const { storeId } = usePdvSession();
   const [lines, setLines] = useState<CartLine[]>([]);
   const [form, setForm] = useState({
     titulo: "",
@@ -1614,7 +2107,7 @@ function Endereco() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    await saveOpen(lines, form);
+    await saveOpen(lines, form, undefined, storeId);
     navigate("/client/pedidos/venda");
   }
 
@@ -1705,24 +2198,25 @@ function OrderBarcode({ value }: { value: string }) {
 function Imprimir() {
   const { pathname } = useLocation();
   const { client } = useClientAuth();
+  const { storeId } = usePdvSession();
   const orderId = pathname.split("/imprimir/")[1] || "";
   const [order, setOrder] = useState<SavedOrder | null>(null);
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {
-    if (!orderId) {
+    if (!orderId || !storeId) {
       setMissing(true);
       return;
     }
     api
-      .get("/clients/pre-vendas/fechadas")
+      .get("/clients/pre-vendas/fechadas", { params: { storeId } })
       .then(({ data }) => {
         const found = ((data?.orders || []) as SavedOrder[]).find((item) => item.id === orderId) || null;
         setOrder(found);
         setMissing(!found);
       })
       .catch(() => setMissing(true));
-  }, [orderId]);
+  }, [orderId, storeId]);
 
   if (missing) {
     return (
@@ -1771,7 +2265,9 @@ export default function LojistaPedidos() {
   const view =
     pathname.endsWith("/venda") ? (
       <Venda />
-    ) :     pathname.includes("/historico/") ? (
+    ) : pathname.endsWith("/criar-vendas") ? (
+      <CriarVendas />
+    ) : pathname.includes("/historico/") ? (
       <PedidoDetalhe />
     ) : pathname.endsWith("/historico") ? (
       <Historico />

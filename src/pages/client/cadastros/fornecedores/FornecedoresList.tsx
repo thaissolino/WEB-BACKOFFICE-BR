@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Calendar, Plus, RefreshCw, Search, UserRound, X } from "lucide-react";
+import { Calendar, Plus, RefreshCw, Search, Trash2, UserRound, X } from "lucide-react";
 import { api, parseError } from "../../../../services/api";
 import { avisarSalvo } from "../../avisoSalvo";
 import { formatCnpj } from "../../../../utils/brMasks";
@@ -22,6 +22,11 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
   const [selected, setSelected] = useState<Record<number, boolean>>({});
   const [error, setError] = useState("");
   const [acting, setActing] = useState(false);
+  const [confirmando, setConfirmando] = useState<{
+    action: "inativar" | "reativar" | "excluir";
+    items: PdvSupplier[];
+  } | null>(null);
+  const [erroModal, setErroModal] = useState("");
 
   function load() {
     api
@@ -71,31 +76,97 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
     setSelected(next);
   }
 
-  async function runOnPicked(action: "inativar" | "reativar") {
-    if (!picked.length || acting) return;
-    const label = action === "reativar" ? "Reativar" : "Inativar";
-    if (!window.confirm(`${label} ${picked.length} fornecedor(es)?`)) return;
-    setActing(true);
+  function pedirConfirmacao(action: "inativar" | "reativar" | "excluir", items: PdvSupplier[]) {
+    if (!items.length || acting) return;
+    setErroModal("");
     setError("");
-    try {
-      await Promise.all(
-        picked.map((item) => api.put(`/clients/suppliers/${item.code}`, { active: action === "reativar" })),
-      );
-      const gone = new Set(picked.map((item) => item.code));
-      setRows((atual) => atual.filter((item) => !gone.has(item.code)));
-      setSelected({});
-      avisarSalvo(action === "reativar" ? "Fornecedor reativado." : "Fornecedor inativado.");
-    } catch (err) {
-      const parsed = parseError(err);
-      setError(parsed.friend || parsed.message || "Não foi possível concluir.");
-    } finally {
-      setActing(false);
-    }
+    setConfirmando({ action, items });
   }
+
+  async function confirmarAcao() {
+    if (!confirmando || acting) return;
+    const { action, items } = confirmando;
+    setActing(true);
+    setErroModal("");
+    setError("");
+    const resultados = await Promise.allSettled(
+      items.map((item) =>
+        action === "excluir"
+          ? api.delete(`/clients/suppliers/${item.code}`)
+          : api.put(`/clients/suppliers/${item.code}`, { active: action === "reativar" }),
+      ),
+    );
+    const ok = new Set<number>();
+    const falhas: string[] = [];
+    resultados.forEach((resultado, indice) => {
+      const item = items[indice];
+      if (resultado.status === "fulfilled") {
+        ok.add(item.code);
+      } else {
+        const parsed = parseError(resultado.reason);
+        falhas.push(
+          `${item.fantasia || item.razao || item.code}: ${parsed.friend || parsed.message || "não foi possível concluir"}`,
+        );
+      }
+    });
+    if (ok.size) {
+      setRows((atual) => atual.filter((row) => !ok.has(row.code)));
+      setSelected((atual) => {
+        const next = { ...atual };
+        ok.forEach((code) => delete next[code]);
+        return next;
+      });
+    }
+    setActing(false);
+    if (falhas.length) {
+      const mensagem = `Não deu certo em ${falhas.length} fornecedor(es). ${falhas.join(" ")}`;
+      setErroModal(mensagem);
+      setError(mensagem);
+      // Mantém o modal aberto só com quem falhou, para tentar de novo.
+      setConfirmando({ action, items: items.filter((item) => !ok.has(item.code)) });
+      return;
+    }
+    setConfirmando(null);
+    avisarSalvo(
+      action === "excluir"
+        ? items.length > 1
+          ? "Fornecedores excluídos."
+          : "Fornecedor excluído."
+        : action === "reativar"
+          ? "Fornecedor reativado."
+          : "Fornecedor inativado.",
+    );
+  }
+
+  const rotuloAcao = confirmando
+    ? confirmando.action === "excluir"
+      ? "Excluir"
+      : confirmando.action === "reativar"
+        ? "Reativar"
+        : "Inativar"
+    : "";
 
   return (
     <CadastroShell>
-      <section className="pdv-cad-page pdv-cli-page pdv-cli-list" aria-labelledby="pdv-cad-forn-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-cli-list pdv-padrao-lista pdv-forn-page" aria-labelledby="pdv-cad-forn-title">
+        <style>{`
+          .pdv-forn-page .pdv-cad-sheet{background:#fffdf8;border:1px solid #cfc6b8;border-radius:16px;color:#1a1511}
+          .pdv-forn-page h1{color:#1a1511;font-weight:800}
+          .pdv-forn-page .pdv-cad-btn,.pdv-forn-modal .pdv-cad-btn{background:#fffdf8!important;background-color:#fffdf8!important;border:1px solid #cfc6b8!important;border-radius:999px!important;color:#1a1511!important;-webkit-text-fill-color:#1a1511!important;box-shadow:none}
+          .pdv-forn-page .pdv-cad-btn svg,.pdv-forn-modal .pdv-cad-btn svg{color:#8a6d1f!important}
+          .pdv-forn-page .pdv-cad-btn-green,.pdv-forn-modal .pdv-cad-btn-green{background:#f4f1ea!important;background-color:#f4f1ea!important;border-color:#8a6d1f!important}
+          .pdv-forn-page .pdv-cad-btn-red,.pdv-forn-modal .pdv-cad-btn-red{color:#9b2c1f!important;-webkit-text-fill-color:#9b2c1f!important;border-color:#d8a49b!important}
+          .pdv-forn-page .pdv-cad-btn-red svg,.pdv-forn-modal .pdv-cad-btn-red svg{color:#9b2c1f!important}
+          .pdv-forn-page .pdv-cad-filters{background:#f4f1ea;border:1px solid #cfc6b8;border-radius:14px}
+          .pdv-forn-page .pdv-cad-filters input,.pdv-forn-page .pdv-cad-filters select{background:#fffdf8;border:1px solid #cfc6b8;border-radius:999px;color:#1a1511;min-height:38px;padding:0 12px}
+          .pdv-forn-page .pdv-cad-table{min-width:980px}
+          .pdv-forn-page .pdv-cad-table th{background:#f4f1ea;color:#8a6d1f;border-bottom:1px solid #cfc6b8}
+          .pdv-forn-page .pdv-cad-table td{border-bottom:1px solid #ece6db;color:#1a1511}
+          .pdv-forn-page .pdv-forn-excluir{position:sticky;right:0;z-index:2;background:#fffdf8!important;box-shadow:-8px 0 12px -10px rgba(26,21,17,.45);text-align:center;white-space:nowrap}
+          .pdv-forn-page thead .pdv-forn-excluir{background:#f4f1ea!important;z-index:3}
+          .pdv-forn-page .pdv-forn-excluir .pdv-cad-btn{min-height:36px;padding:0 14px;font-weight:800}
+          @media (max-width:820px){.pdv-forn-page .pdv-cad-sheet{padding:14px 12px}.pdv-forn-page .pdv-cad-actions .pdv-cad-btn{flex:1 1 auto}}
+        `}</style>
         <div className="pdv-cad-sheet">
           <h1 id="pdv-cad-forn-title">{isInactive ? "FORNECEDORES INATIVOS" : "FORNECEDORES"}</h1>
           <div className="pdv-cad-actions">
@@ -123,12 +194,21 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
               </button>
             )}
             <button
-              className="pdv-cad-btn"
+              className={isInactive ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
               type="button"
               disabled={!picked.length || acting}
-              onClick={() => void runOnPicked(isInactive ? "reativar" : "inativar")}
+              onClick={() => pedirConfirmacao(isInactive ? "reativar" : "inativar", picked)}
             >
               {isInactive ? "Reativar" : "Inativar"}
+            </button>
+            <button
+              className="pdv-cad-btn pdv-cad-btn-red"
+              type="button"
+              disabled={!picked.length || acting}
+              onClick={() => pedirConfirmacao("excluir", picked)}
+            >
+              <Trash2 size={16} strokeWidth={2.2} aria-hidden="true" />
+              Excluir
             </button>
           </div>
 
@@ -175,15 +255,15 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
             <table className="pdv-cad-table">
               <thead>
                 <tr>
-                  <th>Código</th>
-                  <th>Fantasia</th>
-                  <th>Razão</th>
-                  <th>CNPJ</th>
-                  <th>Telefone</th>
-                  <th>Cidade</th>
-                  <th>Atividade</th>
-                  <th>Atualizar</th>
-                  <th>
+                  <th className="pdv-col-num">Código</th>
+                  <th className="pdv-col-texto">Fantasia</th>
+                  <th className="pdv-col-texto">Razão</th>
+                  <th className="pdv-col-texto">CNPJ</th>
+                  <th className="pdv-col-texto">Telefone</th>
+                  <th className="pdv-col-texto">Cidade</th>
+                  <th className="pdv-col-num">Atividade</th>
+                  <th className="pdv-col-num">Atualizar</th>
+                  <th className="pdv-col-mark">
                     <input
                       type="checkbox"
                       checked={allSelected}
@@ -191,44 +271,71 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
                       aria-label="Selecionar todos"
                     />
                   </th>
+                  <th className="pdv-col-num">{isInactive ? "Reativar" : "Inativar"}</th>
+                  <th className="pdv-col-num pdv-forn-excluir">Excluir</th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((item) => (
                   <tr key={item.code}>
-                    <td>{item.code}</td>
-                    <td>{item.fantasia}</td>
-                    <td>{item.razao}</td>
-                    <td>{item.document}</td>
-                    <td>{item.phone}</td>
-                    <td>{cityLabel(item)}</td>
-                    <td>
+                    <td className="pdv-col-num">{item.code}</td>
+                    <td className="pdv-col-texto">{item.fantasia}</td>
+                    <td className="pdv-col-texto">{item.razao}</td>
+                    <td className="pdv-col-texto">{item.document}</td>
+                    <td className="pdv-col-texto">{item.phone}</td>
+                    <td className="pdv-col-texto">{cityLabel(item)}</td>
+                    <td className="pdv-col-num">
                       <button
-                        className="pdv-cad-icon-btn"
+                        className="pdv-prod-senha"
                         type="button"
+                        title="Atividade"
                         aria-label={`Atividade ${item.fantasia || item.razao}`}
                         onClick={() => navigate(`/client/atividades?fornecedor=${item.code}`)}
                       >
-                        <Calendar size={16} strokeWidth={2.2} aria-hidden="true" />
+                        <Calendar size={15} aria-hidden="true" />
                       </button>
                     </td>
-                    <td>
+                    <td className="pdv-col-num">
                       <button
-                        className="pdv-cad-icon-btn"
+                        className="pdv-prod-gear"
                         type="button"
+                        title="Atualizar"
                         aria-label={`Atualizar ${item.fantasia || item.razao}`}
                         onClick={() => navigate(`/client/fornecedores/${item.code}/atualizar`)}
                       >
-                        <RefreshCw size={16} strokeWidth={2.2} aria-hidden="true" />
+                        <RefreshCw size={15} aria-hidden="true" />
                       </button>
                     </td>
-                    <td>
+                    <td className="pdv-col-mark">
                       <input
                         type="checkbox"
                         checked={Boolean(selected[item.code])}
                         onChange={(event) => setSelected({ ...selected, [item.code]: event.target.checked })}
                         aria-label={`Selecionar ${item.fantasia || item.razao}`}
                       />
+                    </td>
+                    <td className="pdv-col-num">
+                      <button
+                        className={isInactive ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
+                        type="button"
+                        disabled={acting}
+                        onClick={() => pedirConfirmacao(isInactive ? "reativar" : "inativar", [item])}
+                      >
+                        {isInactive ? "Reativar" : "Inativar"}
+                      </button>
+                    </td>
+                    <td className="pdv-col-num pdv-forn-excluir">
+                      <button
+                        className="pdv-cad-btn pdv-cad-btn-red"
+                        type="button"
+                        disabled={acting}
+                        title="Excluir"
+                        aria-label={`Excluir ${item.fantasia || item.razao}`}
+                        onClick={() => pedirConfirmacao("excluir", [item])}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                        Excluir
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -237,6 +344,96 @@ export default function FornecedoresList({ inactive = false }: { inactive?: bool
           </div>
         </div>
       </section>
+      {confirmando ? (
+        <div
+          className="pdv-forn-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${rotuloAcao} fornecedor`}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(26,21,17,0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+            boxSizing: "border-box",
+          }}
+          onClick={() => {
+            if (!acting) setConfirmando(null);
+          }}
+        >
+          <div
+            style={{
+              background: "#fffdf8",
+              color: "#1a1511",
+              border: "1px solid #cfc6b8",
+              borderRadius: 16,
+              padding: 20,
+              width: "100%",
+              maxWidth: 460,
+              maxHeight: "90vh",
+              overflowY: "auto",
+              boxShadow: "0 18px 50px rgba(0,0,0,0.35)",
+              boxSizing: "border-box",
+            }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 style={{ margin: "0 0 10px", fontSize: 20 }}>
+              {rotuloAcao}{" "}
+              {confirmando.items.length === 1
+                ? `o fornecedor ${confirmando.items[0].fantasia || confirmando.items[0].razao || confirmando.items[0].code}?`
+                : `${confirmando.items.length} fornecedores?`}
+            </h2>
+            {confirmando.action === "excluir" ? (
+              <p style={{ margin: "0 0 10px" }}>Excluir de vez, sem voltar.</p>
+            ) : null}
+            <ul style={{ margin: "0 0 14px", paddingLeft: 18, maxHeight: 180, overflowY: "auto" }}>
+              {confirmando.items.map((item) => (
+                <li key={item.code}>
+                  {item.code} — {item.fantasia || item.razao}
+                </li>
+              ))}
+            </ul>
+            {erroModal ? (
+              <p
+                role="alert"
+                style={{
+                  margin: "0 0 14px",
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  background: "#fdecec",
+                  border: "1px solid #d9534f",
+                  color: "#7a1712",
+                  fontWeight: 600,
+                }}
+              >
+                {erroModal}
+              </p>
+            ) : null}
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <button
+                className="pdv-cad-btn"
+                type="button"
+                disabled={acting}
+                onClick={() => setConfirmando(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                className={confirmando.action === "reativar" ? "pdv-cad-btn pdv-cad-btn-green" : "pdv-cad-btn pdv-cad-btn-red"}
+                type="button"
+                disabled={acting}
+                onClick={() => void confirmarAcao()}
+              >
+                {acting ? "Processando..." : `Sim, ${rotuloAcao.toLowerCase()}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </CadastroShell>
   );
 }

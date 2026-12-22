@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight, Headphones, Landmark, Settings, ShoppingCart, Star, X } from "lucide-react";
-import { bloqueioDaRota } from "../cadastros/usuarios/acessoEvento";
+import { bloqueioDaRota, textoDoEventoBloqueado } from "../cadastros/usuarios/acessoEvento";
 import { PDV_MENUS, hasKnownChildren, openMenuHref, type PdvMenuItem, type PdvMenuRoot } from "./menuData";
 import { filterMenuItems, isNavVisible, type PdvNavId, type PdvUiConfig } from "./pdvUiConfig";
 
@@ -71,6 +71,9 @@ function DrawerItems({
                   <Star className="pdvd-star" size={13} fill="currentColor" aria-hidden="true" />
                 ) : null}
               </span>
+              {item.href && textoDoEventoBloqueado(item.href) ? (
+                <small className="pdvd-evento">{textoDoEventoBloqueado(item.href)}</small>
+              ) : null}
             </button>
           )}
         </li>
@@ -113,10 +116,10 @@ export default function ClassicDrawer({
   if (!open) return null;
 
   const menus = PDV_MENUS.flatMap((root) => {
-    if (!isNavVisible(uiConfig, root.id as PdvNavId)) return [];
-    const items = filterMenuItems(root.items, uiConfig, root.id as PdvNavId);
-    return [{ ...root, items } satisfies PdvMenuRoot];
-  });
+        if (!isNavVisible(uiConfig, root.id as PdvNavId)) return [];
+        const items = filterMenuItems(root.items, uiConfig, root.id as PdvNavId);
+        return [{ ...root, items } satisfies PdvMenuRoot];
+      });
 
   function go(href: string) {
     onClose();

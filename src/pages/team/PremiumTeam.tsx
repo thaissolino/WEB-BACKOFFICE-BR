@@ -1,3 +1,4 @@
+import { sessaoGet } from "../../services/sessaoAba";
 import { useEffect, useState } from "react";
 import { BrToast, PremiumStage } from "../../components/premium/PremiumStage";
 import { api } from "../../services/api";
@@ -20,7 +21,7 @@ export default function PremiumTeam() {
   useEffect(() => {
     const fetchGroups = async () => {
       try {
-        const token = localStorage.getItem("@backoffice:token");
+        const token = sessaoGet("@backoffice:token");
         const response = await api.get("/group/list-all", {
           headers: { Authorization: `Bearer ${token}` },
         });

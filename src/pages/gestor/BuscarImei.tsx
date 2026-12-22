@@ -110,7 +110,7 @@ export default function BuscarImei() {
         </div>
       </form>
 
-      {rastro?.noEstoque ? <p className="pdv-cad-kicker">Entrou no estoque e ainda não teve saída.</p> : null}
+      {rastro?.noEstoque ? <p className="pdv-cad-kicker">Este IMEI está no estoque.</p> : null}
       {rastro && rastro.passos.length && !rastro.passos.some((passo) => passo.passo === "Entrada") ? (
         <p className="pdv-cad-kicker">Esse IMEI não tem entrada no estoque.</p>
       ) : null}

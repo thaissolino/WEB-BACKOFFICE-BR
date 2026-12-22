@@ -46,8 +46,6 @@ function slugPart(value: string) {
 }
 
 export const PDV_DASHBOARD_ACCORDIONS: PdvDashboardWidget[] = [
-  { id: "news", label: "Novidades do Sistema" },
-  { id: "plan", label: "Meu Plano" },
   { id: "birthdays", label: "Aniversariante do Dia" },
   { id: "stock-min", label: "Estoque mínimo" },
   { id: "top-buyers", label: "Clientes que mais compraram nos últimos 30 dias" },
@@ -59,7 +57,6 @@ export const PDV_DASHBOARD_ACCORDIONS: PdvDashboardWidget[] = [
   { id: "billing", label: "Faturamento" },
   { id: "map", label: "Localização de Todos os Clientes" },
   { id: "activities", label: "Atividades" },
-  { id: "social", label: "MÍDIAS SOCIAIS" },
 ];
 
 export const PDV_DASHBOARD_CHROME: PdvDashboardWidget[] = [

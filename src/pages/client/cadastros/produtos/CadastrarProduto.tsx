@@ -14,6 +14,7 @@ import {
   Settings,
 } from "lucide-react";
 import { api, parseError } from "../../../../services/api";
+import { textoPrecoLojas } from "../../avisoSalvo";
 import CadastroShell from "../CadastroShell";
 import { usePermissoesProduto, useVerCusto } from "../usuarios/useVerCusto";
 import PdvTip from "../../dashboard/PdvTip";
@@ -311,7 +312,7 @@ function categorySeed(product: PdvProduct | null): FlatOption[] {
 
 export default function CadastrarProduto() {
   const verCusto = useVerCusto();
-  const { verVenda, editarVenda, editarEstoque, editarPeso } = usePermissoesProduto();
+  const { verVenda, editarVenda, editarEstoque, editarPeso, editarProduto } = usePermissoesProduto();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const editingId = params.get("id") || "";
@@ -443,6 +444,7 @@ export default function CadastrarProduto() {
   }
 
   async function saveIfDirty() {
+    if (!editarProduto) return;
     if (!editingId || !savedKey.current) return;
     const current = formRef.current;
     if (current.categorias.length === 0) {
@@ -466,9 +468,11 @@ export default function CadastrarProduto() {
     const code = codeRef.current;
     mostrarAviso(code ? `Salvando o produto ${code}...` : "Salvando...", false);
     try {
+      let avisoPreco = "";
       if (key !== savedKey.current) {
-        await api.put(`/clients/products/${editingId}`, body);
+        const { data } = await api.put(`/clients/products/${editingId}`, { ...body, storeId: sessionStorage.getItem("pdv-store-id") || "" });
         savedKey.current = key;
+        avisoPreco = textoPrecoLojas(data?.lojas);
       }
       if (photo && photo !== sentPhoto.current) {
         const fileBody = new FormData();
@@ -477,7 +481,7 @@ export default function CadastrarProduto() {
         sentPhoto.current = photo;
       }
       setStatus("");
-      mostrarAviso(code ? `Produto ${code} atualizado com sucesso!` : "Produto atualizado com sucesso!", true);
+      mostrarAviso(avisoPreco || (code ? `Produto ${code} atualizado com sucesso!` : "Produto atualizado com sucesso!"), true);
     } catch (err) {
       const parsed = parseError(err);
       window.clearTimeout(avisoTimer.current);
@@ -575,6 +579,7 @@ export default function CadastrarProduto() {
           <form
             id="pdv-prod-cad-form"
             className="pdv-prod-cad-form"
+            data-leitura={editarProduto ? undefined : "1"}
             onSubmit={onSubmit}
             onFocus={onFormFocus}
             onBlur={onFormBlur}

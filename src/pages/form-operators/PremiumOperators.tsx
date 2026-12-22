@@ -32,8 +32,8 @@ const defaultPermissions = {
   GERENCIAR_INVOICES: {
     enabled: false, INVOICES: false, PRODUTOS: false, FORNECEDORES: false, FRETEIROS: false, OUTROS: false, LOJISTAS: false, TABELA_PRECO: false,
     MEDIA_DOLAR: false, RELATORIOS: false, MELHORES_PRECOS: false, LISTAS_COMPRAS: false, PERDIDOS: false, BUSCAR_IMEI: false, ETIQUETAS: false,
-    PLANO_CONTAS: false, DESPESAS: false, RELATORIO_DRE: false, RELATORIO_ITENS: false, RELATORIO_AUDITORIA: false, RELATORIO_ESTOQUE: false, RELATORIO_IMEI: false,
-    CAIXAS: [], CAIXAS_BR: [], CAIXAS_PERMITIDOS: [], CAIXAS_BR_PERMITIDOS: [],
+    PLANO_CONTAS: false, DESPESAS: false, TRANSFERENCIAS: false, ALTERAR_ENTRE_LOJAS: false, VER_PRECO_CUSTO: false, RELATORIO_DRE: false, RELATORIO_DESPESA: false, RELATORIO_ITENS: false, RELATORIO_AUDITORIA: false, RELATORIO_ESTOQUE: false, RELATORIO_ETIQUETAS: false, RELATORIO_IMEI: false,
+    CAIXAS: [], CAIXAS_BR: [], CAIXAS_LOJAS: [], CAIXAS_PERMITIDOS: [], CAIXAS_BR_PERMITIDOS: [], CAIXAS_LOJAS_PERMITIDOS: [],
   },
   GERENCIAR_TOKENS: { enabled: false, FORNECEDORES: [], RECOLHEDORES: [], OPERAÇÕES: false, LUCROS: false, LUCROS_RECOLHEDORES: false },
   GERENCIAR_BOLETOS: { enabled: false },
@@ -64,12 +64,17 @@ function initials(name: string) {
   return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "OP";
 }
 
-const ABERTOS_ANTIGOS = ["MELHORES_PRECOS", "LISTAS_COMPRAS", "PERDIDOS", "BUSCAR_IMEI", "TABELA_PRECO", "PLANO_CONTAS", "DESPESAS", "RELATORIO_DRE", "RELATORIO_ITENS", "RELATORIO_AUDITORIA", "RELATORIO_ESTOQUE", "RELATORIO_IMEI", "ETIQUETAS"];
+const ABERTOS_ANTIGOS = ["MELHORES_PRECOS", "LISTAS_COMPRAS", "PERDIDOS", "BUSCAR_IMEI", "TABELA_PRECO", "PLANO_CONTAS", "DESPESAS", "RELATORIO_DRE", "RELATORIO_DESPESA", "RELATORIO_ITENS", "RELATORIO_AUDITORIA", "RELATORIO_ESTOQUE", "RELATORIO_IMEI", "ETIQUETAS"];
 
 function normalizarPermissoes(saved?: Record<string, any>) {
   const base = structuredClone(defaultPermissions);
   const atual = saved || {};
   const invoices = { ...base.GERENCIAR_INVOICES, ...(atual.GERENCIAR_INVOICES || {}) };
+  if (!invoices.CAIXAS_PERMITIDOS?.length && invoices.CAIXAS?.length) invoices.CAIXAS_PERMITIDOS = invoices.CAIXAS;
+  if (!invoices.CAIXAS_BR_PERMITIDOS?.length && invoices.CAIXAS_BR?.length) invoices.CAIXAS_BR_PERMITIDOS = invoices.CAIXAS_BR;
+  if (!invoices.CAIXAS_LOJAS_PERMITIDOS?.length && invoices.CAIXAS_LOJAS?.length) invoices.CAIXAS_LOJAS_PERMITIDOS = invoices.CAIXAS_LOJAS;
+  if (invoices.ALTERAR_ENTRE_LOJAS !== true) invoices.ALTERAR_ENTRE_LOJAS = false;
+  if (invoices.VER_PRECO_CUSTO !== true) invoices.VER_PRECO_CUSTO = false;
   if (atual.GERENCIAR_INVOICES?.enabled && typeof atual.GERENCIAR_INVOICES?.MELHORES_PRECOS !== "boolean") {
     ABERTOS_ANTIGOS.forEach((chave) => { invoices[chave] = true; });
   }
@@ -85,25 +90,76 @@ function normalizarPermissoes(saved?: Record<string, any>) {
   };
 }
 
-function permissoesParaSalvar(perms: Record<string, any>) {
+function normalizarCaixa(nome: unknown) {
+  return String(nome ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").replace(/\s*[-–]\s*/g, " — ").trim().toLocaleUpperCase("pt-BR");
+}
+// JAIR BOLSONARO e JESSICA DIAS soltos nao existem nas liberacoes:
+// o caixa real entra como "VILASTORE — JESSICA DIAS".
+function semCaixaSolto(nomes: string[]) {
+  return nomes.filter((nome) => {
+    const normalizado = normalizarCaixa(nome);
+    return normalizado !== "JAIR BOLSONARO" && normalizado !== "JESSICA DIAS" && normalizado !== "NOVO";
+  });
+}
+function canonizarCaixas(escolhidos: unknown, validos: string[]) {
+  if (!Array.isArray(escolhidos) || !validos.length) return escolhidos;
+  const resultado: string[] = [];
+  for (const bruto of escolhidos) {
+    const nome = normalizarCaixa(bruto);
+    if (!nome || nome === "JAIR BOLSONARO") continue;
+    let canonico = validos.find((valido) => normalizarCaixa(valido) === nome);
+    if (!canonico) {
+      const candidatos = validos.filter((valido) => normalizarCaixa(valido).endsWith(` — ${nome}`));
+      if (candidatos.length === 1) canonico = candidatos[0];
+    }
+    if (canonico && !resultado.includes(canonico)) resultado.push(canonico);
+  }
+  return resultado;
+}
+
+function permissoesParaSalvar(perms: Record<string, any>, caixa: string[] = [], caixaBR: string[] = [], caixaLojas: string[] = []) {
   const invoices = { ...(perms.GERENCIAR_INVOICES || {}) };
-  const algum = Object.entries(invoices).some(([chave, valor]) => chave !== "enabled" && chave !== "CAIXAS" && chave !== "CAIXAS_BR" && (valor === true || (Array.isArray(valor) && valor.length > 0)));
+  // Caixa antigo/inexistente nao salva; nome solto antigo vira o rotulo
+  // com loja quando unico, sem apagar liberacao ja feita.
+  invoices.CAIXAS_PERMITIDOS = canonizarCaixas(invoices.CAIXAS_PERMITIDOS, caixa);
+  invoices.CAIXAS_BR_PERMITIDOS = canonizarCaixas(invoices.CAIXAS_BR_PERMITIDOS, caixaBR);
+  invoices.CAIXAS_LOJAS_PERMITIDOS = canonizarCaixas(invoices.CAIXAS_LOJAS_PERMITIDOS, caixaLojas);
+  const algum = Object.entries(invoices).some(([chave, valor]) => chave !== "enabled" && chave !== "CAIXAS" && chave !== "CAIXAS_BR" && chave !== "CAIXAS_LOJAS" && (valor === true || (Array.isArray(valor) && valor.length > 0)));
   invoices.enabled = algum;
   return { ...perms, GERENCIAR_INVOICES: invoices };
 }
 
 function errorText(error: unknown, fallback: string) {
-  const data = (error as { response?: { data?: { message?: string } } })?.response?.data;
-  if (typeof data?.message === "string" && data.message.trim()) return data.message;
+  const data = (error as { response?: { data?: { friend?: string; message?: string } } })?.response?.data;
+  if (typeof data?.friend === "string" && data.friend.trim()) return data.friend;
+  if (typeof data?.message === "string" && data.message.trim() && data.message !== "Internal server error.") return data.message;
   if (error instanceof Error && error.message) return error.message;
   return fallback;
+}
+
+// Caixas das liberacoes guardados no navegador: a ficha ja abre preenchida
+// com a ultima lista e a busca nova atualiza atras, sem tela vazia.
+const CAIXAS_CACHE = "@operadores:caixas";
+type ListasCaixasCache = { caixas: string[]; caixasBR: string[]; caixasLojas: string[] };
+function lerCaixasGuardadas(): ListasCaixasCache {
+  try {
+    const bruto = JSON.parse(localStorage.getItem(CAIXAS_CACHE) || "{}");
+    const lista = (valor: unknown) => Array.isArray(valor) ? valor.filter((item) => typeof item === "string") : [];
+    return { caixas: semCaixaSolto(lista(bruto.caixas)), caixasBR: semCaixaSolto(lista(bruto.caixasBR)), caixasLojas: semCaixaSolto(lista(bruto.caixasLojas)) };
+  } catch { return { caixas: [], caixasBR: [], caixasLojas: [] }; }
+}
+function guardarCaixas(listas: ListasCaixasCache) {
+  try { localStorage.setItem(CAIXAS_CACHE, JSON.stringify(listas)); } catch { /* sem cache, segue */ }
 }
 
 export default function PremiumOperators() {
   const [fornecedores, setFornecedores] = useState<string[]>([]);
   const [recolhedores, setRecolhedores] = useState<string[]>([]);
-  const [caixa, setCaixa] = useState<string[]>([]);
-  const [caixaBR, setCaixaBR] = useState<string[]>([]);
+  const caixasGuardadas = lerCaixasGuardadas();
+  const [caixa, setCaixa] = useState<string[]>(caixasGuardadas.caixas);
+  const [caixaBR, setCaixaBR] = useState<string[]>(caixasGuardadas.caixasBR);
+  const [caixaLojas, setCaixaLojas] = useState<string[]>(caixasGuardadas.caixasLojas);
+  const [carregandoCaixas, setCarregandoCaixas] = useState(true);
   const equipeInicial = lerOperadores() as Operator[];
   const [operators, setOperators] = useState<Operator[]>(equipeInicial);
   const [currentOperator, setCurrentOperator] = useState<Operator | null>(null);
@@ -114,6 +170,9 @@ export default function PremiumOperators() {
   const [saving, setSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [avisoSenha, setAvisoSenha] = useState("");
+  const [lojas, setLojas] = useState<Array<{ id: string; name: string; lojista: string }>>([]);
+  const [gruposLoja, setGruposLoja] = useState<string[]>([]);
+  const [acessoLoja, setAcessoLoja] = useState({ ligado: false, storeIds: [] as string[], grupo: "" });
   const [toast, setToast] = useState({ open: false, message: "" });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
@@ -139,12 +198,18 @@ export default function PremiumOperators() {
     { id: "VENDAS_CONCLUIDAS", name: "Vendas concluídas", description: "Vendas concluídas e etiqueta da venda", category: "Movimentações" },
     { id: "PLANO_CONTAS", name: "Plano de contas", description: "Financeiro, plano de contas", category: "Movimentações", bucket: "invoices" },
     { id: "DESPESAS", name: "Despesas e receitas", description: "Listar e cadastrar despesas e receitas", category: "Movimentações", bucket: "invoices" },
+    { id: "TRANSFERENCIAS", name: "Transferências", description: "Enviar e receber transferência entre estoques", category: "Movimentações", bucket: "invoices" },
+    { id: "ALTERAR_ENTRE_LOJAS", name: "Alterar entre lojas", description: "Permite ir para o estoque 2", category: "Movimentações", bucket: "invoices" },
     { id: "CAIXAS_PERMITIDOS", name: "Caixas", description: "Quais caixas esta pessoa abre", category: "Caixas", bucket: "invoices", kind: "list", subPermissions: [{ id: "CAIXAS_PERMITIDOS", label: "Caixas", options: caixa }] },
     { id: "CAIXAS_BR_PERMITIDOS", name: "Caixas BR", description: "Quais caixas BR esta pessoa abre", category: "Caixas", bucket: "invoices", kind: "list", subPermissions: [{ id: "CAIXAS_BR_PERMITIDOS", label: "Caixas BR", options: caixaBR }] },
+    { id: "CAIXAS_LOJAS_PERMITIDOS", name: "Caixas Lojas", description: "Quais caixas das lojas esta pessoa abre", category: "Caixas", bucket: "invoices", kind: "list", subPermissions: [{ id: "CAIXAS_LOJAS_PERMITIDOS", label: "Caixas Lojas", options: caixaLojas }] },
+    { id: "VER_PRECO_CUSTO", name: "Visualizar preço de custo", description: "Mostra custo e lucro nos relatórios. Desmarcado, some.", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_DRE", name: "DRE gerencial", description: "Relatório DRE", category: "Relatórios", bucket: "invoices" },
+    { id: "RELATORIO_DESPESA", name: "Despesa mensal", description: "Relatório de despesa por mês e centro de custo", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_ITENS", name: "Itens das vendas", description: "Relatório de itens das vendas", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_AUDITORIA", name: "Auditoria estoque", description: "Auditoria de estoque", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_ESTOQUE", name: "Estoque", description: "Relatório de estoque", category: "Relatórios", bucket: "invoices" },
+    { id: "RELATORIO_ETIQUETAS", name: "Etiquetas", description: "Gerar etiquetas de produto", category: "Relatórios", bucket: "invoices" },
     { id: "RELATORIO_IMEI", name: "Buscar IMEI", description: "Movimentação do IMEI no estoque", category: "Relatórios", bucket: "invoices" },
     { id: "CRIAR_USUARIO", name: "Criar usuário", description: "Cadastro antigo de usuário", category: "Equipe" },
     { id: "GERENCIAR_GRUPOS", name: "Gerenciar grupos", description: "Grupos da mensageria", category: "Equipe" },
@@ -167,17 +232,11 @@ export default function PremiumOperators() {
     if (!jaTem) setLoading(true)
     const lista = buscarOperadores()
     const apoios = Promise.all([
-      api.get("/suppliers/list_suppliers"),
-      api.get("/collectors/list_collectors"),
-      api.get("/invoice/carriers"),
-      api.get("/invoice/supplier"),
-      api.get("/invoice/partner"),
-    ]).then(([suppliers, collectors, caixa1, caixa2, caixaBrRes]) => {
-      setFornecedores(suppliers.data.map((item: { name: string }) => item.name));
-      setRecolhedores(collectors.data.map((item: { name: string }) => item.name));
-      setCaixa([...caixa1.data.map((item: { name: string }) => item.name), ...caixa2.data.map((item: { name: string }) => item.name)]);
-      setCaixaBR(caixaBrRes.data.brl.map((item: { name: string }) => item.name));
-    }).catch(() => undefined)
+      api.get("/suppliers/list_suppliers").then(({ data }) => setFornecedores(data.map((item: { name: string }) => item.name))).catch(() => undefined),
+      api.get("/collectors/list_collectors").then(({ data }) => setRecolhedores(data.map((item: { name: string }) => item.name))).catch(() => undefined),
+    ])
+    void api.get("/operadores/lojas").then(({ data }) => setLojas(data.lojas || [])).catch(() => undefined)
+    void api.get("/operadores/grupos").then(({ data }) => setGruposLoja(data.grupos || [])).catch(() => undefined)
     try {
       const rows = await lista
       setOperators(rows as Operator[])
@@ -194,6 +253,21 @@ export default function PremiumOperators() {
   useEffect(() => {
     loadOperatorsFromDB();
   }, []);
+
+  useEffect(() => {
+    const ids = acessoLoja.storeIds;
+    let vivo = true;
+    api.get("/operadores/caixas", { params: { storeIds: ids.join(",") } })
+      .then(({ data }) => {
+        if (!vivo) return;
+        const listas = { caixas: semCaixaSolto(data.caixas || []), caixasBR: semCaixaSolto(data.caixasBR || []), caixasLojas: semCaixaSolto(data.caixasLojas || []) };
+        setCaixa(listas.caixas); setCaixaBR(listas.caixasBR); setCaixaLojas(listas.caixasLojas);
+        guardarCaixas(listas);
+      })
+      .catch(() => undefined)
+      .finally(() => { if (vivo) setCarregandoCaixas(false); });
+    return () => { vivo = false; };
+  }, [acessoLoja.storeIds.join(",")]);
 
   useEffect(() => {
     if (!avisoSenha) return;
@@ -232,6 +306,13 @@ export default function PremiumOperators() {
       status: operator.status.toLocaleLowerCase() as "active" | "inactive" | "pending",
     });
     setSelectedPermissions(normalizarPermissoes(operator.permissions));
+    const acesso = operator.permissions?.ACESSO_LOJA || {};
+    const ids = Array.isArray(acesso.storeIds) ? acesso.storeIds.map(String) : acesso.storeId ? [String(acesso.storeId)] : [];
+    setAcessoLoja({
+      ligado: acesso.enabled === true,
+      storeIds: ids,
+      grupo: String(acesso.grupo || ""),
+    });
   }
 
   function newOperator() {
@@ -242,23 +323,30 @@ export default function PremiumOperators() {
     setAvisoSenha("");
     setFormData({ ...emptyForm });
     setSelectedPermissions(structuredClone(defaultPermissions));
+    setAcessoLoja({ ligado: false, storeIds: [], grupo: "" });
   }
 
   async function saveOperator() {
     const { name, email, password, confirmPassword, status, accessPassword } = formData;
     const isNew = !formData.id;
     if (!name || !email) { setToast({ open: true, message: "Preencha nome e e-mail." }); return; }
-    if (isNew && !password) { setToast({ open: true, message: "Informe uma senha para o operador novo." }); return; }
-    if (password && password !== confirmPassword) { setToast({ open: true, message: "As senhas não coincidem." }); return; }
+    if (!isNew && password && password !== confirmPassword) { setToast({ open: true, message: "As senhas não coincidem." }); return; }
+    if (acessoLoja.ligado && (!acessoLoja.storeIds.length || !acessoLoja.grupo)) {
+      setToast({ open: true, message: "Escolha ao menos uma loja e o grupo." });
+      return;
+    }
     setSaving(true);
     let responseEmailSent = false;
     try {
       if (isNew) {
         const createdResponse = await api.post("/users_operators", {
           id: "", name, email, status, lastAccess: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-          permissions: permissoesParaSalvar(JSON.parse(JSON.stringify(selectedPermissions))),
-          ...(password ? { password } : {}),
-          ...(accessPassword ? { accessPassword } : {}),
+          permissions: permissoesParaSalvar({
+            ...JSON.parse(JSON.stringify(selectedPermissions)),
+            ACESSO_LOJA: acessoLoja.ligado
+              ? { enabled: true, storeIds: acessoLoja.storeIds, storeId: acessoLoja.storeIds[0] || "", grupo: acessoLoja.grupo }
+              : { enabled: false, storeIds: [], storeId: "", grupo: "" },
+          }, caixa, caixaBR, caixaLojas),
         });
         responseEmailSent = createdResponse.data?.emailSent === true;
       } else {
@@ -267,24 +355,35 @@ export default function PremiumOperators() {
         const updatedResponse = await api.patch(`/users_operators/${operators[operatorIndex].id}`, {
           id: operators[operatorIndex].id, name, email, status, lastAccess: null,
           createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-          permissions: permissoesParaSalvar(JSON.parse(JSON.stringify(selectedPermissions))),
+          permissions: permissoesParaSalvar({
+            ...JSON.parse(JSON.stringify(selectedPermissions)),
+            ACESSO_LOJA: acessoLoja.ligado
+              ? { enabled: true, storeIds: acessoLoja.storeIds, storeId: acessoLoja.storeIds[0] || "", grupo: acessoLoja.grupo }
+              : { enabled: false, storeIds: [], storeId: "", grupo: "" },
+          }, caixa, caixaBR, caixaLojas),
           ...(password ? { password } : {}), ...(accessPassword ? { accessPassword } : {}),
         });
         responseEmailSent = updatedResponse.data?.emailSent === true;
         setFormData((prev) => ({ ...prev, password: "", confirmPassword: "", accessPassword: "" }));
       }
-      if (password) {
+      if (isNew) {
+        setAvisoSenha("");
+      } else if (password) {
         setAvisoSenha(responseEmailSent ? `Senha nova enviada para ${email}.` : "Senha nova salva. O e-mail não saiu.");
       } else {
         setAvisoSenha("");
       }
       setToast({
         open: true,
-        message: password
+        message: isNew
           ? responseEmailSent
-            ? "Senha nova enviada."
-            : "Senha nova salva. O e-mail não saiu."
-          : "Salvo.",
+            ? "Cadastro efetuado. A senha foi enviada por e-mail."
+            : "Cadastro efetuado. O e-mail não saiu."
+          : password
+            ? responseEmailSent
+              ? "Senha nova enviada."
+              : "Senha nova salva. O e-mail não saiu."
+            : "Salvo.",
       });
     } catch (error) {
       setToast({ open: true, message: errorText(error, "Não foi possível salvar o operador.") });
@@ -370,13 +469,14 @@ export default function PremiumOperators() {
   }
 
   const visibleOperators = operators
-    .filter((operator) => operator.role !== "MASTER")
     .filter((operator) => !searchTerm || operator.name.toLowerCase().includes(searchTerm.toLowerCase()) || operator.email.toLowerCase().includes(searchTerm.toLowerCase()));
 
   function acessoLigado(item: Permission) {
     if (item.bucket === "invoices") {
       const valor = selectedPermissions.GERENCIAR_INVOICES?.[item.id];
-      return Array.isArray(valor) ? valor.length > 0 : Boolean(valor);
+      if (!Array.isArray(valor)) return Boolean(valor);
+      const opcoes = item.subPermissions?.[0]?.options;
+      return opcoes ? valor.some((nome: string) => opcoes.includes(nome)) : valor.length > 0;
     }
     return Boolean(selectedPermissions[item.id]?.enabled);
   }
@@ -402,7 +502,7 @@ export default function PremiumOperators() {
       map.set(item.category, list);
     });
     return CATEGORY_ORDER.filter((name) => map.has(name)).map((name) => ({ name, items: map.get(name)! }));
-  }, [fornecedores, recolhedores, caixa, caixaBR]);
+  }, [fornecedores, recolhedores, caixa, caixaBR, caixaLojas]);
 
   return (
     <div className="op-page">
@@ -435,37 +535,98 @@ export default function PremiumOperators() {
                   <option value="pending">Pendente</option>
                 </select>
               </label>
-              <label className="op-field">
-                <span>Senha <em>· Gerar senha grava e envia para o e-mail.</em></span>
-                <span className="op-secret">
-                  <input type={showPassword ? "text" : "password"} value={formData.password} autoComplete="new-password" onChange={(event) => setFormData((current) => ({ ...current, password: event.target.value }))} />
-                  <button className="op-eye" type="button" aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} onClick={() => setShowPassword((current) => !current)}>
-                    {showPassword ? <Eye size={16} /> : <EyeOff size={16} />}
-                  </button>
-                </span>
-              </label>
-              <label className="op-field">
-                <span>Confirmar senha</span>
-                <span className="op-secret">
-                  <input type={showPassword ? "text" : "password"} value={formData.confirmPassword} autoComplete="new-password" onChange={(event) => setFormData((current) => ({ ...current, confirmPassword: event.target.value }))} />
-                  <button className="op-eye" type="button" aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} onClick={() => setShowPassword((current) => !current)}>
-                    {showPassword ? <Eye size={16} /> : <EyeOff size={16} />}
-                  </button>
-                </span>
-              </label>
-              <label className="op-field">
-                <span>Senha de acesso <em>· em branco mantém a atual</em></span>
-                <span className="op-secret">
-                  <input type={showPassword ? "text" : "password"} value={formData.accessPassword} autoComplete="new-password" onChange={(event) => setFormData((current) => ({ ...current, accessPassword: event.target.value }))} />
-                  <button className="op-eye" type="button" aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} onClick={() => setShowPassword((current) => !current)}>
-                    {showPassword ? <Eye size={16} /> : <EyeOff size={16} />}
-                  </button>
-                </span>
-              </label>
+              {formData.id ? (
+                <>
+                  <label className="op-field">
+                    <span>Senha</span>
+                    <span className="op-secret">
+                      <input type={showPassword ? "text" : "password"} value={formData.password} autoComplete="new-password" onChange={(event) => setFormData((current) => ({ ...current, password: event.target.value }))} />
+                      <button className="op-eye" type="button" aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} onClick={() => setShowPassword((current) => !current)}>
+                        {showPassword ? <Eye size={16} /> : <EyeOff size={16} />}
+                      </button>
+                    </span>
+                  </label>
+                  <label className="op-field">
+                    <span>Confirmar senha</span>
+                    <span className="op-secret">
+                      <input type={showPassword ? "text" : "password"} value={formData.confirmPassword} autoComplete="new-password" onChange={(event) => setFormData((current) => ({ ...current, confirmPassword: event.target.value }))} />
+                      <button className="op-eye" type="button" aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} onClick={() => setShowPassword((current) => !current)}>
+                        {showPassword ? <Eye size={16} /> : <EyeOff size={16} />}
+                      </button>
+                    </span>
+                  </label>
+                  <label className="op-field">
+                    <span>Senha de acesso</span>
+                    <span className="op-secret">
+                      <input type={showPassword ? "text" : "password"} value={formData.accessPassword} autoComplete="new-password" onChange={(event) => setFormData((current) => ({ ...current, accessPassword: event.target.value }))} />
+                      <button className="op-eye" type="button" aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"} onClick={() => setShowPassword((current) => !current)}>
+                        {showPassword ? <Eye size={16} /> : <EyeOff size={16} />}
+                      </button>
+                    </span>
+                  </label>
+                </>
+              ) : null}
             </div>
+            <p className="op-hint">{formData.id ? "Gerar senha grava e envia para o e-mail. Campo em branco mantém a senha atual." : "A senha aleatória vai para o e-mail. No primeiro acesso ele coloca a senha dele."}</p>
+            <section className="op-loja">
+              <h3>Acesso à loja</h3>
+              <label className="op-loja-check">
+                <input
+                  type="checkbox"
+                  checked={acessoLoja.ligado}
+                  onChange={(event) => setAcessoLoja((atual) => ({ ...atual, ligado: event.target.checked }))}
+                />
+                <span>Também entra em lojas</span>
+              </label>
+              <p>{acessoLoja.ligado ? "Mesmo e-mail e mesma senha. Toque nas lojas e no grupo." : "Desmarcado, entra só no backoffice."}</p>
+              {acessoLoja.ligado ? (
+                <div className="op-loja-linha">
+                  <div className="op-loja-bloco">
+                    <span>Lojas</span>
+                    <div className="op-chips">
+                      {lojas.map((loja) => {
+                        const marcada = acessoLoja.storeIds.includes(loja.id);
+                        const dono = loja.lojista && loja.lojista.trim().toLowerCase() !== loja.name.trim().toLowerCase() ? loja.lojista : "";
+                        return (
+                          <button
+                            key={loja.id}
+                            className="op-chip"
+                            type="button"
+                            data-on={marcada ? "true" : "false"}
+                            onClick={() => setAcessoLoja((atual) => ({
+                              ...atual,
+                              storeIds: marcada ? atual.storeIds.filter((id) => id !== loja.id) : [...atual.storeIds, loja.id],
+                            }))}
+                          >
+                            {loja.name}
+                            {dono ? <small>{dono}</small> : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="op-loja-bloco">
+                    <span>Grupo</span>
+                    <div className="op-chips">
+                      {gruposLoja.map((grupo) => (
+                        <button
+                          key={grupo}
+                          className="op-chip"
+                          type="button"
+                          data-on={acessoLoja.grupo === grupo ? "true" : "false"}
+                          onClick={() => setAcessoLoja((atual) => ({ ...atual, grupo }))}
+                        >
+                          {grupo}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </section>
             {avisoSenha ? <p className="op-senha-ok" role="status">{avisoSenha}</p> : null}
             <div className="op-actions">
-              <button className="op-btn" type="button" onClick={generatePassword} disabled={saving}>Gerar senha</button>
+              {formData.id ? <button className="op-btn" type="button" onClick={generatePassword} disabled={saving}>Gerar senha</button> : null}
               <button className="op-btn op-btn-ink" type="submit" disabled={saving}>Salvar</button>
               {formData.id ? <button className="op-btn op-btn-red" type="button" onClick={() => setConfirmOpen(true)}>Excluir</button> : null}
             </div>
@@ -508,9 +669,11 @@ export default function PremiumOperators() {
                           {permission.subPermissions.map((sub) => {
                             const value = selectedPermissions[permissionId]?.[sub.id];
                             if (sub.options) {
-                              const selected = Array.isArray(value) ? value : [];
+                              const ehCaixa = sub.id === "CAIXAS_PERMITIDOS" || sub.id === "CAIXAS_BR_PERMITIDOS" || sub.id === "CAIXAS_LOJAS_PERMITIDOS";
+                              const selected = (Array.isArray(value) ? value : []).filter((item: string) => !ehCaixa || sub.options!.includes(item));
                               const query = (listQuery[sub.id] || "").trim().toLowerCase();
-                              const options = sub.options.filter((item) => !query || item.toLowerCase().includes(query));
+                              const todas = ehCaixa ? sub.options : Array.from(new Set([...selected, ...sub.options]));
+                              const options = todas.filter((item) => !query || item.toLowerCase().includes(query));
                               return (
                                 <div key={sub.id}>
                                   <div className="op-inline">
@@ -521,7 +684,7 @@ export default function PremiumOperators() {
                                   </div>
                                   <input className="op-filter" value={listQuery[sub.id] || ""} onChange={(event) => setListQuery((current) => ({ ...current, [sub.id]: event.target.value }))} placeholder={`Buscar em ${sub.label.toLowerCase()}`} />
                                   <div className="op-options">
-                                    {options.length === 0 ? <p className="op-empty">Nada com esse nome.</p> : null}
+                                    {options.length === 0 ? <p className="op-empty">{query ? "Nada com esse nome." : carregandoCaixas ? "Carregando caixas..." : "Nenhum caixa encontrado."}</p> : null}
                                     {options.map((opt) => (
                                       <label className="op-check" key={opt}>
                                         <input
@@ -610,12 +773,12 @@ export default function PremiumOperators() {
         </div>
       ) : null}
 
-      {toast.open && toast.message === "Salvo." ? (
+      {toast.open && (toast.message === "Salvo." || toast.message.startsWith("Cadastro efetuado")) ? (
         <div className="op-dialog" role="dialog" aria-modal="true" aria-labelledby="op-salvo" onClick={() => setToast({ open: false, message: "" })}>
           <div className="op-dialog-card op-salvo-card" onClick={(event) => event.stopPropagation()}>
             <span className="op-salvo-marca" aria-hidden="true"><Check size={22} /></span>
-            <h2 id="op-salvo">Salvo</h2>
-            <p>A ficha deste operador foi gravada.</p>
+            <h2 id="op-salvo">{toast.message.startsWith("Cadastro efetuado") ? "Cadastro efetuado" : "Salvo"}</h2>
+            <p>{toast.message.startsWith("Cadastro efetuado") ? (toast.message.includes("não saiu") ? "O e-mail não saiu." : "A senha foi enviada por e-mail.") : "A ficha deste operador foi gravada."}</p>
             <button className="op-btn op-btn-ink" type="button" onClick={() => setToast({ open: false, message: "" })}>Ok</button>
           </div>
         </div>

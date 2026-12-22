@@ -3,7 +3,7 @@ import ModalCaixa from "../modals/ModalCaixa";
 import { api } from "../../../../services/api";
 import Swal from "sweetalert2";
 import { GenericSearchSelect } from "./SearchSelect";
-import { Loader2 } from "lucide-react";
+import { ArrowDownCircle, Building2, Landmark, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Truck, HandCoins, Handshake, CircleDollarSign, X } from "lucide-react";
 import { useBalanceStore } from "../../../../store/useBalanceStore";
@@ -11,6 +11,14 @@ import { BalanceSharp } from "@mui/icons-material";
 import { useNotification } from "../../../../hooks/notification";
 import { formatDateIn } from "../../../tokens-management/components/format";
 import { usePermissionStore } from "../../../../store/permissionsStore";
+import { caixaLiberado, listaCaixasLiberadas, normalizarNomeCaixa } from "../../../../store/acessoGestao";
+import ModalVinculoBanco from "../modals/ModalVinculoBanco";
+import ModalAbatimentoBanco from "../modals/ModalAbatimentoBanco";
+import {
+  formatarDocumentoBanco,
+  obterVinculoPorCaixa,
+  type VilaVaultLinkItem,
+} from "../../../../services/vilaVault";
 
 function formatBrl(value: number, decimals = 2) {
   return new Intl.NumberFormat("pt-BR", {
@@ -71,6 +79,115 @@ interface TransactionHistory {
   value: number;
   isInvoice: boolean;
   direction: "IN" | "OUT";
+  loja?: string;
+  lojaId?: string;
+}
+
+type LojaCaixa = { id: string; name: string; storeId?: string | null; storeLabel?: string | null; balance?: number };
+
+function rotuloLoja(loja: LojaCaixa) {
+  return loja.storeLabel || loja.name;
+}
+
+function porNome(a: { name?: string }, b: { name?: string }) {
+  return String(a?.name || "").localeCompare(String(b?.name || ""), "pt-BR", { sensitivity: "base" });
+}
+
+function rotuloLojaCaixa(loja: LojaCaixa) {
+  const pronto = String(loja.storeLabel || "").trim();
+  if (pronto) return pronto.replace(/\s+-\s+/, " — ");
+  return String(loja.name || "").trim();
+}
+
+function nomeClienteDe(item: { name?: string; clientName?: string }) {
+  const direto = String(item.clientName || "").trim();
+  if (direto) return direto;
+  const nome = String(item.name || "").trim();
+  return (nome.split(" · ")[0] || nome).trim();
+}
+
+function nomeCaixaDe(item: { name?: string; storeLabel?: string | null }) {
+  const loja = String(item.storeLabel || "").trim();
+  if (loja) return loja;
+  const nome = String(item.name || "").trim();
+  const partes = nome.split(" · ");
+  return (partes.length > 1 ? partes.slice(1).join(" · ") : nome).trim();
+}
+
+function nomeVisivel(grupo: { name?: string; clientName?: string }) {
+  return nomeClienteDe(grupo);
+}
+
+function contaDeDemonstracao(item?: { name?: string; clientName?: string; lojas?: LojaCaixa[] }) {
+  const nomes = [nomeClienteDe(item || {}), ...(item?.lojas || []).map((loja) => `${loja.name || ""} ${loja.storeLabel || ""}`)];
+  return nomes.some((nome) => {
+    const texto = String(nome || "").toLocaleUpperCase("pt-BR");
+    return texto.includes("SANDBOX") || texto.includes("TESTE") || normalizarNomeCaixa(nome) === "JAIR BOLSONARO" || normalizarNomeCaixa(nome) === "JESSICA DIAS" || normalizarNomeCaixa(nome) === "NOVO";
+  });
+}
+
+function lojasDaPessoa(item?: { lojas?: LojaCaixa[] }) {
+  return (item?.lojas || []).filter((loja) => loja.storeId || String(loja.storeLabel || "").trim());
+}
+
+function lojistaApagado(item: { clientId?: string | null; clientName?: string | null }) {
+  return Boolean(item.clientId) && !String(item.clientName || "").trim();
+}
+
+function agruparParceiros(items: any[]) {
+  const grupos = new Map<string, any>();
+  const avulsos: any[] = [];
+  for (const item of items) {
+    if (lojistaApagado(item)) continue;
+    const cliente = nomeClienteDe(item);
+    const chave = item.clientId || (String(item.name || "").includes(" · ") ? `nome:${cliente}` : "");
+    if (item.typeInvoice !== "parceiro" || !chave) {
+      avulsos.push(item);
+      continue;
+    }
+    const atual = grupos.get(chave) || {
+      id: item.clientId ? `cliente:${item.clientId}` : `cliente:${chave}`,
+      name: cliente,
+      clientName: cliente,
+      typeInvoice: "parceiro",
+      clientId: item.clientId || null,
+      lojas: [] as LojaCaixa[],
+    };
+    atual.lojas.push({
+      id: item.id,
+      name: item.name,
+      storeId: item.storeId,
+      storeLabel: nomeCaixaDe(item),
+      balance: Number(item.balance) || 0,
+    });
+    if (item.clientName) atual.clientName = item.clientName;
+    atual.name = nomeVisivel(atual);
+    grupos.set(chave, atual);
+  }
+  for (const grupo of grupos.values()) {
+    grupo.lojas.sort((a: LojaCaixa, b: LojaCaixa) => porNome({ name: rotuloLojaCaixa(a) }, { name: rotuloLojaCaixa(b) }));
+    grupo.name = nomeVisivel(grupo);
+  }
+  return [...grupos.values(), ...avulsos].sort(porNome);
+}
+
+function saldoLocal(item: any) {
+  if (Array.isArray(item?.lojas) && item.lojas.length) {
+    return item.lojas.reduce((sum: number, loja: LojaCaixa) => sum + (Number(loja.balance) || 0), 0);
+  }
+  return Number(item?.balance) || 0;
+}
+
+function idsDeCaixa(item: any) {
+  if (Array.isArray(item?.lojas) && item.lojas.length) return item.lojas.map((loja: LojaCaixa) => loja.id);
+  return item?.id ? [item.id] : [];
+}
+
+function caixaIdDoBanco(item: any, lojaId?: string) {
+  if (lojaId && !String(lojaId).startsWith("cliente:")) return lojaId;
+  if (Array.isArray(item?.lojas) && item.lojas[0]?.id) return item.lojas[0].id;
+  if (item?.id && !String(item.id).startsWith("cliente:")) return item.id;
+  return "";
 }
 
 export const CaixasTabBrl = () => {
@@ -91,15 +208,23 @@ export const CaixasTabBrl = () => {
     total: number;
     date: string;
     estornada: boolean;
-    lines: Array<{ name: string; code: string; qty: number; price: number }>;
+    lines: Array<{ name: string; code: string; qty: number; price: number; imeis?: string[] }>;
+    imeis?: string[];
   } | null>(null);
+  const [pedidoSumiu, setPedidoSumiu] = useState<string | null>(null);
 
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [selectedLojaId, setSelectedLojaId] = useState("");
   const [loadingFetch, setLoadingFetch] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [loadingFetch2, setLoadingFetch2] = useState(false);
   const [loadingFetch3, setLoadingFetch3] = useState(false);
   const [loadingClearId, setLoadingClearId] = useState<string | null>(null);
+  const [moverAlvo, setMoverAlvo] = useState<TransactionHistory | null>(null);
+  const [moverDestinoId, setMoverDestinoId] = useState("");
+  const [moverMotivo, setMoverMotivo] = useState("");
+  const [movendo, setMovendo] = useState(false);
+  const [erroMover, setErroMover] = useState("");
   const [formData, setFormData] = useState({
     date: new Date().toLocaleDateString("en-CA"),
     value: "",
@@ -119,15 +244,49 @@ export const CaixasTabBrl = () => {
   const [activeFilterStartDate, setActiveFilterStartDate] = useState<string>("");
   const [activeFilterEndDate, setActiveFilterEndDate] = useState<string>("");
   const {getPermissions, permissions,user} = usePermissionStore()
+  const [bankLink, setBankLink] = useState<VilaVaultLinkItem | null>(null);
+  const [loadingBankLink, setLoadingBankLink] = useState(false);
+  const [bankModalOpen, setBankModalOpen] = useState(false);
+  const [abateModalMode, setAbateModalMode] = useState<"REPASSE" | "PAGAR_FORNECEDOR" | null>(null);
+  const caixaBancoId = caixaIdDoBanco(selectedEntity, selectedLojaId);
+
+  useEffect(() => {
+    if (!caixaBancoId || selectedEntity?.typeInvoice !== "parceiro") {
+      setBankLink(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingBankLink(true);
+    obterVinculoPorCaixa(caixaBancoId)
+      .then((res) => {
+        if (!cancelled) setBankLink(res.link);
+      })
+      .catch(() => {
+        if (!cancelled) setBankLink(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingBankLink(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [caixaBancoId, selectedEntity?.typeInvoice]);
+
+  const aguardandoLoja = Boolean(selectedEntity?.lojas?.length > 1 && !selectedLojaId);
+  const lancamentosDaLoja = aguardandoLoja
+    ? []
+    : selectedEntity?.lojas?.length > 1 && selectedLojaId
+      ? transactionHistoryList.filter((transaction) => transaction.lojaId === selectedLojaId)
+      : transactionHistoryList;
 
   const filterTransactionsByDate = () => {
-    if (!activeFilterStartDate || !activeFilterEndDate) return transactionHistoryList;
+    if (!activeFilterStartDate || !activeFilterEndDate) return lancamentosDaLoja;
 
     const start =  new Date(`${activeFilterStartDate}T00:00:00`) 
     const end =  new Date(`${activeFilterEndDate}T23:59:59`) 
     // end.setDate(end.getDate() + 1);
 
-    return transactionHistoryList.filter((transaction) => {
+    return lancamentosDaLoja.filter((transaction) => {
        const dataTransacao = new Date(transaction.date);
 
     // Ajusta para o horário local sem afetar a data
@@ -153,19 +312,22 @@ export const CaixasTabBrl = () => {
   }, []);
 
   useEffect(() => {
-    if (combinedItems.length > 0 && permissions && user && permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS && permissions.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS.length > 0) {
+    if (combinedItems.length > 0) {
       calculateFilteredBalances();
     }
-  }, [combinedItems, permissions, user, selectedEntity, selectedFilter]);
+  }, [combinedItems, permissions, user, selectedEntity, selectedFilter, selectedLojaId]);
 
   useEffect(() => {
-    if (!pedidoAberto) return;
+    if (!pedidoAberto && !pedidoSumiu) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPedidoAberto(null);
+      if (event.key === "Escape") {
+        setPedidoAberto(null);
+        setPedidoSumiu(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pedidoAberto]);
+  }, [pedidoAberto, pedidoSumiu]);
 
   console.log(selectedUserId);
 
@@ -183,7 +345,7 @@ export const CaixasTabBrl = () => {
 
       console.log("partinerItems", partnerItems);
 
-      setCombinedItems(partnerItems);
+      setCombinedItems(agruparParceiros(partnerItems));
 
       // Calculate total balance from all entities
       let total = 0;
@@ -212,29 +374,58 @@ export const CaixasTabBrl = () => {
     }
   };
 
-  const fetchEntityData = async (entityId: string) => {
+  const saldoDoItem = async (item: any) => {
+    const partes = await Promise.all(
+      idsDeCaixa(item).map(async (id: string) => {
+        const balanceRes = await api.get(`/invoice/box/transaction/${id}`);
+        const transactions = balanceRes.data.TransactionBoxUserInvoice || [];
+        return transactions.reduce((acc: number, t: any) => acc + (t.direction === "IN" ? t.value : -t.value), 0);
+      }),
+    );
+    return partes.reduce((sum, value) => sum + value, 0);
+  };
+
+  const fetchEntityData = async (entityId: string, lojaInicial?: string) => {
     console.log("foi?");
     try {
       setTransactionHistoryList([]);
       setLoadingFetch2(true);
 
-      const res = await api.get(`/invoice/box/transaction/${entityId}`);
-      console.log("res", res.data);
       const entity = combinedItems.find((item) => item.id === entityId);
-      setSelectedEntity({
-        ...entity,
-        ...res.data,
-      });
-
-      // Adiciona as transações normais
-      const transactions = res.data.TransactionBoxUserInvoice.map((transactionBox: any) => ({
-        id: transactionBox.id,
-        date: transactionBox.date,
-        description: transactionBox.description,
-        value: transactionBox.value,
-        isInvoice: false,
-        direction: transactionBox.direction,
+      const lojas: LojaCaixa[] = entity?.lojas?.length ? entity.lojas : [{ id: entityId, name: entity?.name || "" }];
+      if (lojaInicial !== undefined) setSelectedLojaId(lojaInicial);
+      else if (lojas.length === 1) setSelectedLojaId(lojas[0].id);
+      const respostas = await Promise.all(
+        lojas.map(async (loja) => {
+          const res = await api.get(`/invoice/box/transaction/${loja.id}`);
+          return (res.data.TransactionBoxUserInvoice || []).map((transactionBox: any) => ({
+            id: transactionBox.id,
+            date: transactionBox.date,
+            description: transactionBox.description,
+            value: transactionBox.value,
+            isInvoice: false,
+            direction: transactionBox.direction,
+            loja: rotuloLoja(loja),
+            lojaId: loja.id,
+          }));
+        }),
+      );
+      const transactions = respostas.flat();
+      const saldoDos = (lista: typeof transactions) =>
+        lista.reduce((acc, transaction) => acc + (transaction.direction === "IN" ? Number(transaction.value) || 0 : -(Number(transaction.value) || 0)), 0);
+      const lojasComSaldo = lojas.map((loja) => ({
+        ...loja,
+        balance: saldoDos(transactions.filter((transaction) => transaction.lojaId === loja.id)),
       }));
+      if (entity) {
+        const atualizado = {
+          ...entity,
+          lojas: entity.lojas?.length ? lojasComSaldo : entity.lojas,
+          balance: saldoDos(transactions),
+        };
+        setSelectedEntity(atualizado);
+        setCombinedItems((items) => items.map((item) => (item.id === atualizado.id ? atualizado : item)));
+      }
 
       // Busca invoices baseado no tipo da entidade
       let invoices = [];
@@ -286,8 +477,8 @@ export const CaixasTabBrl = () => {
     }
   };
   const getTotalBalance = () => {
-    // Calcula o saldo baseado nas transações e invoices
-    return transactionHistoryList.reduce((acc, transaction) => {
+    const lista = aguardandoLoja ? transactionHistoryList : lancamentosDaLoja;
+    return lista.reduce((acc, transaction) => {
       // Para transações normais (não invoices)
       if (!transaction.isInvoice) {
         return acc + (transaction.direction === "IN" ? transaction.value : -transaction.value);
@@ -299,110 +490,99 @@ export const CaixasTabBrl = () => {
     }, 0);
   };
 
-  const caixaLiberada = (item?: { name?: string; clientId?: string | null }) => {
-    const allowed = permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS || [];
-    if (!allowed.length) return false;
-    return Boolean(item?.clientId) || allowed.includes(item?.name || "");
+  const caixaLiberada = (item?: { name?: string; clientId?: string | null; lojas?: LojaCaixa[] }) => {
+    if (user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG") return true;
+    const nomes = [item?.name, ...(item?.lojas || []).flatMap((loja) => [loja.name, loja.storeLabel, nomeCaixaDe(loja as any)])].filter(Boolean) as string[];
+    return caixaLiberado(permissions?.GERENCIAR_INVOICES, "CAIXAS_BR_PERMITIDOS", nomes);
   };
 
   const getFilteredItems = () => {
-    if (!permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS || permissions.GERENCIAR_INVOICES.CAIXAS_BR_PERMITIDOS.length === 0) {
-      return [];
+    const lista = user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "ADMIN_BAG"
+      ? combinedItems
+      : !listaCaixasLiberadas(permissions?.GERENCIAR_INVOICES, "CAIXAS_BR_PERMITIDOS").length
+        ? []
+        : combinedItems.filter((item) => caixaLiberada(item));
+    return lista.filter((item) => !contaDeDemonstracao(item)).sort(porNome);
+  };
+
+  const saldoDoCard = (item: any) => {
+    const lojas: LojaCaixa[] = item?.lojas || [];
+    const escolhida = item?.id === selectedEntity?.id ? lojas.find((loja) => loja.id === selectedLojaId) : undefined;
+    if (escolhida && typeof escolhida.balance === "number") return escolhida.balance;
+    if (typeof item?.balance === "number" || lojas.some((loja) => typeof loja.balance === "number")) {
+      const local = saldoLocal(item);
+      // Lista sem saldo (API antiga) gravava 0 em todo caixa: confirma pelas transacoes.
+      return local !== 0 ? local : null;
     }
-    return combinedItems.filter((item) => caixaLiberada(item));
+    return null;
   };
 
   const calculateFilteredBalances = async () => {
-    // Se tiver um filtro de categoria selecionado (Todos, Parceiros)
-    if (selectedFilter && !selectedEntity) {
-      const filteredItems = getFilteredItems();
-      
-      let totalPartners = 0;
-
-      // Filtrar por categoria se necessário
-      const itemsToProcess = selectedFilter === "all" 
-        ? filteredItems 
-        : filteredItems.filter((item) => {
-            if (selectedFilter === "partners") return item.typeInvoice === "parceiro";
-            return true;
-          });
-
-      await Promise.all(
-        itemsToProcess.map(async (item) => {
+    const somar = async (items: any[]) => {
+      const partes = await Promise.all(
+        items.map(async (item) => {
+          const local = saldoDoCard(item);
+          if (local !== null) return local;
           try {
-            const balanceRes = await api.get(`/invoice/box/transaction/${item.id}`);
-            const transactions = balanceRes.data.TransactionBoxUserInvoice || [];
-
-            const transactionBalance = transactions.reduce((acc: number, t: any) => {
-              return acc + (t.direction === "IN" ? t.value : -t.value);
-            }, 0);
-
-            totalPartners += transactionBalance;
+            return await saldoDoItem(item);
           } catch (error) {
             console.error(`Erro ao buscar saldo de ${item.name}:`, error);
+            return 0;
           }
-        })
+        }),
       );
+      return partes.reduce((sum, value) => sum + value, 0);
+    };
 
-      setFilteredBalances({
-        partners: totalPartners,
-        general: totalPartners
-      });
-      return;
-    }
-
-    // Se tiver um item selecionado, calcular apenas daquele item
-    if (selectedEntity) {
-      try {
-        const balanceRes = await api.get(`/invoice/box/transaction/${selectedEntity.id}`);
-        const transactions = balanceRes.data.TransactionBoxUserInvoice || [];
-        
-        const transactionBalance = transactions.reduce((acc: number, t: any) => {
-          return acc + (t.direction === "IN" ? t.value : -t.value);
-        }, 0);
-
-        if (selectedEntity.typeInvoice === "parceiro") {
-          setFilteredBalances({
-            partners: transactionBalance,
-            general: transactionBalance
-          });
-        }
-        return;
-      } catch (error) {
-        console.error(`Erro ao buscar saldo de ${selectedEntity.name}:`, error);
-      }
-    }
-
-    // Se não tiver item selecionado, calcular de todos os itens permitidos
-    const filteredItems = getFilteredItems();
-    
-    let totalPartners = 0;
-
-    await Promise.all(
-      filteredItems.map(async (item) => {
-        try {
-          const balanceRes = await api.get(`/invoice/box/transaction/${item.id}`);
-          const transactions = balanceRes.data.TransactionBoxUserInvoice || [];
-
-          const transactionBalance = transactions.reduce((acc: number, t: any) => {
-            return acc + (t.direction === "IN" ? t.value : -t.value);
-          }, 0);
-
-          totalPartners += transactionBalance;
-        } catch (error) {
-          console.error(`Erro ao buscar saldo de ${item.name}:`, error);
-        }
-      })
-    );
-
-    setFilteredBalances({
-      partners: totalPartners,
-      general: totalPartners
-    });
+    const totalPartners = await somar(getFilteredItems());
+    setFilteredBalances({ partners: totalPartners, general: totalPartners });
   };
 
   const salvarCaixa = async (nome: string, description: string) => {
     // Implemente lógica de criação de caixa com POST
+  };
+
+  const abrirMover = (t: TransactionHistory) => {
+    const lojas: LojaCaixa[] = selectedEntity?.lojas || [];
+    const destino = lojas.find((loja) => loja.id !== t.lojaId);
+    setMoverAlvo(t);
+    setMoverDestinoId(destino?.id || "");
+    setMoverMotivo("");
+    setErroMover("");
+  };
+
+  const confirmarMover = async () => {
+    if (!moverAlvo || movendo) return;
+    if (!moverDestinoId) { setErroMover("Selecione a loja de destino."); return; }
+    if (!moverMotivo.trim()) { setErroMover("Informe o motivo da mudança."); return; }
+    setMovendo(true);
+    setErroMover("");
+    const body = { movementId: moverAlvo.id, partnerIdDestino: moverDestinoId, motivo: moverMotivo.trim() };
+    try {
+      try {
+        await api.post("/backoffice/vila-vault/lancamentos/mover-caixa", body);
+      } catch (err: any) {
+        // Operador sem ADMIN: tenta com o token do lojista (diretor/supervisor dono).
+        const clientToken = localStorage.getItem("@client:token");
+        if (err?.response?.status !== 403 || !clientToken) throw err;
+        await api.post("/backoffice/vila-vault/lancamentos/mover-caixa", body, {
+          headers: { Authorization: `Bearer ${clientToken}` },
+        });
+      }
+      const destino = (selectedEntity?.lojas || []).find((loja: LojaCaixa) => loja.id === moverDestinoId);
+      setMoverAlvo(null);
+      setOpenNotification({
+        type: "success",
+        title: "Lançamento movido!",
+        notification: `Agora está no caixa ${destino ? rotuloLojaCaixa(destino) : "da outra loja"}, com o histórico mantido.`,
+      });
+      getBalances();
+      await fetchEntityData(selectedEntity.id, selectedLojaId);
+    } catch (err: any) {
+      setErroMover(err?.response?.data?.message || "Não foi possível mover o lançamento.");
+    } finally {
+      setMovendo(false);
+    }
   };
 
   const limparHistorico = async (recolhedorId: string) => {
@@ -584,9 +764,27 @@ export const CaixasTabBrl = () => {
         parceiro: "PARTNER",
       };
 
+      const lojas: LojaCaixa[] = selectedEntity.lojas || [];
+      const entityId = lojas.length
+        ? selectedLojaId || (lojas.length === 1 ? lojas[0].id : "")
+        : selectedEntity.id;
+      if (!entityId) {
+        Swal.fire({
+          icon: "error",
+          title: "Erro!",
+          text: "Selecione a loja deste débito",
+          confirmButtonText: "Ok",
+          buttonsStyling: false,
+          customClass: {
+            confirmButton: "bg-red-600 text-white hover:bg-red-700 px-4 py-2 rounded font-semibold",
+          },
+        });
+        return;
+      }
+
       await api.post(`/invoice/box/transaction`, {
         value: Math.abs(numericValue),
-        entityId: selectedEntity.id,
+        entityId,
         direction: numericValue > 0 ? "IN" : "OUT",
         date: fullDate.toISOString(),
         description: formData.description,
@@ -594,7 +792,7 @@ export const CaixasTabBrl = () => {
         userId: caixaUser?.id,
       });
 
-      await fetchEntityData(selectedEntity.id);
+      await fetchEntityData(selectedEntity.id, selectedLojaId);
       getBalances();
       setFormData({ date: new Date().toLocaleDateString("en-CA"), value: "", description: "" });
       // Swal.fire({
@@ -639,109 +837,20 @@ export const CaixasTabBrl = () => {
         <i className="fas fa-chart-line mr-2"></i> CONTROLE CENTRAL DE CAIXAS INDIVIDUAIS BRL
       </h2>
       {/* Resumo */}
-      {(permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS && permissions?.GERENCIAR_INVOICES?.CAIXAS_BR_PERMITIDOS.length > 0) && (
       <div className="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4">
-        {selectedEntity ? (
-          // Quando tem item selecionado, mostrar apenas o card relevante
-          <>
-            <motion.div whileHover={{ scale: 1.02 }} className="bg-teal-50 p-4 rounded-2xl shadow-sm border border-teal-100 relative group">
-              <div className="flex items-center gap-2 mb-2">
-                <Handshake className="text-teal-600 w-5 h-5" />
-                <h3 className="font-medium truncate max-w-[180px]">
-                  {selectedEntity.name.toUpperCase()}
-                </h3>
-              </div>
-              <p className="text-2xl font-bold text-teal-600 truncate" title={formatBrl(filteredBalances.partners || 0)}>
-                {formatBrl(filteredBalances.partners || 0)}
-              </p>
-              <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                {formatBrl(filteredBalances.partners || 0)}
-              </div>
-            </motion.div>
-          </>
-        ) : selectedFilter ? (
-          // Quando tem filtro de grupo selecionado, mostrar apenas o card do grupo
-          <>
-            {selectedFilter === "partners" && (
-              <motion.div whileHover={{ scale: 1.02 }} className="bg-teal-50 p-4 rounded-2xl shadow-sm border border-teal-100 relative group">
-                <div className="flex items-center gap-2 mb-2">
-                  <Handshake className="text-teal-600 w-5 h-5" />
-                  <h3 className="font-medium truncate max-w-[180px]">TOTAL PARCEIROS</h3>
-                </div>
-                <p className="text-2xl font-bold text-teal-600 truncate" title={formatBrl(filteredBalances.partners || 0)}>
-                  {formatBrl(filteredBalances.partners || 0)}
-                </p>
-                <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                  {formatBrl(filteredBalances.partners || 0)}
-                </div>
-              </motion.div>
-            )}
-            {selectedFilter === "all" && (
-              <>
-                <motion.div whileHover={{ scale: 1.02 }} className="bg-teal-50 p-4 rounded-2xl shadow-sm border border-teal-100 relative group">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Handshake className="text-teal-600 w-5 h-5" />
-                    <h3 className="font-medium truncate max-w-[180px]">TOTAL PARCEIROS</h3>
-                  </div>
-                  <p className="text-2xl font-bold text-teal-600 truncate" title={formatBrl(filteredBalances.partners || 0)}>
-                    {formatBrl(filteredBalances.partners || 0)}
-                  </p>
-                  <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                    {formatBrl(filteredBalances.partners || 0)}
-                  </div>
-                </motion.div>
-
-                <motion.div whileHover={{ scale: 1.02 }} className="bg-purple-50 p-4 rounded-2xl shadow-sm border border-purple-100 relative group">
-                  <div className="flex items-center gap-2 mb-2">
-                    <CircleDollarSign className="text-purple-600 w-5 h-5" />
-                    <h3 className="font-medium truncate max-w-[180px]">BALANÇO GERAL</h3>
-                  </div>
-                  <p className="text-2xl font-bold text-purple-600 truncate" title={formatBrl(filteredBalances.general || 0)}>
-                    {formatBrl(filteredBalances.general || 0)}
-                  </p>
-                  {formatBrl(filteredBalances.general || 0).length > 1 && (
-                    <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                      {formatBrl(filteredBalances.general || 0)}
-                    </div>
-                  )}
-                </motion.div>
-              </>
-            )}
-          </>
-        ) : (
-          // Quando não tem item selecionado, mostrar todos os totais
-          <>
-            <motion.div whileHover={{ scale: 1.02 }} className="bg-teal-50 p-4 rounded-2xl shadow-sm border border-teal-100 relative group">
-              <div className="flex items-center gap-2 mb-2">
-                <Handshake className="text-teal-600 w-5 h-5" />
-                <h3 className="font-medium truncate max-w-[180px]">TOTAL PARCEIROS</h3>
-              </div>
-              <p className="text-2xl font-bold text-teal-600 truncate" title={formatBrl(filteredBalances.partners || 0)}>
-                {formatBrl(filteredBalances.partners || 0)}
-              </p>
-              <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                {formatBrl(filteredBalances.partners || 0)}
-              </div>
-            </motion.div>
-
-            <motion.div whileHover={{ scale: 1.02 }} className="bg-purple-50 p-4 rounded-2xl shadow-sm border border-purple-100 relative group">
-              <div className="flex items-center gap-2 mb-2">
-                <CircleDollarSign className="text-purple-600 w-5 h-5" />
-                <h3 className="font-medium truncate max-w-[180px]">BALANÇO GERAL</h3>
-              </div>
-              <p className="text-2xl font-bold text-purple-600 truncate" title={formatBrl(filteredBalances.general || 0)}>
-                {formatBrl(filteredBalances.general || 0)}
-              </p>
-              {formatBrl(filteredBalances.general || 0).length > 1 && (
-                <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
-                  {formatBrl(filteredBalances.general || 0)}
-                </div>
-              )}
-            </motion.div>
-          </>
-        )}
+        <motion.div whileHover={{ scale: 1.02 }} className="bg-teal-50 p-4 rounded-2xl shadow-sm border border-teal-100 relative group">
+          <div className="flex items-center gap-2 mb-2">
+            <Handshake className="text-teal-600 w-5 h-5" />
+            <h3 className="font-medium truncate max-w-[180px]">TOTAL PARCEIROS</h3>
+          </div>
+          <p className="text-2xl font-bold text-teal-600 truncate" title={formatBrl(filteredBalances.partners || 0)}>
+            {formatBrl(filteredBalances.partners || 0)}
+          </p>
+          <div className="absolute hidden group-hover:block bg-gray-800 text-white text-xs p-2 rounded z-10 bottom-full mb-2 whitespace-nowrap">
+            {formatBrl(filteredBalances.partners || 0)}
+          </div>
+        </motion.div>
       </div>
-      )}
       <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mb-6">
         <div className="flex items-center mb-4">
           <i className="fas fa-search text-blue-600 mr-2"></i>
@@ -761,7 +870,7 @@ export const CaixasTabBrl = () => {
                 ...getFilteredItems()
               ]}
               value={selectedFilter ? `filter_${selectedFilter}` : selectedEntity?.id || ""}
-              getSearchString={(p: any) => p.name}
+              getSearchString={(p: any) => [p.name, p.clientName, ...(p.lojas || []).flatMap((loja: LojaCaixa) => [loja.storeLabel, loja.name])].filter(Boolean).join(" ")}
               getLabel={(p: any) => {
                 if (!p) return <span>Item inválido</span>;
                 
@@ -770,7 +879,7 @@ export const CaixasTabBrl = () => {
                     <span className="flex items-center font-semibold">
                       {p.typeInvoice === "parceiro" && <i className="fas fa-handshake mr-2 text-red-600"></i>}
                       {p.typeInvoice === "all" && <i className="fas fa-list mr-2 text-purple-600"></i>}
-                      {p.name}
+                      {String(p.name || "").toLocaleUpperCase("pt-BR")}
                     </span>
                   )
                 }
@@ -780,16 +889,9 @@ export const CaixasTabBrl = () => {
                     {p.typeInvoice === "freteiro" && <i className="fas fa-truck mr-2 text-blue-600"></i>}
                     {p.typeInvoice === "fornecedor" && <i className="fas fa-hand-holding-usd mr-2 text-green-600"></i>}
                     {p.typeInvoice === "parceiro" && <i className="fas fa-handshake mr-2 text-red-600"></i>}
-                    {p.name} (
-                    {
-                      (
-                        {
-                          freteiro: "Transportadora",
-                          fornecedor: "Fornecedor",
-                          parceiro: "Parceiro",
-                        } as const
-                      )[p.typeInvoice as "freteiro" | "fornecedor" | "parceiro"]
-                    }
+                    {nomeClienteDe(p).toLocaleUpperCase("pt-BR")}
+                    {" "}(
+                    {p.clientId || p.lojas?.length ? "Cliente" : "Parceiro"}
                     )
                   </span>
                 );
@@ -811,7 +913,9 @@ export const CaixasTabBrl = () => {
                 const entity = combinedItems?.find((item) => item?.id === id);
                 if (entity) {
                   setSelectedEntity(entity);
-                  fetchEntityData(id);
+                  const unica = entity.lojas?.length === 1 ? entity.lojas[0].id : "";
+                  setSelectedLojaId(unica);
+                  fetchEntityData(id, unica);
                 } else {
                   setSelectedEntity(null);
                 }
@@ -832,14 +936,16 @@ export const CaixasTabBrl = () => {
               )}
               {selectedEntity.typeInvoice === "parceiro" && <i className="fas fa-handshake text-red-600"></i>}
               <span>
-                {selectedEntity.typeInvoice === "freteiro"
+                {selectedEntity.clientId || selectedEntity.lojas?.length
+                  ? "CLIENTE"
+                  : selectedEntity.typeInvoice === "freteiro"
                   ? "TRANSPORTADORA"
                   : selectedEntity.typeInvoice === "fornecedor"
                   ? "FORNECEDOR"
                   : selectedEntity.typeInvoice === "parceiro"
                   ? "PARCEIRO"
                   : ""}{" "}
-                : {selectedEntity.name}
+                : {nomeClienteDe(selectedEntity).toLocaleUpperCase("pt-BR")}
               </span>
             </h2>
             <div className="text-sm text-right">
@@ -876,6 +982,90 @@ export const CaixasTabBrl = () => {
             </div>
           </div>
 
+          {selectedEntity.typeInvoice === "parceiro" && (
+            <div className="mb-5 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Landmark className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-gray-900">Conta do Banco (Vila Vault)</span>
+                    {loadingBankLink ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                    ) : bankLink?.accountId ? (
+                      <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                        Vinculado
+                      </span>
+                    ) : bankLink ? (
+                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                        Sem vínculo
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                        Sem conta vinculada
+                      </span>
+                    )}
+                    {bankLink?.accountId && bankLink.autoDebit && (
+                      <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-medium text-indigo-800">
+                        Repasse debita
+                      </span>
+                    )}
+                    {bankLink?.accountId && bankLink.abaterFornecedor && (
+                      <span className="inline-flex items-center rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-medium text-teal-800">
+                        Pagar fornecedor abate
+                      </span>
+                    )}
+                  </div>
+                  {bankLink?.accountId ? (
+                    <p className="text-xs text-gray-600 mt-0.5 break-words">
+                      {[
+                        bankLink.accountName,
+                        bankLink.accountDocument ? `Doc. ${formatarDocumentoBanco(bankLink.accountDocument)}` : null,
+                        bankLink.accountNumber ? `Conta #${bankLink.accountNumber}` : null,
+                        `ID ${bankLink.accountId.slice(0, 8)}…`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  ) : bankLink ? (
+                    <p className="text-xs text-gray-600 mt-0.5">
+                      Esse documento não está no banco. Sem vínculo.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-gray-600 mt-0.5">
+                      Vincule a conta do banco deste cliente para que repasses e pagamentos de fornecedor abatam automaticamente aqui.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBankModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
+                >
+                  <Landmark className="w-3.5 h-3.5" aria-hidden="true" />
+                  {bankLink?.accountId ? "Configurar conta" : "Vincular conta do banco"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAbateModalMode("REPASSE")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100 transition-colors"
+                >
+                  <ArrowDownCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  Debitar repasse
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAbateModalMode("PAGAR_FORNECEDOR")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition-colors"
+                >
+                  <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Abater pag. fornecedor
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-gray-50 p-4 rounded border">
               <h3 className="font-medium mb-3 text-blue-700 border-b pb-2">
@@ -883,6 +1073,28 @@ export const CaixasTabBrl = () => {
                 <i className="fas fa-hand-holding-usd mr-2"></i> REGISTRAR TRANSAÇÃO
               </h3>
               <div className="space-y-3">
+                {lojasDaPessoa(selectedEntity).length === 1 ? (
+                  <p className="text-sm text-gray-700">Caixa: <strong>{rotuloLojaCaixa(lojasDaPessoa(selectedEntity)[0])}</strong></p>
+                ) : null}
+                {lojasDaPessoa(selectedEntity).length > 1 ? (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">CAIXA</label>
+                    <select
+                      className="mt-1 block w-full border border-gray-300 rounded-md p-2"
+                      value={selectedLojaId}
+                      onChange={(e) => {
+                        setSelectedLojaId(e.target.value);
+                        setCurrentPage(0);
+                      }}
+                    >
+                      <option value="">Selecione o caixa</option>
+                      {lojasDaPessoa(selectedEntity).map((loja: LojaCaixa) => (
+                        <option key={loja.id} value={loja.id}>{rotuloLojaCaixa(loja)}</option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-xs text-gray-500">Os caixas são deste cliente. Sem caixa, o saldo soma todos. No caixa escolhido, o saldo e o histórico são só dele.</p>
+                  </div>
+                ) : null}
                 <div>
                   <label className="block text-sm font-medium text-gray-700">DATA</label>
                   <input
@@ -969,8 +1181,8 @@ export const CaixasTabBrl = () => {
             </div>
 
             <div>
-              <div className="mb-2 border-b pb-2 w-full flex flex-row items-center justify-between max-w-[100%]">
-                <div className="w-full flex justify-between items-start">
+              <div className="mb-2 w-full max-w-full border-b pb-2">
+                <div className="flex w-full flex-col gap-3 md:flex-row md:items-start md:justify-between">
                   <div className="flex flex-col whitespace-nowrap">
                     <span className="text-xs font-medium text-gray-700 mb-1">
                       {activeFilterStartDate || activeFilterEndDate
@@ -980,7 +1192,7 @@ export const CaixasTabBrl = () => {
                     <h3 className="font-medium">HISTÓRICO DE TRANSAÇÕES</h3>
                   </div>
 
-                  <div className="flex items-end gap-2">
+                  <div className="flex flex-wrap items-end gap-2">
                     <div className="flex flex-col">
                       <label className="text-xs font-medium text-gray-700 mb-1">Data Inicial</label>
                       <input
@@ -1035,6 +1247,7 @@ export const CaixasTabBrl = () => {
                   <thead>
                     <tr className="bg-gray-200">
                       <th className="py-2 px-4 border">DATA</th>
+                      {selectedEntity.lojas?.length > 1 ? <th className="py-2 px-4 border">LOJA</th> : null}
                       <th className="py-2 px-4 border">DESCRIÇÃO</th>
                       <th className="py-2 px-4 border">VALOR</th>
                       <th className="py-2 px-4 border">AÇÕES</th>
@@ -1043,7 +1256,7 @@ export const CaixasTabBrl = () => {
                   <tbody>
                     {loadingFetch2 ? (
                       <tr>
-                        <td colSpan={4} className="text-center py-4">
+                        <td colSpan={selectedEntity.lojas?.length > 1 ? 5 : 4} className="text-center py-4">
                           <Loader2 className="inline animate-spin w-4 h-4 mr-2" />
                           Carregando...
                         </td>
@@ -1069,6 +1282,9 @@ export const CaixasTabBrl = () => {
                               minute: "2-digit",
                             })}
                           </td>
+                          {selectedEntity.lojas?.length > 1 ? (
+                            <td className="py-2 px-4 border">{t.loja || "—"}</td>
+                          ) : null}
                           <td className="py-2 px-4 border">
                             {/Pedido\s+[A-Za-z0-9]{4,8}/i.test(t.description) ? (
                               <button
@@ -1078,45 +1294,77 @@ export const CaixasTabBrl = () => {
                                   const code = t.description.replace(/^.*Pedido\s+/i, "").slice(0, 8)
                                   try {
                                     const { data } = await api.get(`/backoffice/vendas-concluidas/codigo/${code}`)
+                                    setPedidoSumiu(null)
                                     setPedidoAberto(data.order)
                                   } catch {
                                     setPedidoAberto(null)
+                                    setPedidoSumiu("Esse pedido não tem mais os aparelhos salvos.")
                                   }
                                 }}
                               >
                                 {t.description}
                               </button>
                             ) : (
-                              t.description
+                              <span className="inline-flex flex-wrap items-center gap-1.5">
+                                {/Repasse\s+Vila\s+Vault/i.test(t.description) && (
+                                  <span className="inline-flex items-center rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-indigo-800">
+                                    Repasse
+                                  </span>
+                                )}
+                                {/Pagamento\s+fornecedor/i.test(t.description) && (
+                                  <span className="inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-800">
+                                    Fornecedor
+                                  </span>
+                                )}
+                                <span>{t.description}</span>
+                              </span>
                             )}
                           </td>
                           <td
-                            className={`py-2 px-4 border text-right ${
+                            className={`py-2 px-4 border text-right whitespace-nowrap ${
                               t.direction === "OUT" ? "text-red-600" : "text-green-600"
                             }`}
                           >
                             {t.direction === "OUT" ? "-" : "+"}
-                            {formatBrl(Math.abs(Number(t.value) || 0))}{" "}
+                            {formatBrl(Math.abs(Number(t.value) || 0))}
                           </td>
                           <td className="py-2 px-4 border text-center">
-                            <motion.button
-                              whileHover={{ scale: 1.05 }}
-                              whileTap={{ scale: 0.95 }}
-                              onClick={() => limparHistorico(t.id)}
-                              disabled={loadingClearId === t.id}
-                              className="bg-red-500 hover:bg-red-700 text-white px-3 py-1 rounded"
-                            >
-                              {loadingClearId === t.id ? <Loader2 className="w-4 h-4 animate-spin" /> : "Excluir"}
-                            </motion.button>
+                            <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                              {selectedEntity.lojas?.length > 1 ? (
+                                <motion.button
+                                  whileHover={{ scale: 1.05 }}
+                                  whileTap={{ scale: 0.95 }}
+                                  onClick={() => abrirMover(t)}
+                                  className="bg-[#8a6d1f] hover:bg-[#755c19] text-white px-3 py-1 rounded whitespace-nowrap"
+                                >
+                                  Mover de caixa
+                                </motion.button>
+                              ) : null}
+                              {/pedido/i.test(t.description) ? (
+                                selectedEntity.lojas?.length > 1 ? null : <span className="text-xs text-gray-400">—</span>
+                              ) : (
+                                <motion.button
+                                  whileHover={{ scale: 1.05 }}
+                                  whileTap={{ scale: 0.95 }}
+                                  onClick={() => limparHistorico(t.id)}
+                                  disabled={loadingClearId === t.id}
+                                  className="bg-red-500 hover:bg-red-700 text-white px-3 py-1 rounded"
+                                >
+                                  {loadingClearId === t.id ? <Loader2 className="w-4 h-4 animate-spin" /> : "Excluir"}
+                                </motion.button>
+                              )}
+                            </span>
                           </td>
                         </motion.tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={4} className="text-center py-4 text-gray-500">
-                          {filterStartDate || filterEndDate
-                            ? "Nenhuma transação encontrada no período"
-                            : "Nenhuma transação registrada"}
+                        <td colSpan={selectedEntity.lojas?.length > 1 ? 5 : 4} className="text-center py-4 text-gray-500">
+                          {aguardandoLoja
+                            ? "Selecione a loja para ver o histórico"
+                            : filterStartDate || filterEndDate
+                              ? "Nenhuma transação encontrada no período"
+                              : "Nenhuma transação registrada"}
                         </td>
                       </tr>
                     )}
@@ -1154,6 +1402,85 @@ export const CaixasTabBrl = () => {
           </div>
         </div>
       )}
+      {moverAlvo ? (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mover lançamento para caixa de outra loja"
+          onClick={() => { if (!movendo) setMoverAlvo(null); }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#cfc6b8] bg-[#fffdf8] p-5 text-gray-900 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-start justify-between gap-4">
+              <h3 className="text-lg font-semibold">Mover para caixa de outra loja</h3>
+              <button
+                type="button"
+                aria-label="Fechar"
+                disabled={movendo}
+                onClick={() => setMoverAlvo(null)}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gray-300 text-gray-700"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-sm text-gray-600">
+              {moverAlvo.description} · {moverAlvo.direction === "OUT" ? "-" : "+"}{formatBrl(Math.abs(Number(moverAlvo.value) || 0))}
+              {moverAlvo.loja ? <> · hoje no caixa <strong>{moverAlvo.loja}</strong></> : null}
+            </p>
+            <p className="mt-1 text-sm text-gray-600">O lançamento muda de caixa sem apagar o histórico, com o motivo registrado.</p>
+            <label className="mt-4 block text-sm font-medium text-gray-700">
+              Loja de destino
+              <select
+                value={moverDestinoId}
+                onChange={(event) => setMoverDestinoId(event.target.value)}
+                disabled={movendo}
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">Selecione a loja</option>
+                {(selectedEntity?.lojas || [])
+                  .filter((loja: LojaCaixa) => loja.id !== moverAlvo.lojaId)
+                  .map((loja: LojaCaixa) => (
+                    <option key={loja.id} value={loja.id}>{rotuloLojaCaixa(loja)}</option>
+                  ))}
+              </select>
+            </label>
+            <label className="mt-3 block text-sm font-medium text-gray-700">
+              Motivo
+              <input
+                type="text"
+                value={moverMotivo}
+                maxLength={240}
+                onChange={(event) => setMoverMotivo(event.target.value)}
+                disabled={movendo}
+                placeholder="Ex.: pagamento feito pela outra loja, caiu no caixa errado"
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm"
+              />
+            </label>
+            {erroMover ? <p className="mt-3 text-sm text-red-700" role="alert">{erroMover}</p> : null}
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={movendo}
+                onClick={() => setMoverAlvo(null)}
+                className="rounded-full border border-gray-300 px-4 py-2 text-sm text-gray-800"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={movendo || !moverDestinoId || !moverMotivo.trim()}
+                onClick={() => void confirmarMover()}
+                className="rounded-full bg-[#8a6d1f] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {movendo ? "Movendo..." : "Mover lançamento"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {pedidoAberto ? (
         <div
           className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
@@ -1163,19 +1490,19 @@ export const CaixasTabBrl = () => {
           onClick={() => setPedidoAberto(null)}
         >
           <div
-            className="w-full max-w-5xl rounded-2xl border border-white/10 bg-[#241c16] p-5 text-[#f5f1ea] shadow-2xl"
+            className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-4 text-gray-900 shadow-2xl sm:p-5"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-4 flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs uppercase tracking-[0.14em] text-[#b8aa9b]">Pedido</p>
+                <p className="text-xs uppercase tracking-[0.14em] text-gray-500">Pedido</p>
                 <h3 className="mt-1 text-2xl font-semibold tracking-tight">
                   {pedidoAberto.code}
                   {pedidoAberto.estornada ? (
-                    <span className="ml-3 align-middle text-sm font-medium text-[#e8a0a0]">estornado</span>
+                    <span className="ml-3 align-middle text-sm font-medium text-red-700">estornado</span>
                   ) : null}
                 </h3>
-                <p className="mt-1 text-sm text-[#b8aa9b]">
+                <p className="mt-1 text-sm text-gray-600">
                   {new Date(pedidoAberto.date).toLocaleString("pt-BR", {
                     day: "2-digit",
                     month: "2-digit",
@@ -1191,26 +1518,117 @@ export const CaixasTabBrl = () => {
                 type="button"
                 aria-label="Fechar"
                 onClick={() => setPedidoAberto(null)}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/15 text-[#f5f1ea]"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gray-300 text-gray-700"
               >
                 <X size={18} />
               </button>
             </div>
-            <div className="flex gap-3 overflow-x-auto pb-1">
-              {pedidoAberto.lines.map((line, index) => (
-                <article
-                  key={`${line.code}-${index}`}
-                  className="min-w-[220px] flex-1 rounded-xl border border-white/10 bg-[#2e261f] p-4"
-                >
-                  <p className="font-medium leading-snug">{line.name}</p>
-                  <p className="mt-3 text-sm text-[#b8aa9b]">cód. {line.code}</p>
-                  <p className="text-sm text-[#b8aa9b]">qtd {line.qty}</p>
-                  <p className="mt-3 text-lg font-semibold">{formatBrl(Number(line.price || 0))}</p>
-                </article>
-              ))}
-            </div>
+            <ul className="space-y-3">
+              {pedidoAberto.lines.map((line, index) => {
+                const unit = Number(line.price || 0)
+                const qty = Number(line.qty || 0)
+                const imeis = line.imeis || []
+                return (
+                  <li
+                    key={`${line.code}-${index}`}
+                    className="rounded-xl border border-gray-200 bg-gray-50 p-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium leading-snug">{line.name}</p>
+                        <p className="mt-1 text-sm text-gray-600">cód. {line.code} · qtd {qty}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-lg font-semibold">{formatBrl(unit * qty)}</p>
+                        <p className="text-xs text-gray-500">{formatBrl(unit)} un.</p>
+                      </div>
+                    </div>
+                    {imeis.length ? (
+                      <ul className="mt-3 space-y-1 border-t border-gray-200 pt-3 font-mono text-sm break-all text-gray-800">
+                        {imeis.map((imei) => (
+                          <li key={imei}>{imei}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-3 border-t border-gray-200 pt-3 text-sm text-gray-500">Sem IMEI neste item.</p>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            {(pedidoAberto.imeis || []).length ? (
+              <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <p className="text-xs uppercase tracking-[0.14em] text-gray-500">IMEI sem produto</p>
+                <ul className="mt-2 space-y-1 font-mono text-sm break-all text-gray-800">
+                  {pedidoAberto.imeis.map((imei) => (
+                    <li key={imei}>{imei}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         </div>
+      ) : null}
+      {pedidoSumiu ? (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPedidoSumiu(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 text-gray-900"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <p className="text-base">{pedidoSumiu}</p>
+            <button
+              type="button"
+              className="mt-4 rounded-full border border-gray-300 px-4 py-2 text-sm text-gray-800"
+              onClick={() => setPedidoSumiu(null)}
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {selectedEntity && selectedEntity.typeInvoice === "parceiro" && caixaBancoId ? (
+        <>
+          <ModalVinculoBanco
+            open={bankModalOpen}
+            title={`Caixa BR: ${selectedEntity.name}`}
+            partnerId={caixaBancoId}
+            clientId={selectedEntity.clientId || null}
+            defaultName={selectedEntity.name}
+            currentLink={bankLink}
+            onClose={() => setBankModalOpen(false)}
+            onSaved={(saved) => {
+              setBankLink(saved);
+              setOpenNotification({
+                type: "success",
+                title: saved ? "Conta vinculada!" : "Vínculo removido!",
+                notification: saved
+                  ? `Conta do banco vinculada ao caixa ${selectedEntity.name}.`
+                  : `Conta do banco desvinculada do caixa ${selectedEntity.name}.`,
+              });
+            }}
+          />
+          <ModalAbatimentoBanco
+            open={abateModalMode !== null}
+            mode={abateModalMode || "REPASSE"}
+            partnerId={caixaBancoId}
+            partnerName={selectedEntity.name}
+            onClose={() => setAbateModalMode(null)}
+            onSuccess={(msg) => {
+              setOpenNotification({
+                type: "success",
+                title: "Abatimento registrado!",
+                notification: msg,
+              });
+              fetchEntityData(selectedEntity.id);
+              getBalances();
+            }}
+          />
+        </>
       ) : null}
       {/* Modal de adicionar caixa */}
       {/* <ModalCaixa

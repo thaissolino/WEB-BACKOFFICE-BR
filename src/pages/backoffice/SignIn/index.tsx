@@ -1,15 +1,43 @@
-import { FormEvent, useEffect, useState } from "react";
+import { sessaoGet } from "../../../services/sessaoAba";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthBackoffice } from "../../../hooks/authBackoffice";
 import { isPrintOnlyAccount } from "../../../store/permissionsStore";
 import { AuthSplitLayout } from "../../auth-split/AuthSplitLayout";
 import "./admin-signin.css";
 
+const ULTIMO_ADM = "@gestorvix:ultimo-adm";
+
+function ultimoAdm() {
+  try {
+    const salvo = localStorage.getItem(ULTIMO_ADM);
+    if (salvo) return salvo;
+    const user = JSON.parse(sessaoGet("@backoffice:user") || "");
+    return String(user?.email || "");
+  } catch {
+    return "";
+  }
+}
+
 export function SignIn() {
   const navigate = useNavigate();
   const { onSignIn } = useAuthBackoffice();
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(ultimoAdm);
+  const mexeu = useRef(false);
+  useEffect(() => {
+    const salvo = ultimoAdm();
+    if (!salvo) return;
+    const aplicar = () => {
+      if (!mexeu.current) setEmail(salvo);
+    };
+    const cedo = window.setTimeout(aplicar, 0);
+    const tarde = window.setTimeout(aplicar, 500);
+    return () => {
+      window.clearTimeout(cedo);
+      window.clearTimeout(tarde);
+    };
+  }, []);
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
@@ -83,7 +111,8 @@ export function SignIn() {
       setLoading(true);
       setErrorMessage("");
       await onSignIn({ email: emailLower, password });
-      const saved = JSON.parse(localStorage.getItem("@backoffice:user") || "{}");
+      localStorage.setItem(ULTIMO_ADM, emailLower);
+      const saved = JSON.parse(sessaoGet("@backoffice:user") || "{}");
       const next = saved?.mustChangePassword
         ? "/backoffice/trocar-senha"
         : isPrintOnlyAccount(saved)
@@ -107,6 +136,7 @@ export function SignIn() {
         id="adm-signin-form"
         className="adm-signin-form"
         onSubmit={handleForm}
+        autoComplete="section-adm"
         noValidate
       >
         {errorMessage ? (
@@ -122,12 +152,15 @@ export function SignIn() {
           <input
             id="adm-email"
             className="adm-signin-control"
-            name="email"
+            name="adm-email"
             type="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              mexeu.current = true;
+              setEmail(event.target.value);
+            }}
             onBlur={() => validate(["email"])}
-            autoComplete="username"
+            autoComplete="section-adm username"
             required
             aria-required="true"
             aria-invalid={Boolean(fieldErrors.email)}
@@ -148,12 +181,12 @@ export function SignIn() {
             <input
               id="adm-password"
               className="adm-signin-control"
-              name="password"
+              name="adm-password"
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               onBlur={() => validate(["password"])}
-              autoComplete="current-password"
+              autoComplete="section-adm current-password"
               required
               aria-required="true"
               aria-invalid={Boolean(fieldErrors.password)}

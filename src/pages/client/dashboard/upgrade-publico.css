@@ -1,0 +1,1405 @@
+/* Link público de simulação da troca: fluido, do celular pequeno ao monitor. */
+.up-publico {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: calc(env(safe-area-inset-top) + clamp(16px, 4vw, 32px)) clamp(12px, 4vw, 32px)
+    calc(env(safe-area-inset-bottom) + 32px);
+  background: #f6f1e7;
+  color: #241d12;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.up-publico-card {
+  box-sizing: border-box;
+  width: min(720px, 100%);
+  margin: 0 auto;
+  background: #fffdf8;
+  border: 1px solid #e7dcc8;
+  border-radius: 20px;
+  padding: clamp(18px, 5vw, 36px);
+  box-shadow: 0 12px 40px rgba(60, 45, 15, 0.08);
+}
+.up-publico-marca { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-width: 0; }
+.up-publico-marca .up-publico-logo { margin-bottom: 0; max-width: min(180px, 55%); max-height: 84px; }
+.up-publico-loja { margin: 0; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #8a6d3b; }
+.up-publico-logo {
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  max-width: min(220px, 70%);
+  max-height: 110px;
+  object-fit: contain;
+  border-radius: 14px;
+  margin-bottom: 10px;
+}
+.up-publico h1 { font-size: clamp(24px, 6vw, 36px); line-height: 1.15; margin: 8px 0; }
+.up-publico h2 { font-size: clamp(17px, 4.5vw, 21px); margin: 26px 0 10px; }
+.up-publico-nota { color: #6b5d45; line-height: 1.45; }
+.up-publico-grupo { margin: 14px 0 6px; font-weight: 700; color: #8a6d3b; }
+.up-publico-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.up-publico-chips button {
+  box-sizing: border-box;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid #d8c9a8;
+  background: #fff;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.up-publico-chips button small { display: block; font-size: 12px; color: #8a7a5c; }
+.up-publico-chips button.on { background: #241d12; color: #fff7e8; border-color: #241d12; }
+.up-publico-chips button.on small { color: #e7dcc8; }
+.up-publico-chips button:disabled { opacity: 0.45; cursor: not-allowed; }
+.up-publico-pergunta { margin: 18px 0; }
+.up-publico-pergunta b { display: block; margin-bottom: 8px; }
+.up-publico-campo { display: block; margin: 14px 0; font-weight: 600; }
+.up-campo-imei { display: block; margin: 0 0 16px; font-weight: 700; }
+.up-campo-imei input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #d8c9a8;
+  font-size: 16px;
+  background: #fff;
+}
+.up-publico-campo input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #d8c9a8;
+  font-size: 16px;
+  background: #fff;
+  color: inherit;
+}
+.up-publico-simular {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 58px;
+  margin-top: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: #241d12;
+  color: #fff7e8;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 14px 18px;
+}
+.up-publico-simular:disabled { opacity: 0.6; }
+.up-publico-erro { color: #a11; font-weight: 600; }
+.up-publico-resultado { display: grid; gap: 8px; text-align: center; padding: 18px 0 6px; }
+.up-publico-resultado strong { font-size: clamp(34px, 10vw, 52px); line-height: 1.05; }
+.up-publico-acoes { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 16px; }
+.up-publico-acoes button {
+  min-height: 52px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  border: 1px solid #241d12;
+  background: #241d12;
+  color: #fff7e8;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.up-publico-acoes button + button { background: #fff; color: #241d12; }
+
+/* Calculadora interna com a mesma cara do link público: botões grandes e fluidos. */
+.up-interna { box-sizing: border-box; width: 100%; max-width: 100%; overflow-x: hidden; }
+.up-interna *, .up-interna *::before, .up-interna *::after { box-sizing: border-box; }
+.up-interna .pdv-bi-card { width: 100%; max-width: 100%; margin-inline: 0; box-sizing: border-box; }
+/* Padrão do GestorVix: folha larga ocupando a tela, igual às outras telas. */
+.up-interna .up-interna-folha { width: 100%; max-width: 100%; box-sizing: border-box; }
+.up-interna .up-interna-folha > .pdv-cad-head { margin-bottom: 10px; }
+.up-interna .up-interna-folha > .pdv-cad-head h1 { font-size: 1.28rem; line-height: 1.2; margin: 0; }
+.up-interna .up-interna-folha > h2 { font-size: clamp(17px, 2.5vw, 21px); margin: 6px 0 8px; }
+.up-interna .up-interna-folha .pdv-cad-table-wrap { max-width: 100%; overflow-x: auto; }
+.up-interna h1 { font-size: clamp(24px, 6vw, 36px); line-height: 1.15; margin: 8px 0; overflow-wrap: anywhere; }
+.up-interna h2 { font-size: clamp(17px, 4.5vw, 21px); margin: 26px 0 10px; overflow-wrap: anywhere; }
+.up-interna .up-publico-chips button { min-height: 56px; padding: 12px 18px; font-size: 17px; }
+/* Selecionado: texto claro sobre fundo escuro, igual à página pública.
+   O !important vence a regra global do painel que força texto escuro
+   em todo botão (.pdv-root[data-surface="cream"] .pdv-main button). */
+/* Especificidade maior que a regra global do painel, que empatava e
+   vencia por vir depois no bundle, deixando o titulo escuro. */
+.pdv-root .up-interna .up-publico-chips button.on,
+.pdv-root .up-interna .up-popup .up-publico-chips button.on {
+  background: #241d12 !important;
+  border-color: #241d12 !important;
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.pdv-root .up-interna .up-publico-chips button.on *,
+.pdv-root .up-interna .up-popup .up-publico-chips button.on * {
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.pdv-root .up-interna .up-publico-chips button.on small,
+.pdv-root .up-interna .up-popup .up-publico-chips button.on small {
+  color: #e7dcc8 !important;
+  -webkit-text-fill-color: #e7dcc8 !important;
+}
+.up-interna .up-interna-tipos button { min-height: 64px; padding: 14px 22px; font-size: 18px; font-weight: 700; }
+.up-interna .pdv-cad-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.up-interna .pdv-cad-btn, .up-interna .pdv-up-seguir { min-height: 52px; padding: 12px 18px; font-size: 16px; max-width: 100%; }
+.up-interna table { max-width: 100%; }
+@media (max-width: 560px) {
+  .up-interna .up-publico-chips button { flex: 1 1 calc(50% - 8px); }
+  .up-interna .up-interna-tipos button { flex: 1 1 calc(50% - 8px); }
+}
+
+/* Tela principal limpa: dois caminhos grandes. */
+.up-interna-caminhos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin: 18px 0; }
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76px;
+  padding: 16px 20px;
+  border-radius: 18px;
+  border: 1px solid #241d12;
+  background: #241d12 !important;
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #e7dcc8 !important;
+  -webkit-text-fill-color: #e7dcc8 !important;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho + button.up-interna-caminho {
+  background: #fff !important;
+  color: #241d12 !important;
+  -webkit-text-fill-color: #241d12 !important;
+  border-color: #d8c9a8;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho + button.up-interna-caminho small {
+  color: #6b5d45 !important;
+  -webkit-text-fill-color: #6b5d45 !important;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho * {
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho small {
+  color: #e7dcc8 !important;
+  -webkit-text-fill-color: #e7dcc8 !important;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho + button.up-interna-caminho * {
+  color: #241d12 !important;
+  -webkit-text-fill-color: #241d12 !important;
+}
+.pdv-root .up-interna .up-interna-caminhos button.up-interna-caminho + button.up-interna-caminho small {
+  color: #6b5d45 !important;
+  -webkit-text-fill-color: #6b5d45 !important;
+}
+.up-interna-link { margin-top: 6px; }
+
+/* Popup passo a passo dentro do sistema: fluido, sem corte lateral nem no topo. */
+.up-popup-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 12px) clamp(8px, 3vw, 24px)
+    calc(env(safe-area-inset-bottom) + 12px);
+  background: rgba(36, 29, 18, 0.55);
+}
+.up-popup {
+  box-sizing: border-box;
+  width: min(720px, 100%);
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fffdf8;
+  color: #241d12;
+  border: 1px solid #e7dcc8;
+  border-radius: 20px;
+  padding: clamp(16px, 4vw, 28px);
+  box-shadow: 0 18px 50px rgba(36, 29, 18, 0.3);
+  overflow: hidden;
+}
+/* Passo a passo no lugar da tela de escolha, dentro do mesmo popup:
+   sem portal empilhado e sem a tela anterior aparecendo embaixo. */
+.up-popup-inline {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 132px);
+}
+.up-popup-inline .up-publico-chips button.on {
+  background: #241d12 !important;
+  border-color: #241d12 !important;
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.up-popup-inline .up-publico-chips button.on *,
+.up-popup-inline .up-publico-chips button.on small {
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.up-popup-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.up-popup-topo .pdv-up-passo { margin: 0; }
+.up-popup-fechar {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid #d8c9a8;
+  background: #fff;
+  color: #241d12;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.up-popup-corpo { overflow-y: auto; overflow-x: hidden; min-height: 0; padding-bottom: 6px; }
+.up-popup-corpo h2 { margin-top: 14px; }
+.up-popup-rodape { flex: 0 0 auto; padding-top: 10px; border-top: 1px solid #e7dcc8; }
+.up-popup-rodape .pdv-cad-actions { justify-content: space-between; }
+
+/* Popup renderizado no corpo da pagina (portal): fica por cima do
+   cabecalho e dos menus do sistema, sem nada atravessando a tela.
+   Fora do painel, os estilos abaixo garantem botoes e selecionado. */
+.up-popup-fundo .up-publico-chips button.on {
+  background: #241d12 !important;
+  border-color: #241d12 !important;
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.up-popup-fundo .up-publico-chips button.on * {
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.up-popup-fundo .up-publico-chips button.on small {
+  color: #e7dcc8 !important;
+  -webkit-text-fill-color: #e7dcc8 !important;
+}
+.up-popup .pdv-up-passo { font-weight: 700; color: #6b5d45; }
+.up-popup .pdv-bi-trilho { height: 6px; border-radius: 999px; background: #efe6d2; overflow: hidden; margin: 10px 0 4px; }
+.up-popup .pdv-bi-trilho i { display: block; height: 100%; background: #8a6d3b; border-radius: 999px; }
+.up-popup .pdv-bi-nota { color: #6b5d45; }
+.up-popup .pdv-up-erro { color: #a33; font-weight: 600; }
+.up-popup .pdv-up-agora { font-weight: 700; margin: 0 0 10px; overflow-wrap: anywhere; }
+.up-popup .pdv-up-check { display: flex; gap: 10px; align-items: center; min-height: 48px; font-size: 16px; }
+.up-popup .pdv-cad-btn, .up-popup .pdv-up-seguir {
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1px solid #d8c9a8;
+  background: #fff;
+  color: #241d12;
+  -webkit-text-fill-color: #241d12;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  max-width: 100%;
+}
+.up-popup .pdv-up-seguir {
+  background: #241d12;
+  border-color: #241d12;
+  color: #fff7e8;
+  -webkit-text-fill-color: #fff7e8;
+}
+
+/* Compacto para caber na tela sem rolar, principalmente defeitos:
+   toque continua confortavel (44px+) com menos altura e espacamento. */
+.up-publico { padding-top: calc(env(safe-area-inset-top) + clamp(10px, 3vw, 20px)); padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
+.up-publico-card { padding: clamp(14px, 4vw, 24px); border-radius: 16px; }
+.up-publico-marca { gap: 8px; }
+.up-publico-marca .up-publico-logo { max-height: 56px; max-width: min(130px, 45%); }
+.up-publico h1, .up-interna h1 { font-size: clamp(21px, 5vw, 30px); margin: 6px 0; }
+.up-publico h2, .up-interna h2 { font-size: clamp(16px, 4vw, 19px); margin: 16px 0 8px; }
+.up-publico-nota { line-height: 1.35; margin: 6px 0; }
+.up-publico-grupo { margin: 10px 0 4px; }
+.up-publico-chips { gap: 6px; }
+.up-publico-chips button { min-height: 44px; padding: 8px 12px; font-size: 15px; line-height: 1.2; }
+.up-publico-chips button small { font-size: 11px; }
+.up-publico-pergunta { margin: 10px 0; }
+.up-publico-pergunta b { margin-bottom: 5px; font-size: 15px; }
+.up-publico-campo { margin: 10px 0; font-size: 15px; }
+.up-publico-campo input { min-height: 46px; margin-top: 4px; padding: 9px 12px; font-size: 16px; }
+.up-publico-simular { min-height: 50px; margin-top: 16px; padding: 11px 16px; font-size: 16px; }
+.up-interna .up-publico-chips button { min-height: 44px; padding: 8px 12px; font-size: 15px; }
+.up-interna .up-interna-tipos button { min-height: 52px; padding: 10px 14px; font-size: 16px; }
+.up-popup { padding: clamp(12px, 3.5vw, 20px); border-radius: 16px; }
+.up-popup-corpo { padding-bottom: 2px; }
+.up-popup-corpo h2 { margin-top: 8px; }
+.up-popup .pdv-bi-trilho { margin: 6px 0 2px; }
+.up-popup-rodape { padding-top: 8px; }
+.up-popup .pdv-up-agora { margin: 0 0 6px; }
+.up-popup .pdv-cad-btn, .up-popup .pdv-up-seguir { min-height: 46px; padding: 9px 14px; font-size: 15px; }
+.up-popup .pdv-up-check { min-height: 44px; font-size: 15px; }
+@media (max-width: 560px) {
+  .up-publico-chips button { flex: 1 1 calc(50% - 6px); }
+}
+
+/* Link público igual ao popup do sistema: card passo a passo, logo no
+   topo, uma pergunta por vez e rodapé Voltar/Continuar. */
+.up-publico-popup {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
+  min-height: 0;
+  overflow: hidden;
+}
+.up-publico-popup .pdv-up-passo { font-weight: 700; color: #6b5d45; margin: 8px 0 0; }
+.up-publico-popup .pdv-bi-trilho { height: 6px; border-radius: 999px; background: #efe6d2; overflow: hidden; margin: 6px 0 2px; flex: 0 0 auto; }
+.up-publico-popup .pdv-bi-trilho i { display: block; height: 100%; background: #8a6d3b; border-radius: 999px; }
+.up-publico-popup .up-popup-corpo { overflow-y: auto; overflow-x: hidden; min-height: 0; }
+.up-publico-popup .up-interna-tipos button { min-height: 52px; padding: 10px 14px; font-size: 16px; font-weight: 700; }
+.up-publico-popup .pdv-up-agora { font-weight: 700; margin: 0 0 6px; overflow-wrap: anywhere; }
+.up-publico-popup .pdv-cad-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+.up-publico-popup .pdv-cad-btn, .up-publico-popup .pdv-up-seguir {
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  border: 1px solid #d8c9a8;
+  background: #fff;
+  color: #241d12;
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  max-width: 100%;
+}
+.up-publico-popup .pdv-up-seguir { background: #241d12; border-color: #241d12; color: #fff7e8; }
+.up-publico-popup .pdv-up-seguir:disabled { opacity: 0.6; }
+@media (max-width: 560px) {
+  .up-publico-popup .up-interna-tipos button { flex: 1 1 calc(50% - 6px); }
+}
+
+/* Resultado final no estilo consulta iCloud: verde quando sai preco
+   e a loja pega, vermelho quando nao pega (ex.: bloqueado). */
+.up-publico-resultado.up-resultado-pega, .up-publico-resultado.up-resultado-nao-pega {
+  border-radius: 16px;
+  padding: clamp(16px, 4vw, 24px);
+  border: 2px solid;
+}
+.up-publico-resultado.up-resultado-pega { background: #e7f6ec; border-color: #1e9e4a; }
+.up-publico-resultado.up-resultado-pega strong { color: #0f7a34; }
+.up-publico-resultado.up-resultado-nao-pega { background: #fdecec; border-color: #d92d20; }
+.up-publico-resultado.up-resultado-nao-pega strong { color: #b42318; font-size: clamp(26px, 7vw, 40px); }
+
+/* Cards de opção das telas de defeitos todos no mesmo padrão:
+   grade de 2 colunas e altura fixa, para o Funcionamento (rótulos
+   longos) não ficar mais grosso/alto que Carcaça e Peça. Vale igual
+   no popup interno e no link público, compacto sem rolar. */
+.up-publico-pergunta .up-publico-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.up-publico-pergunta .up-publico-chips button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  min-height: 52px;
+  max-height: 52px;
+  padding: 6px 10px;
+  font-size: 14px;
+  line-height: 1.15;
+  text-align: center;
+  overflow: hidden;
+}
+.up-publico-pergunta .up-publico-chips button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* Fotos opcionais do aparelho (até 4): grade fluida de 2 colunas,
+   igual no popup interno e no link público, sem corte lateral. */
+.up-fotos { box-sizing: border-box; width: 100%; max-width: 100%; }
+.up-fotos-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.up-fotos-espaco {
+  position: relative;
+  box-sizing: border-box;
+  aspect-ratio: 4 / 3;
+  border: 1.5px dashed #d8c9a8;
+  border-radius: 14px;
+  background: #fffdf8;
+  overflow: hidden;
+  min-width: 0;
+}
+.up-fotos-espaco.com-foto { border-style: solid; }
+.up-fotos-espaco img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.up-fotos-vazia {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #8a6d3b;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px;
+}
+.up-fotos-vazia span { font-size: 28px; line-height: 1; font-weight: 400; }
+.up-fotos-vazia:disabled { opacity: 0.55; cursor: not-allowed; }
+.up-fotos-rotulo {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(36, 29, 18, 0.78);
+  color: #fff7e8;
+  font-size: 12px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.up-fotos-remover {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(36, 29, 18, 0.82);
+  color: #fff7e8;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.up-fotos-adicionar {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 52px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  border: 1px solid #d8c9a8;
+  background: #fff;
+  color: #241d12;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.up-fotos-adicionar:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Miniaturas na lista de Avaliações realizadas e foto aberta. */
+.up-laudo-fotos { display: inline-flex; flex-wrap: wrap; gap: 6px; max-width: 132px; }
+.up-laudo-fotos button {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #d8c9a8;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fffdf8;
+  cursor: pointer;
+}
+.up-laudo-fotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.up-foto-aberta {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: rgba(20, 15, 8, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
+  box-sizing: border-box;
+}
+.up-foto-aberta img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 14px;
+  display: block;
+}
+.up-foto-aberta-fechar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  right: 12px;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff7e8;
+  color: #241d12;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Telas de defeitos (2 a 4 perguntas): compactas para caber sem scroll
+   no celular e no computador, igual no popup e no link público. */
+.up-defeitos-compactos h2 { margin: 10px 0 2px; }
+.up-defeitos-compactos .up-publico-pergunta { margin: 10px 0; }
+.up-defeitos-compactos .up-publico-pergunta b { margin-bottom: 5px; font-size: 15px; }
+.up-defeitos-compactos .up-publico-chips { gap: 6px; }
+.up-defeitos-compactos .up-publico-chips button {
+  min-height: 44px;
+  padding: 7px 10px;
+  font-size: 15px;
+}
+.up-interna .up-defeitos-compactos .up-publico-chips button { min-height: 44px; padding: 7px 10px; font-size: 15px; }
+@media (max-height: 700px) {
+  .up-defeitos-compactos .up-publico-pergunta { margin: 7px 0; }
+  .up-defeitos-compactos .up-publico-chips button { min-height: 40px; }
+}
+
+/* Modelo avaliado como título fixo no topo de cada página do passo a passo. */
+.up-avaliando {
+  margin: 10px 0 0;
+  font-size: clamp(17px, 4.5vw, 21px);
+  font-weight: 800;
+  letter-spacing: -.01em;
+  color: #1a1511;
+  overflow-wrap: anywhere;
+}
+
+
+/* Avaliações realizadas dentro do popup: a tabela cabe na largura, sem
+   corte lateral da coluna Valor/Data no celular nem no computador. */
+.up-interna .up-interna-folha .pdv-cad-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.up-interna .up-interna-folha .pdv-cad-table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.up-interna .up-interna-folha .pdv-cad-table th,
+.up-interna .up-interna-folha .pdv-cad-table td {
+  box-sizing: border-box;
+  padding: 10px 8px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(1),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(1) { width: 28%; }
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(2),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(2) { width: 24%; }
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(3),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(3) { width: 14%; }
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(4),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(4) { width: 14%; }
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(5),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(5) { width: 12%; }
+.up-interna .up-interna-folha .pdv-cad-table th:nth-child(6),
+.up-interna .up-interna-folha .pdv-cad-table td:nth-child(6) { width: 8%; }
+.up-interna .up-interna-folha .pdv-cad-table td small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.up-interna .up-laudo-fotos { max-width: 100%; }
+@media (max-width: 560px) {
+  .up-interna .up-interna-folha { padding: 14px 10px 16px; }
+  .up-interna .up-interna-folha .pdv-cad-table th,
+  .up-interna .up-interna-folha .pdv-cad-table td {
+    padding: 8px 5px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .up-interna .up-laudo-fotos button {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+}
+
+/* Passo a passo alinhado em grade (popup interno e link público iguais):
+   opções todas com a mesma largura e altura, sem botão quadrado/torto,
+   título e perguntas na mesma margem, rodapé em colunas iguais. */
+:is(.up-popup, .up-publico-popup) .up-popup-corpo {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  padding: 2px 2px 8px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina > h2,
+:is(.up-popup, .up-publico-popup) .up-defeitos-compactos > h2 {
+  margin: 12px 0 10px;
+  font-size: clamp(18px, 4.5vw, 21px);
+  line-height: 1.25;
+  text-align: left;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .pdv-bi-nota,
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-nota {
+  margin: 0 0 12px;
+  line-height: 1.4;
+  text-align: left;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-grupo {
+  margin: 14px 0 6px;
+  font-size: 14px;
+  text-align: left;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-tipo .up-publico-chips {
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-modelo .up-publico-chips {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-capacidade .up-publico-chips {
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-cliente .up-publico-chips {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 54px;
+  max-height: none;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #d8c9a8;
+  border-radius: 999px;
+  background: #fff;
+  color: #241d12;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  overflow: visible;
+  overflow-wrap: normal;
+  word-break: normal;
+  cursor: pointer;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-tipo .up-publico-chips > button {
+  min-height: 64px;
+  border-radius: 18px;
+  font-size: 17px;
+  font-weight: 700;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: center;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button.on {
+  background: #241d12 !important;
+  border-color: #241d12 !important;
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button:focus-visible,
+:is(.up-popup, .up-publico-popup) .up-popup-rodape button:focus-visible {
+  outline: 3px solid #c9a44a;
+  outline-offset: 2px;
+}
+/* Cada pergunta num cartão alinhado, opções em 2 colunas iguais. */
+:is(.up-popup, .up-publico-popup) .up-defeitos-compactos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #e7dcc8;
+  border-radius: 16px;
+  background: #fff;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-bloqueado .up-publico-pergunta {
+  margin-top: 2px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta > b {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: left;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta .up-publico-chips {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta .up-publico-chips > button {
+  min-height: 48px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta .up-publico-chips > button:last-child:nth-child(odd) {
+  grid-column: auto;
+}
+/* Dados do cliente e resultado na mesma largura das outras páginas. */
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-campo {
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  text-align: left;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-campo input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .pdv-cad-actions,
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-acoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .pdv-cad-actions > *,
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-acoes > * {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 999px;
+  text-align: center;
+}
+/* Rodapé: botões em colunas iguais, mesma altura, sem sobrar torto.
+   "Enviar link ao cliente" e "Configuração" só existem na 1ª página. */
+:is(.up-popup, .up-publico-popup) .up-popup-rodape {
+  padding-top: 12px;
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+@media (max-width: 560px) {
+  :is(.up-popup, .up-publico-popup) .up-pagina-modelo .up-publico-chips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :is(.up-popup, .up-publico-popup) .up-pagina-capacidade .up-publico-chips,
+  :is(.up-popup, .up-publico-popup) .up-pagina-cliente .up-publico-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button {
+    flex: none;
+    min-height: 52px;
+    padding: 9px 8px;
+    font-size: 14px;
+  }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta {
+    padding: 10px;
+  }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta .up-publico-chips > button {
+    min-height: 46px;
+    font-size: 13px;
+  }
+  :is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button {
+    min-height: 50px;
+    padding: 9px 10px;
+    font-size: 14px;
+  }
+}
+@media (max-height: 700px) {
+  :is(.up-popup, .up-publico-popup) .up-pagina > h2,
+  :is(.up-popup, .up-publico-popup) .up-defeitos-compactos > h2 {
+    margin: 8px 0 8px;
+    font-size: 17px;
+  }
+  :is(.up-popup, .up-publico-popup) .up-defeitos-compactos { gap: 8px; }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta { padding: 9px 10px; }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta .up-publico-chips > button {
+    min-height: 42px;
+  }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button {
+    min-height: 48px;
+  }
+}
+
+/* Bateria nas três faixas: 3 colunas iguais numa linha só, igual no
+   popup interno e no link público, sem scroll nem botão torto. */
+:is(.up-popup, .up-publico-popup) .up-pagina .up-pergunta-bateria .up-publico-chips {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-pergunta-bateria .up-publico-chips > button {
+  min-height: 48px;
+  padding: 8px 6px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+@media (max-width: 560px) {
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-pergunta-bateria .up-publico-chips > button {
+    min-height: 46px;
+    padding: 7px 4px;
+    font-size: 13px;
+  }
+}
+
+/* Revisão página por página + interação (popup interno e link público
+   iguais, visual creme/dourado aprovado, sem etapa nova):
+   toque com resposta visual, selecionado com marca, aparelho avaliando
+   em pílula fixa no topo, avanço claro e resultado bem apresentado. */
+:is(.up-popup, .up-publico-popup) .pdv-bi-trilho i {
+  transition: width 0.25s ease;
+}
+:is(.up-popup, .up-publico-popup) .up-avaliando {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 10px 0 0;
+  padding: 7px 14px;
+  border: 1px solid #e7dcc8;
+  border-radius: 999px;
+  background: #f6f1e7;
+  font-size: clamp(15px, 4vw, 18px);
+  text-align: left;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button {
+  position: relative;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button:active {
+  transform: scale(0.98);
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button.on::after {
+  content: "✓";
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #c9a44a;
+  color: #241d12;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+/* Tipo e capacidade: botão não estica a tela inteira quando há poucos. */
+:is(.up-popup, .up-publico-popup) .up-pagina-tipo .up-publico-chips {
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 280px));
+  justify-content: start;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-capacidade .up-publico-chips {
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 200px));
+  justify-content: start;
+}
+/* Modelo: grade compacta para caber mais grupos sem rolar. */
+:is(.up-popup, .up-publico-popup) .up-pagina-modelo .up-publico-chips > button,
+:is(.up-popup, .up-publico-popup) .up-pagina-capacidade .up-publico-chips > button {
+  min-height: 48px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-modelo .up-publico-grupo {
+  margin: 10px 0 5px;
+}
+/* Rodapé com um botão só (bloqueio): não estica a largura toda. */
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button:only-child {
+  width: min(220px, 100%);
+  justify-self: start;
+}
+/* Erro da página como aviso legível, sem quebrar o alinhamento. */
+:is(.up-popup, .up-publico-popup) .pdv-up-erro,
+:is(.up-popup, .up-publico-popup) .up-publico-erro {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #f0c9c4;
+  border-radius: 12px;
+  background: #fdecec;
+  color: #a33;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+/* Fotos: grade contida para caber sem scroll no computador e celular. */
+:is(.up-popup, .up-publico-popup) .up-fotos {
+  max-width: 600px;
+  margin-inline: auto;
+}
+:is(.up-popup, .up-publico-popup) .up-fotos-espaco {
+  aspect-ratio: 16 / 10;
+}
+/* Resultado: valor em destaque, validade e defeitos em linhas
+   alinhadas à esquerda, ações em colunas iguais. */
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado {
+  gap: 10px;
+  padding: clamp(16px, 4vw, 24px);
+  text-align: center;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > p {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado strong {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > span {
+  line-height: 1.4;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* Telas de defeitos em aparelho baixo: compacta antes de rolar. */
+@media (max-height: 780px) {
+  :is(.up-popup, .up-publico-popup) .up-defeitos-compactos { gap: 8px; }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta { padding: 9px 10px; }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta .up-publico-chips > button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.up-popup, .up-publico-popup) .pdv-bi-trilho i,
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button {
+    transition: none;
+  }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button:active {
+    transform: none;
+  }
+}
+
+/* Renovada das telas da calculadora (popup interno e link público,
+   visual creme/dourado aprovado): cartão com respiro e sombra suave,
+   passo em pílula, barra dourada, perguntas em cartões com filete
+   dourado, opções arredondadas com resposta ao passar/tocar e página
+   entrando com leve deslize. Rodapé do passo a passo é só
+   Voltar/Continuar — Enviar link e Configuração ficam na 1ª tela. */
+:is(.up-popup, .up-publico-popup) {
+  border: 1px solid #e2d3b3;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #fffdf8 0%, #fbf5e8 100%);
+  box-shadow: 0 22px 55px rgba(60, 45, 15, 0.18);
+}
+:is(.up-popup, .up-publico-popup) .pdv-up-passo {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #e7dcc8;
+  border-radius: 999px;
+  background: #f6ecd4;
+  color: #8a6d1f;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+:is(.up-popup, .up-publico-popup) .pdv-bi-trilho {
+  height: 8px;
+  margin: 12px 0 4px;
+  background: #efe3c8;
+}
+:is(.up-popup, .up-publico-popup) .pdv-bi-trilho i {
+  background: linear-gradient(90deg, #c9a44a, #8a6d1f);
+}
+:is(.up-popup, .up-publico-popup) .up-popup-fechar {
+  border-color: #e2d3b3;
+  background: #fffdf8;
+  transition: background-color 0.15s ease, transform 0.08s ease;
+}
+:is(.up-popup, .up-publico-popup) .up-popup-fechar:hover { background: #f6ecd4; }
+:is(.up-popup, .up-publico-popup) .up-popup-fechar:active { transform: scale(0.94); }
+:is(.up-popup, .up-publico-popup) .up-avaliando {
+  border-color: #e2d3b3;
+  background: #f6ecd4;
+  color: #6d5516;
+}
+@keyframes up-pagina-entra {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+:is(.up-popup, .up-publico-popup) .up-pagina {
+  animation: up-pagina-entra 0.22s ease both;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina > h2,
+:is(.up-popup, .up-publico-popup) .up-defeitos-compactos > h2 {
+  font-size: clamp(20px, 5vw, 24px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #1a1511;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-grupo {
+  color: #8a6d1f;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button {
+  border-color: #e2d3b3;
+  border-radius: 16px;
+  background: #fffdf8;
+  box-shadow: 0 1px 3px rgba(60, 45, 15, 0.06);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease, box-shadow 0.15s ease;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button:hover {
+  border-color: #c9a44a;
+  background: #fdf6e3;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(60, 45, 15, 0.1);
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button.on {
+  background: linear-gradient(180deg, #2e2415, #241d12) !important;
+  border-color: #c9a44a !important;
+  box-shadow: 0 6px 16px rgba(36, 29, 18, 0.28);
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-tipo .up-publico-chips > button {
+  min-height: 76px;
+  border-radius: 20px;
+  font-size: 19px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta {
+  border-color: #e7dcc8;
+  border-left: 4px solid #c9a44a;
+  border-radius: 18px;
+  background: #fffdf8;
+  box-shadow: 0 1px 4px rgba(60, 45, 15, 0.05);
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-pergunta > b {
+  font-size: 16px;
+  color: #1a1511;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-campo input {
+  border-color: #e2d3b3;
+  border-radius: 16px;
+  background: #fffdf8;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina .up-publico-campo input:focus {
+  outline: none;
+  border-color: #c9a44a;
+  box-shadow: 0 0 0 3px rgba(201, 164, 74, 0.25);
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape {
+  border-top: 1px solid #e7dcc8;
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button {
+  border-radius: 16px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button:hover {
+  border-color: #c9a44a;
+  background: #fdf6e3;
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button.pdv-up-seguir {
+  background: linear-gradient(180deg, #2e2415, #241d12);
+  border-color: #c9a44a;
+  color: #fff7e8;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(36, 29, 18, 0.25);
+}
+:is(.up-popup, .up-publico-popup) .up-popup-rodape .pdv-cad-actions > button:active {
+  transform: scale(0.98);
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado {
+  border-radius: 20px;
+  box-shadow: 0 10px 28px rgba(60, 45, 15, 0.12);
+}
+/* Primeira tela (escolha de caminho): caminhos com a mesma renovada. */
+.up-interna .up-interna-caminhos button.up-interna-caminho {
+  border-radius: 20px;
+  box-shadow: 0 6px 18px rgba(60, 45, 15, 0.1);
+  transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.up-interna .up-interna-caminhos button.up-interna-caminho:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(60, 45, 15, 0.16);
+}
+.up-interna .up-interna-caminhos button.up-interna-caminho:active {
+  transform: scale(0.99);
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.up-popup, .up-publico-popup) .up-pagina { animation: none; }
+  :is(.up-popup, .up-publico-popup) .up-pagina .up-publico-chips > button:hover,
+  .up-interna .up-interna-caminhos button.up-interna-caminho:hover { transform: none; }
+}
+
+/* Resumo do resultado com destaque por estado: bom verde, médio
+   amarelo, ruim vermelho e neutro sem alarme. */
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small {
+  border: 1px solid transparent;
+  border-left-width: 5px;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-bom {
+  background: rgba(30, 158, 74, 0.14);
+  border-color: rgba(30, 158, 74, 0.45);
+  border-left-color: #1e9e4a;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-bom b { color: #0f7a34; }
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-medio {
+  background: rgba(217, 164, 32, 0.18);
+  border-color: rgba(184, 134, 11, 0.5);
+  border-left-color: #d9a420;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-medio b { color: #8a6108; }
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-ruim {
+  background: rgba(217, 45, 32, 0.12);
+  border-color: rgba(217, 45, 32, 0.45);
+  border-left-color: #d92d20;
+}
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-ruim b { color: #b42318; }
+:is(.up-popup, .up-publico-popup) .up-pagina-resultado .up-publico-resultado > small.up-resumo-neutro {
+  background: rgba(255, 253, 248, 0.75);
+  border-color: rgba(138, 109, 31, 0.3);
+  border-left-color: #cfc6b8;
+}
+
+/* Fim do link de troca: no resultado, logo e nome da loja
+   centralizados e um pouco maiores, com a pílula do passo também
+   no centro — fechamento bonito da simulação, igual no celular
+   e no computador. Os passos anteriores seguem como estavam. */
+.up-publico-popup.up-publico-no-resultado .up-publico-marca {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+.up-publico-popup.up-publico-no-resultado .up-publico-marca .up-publico-logo {
+  max-width: min(190px, 62%);
+  max-height: 92px;
+  border-radius: 18px;
+  box-shadow: 0 10px 26px rgba(60, 45, 15, 0.18);
+}
+.up-publico-popup.up-publico-no-resultado .up-publico-loja {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.up-publico-popup.up-publico-no-resultado .up-popup-topo {
+  justify-content: center;
+  margin-top: 10px;
+  text-align: center;
+}
+
+/* Lupa da avaliação: abre o que o cliente preencheu no aparelho. */
+.up-laudo-detalhe {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  display: grid;
+  place-items: center;
+  padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  box-sizing: border-box;
+}
+.up-laudo-detalhe-fundo {
+  position: absolute;
+  inset: 0;
+  background: rgba(26, 21, 17, 0.62);
+}
+.up-laudo-detalhe-painel {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  max-height: min(88vh, 760px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  border-radius: 16px;
+  color: #1a1511;
+}
+.up-laudo-detalhe-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.up-laudo-detalhe-topo h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.up-laudo-detalhe-topo p {
+  margin: 4px 0 0;
+  color: #5c534a;
+}
+.up-laudo-detalhe-valores {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 8px;
+}
+.up-laudo-detalhe-pega,
+.up-laudo-detalhe-estimado {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.up-laudo-detalhe-pega {
+  background: #e5f6ea;
+  border: 1px solid #1b8a3a;
+}
+.up-laudo-detalhe-estimado {
+  background: #f4f1ea;
+  border: 1px solid #cfc6b8;
+}
+.up-laudo-detalhe-pega span,
+.up-laudo-detalhe-estimado span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #5c534a;
+}
+.up-laudo-detalhe-pega strong {
+  font-size: 1.55rem;
+  line-height: 1.1;
+  color: #146c2e;
+}
+.up-laudo-detalhe-estimado strong {
+  font-size: 1.15rem;
+  line-height: 1.1;
+  color: #1a1511;
+}
+.up-laudo-detalhe-valores small {
+  grid-column: 1 / -1;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #5c534a;
+}
+@media (max-width: 560px) {
+  .up-laudo-detalhe-valores { grid-template-columns: 1fr; }
+}
+.up-laudo-detalhe-respostas,
+.up-laudo-detalhe-descontos {
+  display: grid;
+  gap: 6px;
+}
+.up-laudo-detalhe-respostas small,
+.up-laudo-detalhe-descontos small {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-left-width: 5px;
+  border-radius: 10px;
+  background: #f4f1ea;
+}
+.up-laudo-detalhe-respostas small.up-resumo-bom {
+  background: rgba(30, 158, 74, 0.14);
+  border-color: rgba(30, 158, 74, 0.45);
+  border-left-color: #1e9e4a;
+}
+.up-laudo-detalhe-respostas small.up-resumo-bom b { color: #0f7a34; }
+.up-laudo-detalhe-respostas small.up-resumo-medio {
+  background: rgba(217, 164, 32, 0.18);
+  border-color: rgba(184, 134, 11, 0.5);
+  border-left-color: #d9a420;
+}
+.up-laudo-detalhe-respostas small.up-resumo-medio b { color: #8a6108; }
+.up-laudo-detalhe-respostas small.up-resumo-ruim {
+  background: rgba(217, 45, 32, 0.12);
+  border-color: rgba(217, 45, 32, 0.45);
+  border-left-color: #d92d20;
+}
+.up-laudo-detalhe-respostas small.up-resumo-ruim b { color: #b42318; }
+.up-laudo-detalhe-respostas small.up-resumo-neutro {
+  background: rgba(255, 253, 248, 0.75);
+  border-color: rgba(138, 109, 31, 0.3);
+  border-left-color: #cfc6b8;
+}
+.up-laudo-detalhe .up-laudo-fotos { max-width: 100%; }

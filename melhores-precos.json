@@ -1,0 +1,53 @@
+{
+  "atualizadoEm": "2026-12-19T14:49:04.042Z",
+  "cotacoes": [
+    {
+      "produto": "18 pro max 256gb",
+      "cor": "preto",
+      "preco": 8650,
+      "lugar": "Apple Dani"
+    },
+    {
+      "produto": "18 pro max 256gb",
+      "cor": "azul",
+      "preco": 8650,
+      "lugar": "Apple Dani"
+    },
+    {
+      "produto": "17 256gb",
+      "cor": "verde",
+      "preco": 5450,
+      "lugar": "Apple Dani"
+    },
+    {
+      "produto": "17 256gb",
+      "cor": "preto",
+      "preco": 5570,
+      "lugar": "Apple Dani"
+    },
+    {
+      "produto": "17 256gb",
+      "cor": "branco",
+      "preco": 5570,
+      "lugar": "Apple Dani"
+    },
+    {
+      "produto": "17 pro max 256gb",
+      "cor": "azul",
+      "preco": 8050,
+      "lugar": "Apple Dani"
+    },
+    {
+      "produto": "16 128gb",
+      "cor": "verde",
+      "preco": 4500,
+      "lugar": "Apple Dani"
+    },
+    {
+      "produto": "16 128gb",
+      "cor": "branco",
+      "preco": 4600,
+      "lugar": "Apple Dani"
+    }
+  ]
+}

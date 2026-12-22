@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { BrToast, PremiumStage } from "../../components/premium/PremiumStage";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import GestaoShell from "../gestor/GestaoShell";
 import { api, parseError } from "../../services/api";
-import type { StoreStatus } from "./types";
+import type { Store, StoreStatus } from "./types";
 
 type LojistaOption = {
   id: string;
@@ -25,6 +25,31 @@ function formatCpfCnpj(value: string) {
     .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
 }
 
+function nomeUsuario(store: Store) {
+  return (store.clientName || store.commercialClientName || "Sem lojista").trim() || "Sem lojista";
+}
+
+function compararTexto(a?: string | null, b?: string | null) {
+  return String(a || "").localeCompare(String(b || ""), "pt-BR", { sensitivity: "base" });
+}
+
+function ordenarLojas(lista: Store[]) {
+  return [...lista].sort((a, b) => {
+    const usuario = compararTexto(nomeUsuario(a), nomeUsuario(b));
+    if (usuario !== 0) return usuario;
+    return compararTexto(a.name, b.name);
+  });
+}
+
+function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <div className="pdv-loja-cad-row">
+      <span>{rotulo}</span>
+      <div className="pdv-loja-cad-campo">{children}</div>
+    </div>
+  );
+}
+
 function formatPhone(value: string) {
   const d = (value || "").replace(/\D/g, "").slice(0, 11);
   if (d.length <= 10) {
@@ -35,8 +60,12 @@ function formatPhone(value: string) {
 
 export default function PremiumCreateStore() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const lojistaInicial = searchParams.get("lojista") || "";
   const [saving, setSaving] = useState(false);
   const [lojistas, setLojistas] = useState<LojistaOption[]>([]);
+  const [stores, setStores] = useState<Store[]>([]);
+  const [loadingStores, setLoadingStores] = useState(true);
   const [toast, setToast] = useState({ open: false, message: "" });
   const [form, setForm] = useState({
     name: "",
@@ -48,7 +77,7 @@ export default function PremiumCreateStore() {
     address: "",
     city: "",
     manager: "",
-    clientId: "",
+    clientId: lojistaInicial,
   });
 
   function setField(key: keyof typeof form, value: string) {
@@ -60,12 +89,23 @@ export default function PremiumCreateStore() {
       .get("/backoffice/lojistas")
       .then(({ data }) => setLojistas(data.lojistas || []))
       .catch(() => setLojistas([]));
+    api
+      .get("/backoffice/stores")
+      .then(({ data }) => {
+        setStores(ordenarLojas((data.stores || []) as Store[]));
+      })
+      .catch(() => setStores([]))
+      .finally(() => setLoadingStores(false));
   }, []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!form.name.trim()) {
       setToast({ open: true, message: "Informe o nome da loja." });
+      return;
+    }
+    if (!form.clientId) {
+      setToast({ open: true, message: "Selecione o lojista. Não existe loja sem lojista." });
       return;
     }
     setSaving(true);
@@ -92,46 +132,20 @@ export default function PremiumCreateStore() {
   }
 
   return (
-    <PremiumStage
+    <GestaoShell
       title="Cadastrar loja"
-      hint="Nome loja, CNPJ/CPF, telefone, e-mail e vínculo opcional com lojista."
-      actions={
-        <button className="br-btn br-btn-ghost" type="button" onClick={() => navigate("/lojas")}>
-          Ver lojas
-        </button>
-      }
+      subtitle="Nome, CNPJ/CPF, telefone, e-mail e o lojista dono da loja."
     >
-      <form className="br-panel" onSubmit={handleSubmit}>
-        <h2>Dados da loja</h2>
-        <div className="br-grid two">
-          <label className="br-field" style={{ gridColumn: "1 / -1" }}>
-            <span>Nome loja *</span>
-            <input required value={form.name} onChange={(e) => setField("name", e.target.value)} />
-          </label>
-          <label className="br-field">
-            <span>CNPJ / CPF</span>
-            <input
-              value={form.document}
-              onChange={(e) => setField("document", formatCpfCnpj(e.target.value))}
-              inputMode="numeric"
-            />
-          </label>
-          <label className="br-field">
-            <span>Telefone</span>
-            <input
-              value={form.phone}
-              onChange={(e) => setField("phone", formatPhone(e.target.value))}
-              inputMode="tel"
-            />
-          </label>
-          <label className="br-field" style={{ gridColumn: "1 / -1" }}>
-            <span>E-mail</span>
-            <input type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} />
-          </label>
-          <label className="br-field" style={{ gridColumn: "1 / -1" }}>
-            <span>Vincular lojista (opcional)</span>
-            <select value={form.clientId} onChange={(e) => setField("clientId", e.target.value)}>
-              <option value="">Nenhum</option>
+      <div className="pdv-lojistas-page pdv-loja-cad">
+        {toast.open ? (
+          <div className="pdv-loj-alert" role="alert">
+            {toast.message}
+          </div>
+        ) : null}
+        <form className="pdv-loj-card pdv-loja-cad-form" onSubmit={handleSubmit}>
+          <Linha rotulo="Lojista *">
+            <select required value={form.clientId} onChange={(e) => setField("clientId", e.target.value)}>
+              <option value="">Selecione o lojista</option>
               {lojistas.map((lojista) => (
                 <option key={lojista.id} value={lojista.id}>
                   {lojista.name}
@@ -139,41 +153,92 @@ export default function PremiumCreateStore() {
                 </option>
               ))}
             </select>
-            <small>Lojista = conta de login do PDV.</small>
-          </label>
-          <label className="br-field">
-            <span>Slug</span>
+            <span className="pdv-loj-hint">Obrigatório. Não existe loja sem lojista.</span>
+          </Linha>
+          <Linha rotulo="Nome da loja *">
+            <input required value={form.name} onChange={(e) => setField("name", e.target.value)} />
+          </Linha>
+          <Linha rotulo="CNPJ / CPF">
+            <input value={form.document} onChange={(e) => setField("document", formatCpfCnpj(e.target.value))} inputMode="numeric" />
+          </Linha>
+          <Linha rotulo="Telefone">
+            <input value={form.phone} onChange={(e) => setField("phone", formatPhone(e.target.value))} inputMode="tel" />
+          </Linha>
+          <Linha rotulo="E-mail">
+            <input type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} />
+          </Linha>
+          <Linha rotulo="Cidade">
+            <input value={form.city} onChange={(e) => setField("city", e.target.value)} />
+          </Linha>
+          <Linha rotulo="Responsável">
+            <input value={form.manager} onChange={(e) => setField("manager", e.target.value)} />
+          </Linha>
+          <Linha rotulo="Endereço">
+            <input value={form.address} onChange={(e) => setField("address", e.target.value)} />
+          </Linha>
+          <Linha rotulo="Slug">
             <input placeholder="opcional" value={form.slug} onChange={(e) => setField("slug", e.target.value)} />
-          </label>
-          <label className="br-field">
-            <span>Status</span>
+          </Linha>
+          <Linha rotulo="Situação">
             <select value={form.status} onChange={(e) => setField("status", e.target.value)}>
               <option value="ACTIVE">Ativa</option>
               <option value="INACTIVE">Inativa</option>
             </select>
-          </label>
-          <label className="br-field">
-            <span>Cidade</span>
-            <input value={form.city} onChange={(e) => setField("city", e.target.value)} />
-          </label>
-          <label className="br-field">
-            <span>Responsável</span>
-            <input value={form.manager} onChange={(e) => setField("manager", e.target.value)} />
-          </label>
-        </div>
-        <div className="br-grid" style={{ marginTop: 12 }}>
-          <label className="br-field">
-            <span>Endereço</span>
-            <input value={form.address} onChange={(e) => setField("address", e.target.value)} />
-          </label>
-        </div>
-        <div className="br-actions" style={{ marginTop: 14 }}>
-          <button className="br-btn br-btn-brass" type="submit" disabled={saving}>
-            {saving ? "Gravando..." : "Cadastrar loja"}
-          </button>
-        </div>
-      </form>
-      <BrToast open={toast.open} message={toast.message} onClose={() => setToast({ open: false, message: "" })} />
-    </PremiumStage>
+          </Linha>
+          <div className="pdv-loja-cad-row">
+            <span />
+            <div className="pdv-loja-cad-campo">
+              <button className="pdv-loj-btn pdv-loj-btn-ink" type="submit" disabled={saving}>
+                {saving ? "Gravando..." : "Cadastrar loja"}
+              </button>
+            </div>
+          </div>
+        </form>
+        <section className="pdv-loj-card pdv-loja-cad-lista">
+          <h2>
+            {loadingStores
+              ? "Lojas cadastradas"
+              : `${stores.length} loja${stores.length === 1 ? "" : "s"} cadastrada${stores.length === 1 ? "" : "s"}`}
+          </h2>
+          {loadingStores ? (
+            <p className="pdv-loja-cad-vazio">Carregando lojas...</p>
+          ) : stores.length === 0 ? (
+            <p className="pdv-loja-cad-vazio">Nenhuma loja cadastrada ainda.</p>
+          ) : (
+            <div className="pdv-loja-cad-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th className="pdv-col-texto">Lojista</th>
+                    <th className="pdv-col-texto">Loja</th>
+                    <th className="pdv-col-texto">Cidade</th>
+                    <th className="pdv-col-texto">Telefone</th>
+                    <th className="pdv-col-num">Situação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ordenarLojas(stores).map((store) => (
+                    <tr key={store.id}>
+                      <td className="pdv-col-texto">{nomeUsuario(store)}</td>
+                      <td className="pdv-col-texto">
+                        <button className="pdv-loja-cad-nome" type="button" onClick={() => navigate(`/lojas/${store.id}`)}>
+                          {store.storeCode ? `${store.storeCode} — ` : ""}
+                          {store.name}
+                        </button>
+                      </td>
+                      <td className="pdv-col-texto">{store.city || "—"}</td>
+                      <td className="pdv-col-texto">{store.phone || "—"}</td>
+                      <td className="pdv-col-num">
+                        <span className="pdv-loj-chip">{store.status === "ACTIVE" ? "Ativa" : "Inativa"}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </GestaoShell>
   );
 }

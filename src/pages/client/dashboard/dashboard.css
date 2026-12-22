@@ -303,12 +303,14 @@
 }
 
 .pdv-header-side .pdv-shop {
-  width: 100%;
-  align-self: stretch;
+  width: max-content;
+  max-width: 100%;
+  align-self: flex-start;
   box-sizing: border-box;
 }
 
 .pdv-header-side .pdv-shop-trigger {
+  width: auto;
   min-width: 0;
 }
 
@@ -340,6 +342,15 @@
   -webkit-text-fill-color: #1a1511 !important;
 }
 
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-aguardando="true"],
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-aguardando="true"]:not([data-has-logo]) {
+  visibility: hidden !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
 .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] {
   width: 15rem;
   height: 7.25rem;
@@ -351,6 +362,26 @@
   background: #fff !important;
   background-color: #fff !important;
   border-color: #ddd4c6;
+}
+
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+  width: auto;
+  min-width: 0;
+  max-width: 16rem;
+  height: 7.25rem;
+  min-height: 7.25rem;
+  padding: 8px 12px;
+  background: #000 !important;
+  background-color: #000 !important;
+  border-color: #000;
+}
+
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] img,
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] .pdv-store-logo-img {
+  width: auto !important;
+  height: calc(7.25rem - 16px) !important;
+  max-width: calc(16rem - 24px) !important;
+  max-height: calc(7.25rem - 16px) !important;
 }
 
 .pdv-root .pdv-header button.pdv-store-logo[type="button"] img,
@@ -466,7 +497,31 @@
 
 .pdv-root .pdv-header button.pdv-store-logo[type="button"]:not([data-has-logo]) {
   gap: 6px;
-  padding: 0 10px;
+  width: 15rem;
+  min-width: 15rem;
+  max-width: 15rem;
+  height: 7.25rem;
+  min-height: 7.25rem;
+  padding: 8px 12px;
+  border-radius: 18px;
+  border-style: dashed;
+  border-color: #b7aa98;
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+}
+
+.pdv-root .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-empty {
+  display: block;
+  color: #6d6256 !important;
+  -webkit-text-fill-color: #6d6256 !important;
+  font-size: 16px !important;
+  font-weight: 700;
+  line-height: 1.2 !important;
+  letter-spacing: 0;
+  text-align: center;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  white-space: nowrap;
 }
 
 .pdv-root .pdv-header button.pdv-store-logo[type="button"]:hover,
@@ -836,6 +891,32 @@
   -webkit-text-fill-color: #757575 !important;
 }
 
+.pdv-ico-nova-loja {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #8a6d1f !important;
+  -webkit-text-fill-color: #8a6d1f !important;
+}
+
+.pdv-ico-nova-loja-mais {
+  position: absolute;
+  right: 2px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #fffdf8;
+  border-radius: 50%;
+  background: #8a6d1f;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  box-sizing: border-box;
+}
+
 .pdv-ico-headset {
   color: #00897b !important;
   -webkit-text-fill-color: #00897b !important;
@@ -849,6 +930,10 @@
   border-radius: 0 var(--ctrl-r) var(--ctrl-r) 0;
   width: 44px;
   min-width: 44px;
+}
+.pdv-header-side > .pdv-ico-exit,
+.pdv-header-side .pdv-ico-exit {
+  margin-left: 2px;
 }
 
 .pdv-tip {
@@ -1051,6 +1136,36 @@
 .pdvd-item[data-locked="true"],
 .pdv-home-shortcut[data-locked="true"] {
   cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.pdv-home-shortcut[data-locked="true"]:hover {
+  transform: none;
+  border-color: #cfc6b8;
+}
+
+.pdv-home-shortcut-evento {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 3;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #1a1511;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pdv-menu-evento,
+.pdvd-evento {
+  margin-left: auto;
+  color: #6b6258;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .pdv-menu-item {
@@ -1402,24 +1517,30 @@
 .pdv-shop-pick {
   position: relative;
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+  align-items: center;
   min-width: 0;
   height: 100%;
 }
 
 .pdv-shop-pick .pdv-tip {
   display: flex;
-  width: 100%;
+  width: auto;
   height: 100%;
+  flex: 0 0 auto;
+}
+
+.pdv-shop-trigger[data-locked="true"] {
+  cursor: default;
 }
 
 .pdv-shop-trigger {
-  justify-content: space-between;
-  width: 100%;
-  min-width: 15.5rem;
+  justify-content: flex-start;
+  width: auto;
+  min-width: 0;
   height: 100%;
   min-height: 0;
-  padding: 0 10px 0 12px;
+  padding: 0 6px 0 12px;
   border: 0;
   border-radius: 0 var(--field-r) var(--field-r) 0;
   background: transparent;
@@ -1433,6 +1554,96 @@
 .pdv-shop-caret {
   flex: 0 0 auto;
   color: var(--ink-soft);
+}
+
+.pdv-root .pdv-shop button.pdv-shop-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  margin: 0 4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #f4f1ea;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-root .pdv-shop button.pdv-shop-gear:hover {
+  background: #1a1511;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-loja-nova-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.pdv-loja-nova-form label:first-child,
+.pdv-loja-nova-form .pdv-loja-nova-largo,
+.pdv-loja-nova-form .pdv-confirm-actions {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .pdv-loja-nova-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pdv-loja-nova-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1a1511;
+}
+
+.pdv-loja-nova-form input {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #cfc6b8;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: #1a1511;
+  font: inherit;
+  font-weight: 600;
+}
+
+.pdv-loja-nova {
+  width: min(24rem, 100%);
+  padding: 18px 18px 14px;
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(26, 21, 17, 0.18);
+  color: #1a1511;
+}
+
+.pdv-loja-nova p {
+  margin: 0 0 10px;
+  color: #1a1511;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.pdv-loja-nova .pdv-liberacao-kicker {
+  margin: 0 0 6px;
+  color: #8a7358;
+}
+
+.pdv-loja-nova #loja-nova-titulo {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
 }
 
 .pdv-shop-trigger:focus,
@@ -1504,6 +1715,11 @@
   z-index: 2;
 }
 
+.pdv-main:has(.pdv-home-shortcuts) {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 .pdv-main.pdv-main-form {
   overflow: auto;
 }
@@ -1519,6 +1735,228 @@
   font-weight: 650;
   letter-spacing: -0.04em;
   line-height: 1.05;
+}
+
+.pdv-imei-check {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 4px 0 16px;
+  padding: 18px 20px 20px;
+  border: 1px solid #cfc6b8;
+  border-radius: 22px;
+  background: #fffdf8;
+  box-shadow: 0 1px 0 rgba(26, 21, 17, 0.04);
+}
+
+.pdv-imei-check-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pdv-imei-check-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: #e5f6ea;
+  color: #1b8a3a;
+  flex-shrink: 0;
+}
+
+.pdv-imei-check-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #1a1511;
+}
+
+.pdv-imei-check-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  max-width: 42rem;
+  line-height: 1.45;
+}
+
+.pdv-imei-saldo {
+  margin: 0 0 0 auto;
+  font-size: 0.82rem;
+  color: #1a1511;
+  white-space: nowrap;
+}
+
+.pdv-imei-form {
+  margin-top: 12px;
+}
+
+.pdv-imei-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.pdv-imei-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1a1511;
+}
+
+.pdv-imei-form-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pdv-imei-field input,
+.pdv-imei-field select {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+
+.pdv-imei-field select {
+  cursor: pointer;
+  padding-right: 36px;
+}
+
+.pdv-root .pdv-imei-check button.pdv-imei-btn {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #43a047 !important;
+  border-color: #2e7d32 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+.pdv-imei-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.pdv-imei-erro {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #fdecea;
+  border: 1px solid #f5c6c0;
+  color: #8b2e22;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.pdv-imei-result {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid #e0d6c8;
+  background: #f7f5f0;
+}
+
+.pdv-imei-result-meta {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  letter-spacing: 0.02em;
+}
+
+.pdv-imei-result-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pdv-imei-line {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: #1a1511;
+  word-break: break-word;
+}
+
+.pdv-imei-line strong {
+  font-weight: 800;
+}
+
+.pdv-imei-line--icloud,
+.pdv-imei-line--ok {
+  font-weight: 700;
+  color: #1b8a3a;
+}
+
+.pdv-imei-result--bloqueio {
+  border-color: #e7b2ab;
+  background: #fffdf8;
+}
+
+.pdv-imei-alerta {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid #e7b2ab;
+  border-radius: 14px;
+  background: #fdecea;
+  color: #c0392b;
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.pdv-imei-line--alerta,
+.pdv-imei-line--blacklist,
+.pdv-imei-line--ruim {
+  margin: 2px 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fdecea;
+  color: #c0392b;
+  font-weight: 800;
+}
+
+.pdv-imei-line--simlock {
+  font-weight: 700;
+  color: #b86e00;
+}
+
+.pdv-imei-line--demo {
+  font-weight: 700;
+  color: #6b4c9a;
+}
+
+@media (max-width: 719px) {
+  .pdv-imei-check {
+    flex-direction: column;
+  }
+
+  .pdv-imei-saldo {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .pdv-imei-btn {
+    width: 100%;
+  }
 }
 
 .pdv-home-shortcuts {
@@ -1548,18 +1986,41 @@
 }
 
 @media (min-width: 900px) {
-  .pdv-home-shortcuts-grid {
-    grid-template-columns: 1.35fr 1fr 1fr;
-    grid-template-rows: minmax(132px, 1fr) minmax(132px, 1fr);
+  .pdv-home-shortcuts {
     flex: 1 1 auto;
-    width: 100%;
-    height: calc(100dvh - 400px);
     min-height: 0;
-    max-height: calc(100dvh - 400px);
   }
 
-  .pdv-home-shortcut-feature {
+  .pdv-home-shortcuts-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: auto auto;
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .pdv-home-shortcut {
+    height: 100%;
+    min-height: 220px;
+  }
+
+  .pdv-home-shortcut-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .pdv-home-lado-esq {
     grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .pdv-home-lado-dir {
+    grid-column: 5;
     grid-row: 1 / span 2;
   }
 }
@@ -1610,10 +2071,8 @@
   justify-content: flex-end;
   min-height: 0;
   padding: 22px 28px;
-  background:
-    radial-gradient(120% 80% at 100% 0%, rgba(196, 132, 42, 0.22), transparent 48%),
-    #3a3129 !important;
-  border-color: #3a3129;
+  background: #fffdf8 !important;
+  border-color: #cfc6b8;
 }
 
 .pdv-root[data-surface="cream"] .pdv-main button.pdv-home-shortcut-feature,
@@ -1621,8 +2080,8 @@
 .pdv-root[data-surface="cream"] .pdv-main button.pdv-home-shortcut-feature .pdv-home-shortcut-kicker,
 .pdv-root[data-surface="cream"] .pdv-main button.pdv-home-shortcut-feature .pdv-home-shortcut-copy,
 .pdv-root[data-surface="cream"] .pdv-main button.pdv-home-shortcut-feature .pdv-home-shortcut-go {
-  color: #fffdf8 !important;
-  -webkit-text-fill-color: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
 }
 
 .pdv-home-shortcut-kicker {
@@ -1641,8 +2100,8 @@
 
 .pdv-home-shortcut-feature .pdv-home-shortcut-copy {
   max-width: 16rem;
-  color: rgba(255, 253, 248, 0.78) !important;
-  -webkit-text-fill-color: rgba(255, 253, 248, 0.78) !important;
+  color: #4a433c !important;
+  -webkit-text-fill-color: #4a433c !important;
 }
 
 .pdv-home-shortcut-go {
@@ -1656,25 +2115,85 @@
 
 .pdv-home-shortcut-photo {
   position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 72%;
+  inset: 0;
   width: 100%;
+  height: 100%;
   object-fit: cover;
-  object-position: center 38%;
+  object-position: center center;
   pointer-events: none;
-  filter: brightness(1.35);
-  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+}
+
+.pdv-home-shortcut.tem-arte {
+  overflow: hidden !important;
+  background: #fffdf8 !important;
+  padding: 0 !important;
+}
+
+.pdv-home-shortcut.tem-arte .pdv-home-shortcut-photo,
+.pdv-main:has(.pdv-bi) .pdv-home-shortcut.tem-arte .pdv-home-shortcut-photo,
+.pdv-main:has(.pdv-bi) .pdv-home-shortcut-feature.tem-arte .pdv-home-shortcut-photo {
+  object-fit: contain !important;
+  object-position: center center !important;
+  background: #fffdf8;
+}
+
+.pdv-home-shortcut.tem-arte .pdv-home-atalho-marca,
+.pdv-home-shortcut.tem-arte .pdv-home-shortcut-label,
+.pdv-home-shortcut.tem-arte .pdv-home-shortcut-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.pdv-home-shortcut-arte .pdv-home-shortcut-photo {
+  object-fit: cover;
+  object-position: center top;
+}
+
+.pdv-home-shortcut-arte .pdv-home-shortcut-label,
+.pdv-home-shortcut-arte .pdv-home-shortcut-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.pdv-root .pdv-main button.pdv-home-shortcut:has(.pdv-home-shortcut-photo) {
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 18px 18px 16px;
+  background: #fffdf8 !important;
+  border-color: #cfc6b8;
 }
 
 .pdv-home-shortcut-feature .pdv-home-shortcut-kicker,
 .pdv-home-shortcut-feature .pdv-home-shortcut-label,
 .pdv-home-shortcut-feature .pdv-home-shortcut-copy,
-.pdv-home-shortcut-feature .pdv-home-shortcut-go {
+.pdv-home-shortcut-feature .pdv-home-shortcut-go,
+.pdv-home-shortcut:not(.pdv-home-shortcut-feature) .pdv-home-shortcut-label,
+.pdv-home-shortcut:not(.pdv-home-shortcut-feature) .pdv-home-shortcut-copy {
   position: relative;
   z-index: 1;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-home-shortcut:has(.pdv-home-shortcut-photo),
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-home-shortcut:has(.pdv-home-shortcut-photo) .pdv-home-shortcut-label {
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-home-shortcut:has(.pdv-home-shortcut-photo) .pdv-home-shortcut-copy {
+  color: #4a433c !important;
+  -webkit-text-fill-color: #4a433c !important;
 }
 
 .pdv-home-shortcut:focus-visible {
@@ -2666,6 +3185,169 @@
   font-weight: 600;
 }
 
+.pdv-caixa-abrir-head {
+  margin: 4px 0 18px;
+  text-align: center;
+}
+
+.pdv-caixa-abrir-head h1 {
+  margin: 0;
+  color: #1a1511;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.pdv-caixa-abrir-head p {
+  margin: 6px 0 0;
+  color: #6f675e;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.pdv-caixa-vazio {
+  margin: 0 0 16px;
+  padding: 22px 16px;
+  border: 1px dashed #cfc6b8;
+  border-radius: 18px;
+  background: #f4f1ea;
+  color: #6f675e;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pdv-caixa-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.pdv-caixa-espera {
+  min-height: 132px;
+}
+
+.pdv-caixa-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 132px;
+  padding: 18px 16px;
+  border: 2px solid #e6ddd3;
+  border-radius: 18px;
+  background: #fffdf8;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.pdv-caixa-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(26, 21, 17, 0.12);
+}
+
+.pdv-caixa-tile:focus-visible {
+  outline: 2px solid #1a1511;
+  outline-offset: 2px;
+}
+
+.pdv-caixa-tile.is-on {
+  box-shadow: 0 0 0 3px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-caixa-tile span {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pdv-caixa-tile strong {
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.pdv-caixa-tile em {
+  font-style: normal;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-caixa-tile-amarelo {
+  background: #fef3c7;
+  border-color: #f5d48a;
+  color: #92400e;
+}
+
+.pdv-caixa-tile-verde {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.pdv-caixa-tile-azul {
+  background: #dbeafe;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+}
+
+.pdv-caixa-tile-rosa {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-caixa-tile-amarelo {
+  background: #fef3c7 !important;
+  background-color: #fef3c7 !important;
+  border-color: #f5d48a !important;
+  color: #92400e !important;
+  -webkit-text-fill-color: #92400e !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-caixa-tile-verde {
+  background: #dcfce7 !important;
+  background-color: #dcfce7 !important;
+  border-color: #86efac !important;
+  color: #166534 !important;
+  -webkit-text-fill-color: #166534 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-caixa-tile-azul {
+  background: #dbeafe !important;
+  background-color: #dbeafe !important;
+  border-color: #93c5fd !important;
+  color: #1e3a8a !important;
+  -webkit-text-fill-color: #1e3a8a !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-caixa-tile-rosa {
+  background: #fee2e2 !important;
+  background-color: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #991b1b !important;
+  -webkit-text-fill-color: #991b1b !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-caixa-page button.pdv-caixa-criar[type="submit"] {
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  border-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-caixa-page button.pdv-caixa-criar[type="submit"]:disabled {
+  background: #f4f1ea !important;
+  background-color: #f4f1ea !important;
+  border-color: #e0d6c8 !important;
+  color: #b3a89c !important;
+  -webkit-text-fill-color: #b3a89c !important;
+}
+
 .pdv-caixa-foot {
   align-self: flex-start;
   margin: 0;
@@ -2685,6 +3367,10 @@
   place-items: center;
   padding: 16px;
   background: rgba(28, 24, 20, 0.28);
+}
+
+.pdv-liberacao-scrim {
+  z-index: 950;
 }
 
 .pdv-confirm-card {
@@ -2724,7 +3410,161 @@
 }
 
 .pdv-confirm-actions button:hover {
-  background: #e0e0e0;
+  background: #e4e4e4 !important;
+}
+
+.pdv-troca-card {
+  width: min(24rem, 100%);
+  padding: 22px 22px 18px;
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(26, 21, 17, 0.18);
+  color: #1a1511;
+}
+
+.pdv-troca-kicker {
+  margin: 0 0 8px;
+  color: #8a7358;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pdv-troca-card #pdv-store-confirm-title {
+  margin: 0 0 18px;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+.pdv-troca-card .pdv-confirm-actions button {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pdv-troca-card .pdv-confirm-actions button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+  background: #fffdf8 !important;
+}
+
+.pdv-root .pdv-troca-card button.pdv-troca-entrar,
+.pdv-root[data-surface="cream"] .pdv-troca-card button.pdv-troca-entrar {
+  background: #43a047 !important;
+  background-color: #43a047 !important;
+  border-color: #2e7d32 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+.pdv-root .pdv-troca-card button.pdv-troca-entrar:hover,
+.pdv-root[data-surface="cream"] .pdv-troca-card button.pdv-troca-entrar:hover {
+  background: #2e7d32 !important;
+  background-color: #2e7d32 !important;
+}
+
+.pdv-liberacao-card {
+  background: #fffdf8;
+  border: 1px solid #e4c98a;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(70, 48, 16, 0.18);
+}
+
+.pdv-liberacao-kicker {
+  margin: 0 0 8px;
+  color: #8a5a12;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pdv-liberacao-card #liberacao-loja-titulo {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+}
+
+.pdv-liberacao-go {
+  background: #1a1511 !important;
+  background-color: #1a1511 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  border-color: #1a1511 !important;
+}
+
+.pdv-liberacao-card .pdv-confirm-actions button {
+  border-radius: 999px !important;
+}
+
+.pdv-confirm-card.pdv-loja-nova {
+  width: min(32rem, 100%);
+  max-height: min(90vh, 40rem);
+  overflow: auto;
+  padding: 18px 18px 14px;
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(26, 21, 17, 0.18);
+  color: #1a1511;
+}
+
+.pdv-loja-nova .pdv-confirm-actions {
+  margin-top: 4px;
+}
+
+.pdv-loja-nova .pdv-confirm-actions button {
+  height: 32px;
+  min-height: 32px;
+  min-width: 0;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #f4f1ea !important;
+  background-color: #f4f1ea !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pdv-loja-nova .pdv-confirm-actions button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+  background: #f4f1ea !important;
+}
+
+.pdv-loja-nova .pdv-confirm-actions button.pdv-loja-nova-go {
+  border-color: #9a4e24;
+  background: #9a4e24 !important;
+  background-color: #9a4e24 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+.pdv-loja-nova .pdv-confirm-actions button.pdv-loja-nova-go:hover {
+  background: #7d3e1c !important;
+  background-color: #7d3e1c !important;
+}
+
+@media (max-width: 719px) {
+  .pdv-liberacao-card .pdv-confirm-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pdv-liberacao-card .pdv-confirm-actions button {
+    width: 100%;
+  }
 }
 
 .pdv-loja-tabs {
@@ -3005,21 +3845,6 @@
   border-radius: 18px;
 }
 
-@media (max-width: 719px) {
-  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] {
-    width: 11rem;
-    min-width: 11rem;
-    max-width: 11rem;
-    height: 5.5rem;
-    min-height: 5.5rem;
-  }
-
-  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] img,
-  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] .pdv-store-logo-img {
-    max-width: calc(11rem - 20px) !important;
-    max-height: calc(5.5rem - 16px) !important;
-  }
-}
 
 .pdv-root[data-layout="premium"] .pdv-header {
   min-height: 68px;
@@ -3131,6 +3956,13 @@
   min-width: 11rem;
 }
 
+.pdv-root[data-layout="premium"] .pdv-header .pdv-shop-trigger,
+.pdv-root[data-layout="premium"] .pdv-header-side .pdv-shop-trigger {
+  width: auto;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
 .pdv-root[data-layout="premium"] .pdv-search-input,
 .pdv-root[data-layout="premium"] .pdv-catalog,
 .pdv-root[data-layout="premium"] .pdv-shop,
@@ -3183,4 +4015,4408 @@
   border: 1px solid #ddd4c6;
   color: #1a1511;
   font-weight: 600;
+}
+
+@media (max-width: 719px) {
+  .pdv-root {
+    box-sizing: border-box;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding-top: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    overflow: hidden;
+  }
+
+  .pdv-root.loja-vitrine {
+    height: auto;
+    max-height: none;
+    padding: 0 0 calc(24px + env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+    background: var(--paper);
+    overflow: visible;
+  }
+
+  @media (display-mode: standalone) {
+    .pdv-root .pdv-header,
+    .pdv-root[data-layout="premium"] .pdv-header,
+    .pdv-root[data-layout="classic"] .pdv-header,
+    .pdv-root.loja-vitrine .pdv-header {
+      padding-top: calc(max(59px, env(safe-area-inset-top)) + 10px);
+      background:
+        linear-gradient(#1a1511, #1a1511) top / 100% max(59px, env(safe-area-inset-top)) no-repeat,
+        var(--paper);
+    }
+  }
+
+  .pdv-root[data-layout="premium"] .pdv-header {
+    display: grid;
+    grid-template-columns: 8.75rem minmax(0, 1fr);
+    grid-template-areas:
+      "logo loja"
+      "logo busca"
+      "icones icones"
+      "menu menu";
+    align-items: start;
+    column-gap: 12px;
+    row-gap: 8px;
+  }
+
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-brand,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-header-side {
+    display: contents;
+  }
+
+  .pdv-root .pdv-header .pdv-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-logo-wrap {
+    grid-area: logo;
+    justify-content: flex-start;
+    width: 8.75rem;
+  }
+
+  .pdv-root .pdv-header .pdv-logo-wrap {
+    display: flex;
+    justify-content: flex-start;
+    width: auto;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] {
+    width: 5.4rem;
+    min-width: 0;
+    max-width: 5.4rem;
+    height: 5.4rem;
+    min-height: 5.4rem;
+    max-height: 5.4rem;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"]:not([data-has-logo]) {
+    width: 8.75rem;
+    min-width: 8.75rem;
+    max-width: 8.75rem;
+    height: 6.5rem;
+    min-height: 6.5rem;
+    max-height: 6.5rem;
+    padding: 10px 8px;
+    overflow: hidden;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] .pdv-store-logo-img {
+    max-width: calc(100% - 12px) !important;
+    max-height: calc(4rem - 12px) !important;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: auto;
+    min-width: 0;
+    max-width: 8.75rem;
+    height: 4.6rem;
+    min-height: 4.6rem;
+    max-height: 4.6rem;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] .pdv-store-logo-img {
+    height: calc(4.6rem - 12px) !important;
+    max-height: calc(4.6rem - 12px) !important;
+    max-width: calc(8.75rem - 16px) !important;
+  }
+
+  .pdv-root .pdv-header .pdv-menubar,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-menubar,
+  .pdv-root[data-layout="premium"] .pdv-menubar {
+    display: grid;
+    grid-area: menu;
+    grid-template-columns: 1fr;
+    justify-content: stretch;
+    align-items: stretch;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    gap: 8px;
+    padding: 0;
+    background: transparent;
+    border-bottom: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-menubar .pdv-dd {
+    width: 100%;
+    margin: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-dd-trigger,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-dd-trigger {
+    position: relative;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0 36px;
+    border: 1px solid #d4cbbd;
+    border-radius: 14px;
+    background: #fffdf8;
+    text-align: center;
+  }
+
+  .pdv-root .pdv-header .pdv-dd-trigger svg {
+    position: absolute;
+    right: 14px;
+  }
+
+  .pdv-root .pdv-header .pdv-shop {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-pick,
+  .pdv-root .pdv-header .pdv-shop-pick .pdv-tip {
+    position: relative;
+    inset: auto;
+    display: flex;
+    width: auto;
+    height: 100%;
+    flex: 0 0 auto;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-trigger {
+    width: auto;
+    min-width: 0;
+    justify-content: flex-start;
+    padding: 0 6px 0 12px;
+    text-align: left;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-trigger span {
+    text-align: center;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-caret {
+    position: absolute;
+    right: 12px;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-home {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+  }
+
+  .pdv-root .pdv-header .pdv-search-input,
+  .pdv-root .pdv-header .pdv-search-input::placeholder {
+    text-align: center;
+  }
+
+  .pdv-root .pdv-header .pdv-search {
+    display: block;
+    grid-area: busca;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    align-self: stretch;
+  }
+
+  .pdv-root .pdv-header-side,
+  .pdv-root[data-layout="premium"] .pdv-header-side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    margin-left: 0;
+  }
+
+  .pdv-root .pdv-header-side .pdv-icons,
+  .pdv-root .pdv-header .pdv-icons {
+    display: flex;
+    grid-area: icones;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    gap: 2px;
+  }
+
+  .pdv-root .pdv-home-shortcut-feature {
+    order: -1;
+  }
+
+  .pdv-root .pdv-header-side .pdv-shop,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-shop,
+  .pdv-root[data-layout="premium"] .pdv-shop {
+    grid-area: loja;
+    width: max-content;
+    max-width: 100%;
+    min-width: 0;
+    align-self: start;
+  }
+
+  .pdv-root .pdv-header-side .pdv-shop-trigger,
+  .pdv-root[data-layout="premium"] .pdv-shop-trigger {
+    width: auto;
+    min-width: 0;
+    justify-content: flex-start;
+  }
+
+  .pdv-root .pdv-main,
+  .pdv-root[data-layout="premium"] .pdv-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    width: 100%;
+    padding: 12px 16px 28px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pdv-root .pdv-welcome,
+  .pdv-root .pdv-home-shortcuts-title {
+    text-align: left;
+  }
+
+  .pdv-root .pdv-home-shortcuts,
+  .pdv-root .pdv-home-shortcuts-grid,
+  .pdv-root .pdv-home-shortcut {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: none;
+  }
+
+  .pdv-root .pdv-home-shortcut,
+  .pdv-root .pdv-main button.pdv-home-shortcut-feature {
+    align-items: flex-start;
+    text-align: left;
+    width: 100%;
+    height: 236px;
+    min-height: 236px;
+    max-height: 236px;
+    padding: 16px 16px 14px;
+  }
+
+  .pdv-root .pdv-home-shortcut-photo {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .pdv-root .pdv-home-shortcut-feature .pdv-home-shortcut-label {
+    max-width: none;
+    font-size: 1.35rem;
+    line-height: 1.05;
+  }
+
+  .pdv-root .pdv-home-shortcut-feature .pdv-home-shortcut-copy {
+    max-width: none;
+  }
+
+  .pdv-root .pdv-menu-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: min(70dvh, 520px);
+    overflow: auto !important;
+  }
+
+  .pdv-root .pdv-menu-flyout {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-top: 4px;
+    box-shadow: none;
+  }
+
+  .pdv-root .pdv-menu-list {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .pdv-root .pdv-menu-item {
+    min-height: 44px;
+    white-space: normal;
+  }
+}
+
+.pdv-home-ferramentas {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.pdv-home-ferramentas-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.pdv-home-atalho-on {
+  outline: 2px solid #1a1511;
+}
+
+@media (min-width: 900px) {
+  .pdv-home-ferramentas-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.pdv-ferramenta-page {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: min(1080px, 100%);
+  margin: 8px auto 0;
+  padding: 8px 4px 32px;
+  color: #1a1511;
+}
+
+.pdv-bi {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pdv-bi-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.pdv-bi h2,
+.pdv-bi h3,
+.pdv-bi-card h2 {
+  margin: 0;
+  color: #1a1511;
+  letter-spacing: -0.03em;
+}
+
+.pdv-bi-pdv,
+.pdv-up-seguir,
+.pdv-up-acoes button,
+.pdv-up-add,
+.pdv-bi-chips button,
+.pdv-up-tipos button {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #cfc6b8;
+  background: #fffdf8;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pdv-bi-pdv,
+.pdv-up-seguir {
+  background: #9a4e24;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  border-color: #9a4e24;
+}
+
+.pdv-up .pdv-bi-chips button.on,
+.pdv-up .pdv-up-tipos button.on,
+.pdv-up .pdv-bi-chips button.on small,
+.pdv-up .pdv-up-tipos button.on small {
+  background: #f3e6d0 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  border-color: #c4a574 !important;
+}
+
+.pdv-up-tipos-aparelho {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pdv-up-tipos-aparelho button {
+  height: auto;
+  min-height: 92px;
+  border-radius: 16px;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  text-align: left;
+  padding: 14px;
+}
+
+.pdv-up-tipos-aparelho button small {
+  display: block;
+  font-weight: 600;
+  color: #8a7d70;
+}
+
+.pdv-up-resultado {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 4px;
+}
+
+.pdv-up-resultado strong {
+  color: #1a1511;
+  font-size: 2rem;
+}
+
+.pdv-bi-chips,
+.pdv-up-tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pdv-bi-chips button.on,
+.pdv-up-tipos button.on,
+.pdv-bi-chips button.on small {
+  background: #1a1511;
+  color: #fffdf8;
+  border-color: #1a1511;
+}
+
+.pdv-bi-chips button small,
+.pdv-up-tipos button small {
+  display: block;
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+.pdv-up-tipos button {
+  height: auto;
+  min-height: 64px;
+  padding: 12px 16px;
+  text-align: left;
+}
+
+.pdv-bi-kpis,
+.pdv-bi-grade {
+  display: grid;
+  gap: 12px;
+}
+
+.pdv-bi-kpis article,
+.pdv-bi-card {
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 6px;
+}
+
+.pdv-bi-kpis span,
+.pdv-bi-kpis small,
+.pdv-bi-nota,
+.pdv-bi-vazio {
+  color: #4a433c;
+  font-size: 0.82rem;
+}
+
+.pdv-bi-kpis article.tom-venda { background: #f8efe4; border-color: #e4c8a8; }
+.pdv-bi-kpis article.tom-cel { background: #e7f3ec; border-color: #b7d7c4; }
+.pdv-bi-kpis article.tom-ticket { background: #e7f0f6; border-color: #b9cfe0; }
+.pdv-bi-kpis article.tom-lucro { background: #f6f0e4; border-color: #e0d0ae; }
+
+.pdv-bi-kpis article.tom-venda b { color: #9a4e24; }
+.pdv-bi-kpis article.tom-cel b { color: #1f6b45; }
+.pdv-bi-kpis article.tom-ticket b { color: #24577a; }
+.pdv-bi-kpis article.tom-lucro b { color: #8a6230; }
+
+.pdv-bi-kpis b {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: #1a1511;
+}
+
+.pdv-bi-card-largo {
+  grid-column: 1 / -1;
+}
+
+.pdv-bi-chart svg {
+  display: block;
+  width: 100%;
+  height: 210px;
+}
+
+.pdv-bi-chart-linha {
+  stroke: #e4d9c8;
+  stroke-width: 1;
+}
+
+.pdv-bi-chart-area {
+  fill: rgba(196, 106, 58, 0.18);
+}
+
+.pdv-bi-chart-traco {
+  fill: none;
+  stroke: #c46a3a;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.pdv-bi-chart-ponto {
+  fill: #fffdf8;
+  stroke: #c46a3a;
+  stroke-width: 2.5;
+}
+
+.pdv-bi-chart-eixo {
+  fill: #8a7d70;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.pdv-bi-podio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.pdv-bi-lugar {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 12px 8px 10px;
+  border-radius: 14px;
+  background: #f6f1e8;
+  text-align: center;
+}
+
+.pdv-bi-lugar.lugar-1 {
+  background: #f8efe4;
+  color: #1a1511;
+  border: 1px solid #e4c8a8;
+  min-height: 148px;
+}
+
+.pdv-bi-lugar.lugar-2 {
+  min-height: 124px;
+}
+
+.pdv-bi-lugar.lugar-3 {
+  min-height: 108px;
+}
+
+.pdv-bi-lugar > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #1a1511;
+  font-weight: 800;
+}
+
+.pdv-bi-lugar.lugar-1 > span {
+  background: #c46a3a;
+  color: #fffdf8;
+}
+
+.pdv-bi-lugar b,
+.pdv-bi-lugar strong,
+.pdv-bi-lugar small,
+.pdv-bi-lugar em {
+  font-style: normal;
+}
+
+.pdv-bi-lugar strong {
+  font-size: 0.82rem;
+  line-height: 1.2;
+}
+
+.pdv-bi-lugar em {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 0.78rem;
+}
+
+.pdv-bi-trilho {
+  height: 10px;
+  border-radius: 999px;
+  background: #f4f1ea;
+  border: 1px solid #cfc6b8;
+  overflow: hidden;
+}
+
+.pdv-bi-trilho i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #8d7355;
+}
+
+.pdv-bi-meta,
+.pdv-bi-rank,
+.pdv-up-preco,
+.pdv-up-laudo {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+
+.pdv-bi-meta {
+  display: grid;
+}
+
+.pdv-bi-meta > div:first-child,
+.pdv-bi-rank {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pdv-up-laudo {
+  width: 100%;
+  text-align: left;
+  background: #f4f1ea;
+  border: 1px solid #cfc6b8;
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: #1a1511;
+  flex-wrap: wrap;
+}
+
+.pdv-up-laudo small,
+.pdv-up-resultado small {
+  display: block;
+  color: #4a433c;
+}
+
+.pdv-up-preco input,
+.pdv-up-campo input {
+  width: 100%;
+  border: 1px solid #cfc6b8;
+  background: #fffdf8;
+  border-radius: 10px;
+  padding: 8px 10px;
+  color: #1a1511;
+  font: inherit;
+}
+
+.pdv-up-campo,
+.pdv-up-estado,
+.pdv-up-regras label {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  color: #1a1511;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.pdv-up-regras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.pdv-up-resultado strong {
+  font-size: 2rem;
+  color: #1a1511;
+}
+
+.pdv-up-resultado a {
+  color: #1a1511;
+  font-weight: 700;
+}
+
+.pdv-up-acoes {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.pdv-up-erro {
+  color: #c0392b;
+  font-weight: 700;
+}
+
+.pdv-up-agora,
+.pdv-up-passo {
+  color: #4a433c;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pdv-up-geracao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.pdv-up-geracao > span {
+  width: 36px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #4a433c;
+}
+
+.pdv-up-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-weight: 700;
+}
+
+@media (min-width: 900px) {
+  .pdv-bi-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pdv-bi-grade {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.pdv-ferramenta-page h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.pdv-ferramenta-page p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: #4a433c;
+}
+
+.pdv-ferramenta-voltar {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid #cfc6b8;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pdv-ferramenta-voltar:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-main:has(.pdv-bi) {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.pdv-main:has(.pdv-bi) .pdv-home-shortcuts,
+.pdv-main:has(.pdv-bi) .pdv-home-ferramentas,
+.pdv-main:has(.pdv-bi) .pdv-bi,
+.pdv-main:has(.pdv-bi) .pdv-imei-check {
+  flex: 0 0 auto;
+  min-height: auto;
+  height: auto;
+  overflow: visible;
+}
+
+.pdv-main:has(.pdv-bi) .pdv-home-shortcuts-grid,
+.pdv-main:has(.pdv-bi) .pdv-home-ferramentas-grid {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.pdv-main:has(.pdv-bi) .pdv-home-shortcut-photo {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  object-position: center center !important;
+  background: #fffdf8;
+}
+
+.pdv-home-atalho-caixa::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(246, 241, 232, 0.94) 0%, rgba(246, 241, 232, 0.55) 38%, rgba(246, 241, 232, 0) 68%);
+}
+
+.pdv-home-atalho-caixa .pdv-home-shortcut-label,
+.pdv-home-atalho-caixa .pdv-home-shortcut-copy {
+  position: relative;
+  z-index: 2;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip: auto;
+  overflow: visible;
+}
+
+.pdv-main:has(.pdv-bi) .pdv-home-shortcut-feature .pdv-home-shortcut-photo {
+  object-fit: contain !important;
+  object-position: center center !important;
+}
+
+.pdv-home-atalho-caixa .pdv-home-shortcut-label {
+  font-size: 1.05rem;
+}
+
+.pdv-home-atalho-caixa .pdv-home-shortcut-copy {
+  font-size: 0.82rem;
+}
+
+@media (min-width: 900px) {
+  .pdv-main:has(.pdv-bi) .pdv-home-shortcuts-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: auto auto;
+    min-height: 0;
+    max-width: none;
+  }
+
+  .pdv-main:has(.pdv-bi) .pdv-home-shortcuts-grid > .pdv-home-shortcut-arte,
+  .pdv-main:has(.pdv-bi) .pdv-home-shortcuts-grid > .pdv-home-atalho-icone {
+    aspect-ratio: 1440 / 600;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .pdv-main:has(.pdv-bi) .pdv-home-shortcuts-grid > .pdv-home-lado-esq,
+  .pdv-main:has(.pdv-bi) .pdv-home-shortcuts-grid > .pdv-home-lado-dir {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+
+  .pdv-main:has(.pdv-bi) .pdv-home-shortcuts-grid > .pdv-home-lado-esq {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .pdv-main:has(.pdv-bi) .pdv-home-shortcuts-grid > .pdv-home-lado-dir {
+    grid-column: 5;
+    grid-row: 1 / span 2;
+  }
+
+  .pdv-main:has(.pdv-bi) .pdv-home-ferramentas-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: none;
+  }
+
+  .pdv-main:has(.pdv-bi) .pdv-home-ferramentas-grid .pdv-home-shortcut {
+    aspect-ratio: 1500 / 600;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+.pdv-main:has(.pdv-bi) .pdv-bi {
+  margin-top: 36px;
+  padding-bottom: 48px;
+}
+
+.pdv-home-atalho-marca {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: auto;
+  border-radius: 14px;
+  background: #f4f1ea;
+  color: #1a1511;
+}
+
+.pdv-home-atalho-icone {
+  background: #fffdf8 !important;
+}
+
+.pdv-home-atalho-icone.tom-produtos-listar .pdv-home-atalho-marca { background: #f8efe4; color: #9a4e24; }
+.pdv-home-atalho-icone.tom-pdv .pdv-home-atalho-marca { background: #e7f3ec; color: #1f6b45; }
+.pdv-home-atalho-icone.tom-cadastro-clientes .pdv-home-atalho-marca { background: #e7f0f6; color: #24577a; }
+.pdv-home-atalho-icone.tom-cadastro-fornecedores .pdv-home-atalho-marca { background: #f6f0e4; color: #8a6230; }
+.pdv-home-atalho-icone.tom-compras .pdv-home-atalho-marca { background: #f8efe4; color: #9a4e24; }
+.pdv-home-atalho-icone.tom-vendas .pdv-home-atalho-marca { background: #f8efe4; color: #9a4e24; }
+.pdv-home-atalho-icone.tom-financeiro .pdv-home-atalho-marca { background: #e7f3ec; color: #1f6b45; }
+.pdv-home-atalho-icone.tom-imei .pdv-home-atalho-marca { background: #f3e8f6; color: #6d3d78; }
+.pdv-home-atalho-icone.tom-upgrade .pdv-home-atalho-marca { background: #f8efe4; color: #9a4e24; }
+.pdv-home-atalho-icone.tom-imei-rota .pdv-home-atalho-marca { background: #e7f0f6; color: #24577a; }
+.pdv-home-atalho-icone.tom-taxas .pdv-home-atalho-marca { background: #f6f0e4; color: #8a6230; }
+
+.pdv-taxa-lista {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.pdv-taxa-lista button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid #cfc6b8;
+  background: #fffdf8;
+  color: #1a1511;
+  text-align: left;
+}
+
+.pdv-taxa-lista button.on {
+  background: #f3e6d0 !important;
+  border-color: #c4a574 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-ferramenta-page:has(.pdv-taxa-calc) {
+  width: min(640px, 100%);
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+.pdv-ferramenta-page:has(.pdv-taxa-calc) h1 {
+  font-size: 1.25rem;
+}
+
+.pdv-taxa-calc {
+  display: grid;
+  gap: 8px;
+}
+
+.pdv-taxa-calc .pdv-bi-card {
+  padding: 10px 12px;
+  gap: 8px;
+  background: #fffdf8;
+  border-color: #e0d6c8;
+  box-shadow: none;
+}
+
+.pdv-taxa-calc .pdv-bi-chips button,
+.pdv-taxa-calc .pdv-bi-chips button.on,
+.pdv-taxa-calc .pdv-up .pdv-bi-chips button.on {
+  height: 28px;
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  border-color: #e0d6c8 !important;
+  box-shadow: none;
+}
+
+.pdv-taxa-calc .pdv-bi-chips button.on {
+  background: #f3e6d0 !important;
+  border-color: #c4a574 !important;
+  color: #1a1511 !important;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid #e6d3bc;
+  border-radius: 10px;
+  background: #f8efe4;
+  color: #1a1511;
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p > span {
+  font-weight: 800;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-debito {
+  background: #e5f6ea !important;
+  border-color: #b7e0c4;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-debito span {
+  color: #1b8a3a;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-pix {
+  background: #e7f0f6 !important;
+  border-color: #c5d7e6;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-pix span {
+  color: #24577a;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-credito {
+  background: #f8efe4 !important;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.eh-credito span {
+  color: #9a4e24;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.vez-1 { background: #fde8d4 !important; border-color: #e8c4a4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-1 span { color: #9a4e24; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-2 { background: #f8dcc8 !important; border-color: #e0b896; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-2 span { color: #a85a28; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-3 { background: #f6e7b8 !important; border-color: #e0cc86; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-3 span { color: #8a6a12; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-4 { background: #e7f0c8 !important; border-color: #c5d896; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-4 span { color: #5d7a22; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-5 { background: #d8f0dc !important; border-color: #a8d4b0; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-5 span { color: #1b8a3a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-6 { background: #d4f0e8 !important; border-color: #9ed4c4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-6 span { color: #1a7a62; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-7 { background: #d4eef2 !important; border-color: #9eccd6; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-7 span { color: #1a6a78; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-8 { background: #d6e8f6 !important; border-color: #a4c6e0; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-8 span { color: #24577a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-9 { background: #dde4f6 !important; border-color: #b0bce0; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-9 span { color: #3a4e8a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-10 { background: #e8e0f6 !important; border-color: #c4b4e0; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-10 span { color: #5a3a8a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-11 { background: #f4e0f0 !important; border-color: #e0b4d4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-11 span { color: #8a3a6a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-12 { background: #f8e0e4 !important; border-color: #e4b0b8; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-12 span { color: #9a3a48; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-13 { background: #f8e4d8 !important; border-color: #e4c0a4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-13 span { color: #8a4e32; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-14 { background: #efe6d4 !important; border-color: #d4c4a4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-14 span { color: #6a5430; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-15 { background: #e4efe4 !important; border-color: #b4d0b4; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-15 span { color: #2a6a3a; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-16 { background: #e0f0ee !important; border-color: #a8d4ce; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-16 span { color: #1a6860; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-17 { background: #e4eaf4 !important; border-color: #b4c4dc; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-17 span { color: #2a4a72; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-18 { background: #f0e8dc !important; border-color: #d4c4b0; }
+.pdv-taxa-calc .pdv-taxa-lista p.vez-18 span { color: #6a5240; }
+
+.pdv-taxa-calc .pdv-taxa-lista small {
+  color: #8a7d70;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista b {
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.pdv-taxa-abrir {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #c4a574;
+  background: #f8efe4;
+  color: #9a4e24;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pdv-taxa-abrir:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-taxa-abrir:disabled,
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-taxa-abrir:disabled {
+  background: #f4f1ea !important;
+  border-color: #e0d6c8 !important;
+  color: #b3a89c !important;
+  -webkit-text-fill-color: #b3a89c !important;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #fffdf8;
+  border: 1px solid #e0d6c8;
+  border-radius: 16px;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar label {
+  display: contents !important;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar label span {
+  min-width: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar label.eh-debito span { color: #1b8a3a; }
+.pdv-taxa-calc .pdv-taxa-editar label.eh-pix span { color: #24577a; }
+.pdv-taxa-calc .pdv-taxa-editar label.eh-credito span { color: #9a4e24; }
+
+.pdv-taxa-calc .pdv-taxa-editar .pdv-taxa-campo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 84px;
+  min-width: 0;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar .pdv-taxa-campo i {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar input {
+  width: 58px;
+  min-width: 0;
+  max-width: 58px;
+  flex: 0 0 58px;
+  height: 28px;
+  border: 1px solid #cfc6b8;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0 8px;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.pdv-taxa-calc .pdv-taxa-editar > button,
+.pdv-taxa-calc .pdv-taxa-ok {
+  grid-column: 1 / -1;
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.pdv-taxa-calc .pdv-taxa-ok {
+  margin: 0;
+  color: #1b8a3a;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-abrir {
+  white-space: nowrap;
+}
+
+.pdv-taxa-calc .pdv-taxa-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.pdv-taxa-calc .pdv-taxa-link {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #fffdf8;
+  border: 1px solid #e0d6c8;
+  border-radius: 16px;
+}
+
+.pdv-taxa-calc .pdv-taxa-link label {
+  display: grid;
+  gap: 4px;
+  color: #1a1511;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-link input {
+  width: 100%;
+  height: 32px;
+  border: 1px solid #cfc6b8;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.pdv-taxa-calc .pdv-taxa-salvo {
+  margin: 10px 0 0;
+  color: #1a1511;
+  font-size: 0.82rem;
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.pdv-taxa-calc .pdv-taxa-salvo a {
+  color: #9a4e24;
+}
+
+.pdv-taxa-calc .pdv-taxa-enviar-box {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pdv-taxa-calc .pdv-taxa-enviar-box label {
+  display: grid;
+  gap: 4px;
+  color: #1a1511;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-enviar-box input {
+  width: 100%;
+  height: 36px;
+  border: 1px solid #cfc6b8;
+  border-radius: 10px;
+  padding: 0 12px;
+  background: #fff;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.pdv-taxa-calc .pdv-taxa-clientes {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid #e0d6c8;
+  border-radius: 12px;
+  background: #fffdf8;
+  max-height: 168px;
+  overflow: auto;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-taxa-calc .pdv-taxa-clientes button {
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.escolhida {
+  outline: 2px solid #1a1511;
+  outline-offset: 1px;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-taxa-enviar {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #9a4e24;
+  background: #9a4e24 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-taxa-enviar:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-taxa-enviar:disabled {
+  background: #f4f1ea !important;
+  border-color: #e0d6c8;
+  color: #b3a89c !important;
+  -webkit-text-fill-color: #b3a89c !important;
+  box-shadow: none;
+  transform: none;
+  cursor: default;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.pdv-taxa-gera {
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.pdv-taxa-gera:hover,
+.pdv-taxa-calc .pdv-taxa-lista p.pdv-taxa-gera:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(26, 21, 17, 0.14);
+  outline: none;
+}
+
+.pdv-taxa-calc .pdv-taxa-lista p.gerando {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.pdv-taxa-calc .pdv-taxa-dica,
+.pdv-taxa-calc .pdv-taxa-erro {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-dica {
+  color: #6b5a48;
+}
+
+.pdv-taxa-calc .pdv-taxa-erro {
+  color: #b3261e;
+}
+
+.pdv-taxa-calc .pdv-taxa-gerado {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #eef8f0;
+  border: 1px solid #a8d4b0;
+  border-radius: 14px;
+}
+
+.pdv-taxa-calc .pdv-taxa-gerado p {
+  margin: 0;
+  color: #1a1511;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-calc .pdv-taxa-gerado input,
+.pdv-taxa-calc .pdv-taxa-pagbank select {
+  width: 100%;
+  height: 32px;
+  border: 1px solid #cfc6b8;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.pdv-taxa-calc a.pdv-taxa-abrir {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.pdv-taxa-calc .pdv-taxa-pagbank {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed #e0d6c8;
+}
+
+.pdv-taxa-calc .pdv-taxa-pagbank strong {
+  color: #1a1511;
+  font-size: 0.82rem;
+}
+
+.pdv-taxa-calc .pdv-taxa-pagbank input {
+  width: 100%;
+  height: 32px;
+  border: 1px solid #cfc6b8;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.pdv-taxa-calc .pdv-taxa-pagbank input.pdv-taxa-segredo {
+  -webkit-text-security: disc;
+}
+
+.pdv-taxa-calc .pdv-taxa-pagbank small {
+  color: #6b5a48;
+  font-size: 0.74rem;
+}
+
+.pdv-caixa-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(28, 20, 12, 0.46);
+  backdrop-filter: blur(5px);
+}
+
+.pdv-caixa-confirm:has(.cx-taxa-popup) {
+  padding: 8px;
+  overflow: hidden;
+}
+
+.pdv-caixa-confirm-card.cx-imei-popup {
+  width: min(980px, calc(100vw - 16px));
+  overflow: auto;
+}
+.cx-imei-popup .pdv-cad-page,
+.cx-imei-popup .pdv-cad-sheet {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.cx-imei-popup .pdv-imei-check {
+  margin: 0;
+}
+
+.pdv-caixa-confirm-card.cx-taxa-popup {
+  width: min(720px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 253, 248, 0.7);
+  border-radius: 22px;
+  background: #fffdf8;
+  color: #1a1511;
+  box-shadow: 0 24px 60px rgba(28, 20, 12, 0.22);
+}
+
+.pdv-caixa-confirm-card.cx-taxa-popup:has(.pdv-taxa-calc) {
+  width: min(960px, calc(100vw - 24px));
+  padding: 14px 16px;
+  overflow: auto;
+}
+
+.cx-taxa-popup .pdv-taxa-calc {
+  gap: 8px;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-bi-card {
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-up-campo {
+  margin-top: 0;
+  gap: 4px;
+  font-size: 0.92rem;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-up-campo input {
+  height: 40px;
+  padding: 6px 12px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-bi-chips button,
+.cx-taxa-popup .pdv-taxa-calc .pdv-bi-chips button.on {
+  height: 34px;
+  padding: 0 16px;
+  font-size: 0.9rem;
+}
+
+.pdv-taxa-arredondar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #1a1511;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pdv-taxa-arredondar input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #1a1511;
+}
+
+.cx-taxa-popup .pdv-taxa-arredondar {
+  font-size: 0.92rem;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-lista {
+  gap: 8px;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-lista p {
+  padding: 10px 10px;
+  gap: 2px;
+  line-height: 1.2;
+  border-radius: 12px;
+  font-size: 0.92rem;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-lista b {
+  font-size: 1.16rem;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-lista small {
+  font-size: 0.8rem;
+}
+
+@media (max-width: 640px) {
+  .cx-taxa-popup .pdv-taxa-calc .pdv-taxa-lista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-editar {
+  gap: 2px 8px;
+  margin-top: 4px;
+  padding: 6px 8px;
+}
+
+.cx-taxa-popup .pdv-taxa-calc .pdv-taxa-editar input {
+  height: 24px;
+}
+
+.cx-taxa-popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.cx-taxa-popup-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
+.cx-taxa-popup:has(.pdv-taxa-calc) .cx-taxa-popup-head h2 {
+  font-size: 1.28rem;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main button.cx-taxa-fechar {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #cfc6b8;
+  background: #fffdf8;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .pdv-taxa-calc .pdv-taxa-editar {
+    grid-template-columns: minmax(0, 1fr) 84px;
+  }
+}
+
+.pdv-home-shortcut-feature .pdv-home-atalho-marca {
+  width: 52px;
+  height: 52px;
+  background: #f8efe4;
+  color: #9a4e24;
+}
+
+.pdv-bi-lista {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pdv-bi-lista li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #e7dfd2;
+  color: #4a433c;
+  font-size: 0.9rem;
+}
+
+.pdv-bi-lista b {
+  color: #9a4e24;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdv-dv-filtros {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.pdv-dv-filtros > div > span,
+.pdv-dv-hint {
+  display: block;
+  margin-bottom: 6px;
+  color: #8a7d70;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pdv-dv-kpis,
+.pdv-dv-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.pdv-dv-kpis article,
+.pdv-dv-painel {
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+
+.pdv-dv-kpis b,
+.pdv-dv-loja-topo > b {
+  display: block;
+  margin: 4px 0;
+  color: #1a1511;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdv-dv-kpis b.desce { color: #c0392b; }
+.pdv-dv-kpis small,
+.pdv-dv-loja-topo small { display: block; color: #4a433c; font-size: 0.82rem; }
+
+.pdv-dv-var { font-size: 0.78rem; font-weight: 800; }
+.pdv-dv-var.sobe { color: #9a4e24; }
+.pdv-dv-var.desce { color: #c0392b; }
+.pdv-dv-var.neutro { color: #8a7d70; font-weight: 600; }
+
+.pdv-dv-painel { margin-top: 12px; }
+.pdv-dv-painel h3 { margin: 14px 0 8px; }
+.pdv-dv-painel h3:first-child { margin-top: 0; }
+
+.pdv-dv-painel h3 { font-weight: 800; }
+
+.pdv-dv-grafico svg { display: block; width: 100%; height: 190px; }
+.pdv-dv-grade { stroke: #e4d9c8; stroke-width: 1; stroke-dasharray: 3 4; }
+.pdv-dv-barra { fill: #c4a574; }
+.pdv-dv-eixo { fill: #8a7d70; font-size: 11px; font-family: inherit; }
+.pdv-dv-grafico p { margin: 4px 0 0; color: #4a433c; font-size: 0.82rem; }
+
+.pdv-dv-loja-topo {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.pdv-dv-loja-topo strong { display: block; font-size: 1.05rem; }
+
+.pdv-dv-meta { display: grid; gap: 6px; margin-bottom: 12px; }
+.pdv-dv-meta > div:first-child,
+.pdv-dv-linha,
+.pdv-dv-item > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pdv-dv-trilho {
+  height: 12px;
+  border-radius: 999px;
+  background: #f4f1ea;
+  border: 1px solid #e4d9c8;
+  overflow: hidden;
+}
+.pdv-dv-trilho i { display: block; height: 100%; border-radius: 999px; }
+
+.pdv-dv-lista { display: grid; gap: 8px; }
+.pdv-dv-item {
+  padding: 10px 12px;
+  border: 1px solid #e4d9c8;
+  border-radius: 12px;
+  background: #fffdf8;
+}
+.pdv-dv-item small,
+.pdv-dv-item em {
+  display: block;
+  margin-top: 4px;
+  color: #4a433c;
+  font-size: 0.78rem;
+  font-style: normal;
+}
+.pdv-dv-item em {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #f8efe4;
+}
+.pdv-dv-linha { padding: 7px 0; border-top: 1px solid #e7dfd2; font-size: 0.9rem; }
+.pdv-dv-linha b,
+.pdv-dv-item b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.pdv-dv-podio {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 10px);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.pdv-dv-lugar {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  box-sizing: border-box;
+}
+.pdv-dv-lugar b {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.pdv-dv-lugar > span {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: #f4f1ea;
+  border: 3px solid #e4d9c8;
+  font-weight: 800;
+}
+.pdv-dv-lugar.p1 > span {
+  width: 60px;
+  height: 60px;
+  border-color: #e2b340;
+  background: #f8efe4;
+}
+.pdv-dv-lugar em { font-style: normal; margin-top: -8px; }
+.pdv-dv-lugar small { color: #9a4e24; font-weight: 800; }
+.pdv-dv-lugar i {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(180deg, rgba(196, 165, 116, 0.72), rgba(196, 165, 116, 0.12));
+}
+.pdv-dv-lugar.p1 i { background: linear-gradient(180deg, rgba(226, 179, 64, 0.7), rgba(226, 179, 64, 0.08)); }
+
+.pdv-dv h2 {
+  font-size: 1.7rem;
+  letter-spacing: -0.04em;
+}
+
+.pdv-dv-sub {
+  margin: 4px 0 0;
+  color: #5c564e;
+  font-size: 0.92rem;
+}
+.pdv-dv .pdv-dv-cabeca {
+  justify-content: center;
+  margin: 0 0 12px;
+  text-align: center;
+}
+.pdv-dv .pdv-dv-cabeca h2,
+.pdv-dv .pdv-dv-cabeca .pdv-dv-sub {
+  color: #1a1511;
+  font-weight: 800;
+}
+.pdv-dv .pdv-dv-cabeca .pdv-dv-sub {
+  margin-top: 6px;
+  font-size: 1rem;
+}
+
+.pdv-dv .pdv-dv-filtros,
+.pdv-dv .pdv-dv-painel,
+.pdv-dv .pdv-dv-kpis article {
+  background: #fffdf8;
+  border: 1px solid #cfc6b8;
+  border-radius: 18px;
+  box-shadow: none;
+}
+
+.pdv-dv .pdv-dv-filtros {
+  padding: 14px 16px;
+}
+
+.pdv-dv .pdv-bi-chips button.on {
+  background: #f3e6d0 !important;
+  border-color: #c4a574 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  box-shadow: inset 0 0 0 1px #c4a574;
+}
+
+.pdv-dv-kpis article:first-child {
+  background: #f6f1e8;
+}
+
+.pdv-dv-kpis b,
+.pdv-dv-loja-total > b,
+.pdv-dv-lucro > b {
+  color: #1a1511;
+  font-size: 1.7rem;
+}
+
+.pdv-dv-lojas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.pdv-dv-lojas .pdv-dv-painel {
+  margin-top: 0;
+}
+
+.pdv-dv-loja-total em {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f6f1e8;
+  color: #1a1511;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.pdv-dv-loja-topo strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pdv-dv-loja-topo strong i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #9a4e24;
+}
+
+.pdv-dv-loja-total {
+  text-align: right;
+}
+
+.pdv-dv-loja-total small {
+  display: block;
+  max-width: 280px;
+  color: #8d7355;
+  font-weight: 700;
+}
+
+.pdv-dv-meta b {
+  color: #1a1511;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdv-dv-trilho {
+  height: 8px;
+  background: #f4f1ea;
+  border-color: #e4d9c8;
+}
+
+.pdv-dv-lugar > span {
+  position: relative;
+  background: #f6f1e8;
+  border-color: #e4d9c8;
+  font-size: 1.15rem;
+}
+
+.pdv-dv-lugar > span em {
+  position: absolute;
+  right: -4px;
+  bottom: -6px;
+  font-size: 0.95rem;
+}
+
+.pdv-dv-lugar small,
+.pdv-dv-lugar strong {
+  color: #9a4e24;
+  font-weight: 800;
+}
+
+.pdv-dv-rank {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.2fr) minmax(80px, 1.4fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid #e7dfd2;
+  font-size: 0.9rem;
+}
+
+.pdv-dv-rank i {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: #f4f1ea;
+  overflow: hidden;
+}
+
+.pdv-dv-rank i b {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #c4a574;
+}
+
+.pdv-dv-rank strong {
+  color: #4a433c;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 980px) {
+  .pdv-dv-lojas { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+  .pdv-dv-rank {
+    grid-template-columns: 1fr auto;
+  }
+  .pdv-dv-rank i {
+    grid-column: 1 / -1;
+  }
+}
+
+.pdv-main:has(.pdv-bi) button.pdv-home-shortcut.tem-arte {
+  overflow: hidden !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  height: auto !important;
+  align-self: start;
+  aspect-ratio: 1380 / 600;
+  background: #fffdf8 !important;
+  border: 1px solid #cfc6b8 !important;
+  color: #1a1511 !important;
+}
+
+.pdv-main:has(.pdv-bi) button.pdv-home-shortcut.tem-arte.pdv-home-lado-esq,
+.pdv-main:has(.pdv-bi) button.pdv-home-shortcut.tem-arte.pdv-home-lado-dir {
+  aspect-ratio: 1200 / 1000 !important;
+}
+
+.pdv-main:has(.pdv-bi) .pdv-home-ferramentas button.pdv-home-shortcut.tem-arte {
+  aspect-ratio: 1500 / 600 !important;
+}
+
+.pdv-main:has(.pdv-bi) button.pdv-home-shortcut.tem-arte .pdv-home-shortcut-photo {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+}
+
+.pdv-precos {
+  flex: 0 0 auto;
+  gap: 14px;
+}
+
+.pdv-precos button.pdv-up-seguir:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.pdv-precos .pdv-cad-table-wrap {
+  border-color: #cfc6b8;
+  background: #fffdf8;
+}
+
+.pdv-precos .pdv-cad-table td.pdv-col-texto input,
+.pdv-precos .pdv-cad-table td.pdv-col-num input,
+.pdv-precos .pdv-up-regras input {
+  min-height: 32px;
+  border: 1px solid #cfc6b8;
+  border-radius: 10px;
+  background: #fffdf8;
+  color: #1a1511;
+  font: inherit;
+  font-weight: 700;
+}
+
+.pdv-precos .pdv-cad-table td.pdv-col-texto input {
+  width: 100%;
+  padding: 0 10px;
+}
+
+.pdv-precos .pdv-cad-table td.pdv-col-num input {
+  display: block;
+  width: 110px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.pdv-precos .pdv-up-regras span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pdv-precos .pdv-up-regras input {
+  width: 88px;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.pdv-precos .pdv-up-regras b {
+  font-weight: 700;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-precos button.pdv-up-seguir[type="button"] {
+  background: #9a4e24 !important;
+  background-color: #9a4e24 !important;
+  border-color: #9a4e24 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-precos button.pdv-cad-btn[type="button"] {
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  border: 1px solid #cfc6b8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-upgrade {
+  flex: 0 0 auto;
+  gap: 14px;
+}
+
+.pdv-upgrade .pdv-cad-table-wrap {
+  border-color: #cfc6b8;
+  background: #fffdf8;
+}
+
+.pdv-upgrade .pdv-cad-table td.pdv-col-texto small {
+  display: block;
+  color: #4a433c;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.pdv-upgrade .pdv-up-campo input {
+  min-height: 32px;
+  border: 1px solid #cfc6b8;
+  border-radius: 10px;
+  background: #fffdf8;
+  color: #1a1511;
+  padding: 0 10px;
+}
+
+.pdv-upgrade .pdv-cad-actions a.pdv-cad-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #cfc6b8;
+  background: #fffdf8;
+  color: #1a1511;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade button.pdv-up-seguir[type="button"] {
+  height: 32px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  background: #9a4e24 !important;
+  background-color: #9a4e24 !important;
+  border-color: #9a4e24 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-cad-actions button.pdv-cad-btn[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-bi-chips button[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-up-tipos:not(.pdv-up-tipos-aparelho) button[type="button"] {
+  height: auto !important;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  border: 1px solid #cfc6b8 !important;
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-up-tipos-aparelho button[type="button"] {
+  height: auto !important;
+  min-height: 92px !important;
+  padding: 14px !important;
+  border-radius: 16px !important;
+  border: 1px solid #cfc6b8 !important;
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  text-align: left;
+}
+
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-cad-actions button.pdv-cad-btn.on[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-bi-chips button.on[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-up-tipos button.on[type="button"],
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-bi-chips button.on small,
+.pdv-root[data-surface="cream"] .pdv-main .pdv-upgrade .pdv-up-tipos button.on small {
+  background: #f3e6d0 !important;
+  background-color: #f3e6d0 !important;
+  border-color: #c4a574 !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+.pdv-upgrade .pdv-cad-actions button.pdv-cad-btn:hover,
+.pdv-upgrade .pdv-cad-actions a.pdv-cad-btn:hover,
+.pdv-upgrade button.pdv-up-seguir:hover,
+.pdv-upgrade .pdv-bi-chips button:hover,
+.pdv-upgrade .pdv-up-tipos button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+/* Fallback dos cards de atalho: se a foto falhar, título/ícone/texto voltam
+   a aparecer escuros sobre fundo claro (nunca branco sobre branco). */
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 0.35rem !important;
+  padding: 1rem !important;
+  background: #fffdf8 !important;
+  color: #1a1511 !important;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte .pdv-home-shortcut-photo {
+  display: none !important;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte .pdv-home-atalho-marca,
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte .pdv-home-shortcut-label,
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte .pdv-home-shortcut-copy {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  clip: auto !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte.sem-arte .pdv-home-shortcut-label {
+  font-weight: 700 !important;
+}
+
+/* Logo: nunca invisível. Enquanto busca/sem loja, mostra o nome da loja
+   (ou GestorVix) em texto escuro sobre fundo claro. */
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-aguardando="true"],
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-aguardando="true"]:not([data-has-logo]) {
+  visibility: visible !important;
+  border: 1px dashed #c4a574 !important;
+  background: #fffdf8 !important;
+  background-color: #fffdf8 !important;
+  box-shadow: none !important;
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-aguardando="true"] .pdv-store-logo-text {
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+
+/* Logo da marca: contêiner nunca colapsa em faixa estreita, mesmo se a
+   imagem atrasar/falhar; e fica acima dos elementos vizinhos do topo. */
+.pdv-root .pdv-header .pdv-logo-wrap {
+  position: relative !important;
+  z-index: 5 !important;
+  flex: 0 0 auto !important;
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+  min-width: 10rem !important;
+  min-height: 7.25rem !important;
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"] {
+  min-width: 7.5rem !important;
+  min-height: 3.75rem !important;
+  position: relative !important;
+  z-index: 5 !important;
+}
+.pdv-root .pdv-header button.pdv-logo-edit[type="button"] {
+  z-index: 6 !important;
+}
+
+/* Safe-area do iPhone no topo do painel (dashboard/tela principal) */
+@media (max-width: 720px) {
+  .pdv-root .pdv-header {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .pdv-root .pdv-main {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    overflow-x: hidden;
+  }
+}
+
+/* Layout fluido autoajustável (19/12/2026): shell, dashboard e PDV se
+   adaptam a qualquer tela — celular pequeno, iPhone, tablet, notebook e
+   monitor grande — sem overflow horizontal nem corte lateral/no topo.
+   Larguras em %, minmax() e clamp(); nada de largura fixa estourando a
+   viewport. Desktop mantém o visual, só ganha respiro em telas grandes. */
+.pdv-root {
+  width: 100%;
+  max-width: 100dvw;
+  overflow-x: clip;
+  --gutter: clamp(10px, 2.5vw, 32px);
+}
+.pdv-root .pdv-header,
+.pdv-root .pdv-strip,
+.pdv-root .pdv-main {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.pdv-root .pdv-main {
+  overflow-x: clip;
+}
+.pdv-root .pdv-main > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.pdv-root img,
+.pdv-root video,
+.pdv-root canvas,
+.pdv-root svg {
+  max-width: 100%;
+}
+
+/* Cabeçalho reflui: logo, menus, busca e ícones quebram de linha em vez
+   de empurrar a tela para fora. */
+.pdv-root .pdv-header {
+  flex-wrap: wrap;
+  padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+.pdv-root .pdv-header .pdv-brand {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.pdv-root .pdv-header .pdv-menubar {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: clamp(0px, 2vw, 28px);
+}
+.pdv-root .pdv-header .pdv-dd,
+.pdv-root .pdv-header .pdv-dd-trigger {
+  min-width: 0;
+  max-width: 100%;
+}
+.pdv-root .pdv-header .pdv-search {
+  flex: 1 1 min(17.5rem, 100%);
+  width: auto;
+  min-width: 0;
+  max-width: min(100%, 26rem);
+}
+.pdv-root .pdv-header .pdv-search-row,
+.pdv-root .pdv-header .pdv-search-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.pdv-root .pdv-header-side {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+}
+.pdv-root .pdv-header-side .pdv-icons {
+  flex-wrap: wrap;
+  width: auto;
+  max-width: 100%;
+}
+.pdv-root .pdv-header-side .pdv-shop {
+  width: auto;
+  max-width: 100%;
+}
+.pdv-root .pdv-header .pdv-logo-wrap {
+  max-width: 100%;
+  min-width: 0;
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"] {
+  max-width: min(100%, 18rem);
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+  min-width: clamp(7.5rem, 38vw, 10rem) !important;
+  max-width: min(100%, 16rem);
+}
+.pdv-root .pdv-header button.pdv-store-logo[type="button"] img,
+.pdv-root .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-img {
+  max-width: 100% !important;
+}
+
+/* Grades de cards (atalhos, Abrir caixa/Novo caixa) reflui por minmax. */
+.pdv-root .pdv-home-shortcuts-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+@media (min-width: 900px) {
+  .pdv-root .pdv-home-shortcuts-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+}
+.pdv-root .pdv-home-shortcut {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Tabelas nunca empurram a página: rolam dentro do próprio contêiner. */
+.pdv-root .pdv-cad-table-wrap,
+.pdv-root [class*="table-wrap"] {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Tablet e abaixo: busca ocupa a linha inteira, menus em grade fluida. */
+@media (max-width: 1100px) {
+  .pdv-root .pdv-header .pdv-search {
+    flex-basis: 100%;
+    max-width: 100%;
+    order: 3;
+  }
+  .pdv-root .pdv-header-side {
+    order: 2;
+  }
+}
+
+/* Celular (320–720px): tudo dentro da largura, safe-area no topo,
+   ícones e menus inteiros visíveis. */
+@media (max-width: 720px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    width: 100%;
+    max-width: 100dvw;
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    overflow-x: clip;
+  }
+  .pdv-root[data-layout="premium"] .pdv-header {
+    grid-template-columns: minmax(0, clamp(6.5rem, 34vw, 8.75rem)) minmax(0, 1fr);
+    column-gap: clamp(8px, 3vw, 12px);
+  }
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-logo-wrap {
+    width: 100%;
+    max-width: 100%;
+  }
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"]:not([data-has-logo]),
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: 100%;
+    min-width: 0 !important;
+    max-width: 100%;
+    height: clamp(4.2rem, 22vw, 6.5rem);
+    min-height: 0 !important;
+    max-height: none;
+  }
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-img {
+    width: auto !important;
+    height: auto !important;
+    max-width: calc(100% - 12px) !important;
+    max-height: calc(100% - 12px) !important;
+    object-fit: contain !important;
+  }
+  .pdv-root .pdv-header .pdv-search {
+    flex-basis: 100%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .pdv-root .pdv-header-side,
+  .pdv-root .pdv-header-side .pdv-icons,
+  .pdv-root .pdv-header-side .pdv-shop {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .pdv-root .pdv-header-side .pdv-icons {
+    justify-content: space-between;
+    gap: clamp(2px, 1.5vw, 8px);
+  }
+  .pdv-root .pdv-header .pdv-ico {
+    flex: 0 1 auto;
+    min-width: clamp(36px, 11vw, 44px);
+  }
+  .pdv-root .pdv-header .pdv-menubar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    width: 100%;
+    max-width: 100%;
+    margin-left: 0;
+    gap: clamp(6px, 2vw, 10px);
+  }
+  .pdv-root .pdv-header .pdv-dd-trigger {
+    width: 100%;
+    justify-content: space-between;
+    padding-inline: clamp(10px, 3vw, 16px);
+    font-size: clamp(0.72rem, 3.4vw, 0.85rem);
+    white-space: nowrap;
+  }
+  .pdv-root .pdv-main {
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .pdv-root .pdv-home-shortcuts-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: clamp(8px, 2.5vw, 12px);
+  }
+}
+
+/* Celular pequeno (até 400px): menus empilham, nada corta na lateral. */
+@media (max-width: 400px) {
+  .pdv-root .pdv-header .pdv-menubar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pdv-root .pdv-home-shortcuts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ===== Logo inteiro no mobile + editar discreto (19/12/2026) =====
+   O logo da marca não corta embaixo (STORE/slogan visíveis) e o botão
+   "Alterar logo da loja" vira ícone discreto no canto, sem faixa
+   sobreposta permanente. Desktop não muda. */
+@media (max-width: 720px) {
+  .pdv-root[data-layout="premium"] .pdv-header {
+    grid-template-columns: minmax(0, clamp(7rem, 36vw, 9.5rem)) minmax(0, 1fr);
+  }
+  .pdv-root .pdv-header .pdv-logo-wrap {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: 100%;
+    min-width: 0 !important;
+    max-width: 100%;
+    height: clamp(5.6rem, 30vw, 7.25rem);
+    min-height: 0 !important;
+    max-height: none;
+    padding: 6px;
+    overflow: hidden;
+  }
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] .pdv-store-logo-img {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+    object-position: center center;
+  }
+  .pdv-root .pdv-header button.pdv-logo-edit[type="button"] {
+    left: auto;
+    right: 6px;
+    bottom: 6px;
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: 999px;
+    font-size: 0;
+    line-height: 0;
+    transform: none;
+    opacity: 0.92;
+    pointer-events: auto;
+  }
+  .pdv-root .pdv-header button.pdv-logo-edit[type="button"] svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+  }
+}
+
+/* ===== Menus suspensos inteiros + rolagem única no mobile (19/12/2026) =====
+   CADASTROS/MOVIMENTAÇÕES/RELATÓRIOS abrem dentro da tela, com altura
+   máxima e rolagem interna; a página tem uma única rolagem vertical
+   fluida no iPhone, sem contêiner interno travando o gesto e sem
+   cabeçalho sobrepondo o conteúdo ao rolar. Desktop não muda. */
+@media (max-width: 720px) {
+  html:has(.pdv-root),
+  body:has(.pdv-root) {
+    height: auto;
+    overflow-x: clip;
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
+  }
+  .pdv-root {
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .pdv-root .pdv-main,
+  .pdv-root[data-layout="premium"] .pdv-main {
+    flex: none;
+    min-height: 0;
+    overflow-x: clip;
+    overflow-y: visible;
+    overscroll-behavior: auto;
+    -webkit-overflow-scrolling: auto;
+    touch-action: pan-y;
+  }
+  /* Cabeçalho rola junto com a página: nada de topo borrado/sobreposto. */
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    position: static;
+    top: auto;
+  }
+  .pdv-root .pdv-header:has(.pdv-dd[data-open="true"]) {
+    position: relative;
+    z-index: 300;
+  }
+  .pdv-root .pdv-header .pdv-menubar .pdv-dd {
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .pdv-root .pdv-menu-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 320;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    max-height: min(62dvh, 34rem);
+    overflow-x: hidden;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    box-sizing: border-box;
+  }
+  .pdv-root .pdv-menu-flyout {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: none;
+    overflow: visible !important;
+    margin-top: 4px;
+    box-shadow: none;
+    box-sizing: border-box;
+  }
+  .pdv-root .pdv-menu-list {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .pdv-root .pdv-menu-item {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .pdv-root .pdv-menu-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Respiro superior maior em todas as telas mobile (19/12/2026): título/logo
+   nunca borrados atrás da barra de status do iPhone. Regra final, vence as
+   anteriores que deixavam só o safe-area. Desktop inalterado. */
+@media (max-width: 720px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header,
+  .pdv-root.loja-vitrine .pdv-header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + clamp(20px, 5.5vw, 28px));
+  }
+  .pdv-root .pdv-main {
+    padding-top: clamp(10px, 3vw, 18px);
+  }
+}
+@media (max-width: 720px) and (display-mode: standalone) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header,
+  .pdv-root.loja-vitrine .pdv-header {
+    padding-top: calc(max(59px, env(safe-area-inset-top, 0px)) + clamp(20px, 5.5vw, 28px));
+  }
+}
+
+/* ===== Cards de atalho corretos no primeiro render (19/12/2026) =====
+   Antes, o tamanho certo dos cards com arte só valia depois que o painel
+   de vendas (.pdv-bi) entrava na tela: ao abrir, valia a altura fixa do
+   celular com a foto em "contain", gerando imagem pequena no meio e
+   faixas brancas em cima/embaixo, e o card pulava quando o painel
+   carregava. As regras finais passam a valer desde o início, com ou sem
+   o painel: card na proporção da arte e foto preenchendo o card inteiro
+   (cover), sem faixa branca e sem ajuste depois. */
+.pdv-main .pdv-home-shortcuts,
+.pdv-main .pdv-home-ferramentas {
+  flex: 0 0 auto;
+  min-height: auto;
+  height: auto;
+  overflow: visible;
+}
+.pdv-main .pdv-home-shortcuts-grid,
+.pdv-main .pdv-home-ferramentas-grid {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte {
+  overflow: hidden !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  height: auto !important;
+  align-self: start;
+  aspect-ratio: 1380 / 600;
+  background: #fffdf8 !important;
+  border: 1px solid #cfc6b8 !important;
+  color: #1a1511 !important;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte.pdv-home-lado-esq,
+.pdv-main button.pdv-home-shortcut.tem-arte.pdv-home-lado-dir {
+  aspect-ratio: 1200 / 1000 !important;
+}
+.pdv-main .pdv-home-ferramentas button.pdv-home-shortcut.tem-arte {
+  aspect-ratio: 1500 / 600 !important;
+}
+.pdv-main button.pdv-home-shortcut.tem-arte .pdv-home-shortcut-photo {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+}
+@media (min-width: 900px) {
+  .pdv-main .pdv-home-shortcuts-grid > .pdv-home-shortcut-arte,
+  .pdv-main .pdv-home-shortcuts-grid > .pdv-home-atalho-icone {
+    aspect-ratio: 1440 / 600;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .pdv-main button.pdv-home-shortcut.tem-arte.pdv-home-lado-esq,
+  .pdv-main button.pdv-home-shortcut.tem-arte.pdv-home-lado-dir {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+  }
+}
+
+/* Cabeçalho em uma linha: logo, menus, busca, sino, atalhos e bloco do usuário/loja. */
+.pdv-header { flex-wrap: nowrap; }
+.pdv-header .pdv-brand { flex: 0 1 auto; min-width: 0; }
+.pdv-header .pdv-menubar { margin-left: 8px; flex-wrap: nowrap; }
+.pdv-header .pdv-dd-trigger { white-space: nowrap; padding: 0 16px; }
+.pdv-header .pdv-search { flex: 1 1 12rem; width: auto; min-width: 9rem; max-width: 26rem; margin-left: auto; }
+.pdv-header-side { flex-direction: row; align-items: center; gap: 10px; margin-left: 4px; width: auto; }
+.pdv-header-side .pdv-icons { flex-wrap: nowrap; gap: 2px; padding-left: 10px; border-left: 1px solid var(--line); }
+.pdv-ico-bell { position: relative; color: #8a6d1f; }
+.pdv-bell-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #d97706; color: #fff; font-size: 0.62rem; font-weight: 800; line-height: 16px; text-align: center; }
+.pdv-header-side .pdv-shop { align-self: center; }
+.pdv-header-side .pdv-shop-pick { display: flex; align-items: center; gap: 6px; padding: 5px 8px 5px 6px; border: 1px solid #d4cbbd; border-radius: 999px; background: #fff8ec; }
+.pdv-header-side .pdv-shop-trigger { gap: 9px; padding: 2px 4px; background: transparent; border: 0; text-align: left; }
+.pdv-user-avatar { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 auto; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #d9a441, #8a6d1f); color: #fff; font-weight: 800; font-size: 0.95rem; cursor: pointer; }
+.pdv-user-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pdv-user-foto-arquivo { display: none; }
+.pdv-root .pdv-header button.pdv-user-avatar[type="button"] {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  background: linear-gradient(135deg, #d9a441, #8a6d1f) !important;
+}
+.pdv-user-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.pdv-user-text strong { font-size: 0.86rem; color: #1a1511; white-space: nowrap; }
+.pdv-user-text small { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; color: #6b5d45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 11rem; }
+.pdv-header-side .pdv-shop-gear { flex: 0 0 auto; }
+@media (max-width: 1100px) {
+  .pdv-header { flex-wrap: wrap; }
+  .pdv-header .pdv-search { order: 3; flex: 1 1 100%; max-width: none; margin-left: 0; }
+  .pdv-header-side { margin-left: auto; }
+}
+@media (max-width: 719px) {
+  .pdv-header-side { flex-wrap: wrap; justify-content: flex-end; }
+  .pdv-header-side .pdv-icons { border-left: 0; padding-left: 0; flex-wrap: wrap; }
+  .pdv-user-text small { max-width: 7rem; }
+}
+
+/* Cabeçalho no padrão da barra: logo compacta, menus, busca, sino, atalhos e Olá + loja. */
+.pdv-root .pdv-header {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  padding: 8px 16px;
+  gap: 10px 12px;
+  background: #f7f3ec;
+}
+.pdv-root .pdv-header .pdv-brand {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+  gap: 10px;
+}
+.pdv-root .pdv-header .pdv-menubar {
+  margin-left: 4px;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.pdv-root .pdv-header .pdv-dd-trigger {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #e0d6c8;
+  border-radius: 999px;
+  background: #fff;
+}
+.pdv-root .pdv-header .pdv-search {
+  flex: 1 1 16rem;
+  width: auto;
+  min-width: 12rem;
+  max-width: 28rem;
+  margin-left: auto;
+}
+.pdv-root .pdv-header .pdv-search-input,
+.pdv-root .pdv-header .pdv-search-input[type="search"] {
+  height: 40px;
+  min-height: 40px;
+  border-radius: 999px;
+  background: #fff !important;
+}
+.pdv-root .pdv-header .pdv-header-side {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-left: 4px;
+  width: auto;
+  flex: 0 0 auto;
+}
+.pdv-root .pdv-header .pdv-header-side .pdv-icons {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  width: auto;
+  padding-left: 8px;
+  border-left: 1px solid #e0d6c8;
+}
+.pdv-root .pdv-header .pdv-ico-profile {
+  color: #1e88e5 !important;
+  -webkit-text-fill-color: #1e88e5 !important;
+}
+.pdv-root .pdv-header .pdv-header-side .pdv-shop-pick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid #e0d6c8;
+  border-radius: 999px;
+  background: #fffdf8;
+}
+.pdv-root .pdv-header .pdv-user-avatar {
+  width: 36px;
+  height: 36px;
+}
+@media (max-width: 1100px) {
+  .pdv-root .pdv-header { flex-wrap: wrap; }
+  .pdv-root .pdv-header .pdv-search {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: none;
+    min-width: 0;
+    margin-left: 0;
+  }
+  .pdv-root .pdv-header .pdv-header-side { margin-left: auto; }
+}
+
+/* Vitrine do painel: foto em cima, título embaixo, gestão e PDV em destaque. */
+.pdv-home-secao {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: #b0893e;
+}
+.pdv-home-secao .pdv-home-shortcuts-title {
+  color: #1a1511;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+}
+.pdv-home-secao span {
+  color: #8d8174;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut,
+.pdv-root .pdv-main .pdv-home-vitrine button.pdv-home-shortcut,
+.pdv-root .pdv-main .pdv-home-vitrine button.pdv-home-shortcut-feature {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 10px !important;
+  overflow: visible;
+  border: 1px solid #e4d9c8 !important;
+  border-radius: 16px;
+  background: #fffdf8 !important;
+  box-shadow: 0 8px 18px rgba(26, 21, 17, 0.05);
+  text-align: left;
+  aspect-ratio: auto !important;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut-photo,
+.pdv-main:has(.pdv-bi) .pdv-home-vitrine .pdv-home-shortcut-photo,
+.pdv-main .pdv-home-vitrine button.pdv-home-shortcut .pdv-home-shortcut-photo {
+  position: relative !important;
+  inset: auto !important;
+  display: block;
+  width: 100% !important;
+  height: 78px !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: cover !important;
+  object-position: center center !important;
+  border-radius: 12px;
+  background: #f4f1ea;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut-label,
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut-copy,
+.pdv-root[data-surface="cream"] .pdv-main .pdv-home-vitrine button.pdv-home-shortcut .pdv-home-shortcut-label,
+.pdv-root[data-surface="cream"] .pdv-main .pdv-home-vitrine button.pdv-home-shortcut .pdv-home-shortcut-copy {
+  position: relative;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip: auto;
+  overflow: visible;
+  z-index: 1;
+}
+.pdv-main .pdv-home-shortcuts .pdv-home-shortcut,
+.pdv-root .pdv-main .pdv-home-shortcuts button.pdv-home-shortcut,
+.pdv-root .pdv-main .pdv-home-shortcuts button.pdv-home-shortcut-feature {
+  align-items: center;
+  text-align: center;
+}
+.pdv-main .pdv-home-shortcuts .pdv-home-shortcut-label,
+.pdv-root[data-surface="cream"] .pdv-main .pdv-home-shortcuts button.pdv-home-shortcut .pdv-home-shortcut-label {
+  width: 100%;
+  text-align: center;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-atalho-mini .pdv-home-shortcut-label {
+  margin-top: 10px;
+  padding-right: 0;
+  font-size: 0.98rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut-feature {
+  padding: 12px !important;
+  justify-content: flex-start;
+  height: 100% !important;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut-feature .pdv-home-shortcut-photo {
+  height: 168px !important;
+  border-radius: 12px;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut-feature .pdv-home-shortcut-label {
+  max-width: none;
+  margin-top: 14px;
+  font-size: 1.35rem;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-align: center;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-ferramenta-card {
+  align-items: center !important;
+  text-align: center !important;
+  min-height: 168px !important;
+  padding: 22px 16px 18px !important;
+}
+.pdv-home-ferramenta-ico {
+  display: grid;
+  place-items: center;
+  margin-bottom: 12px;
+  color: #c4a15a;
+}
+.pdv-home-ferramenta-ico svg {
+  width: 36px;
+  height: 36px;
+  color: #c4a15a;
+}
+
+.cli-user-foto-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+.cli-user-foto-linha img,
+.cli-user-foto-linha i {
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: #f4f1ea;
+  border: 2px solid #e4d9c8;
+  font-style: normal;
+  font-weight: 800;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut-photo[data-atalho="cadastro-clientes"] {
+  object-position: center 28% !important;
+}
+.pdv-dv-kpis-hoje { margin-bottom: 12px; }
+.pdv-dv .pdv-dv-kpis article.tom-hoje,
+.pdv-dv-kpis article.tom-hoje {
+  background: #f8efe4;
+  border-color: #e4c8a8;
+  border-top: 3px solid #c4842a;
+}
+.pdv-dv .pdv-dv-kpis article.tom-ticket,
+.pdv-dv-kpis article.tom-ticket {
+  background: #e7f0f6;
+  border-color: #b9cfe0;
+  border-top: 3px solid #3d7ea6;
+}
+.pdv-dv .pdv-dv-kpis article.tom-mes,
+.pdv-dv-kpis article.tom-mes {
+  background: #e7f3ec;
+  border-color: #b7d7c4;
+  border-top: 3px solid #2f7d4a;
+}
+.pdv-dv .pdv-dv-kpis article.tom-lucro,
+.pdv-dv-kpis article.tom-lucro {
+  background: #f6f0e4;
+  border-color: #e0d0ae;
+  border-top: 3px solid #c4a15a;
+}
+.pdv-dv-kpis article.tom-hoje span,
+.pdv-dv-kpis article.tom-ticket span,
+.pdv-dv-kpis article.tom-mes span,
+.pdv-dv-kpis article.tom-lucro span { color: #6f6252; }
+.pdv-dv-kpis article.tom-hoje b { color: #9a4e24; }
+.pdv-dv-kpis article.tom-ticket b { color: #24577a; }
+.pdv-dv-kpis article.tom-mes b { color: #1f6b45; }
+.pdv-dv-kpis article.tom-lucro b { color: #8a6230; }
+.pdv-dv-kpis article.tom-lucro b.desce { color: #c0392b; }
+.pdv-dv .pdv-dv-painel.tom-rank,
+.pdv-dv .pdv-dv-painel.tom-grafico,
+.pdv-dv .pdv-dv-painel.tom-estoque,
+.pdv-dv .pdv-dv-painel.tom-niver,
+.pdv-dv .pdv-dv-painel.tom-sumidos,
+.pdv-dv .pdv-dv-painel.tom-vendidos,
+.pdv-dv .pdv-dv-painel.tom-trocas,
+.pdv-dv .pdv-dv-painel.tom-clientes,
+.pdv-dv .pdv-dv-filtros.tom-filtros,
+.pdv-dv .pdv-dv-painel.tom-lucro-painel,
+.pdv-dv .pdv-dv-painel.tom-evolucao,
+.pdv-dv .pdv-dv-painel.tom-loja {
+  background: #fffdf8;
+  border-color: #cfc6b8;
+  border-top: 3px solid #cfc6b8;
+}
+.pdv-dv .pdv-dv-painel.tom-rank,
+.pdv-dv .pdv-dv-painel.tom-trocas { border-top-color: #c4a15a; }
+.pdv-dv .pdv-dv-painel.tom-estoque,
+.pdv-dv .pdv-dv-painel.tom-sumidos { border-top-color: #c4842a; }
+.pdv-dv .pdv-dv-painel.tom-niver,
+.pdv-dv .pdv-dv-painel.tom-clientes { border-top-color: #3d7ea6; }
+.pdv-dv .pdv-dv-painel.tom-vendidos,
+.pdv-dv .pdv-dv-painel.tom-loja { border-top-color: #2f7d4a; }
+.pdv-dv .pdv-dv-painel.tom-grafico { border-radius: 22px; }
+.pdv-dv-painel.tom-rank h3,
+.pdv-dv-painel.tom-grafico h3 { color: #1a1511; display: flex; align-items: center; gap: 8px; }
+.pdv-dv-painel.tom-estoque h3,
+.pdv-dv-painel.tom-niver h3,
+.pdv-dv-painel.tom-sumidos h3,
+.pdv-dv-painel.tom-vendidos h3,
+.pdv-dv-painel.tom-trocas h3,
+.pdv-dv-painel.tom-clientes h3,
+.pdv-dv-painel.tom-evolucao h3 { color: #1a1511; }
+.pdv-dv-painel.tom-lucro-painel span,
+.pdv-dv-painel.tom-lucro-painel b { color: #1a1511; }
+.pdv-dv-painel.tom-lucro-painel b.desce { color: #c0392b; }
+.pdv-dv-loja.tom-loja .pdv-dv-loja-topo strong { color: #1a1511; }
+.pdv-dv-lugar.p1 > span { border-color: #e2b340; background: #fff4cc; }
+.pdv-dv-lugar.p2 > span { border-color: #b7c0c8; background: #eef2f5; }
+.pdv-dv-lugar.p3 > span { border-color: #c4845a; background: #f8e6d8; }
+.pdv-main .pdv-home-vitrine .pdv-home-ferramenta-card.tom-imei { background: #fde4d4 !important; border-color: #e09a6a !important; }
+.pdv-main .pdv-home-vitrine .pdv-home-ferramenta-card.tom-upgrade { background: #d9f3e4 !important; border-color: #7dbe96 !important; }
+.pdv-main .pdv-home-vitrine .pdv-home-ferramenta-card.tom-imei-rota { background: #d7ebf8 !important; border-color: #7eafd4 !important; }
+.pdv-main .pdv-home-vitrine .pdv-home-ferramenta-card.tom-taxas { background: #f8ebc4 !important; border-color: #d4b45a !important; }
+.pdv-home-ferramenta-card.tom-imei .pdv-home-ferramenta-ico,
+.pdv-home-ferramenta-card.tom-imei .pdv-home-ferramenta-ico svg { color: #c45a22; }
+.pdv-home-ferramenta-card.tom-upgrade .pdv-home-ferramenta-ico,
+.pdv-home-ferramenta-card.tom-upgrade .pdv-home-ferramenta-ico svg { color: #1b8a3a; }
+.pdv-home-ferramenta-card.tom-imei-rota .pdv-home-ferramenta-ico,
+.pdv-home-ferramenta-card.tom-imei-rota .pdv-home-ferramenta-ico svg { color: #1d6fa5; }
+.pdv-home-ferramenta-card.tom-taxas .pdv-home-ferramenta-ico,
+.pdv-home-ferramenta-card.tom-taxas .pdv-home-ferramenta-ico svg { color: #8a6230; }
+.pdv-dv-alavanca {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.8fr);
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.pdv-dv-alavanca-esq,
+.pdv-dv-alavanca-dir {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pdv-dv-lugar > span img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 999px;
+}
+.pdv-dv-lugar > span { overflow: hidden; position: relative; }
+.pdv-dv-lugar > span em {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  background: #fffdf8;
+  border-radius: 999px;
+  padding: 0 4px;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+.pdv-dv-area { fill: rgba(196, 161, 90, 0.22); }
+.pdv-dv-linha-venda { fill: none; stroke: #c4a15a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.pdv-dv-ponto { fill: #fffdf8; stroke: #c4a15a; stroke-width: 2; }
+.pdv-dv-barra { fill: #2f7d4a; }
+.pdv-dv-alerta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid #efe6d8;
+  font-size: 0.86rem;
+}
+.pdv-dv-alerta span { min-width: 0; }
+.pdv-dv-alerta a {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #1f8f4e;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.pdv-dv-alerta b.critico { color: #c0392b; }
+.pdv-dv-alerta b.baixo { color: #9a6b12; }
+.pdv-dv-cat {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid #efe6d8;
+  background: transparent;
+  color: #1a1511;
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+.pdv-dv-cat span { min-width: 0; overflow-wrap: anywhere; }
+.pdv-dv-cat b { flex: 0 0 auto; }
+.pdv-dv-painel.tom-vendidos .pdv-dv-alerta span,
+.pdv-dv-painel.tom-trocas .pdv-dv-alerta span,
+.pdv-dv-painel.tom-clientes .pdv-dv-alerta span { overflow-wrap: anywhere; }
+.pdv-root[data-surface="cream"] .pdv-main button.pdv-dv-cat[type="button"] {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+.pdv-dv-cat-produtos { padding: 0 0 4px 12px; }
+.pdv-dv-cat-produtos .pdv-dv-alerta { font-size: 0.8rem; }
+.pdv-dv-rank-nome {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pdv-dv-rank-nome img,
+.pdv-dv-rank-nome em {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: #f4f1ea;
+  font-style: normal;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.pdv-dv-rank-nome em { font-style: normal; }
+.pdv-dv-rank-card,
+.pdv-dv-grafico-card { margin: 0 0 12px; position: relative; }
+.pdv-root[data-surface="cream"] .pdv-main .pdv-dv-rank-card button.pdv-dv-foto {
+  border-radius: 999px;
+  background: #f4f1ea;
+}
+.pdv-dv-rank-card .pdv-dv-podio {
+  align-items: flex-end;
+  gap: 18px;
+  padding: 8px 8px 4px;
+}
+.pdv-dv-rank-card .pdv-dv-lugar {
+  max-width: 280px;
+  flex: 1 1 200px;
+  gap: 0;
+}
+.pdv-dv-rank-card .pdv-dv-lugar > .pdv-dv-coroa,
+.pdv-dv-rank-card .pdv-dv-lugar > .pdv-dv-coroa-vazia {
+  display: block;
+  width: auto;
+  height: 22px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+  font-size: 1.35rem;
+  line-height: 22px;
+}
+.pdv-dv-rank-card .pdv-dv-foto {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  margin-bottom: 0;
+  padding: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #f4f1ea;
+  border: 3px solid #d7c4a4;
+  font-weight: 800;
+  font-size: 1.3rem;
+  z-index: 1;
+  position: relative;
+  cursor: pointer;
+}
+.pdv-dv-rank-card .pdv-dv-foto svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pdv-dv-foto-arquivo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.pdv-dv-rank-card .pdv-dv-lugar.p1 .pdv-dv-foto {
+  width: 92px;
+  height: 92px;
+  border-color: #e2b340;
+  box-shadow: 0 0 0 4px rgba(226, 179, 64, 0.28);
+}
+.pdv-dv-rank-card .pdv-dv-lugar.p2 .pdv-dv-foto { border-color: #b7c0c8; }
+.pdv-dv-rank-card .pdv-dv-lugar.p3 .pdv-dv-foto { border-color: #c4845a; }
+.pdv-dv-rank-card .pdv-dv-foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pdv-dv-bloco {
+  width: 100%;
+  min-height: 78px;
+  padding: 38px 12px 14px;
+  border-radius: 28px 28px 10px 10px;
+  color: #fff;
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.pdv-dv-lugar.p1 .pdv-dv-bloco {
+  min-height: 118px;
+  background: linear-gradient(180deg, #f8efd4 0%, #f0e0b0 100%);
+}
+.pdv-dv-lugar.p2 .pdv-dv-bloco {
+  min-height: 96px;
+  background: linear-gradient(180deg, #f3f4f6 0%, #e4e7eb 100%);
+}
+.pdv-dv-lugar.p3 .pdv-dv-bloco {
+  min-height: 84px;
+  background: linear-gradient(180deg, #f6e6d4 0%, #ead3bc 100%);
+}
+.pdv-dv-lugar.p4 .pdv-dv-bloco {
+  min-height: 72px;
+  background: linear-gradient(180deg, #eef3f6 0%, #d9e2e8 100%);
+}
+.pdv-dv-lugar.p5 .pdv-dv-bloco {
+  min-height: 64px;
+  background: linear-gradient(180deg, #f4eee6 0%, #e6d8c8 100%);
+}
+.pdv-dv-bloco b,
+.pdv-dv-bloco small {
+  display: block;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  text-shadow: none;
+}
+.pdv-dv-bloco b {
+  font-size: 0.92rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.pdv-dv-bloco small {
+  margin-top: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pdv-dv-grafico-14 svg { height: 220px; }
+.pdv-dv-compara {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #6d5430;
+}
+.pdv-dv-compara.sobe { color: #1b8a3a; }
+.pdv-dv-compara.desce { color: #c0392b; }
+.pdv-dv-alertas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.pdv-dv-alertas .pdv-dv-painel { margin-top: 0; }
+@media (max-width: 900px) {
+  .pdv-dv-alavanca { grid-template-columns: 1fr; }
+  .pdv-dv-alertas { grid-template-columns: 1fr; }
+  .pdv-dv-rank-card .pdv-dv-podio { gap: 8px; }
+  .pdv-dv-bloco { padding-left: 6px; padding-right: 6px; }
+  .pdv-dv-bloco b { font-size: 0.78rem; }
+  .pdv-dv-rank-card .pdv-dv-podio-cinco { flex-wrap: wrap; }
+  .pdv-dv-rank-card .pdv-dv-podio-cinco .pdv-dv-lugar { flex: 1 1 30%; max-width: 46%; }
+}
+.pdv-main .pdv-home-vitrine .pdv-home-ferramenta-card .pdv-home-shortcut-label {
+  font-size: 0.98rem;
+  font-weight: 750;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-ferramenta-card .pdv-home-shortcut-copy {
+  margin-top: 4px;
+  max-width: 16rem;
+  color: #8a7d70 !important;
+  -webkit-text-fill-color: #8a7d70 !important;
+  font-size: 0.78rem;
+  line-height: 1.3;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut,
+.pdv-root .pdv-main .pdv-home-vitrine button.pdv-home-shortcut,
+.pdv-root .pdv-main .pdv-home-vitrine button.pdv-home-shortcut-feature {
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut:hover,
+.pdv-root .pdv-main .pdv-home-vitrine button.pdv-home-shortcut:hover,
+.pdv-root .pdv-main .pdv-home-vitrine button.pdv-home-shortcut-feature:hover {
+  transform: translateY(-5px);
+  border-color: #d4c4ae !important;
+  box-shadow: 0 14px 28px rgba(26, 21, 17, 0.16);
+}
+.pdv-main .pdv-home-vitrine .pdv-home-shortcut[data-locked="true"]:hover,
+.pdv-root .pdv-main .pdv-home-vitrine button.pdv-home-shortcut[data-locked="true"]:hover {
+  transform: none;
+  box-shadow: 0 8px 18px rgba(26, 21, 17, 0.05);
+}
+@media (min-width: 900px) {
+  .pdv-main .pdv-home-vitrine .pdv-home-shortcuts-grid {
+    grid-template-columns: minmax(220px, 1.2fr) repeat(3, minmax(0, 1fr)) minmax(220px, 1.2fr);
+    grid-template-rows: auto auto;
+    gap: 12px;
+  }
+  .pdv-main .pdv-home-vitrine .pdv-home-shortcuts-grid > .pdv-home-lado-esq {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .pdv-main .pdv-home-vitrine .pdv-home-shortcuts-grid > .pdv-home-lado-dir {
+    grid-column: 5;
+    grid-row: 1 / span 2;
+  }
+  .pdv-main .pdv-home-vitrine .pdv-home-shortcut-feature .pdv-home-shortcut-photo {
+    height: auto !important;
+    flex: 1 1 auto;
+    min-height: 180px;
+  }
+  .pdv-main .pdv-home-vitrine .pdv-home-ferramentas-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 899px) {
+  .pdv-main .pdv-home-vitrine .pdv-home-shortcuts-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pdv-main .pdv-home-vitrine .pdv-home-shortcut-feature {
+    grid-column: 1 / -1;
+  }
+  .pdv-main .pdv-home-vitrine .pdv-home-ferramentas-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .pdv-home-secao {
+    flex-wrap: wrap;
+  }
+  .pdv-main .pdv-home-vitrine .pdv-home-shortcuts-grid,
+  .pdv-main .pdv-home-vitrine .pdv-home-ferramentas-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* Buscar IMEI no mesmo padrão da Consulta de IMEI: creme e dourado da
+   casa, verde no botão e cores por tipo de evento. Só visual. */
+.pdv-caixa-confirm-card.cx-imei-busca {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100vw - 16px));
+  max-width: 100%;
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #d8c9a8;
+  background: linear-gradient(180deg, #fffdf8 0%, #f4f1ea 100%);
+}
+.cx-imei-busca .cx-taxa-popup-head {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 14px 16px;
+  background: linear-gradient(90deg, #241d12 0%, #8a6d1f 100%);
+}
+.cx-imei-busca .cx-taxa-popup-head h2 {
+  color: #fff7e8;
+  font-size: 1.15rem;
+}
+.pdv-root[data-surface="cream"] .pdv-main .cx-imei-busca button.cx-taxa-fechar {
+  border-color: rgba(255, 247, 232, 0.45);
+  background: rgba(255, 247, 232, 0.16);
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.pdv-imei-busca-pop {
+  min-width: 0;
+  min-height: 0;
+  padding: 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.pdv-imei-busca-dica {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #e7dcc8;
+  border-radius: 14px;
+  background: #faf6ec;
+  color: #6b5a48;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.pdv-imei-busca-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fffdf8;
+  border: 1px solid #e7dcc8;
+  box-shadow: 0 10px 24px rgba(138, 109, 31, 0.12);
+}
+.pdv-imei-busca-form label {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: #6b5a48;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.pdv-root .cx-imei-busca .pdv-imei-busca-form input {
+  width: 100%;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 14px;
+  min-width: 0;
+  border: 1px solid #d8c9a8;
+  border-radius: 12px;
+  background: #fffef9;
+  color: #1a1511;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.pdv-root .cx-imei-busca .pdv-imei-busca-form input:focus {
+  outline: none;
+  border-color: #8a6d1f;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35);
+}
+.pdv-root[data-surface="cream"] .pdv-main .cx-imei-busca .pdv-imei-busca-form button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #146c2e;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #43a047 0%, #1b8a3a 100%);
+  box-shadow: 0 6px 14px rgba(27, 138, 58, 0.28);
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pdv-root[data-surface="cream"] .pdv-main .cx-imei-busca .pdv-imei-busca-form button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 16px rgba(27, 138, 58, 0.32);
+  background: linear-gradient(180deg, #388e3c 0%, #146c2e 100%);
+}
+.pdv-imei-busca-aviso {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fdecea;
+  color: #c0392b;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.pdv-imei-busca-lista {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-top: 12px;
+}
+.pdv-imei-busca-item {
+  padding: 12px 14px;
+  min-width: 0;
+  border-radius: 14px;
+  background: #fffef9;
+  border: 1px solid #e7dcc8;
+  border-left: 5px solid #d8c9a8;
+}
+.pdv-imei-busca-item.tom-entra { background: #e7f6ee; border-color: #9dceb0; border-left-color: #1b8a3a; }
+.pdv-imei-busca-item.tom-transfere { background: #f1eafa; border-color: #cdbce8; border-left-color: #6b4c9a; }
+.pdv-imei-busca-item.tom-sai { background: #fdf3e0; border-color: #e8cf9f; border-left-color: #b86e00; }
+.pdv-imei-busca-item.tom-estorno { background: #fdecea; border-color: #e3b0aa; border-left-color: #c0392b; }
+.pdv-imei-busca-item header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.pdv-imei-busca-item header b { font-size: 0.95rem; }
+.pdv-imei-busca-item.tom-entra header b { color: #146c2e; }
+.pdv-imei-busca-item.tom-transfere header b { color: #6b4c9a; }
+.pdv-imei-busca-item.tom-sai header b { color: #b86e00; }
+.pdv-imei-busca-item.tom-estorno header b { color: #c0392b; }
+.pdv-imei-busca-item header small { color: #5c564e; font-weight: 700; }
+.pdv-imei-busca-item p {
+  margin: 6px 0 8px;
+  font-weight: 700;
+}
+.pdv-imei-busca-item dl {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.pdv-imei-busca-item dt {
+  color: #6d645c;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.pdv-imei-busca-item dd {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .pdv-imei-busca-pop { padding: 10px; }
+  .cx-imei-busca .cx-taxa-popup-head { padding: 12px 14px; }
+  .pdv-imei-busca-form { flex-wrap: wrap; padding: 12px; }
+  .pdv-imei-busca-form label { flex: 1 1 100%; }
+  .pdv-root[data-surface="cream"] .pdv-main .cx-imei-busca .pdv-imei-busca-form button {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+  .pdv-imei-busca-item header { flex-wrap: wrap; }
+  .pdv-imei-busca-item dl { grid-template-columns: 1fr 1fr; }
+}
+.pdv-dv-rank-card {
+  padding: 18px 18px 14px;
+  border-radius: 22px;
+  background: #fffdf8;
+}
+.pdv-dv-rank-cabeca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+}
+.pdv-dv-rank-ico {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+.pdv-dv-rank-cabeca h3 {
+  margin: 0;
+  color: #1a1511;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.pdv-dv-rank-cabeca p {
+  margin: 2px 0 0;
+  color: #8a7d70;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.pdv-dv-rank-card .pdv-dv-bloco {
+  position: relative;
+  margin-top: 40px;
+  padding-top: 26px;
+  box-shadow: none;
+}
+.pdv-dv-medalha {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  background: #c4a15a;
+  box-shadow: 0 2px 6px rgba(26, 21, 17, 0.16);
+}
+.pdv-dv-lugar.p1 .pdv-dv-medalha { background: #d4a017; }
+.pdv-dv-lugar.p2 .pdv-dv-medalha { background: #9aa3ab; }
+.pdv-dv-lugar.p3 .pdv-dv-medalha { background: #b07648; }
+.pdv-dv-lugar.p4 .pdv-dv-medalha { background: #7d8b96; }
+.pdv-dv-lugar.p5 .pdv-dv-medalha { background: #a78462; }
+.pdv-dv-rank-card .pdv-dv-lugar.p4 .pdv-dv-foto { border-color: #9aa8b2; }
+.pdv-dv-rank-card .pdv-dv-lugar.p5 .pdv-dv-foto { border-color: #c4a484; }
+.pdv-dv-podio-cinco { gap: 10px; }
+.pdv-dv-rank-card .pdv-dv-podio-cinco .pdv-dv-lugar { max-width: 200px; }
+.pdv-dv-rank-card .pdv-dv-podio-cinco .pdv-dv-foto { width: 64px; height: 64px; }
+.pdv-dv-rank-card .pdv-dv-podio-cinco .pdv-dv-lugar.p1 .pdv-dv-foto { width: 78px; height: 78px; }
+.pdv-dv-rank-vendas {
+  margin-top: 16px;
+  padding-top: 8px;
+}
+.pdv-dv-rank-vendas h4 {
+  margin: 0 0 4px;
+  color: #1a1511;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-align: center;
+}
+.pdv-dv-rank-vendas .pdv-dv-grafico,
+.pdv-dv-rank-vendas .pdv-dv-grafico svg {
+  width: 100%;
+}
+.pdv-dv-rank-resumo {
+  margin: 2px 0 0;
+  color: #5c564e;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* Cabeçalho mobile organizado: logo proporcional, usuário/loja sem
+   sobreposição, busca em largura total e ícones numa fileira só.
+   Só celular (até 719px); o computador não muda. */
+@media (max-width: 719px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    display: grid;
+    grid-template-columns: 5.75rem minmax(0, 1fr);
+    grid-template-areas:
+      "logo loja"
+      "busca busca"
+      "icones icones"
+      "menu menu";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 8px;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+    overflow: visible;
+  }
+
+  .pdv-root .pdv-header .pdv-brand,
+  .pdv-root .pdv-header .pdv-header-side,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-brand,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-header-side,
+  .pdv-root[data-layout="classic"] .pdv-header .pdv-brand,
+  .pdv-root[data-layout="classic"] .pdv-header .pdv-header-side {
+    display: contents;
+  }
+
+  .pdv-root .pdv-header .pdv-logo-wrap {
+    grid-area: logo;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 5.75rem;
+    min-width: 0;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"]:not([data-has-logo]),
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: 5.75rem;
+    min-width: 0;
+    max-width: 5.75rem;
+    height: 4rem;
+    min-height: 4rem;
+    max-height: 4rem;
+    padding: 4px;
+    overflow: hidden;
+    border-radius: 14px;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"] .pdv-store-logo-img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"] .pdv-store-logo-img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] img,
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] .pdv-store-logo-img {
+    width: auto;
+    height: auto;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain;
+  }
+
+  .pdv-root .pdv-header .pdv-shop,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-shop,
+  .pdv-root[data-layout="classic"] .pdv-header .pdv-shop {
+    grid-area: loja;
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    align-self: center;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-pick {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    padding: 5px 6px 5px 5px;
+    box-sizing: border-box;
+  }
+
+  .pdv-root .pdv-header .pdv-user-avatar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-trigger,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-shop-trigger {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    gap: 4px;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+    padding: 0 2px;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .pdv-root .pdv-header .pdv-user-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .pdv-root .pdv-header .pdv-user-text strong,
+  .pdv-root .pdv-header .pdv-user-text small {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+
+  .pdv-root .pdv-header .pdv-user-text strong {
+    font-size: 0.92rem;
+    line-height: 1.15;
+  }
+
+  .pdv-root .pdv-header .pdv-user-text small {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-caret {
+    position: static;
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  .pdv-root .pdv-header .pdv-shop button.pdv-shop-gear {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-search {
+    grid-area: busca;
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    align-self: stretch;
+  }
+
+  .pdv-root .pdv-header .pdv-search-row {
+    width: 100%;
+  }
+
+  .pdv-root .pdv-header .pdv-search-input,
+  .pdv-root .pdv-header .pdv-search-input[type="search"] {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 14px 0 38px;
+    text-align: left;
+    font-size: 0.9rem;
+  }
+
+  .pdv-root .pdv-header .pdv-search-input::placeholder {
+    text-align: left;
+  }
+
+  .pdv-root .pdv-header .pdv-icons,
+  .pdv-root .pdv-header-side .pdv-icons {
+    grid-area: icones;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 100%;
+    gap: 4px;
+    padding: 2px 2px 0;
+    border-left: 0;
+    box-sizing: border-box;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico,
+  .pdv-root .pdv-header .pdv-icons > * {
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    border-left: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-menubar,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-menubar,
+  .pdv-root[data-layout="classic"] .pdv-header .pdv-menubar {
+    grid-area: menu;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    gap: 6px;
+    padding: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-menubar .pdv-dd {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-dd-trigger,
+  .pdv-root[data-layout="premium"] .pdv-header .pdv-dd-trigger {
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    justify-content: center;
+    gap: 2px;
+    padding: 0 4px;
+    font-size: 0.66rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
+  .pdv-root .pdv-header .pdv-dd-trigger svg {
+    position: static;
+    flex: 0 0 auto;
+    width: 12px;
+    height: 12px;
+  }
+}
+
+@media (max-width: 719px) and (display-mode: standalone) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    padding-top: calc(max(59px, env(safe-area-inset-top)) + 10px);
+  }
+}
+
+/* Ícones do topo ao lado do bloco usuário/loja no celular:
+   banco, carrinho, engrenagem e sair na mesma fileira de cima,
+   sem a fileira solta embaixo da busca. Só até 719px. */
+@media (max-width: 719px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "logo loja icones"
+      "busca busca busca"
+      "menu menu menu";
+    column-gap: 8px;
+  }
+
+  .pdv-root .pdv-header .pdv-logo-wrap {
+    width: 3.75rem;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"]:not([data-has-logo]),
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: 3.75rem;
+    max-width: 3.75rem;
+    height: 3rem;
+    min-height: 3rem;
+    max-height: 3rem;
+  }
+
+  .pdv-root .pdv-header .pdv-shop-pick {
+    gap: 4px;
+    min-height: 48px;
+    padding: 4px;
+  }
+
+  .pdv-root .pdv-header .pdv-user-avatar {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+
+  .pdv-root .pdv-header .pdv-user-text strong {
+    font-size: 0.85rem;
+  }
+
+  .pdv-root .pdv-header .pdv-icons,
+  .pdv-root .pdv-header-side .pdv-icons {
+    grid-area: icones;
+    justify-content: flex-end;
+    width: auto;
+    gap: 1px;
+    padding: 0;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico,
+  .pdv-root .pdv-header .pdv-icons > * {
+    flex: 0 0 34px;
+    min-width: 34px;
+    min-height: 44px;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico {
+    width: 34px;
+    height: 44px;
+  }
+
+  .pdv-root .pdv-header .pdv-ico-nova-loja-mais {
+    right: 0;
+  }
+}
+
+/* Celular estreito: logo e ícones um pouco menores para o bloco
+   Olá/loja continuar legível, sem corte lateral. */
+@media (max-width: 400px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header {
+    grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+    column-gap: 6px;
+  }
+
+  .pdv-root .pdv-header .pdv-logo-wrap {
+    width: 3.25rem;
+  }
+
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-has-logo="true"],
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"]:not([data-has-logo]),
+  .pdv-root .pdv-header button.pdv-store-logo[type="button"][data-marca="true"] {
+    width: 3.25rem;
+    max-width: 3.25rem;
+  }
+
+  .pdv-root .pdv-header .pdv-user-avatar {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico,
+  .pdv-root .pdv-header .pdv-icons > * {
+    flex-basis: 32px;
+    min-width: 32px;
+  }
+
+  .pdv-root .pdv-header .pdv-icons .pdv-ico {
+    width: 32px;
+  }
+}
+
+/* Popup da Calculadora de upgrade aberto direto do card de Ferramentas,
+   igual às outras ferramentas: rola por dentro sem cortar no celular.
+   O card fica contido na tela (altura limitada, min-height 0 para a grade
+   não esticar com listas longas como Avaliações realizadas) e quem rola
+   é só o miolo, sem faixa preta e sem o cabeçalho do sistema vazando. */
+.pdv-caixa-confirm:has(.cx-upgrade-popup) {
+  z-index: 9999;
+  padding: calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.pdv-caixa-confirm-card.cx-upgrade-popup {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(980px, 100%);
+  max-width: 100%;
+  height: min(100%, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px));
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  min-height: 0;
+  overflow: hidden;
+  background: #f4f1ea;
+}
+/* No computador o popup fica centralizado e no tamanho do conteudo:
+   sem altura forcada de tela cheia (blocao vazio embaixo da tela de
+   escolha) e sem deslocar para a direita. Lista longa (Avaliacoes
+   realizadas) continua rolando por dentro, com teto na altura da tela.
+   Celular nao muda: a regra vale so a partir de 721px. */
+@media (min-width: 721px) {
+  .pdv-caixa-confirm:has(.cx-upgrade-popup) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .pdv-caixa-confirm-card.cx-upgrade-popup {
+    width: min(860px, 100%);
+    height: auto;
+    max-height: calc(100dvh - 48px);
+    margin-inline: auto;
+  }
+}
+.cx-upgrade-popup .cx-taxa-popup-head {
+  flex: 0 0 auto;
+}
+.cx-upgrade-popup .pdv-upgrade {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Consulta de IMEI com cores da casa: creme e dourado no popup, verde no
+   que está limpo e vermelho no que bloqueia. Só visual, mesma função. */
+.pdv-caixa-confirm-card.cx-imei-consulta {
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #d8c9a8;
+  background: linear-gradient(180deg, #fffdf8 0%, #f4f1ea 100%);
+}
+.cx-imei-consulta .cx-taxa-popup-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 14px 16px;
+  background: linear-gradient(90deg, #241d12 0%, #8a6d1f 100%);
+}
+.cx-imei-consulta .cx-taxa-popup-head h2 {
+  color: #fff7e8;
+  font-size: 1.15rem;
+}
+.pdv-root[data-surface="cream"] .pdv-main .cx-imei-consulta button.cx-taxa-fechar {
+  border-color: rgba(255, 247, 232, 0.45);
+  background: rgba(255, 247, 232, 0.16);
+  color: #fff7e8 !important;
+  -webkit-text-fill-color: #fff7e8 !important;
+}
+.cx-imei-consulta .pdv-imei-check {
+  margin: 14px;
+  border-color: #e7dcc8;
+  background: #fffdf8;
+  box-shadow: 0 10px 24px rgba(138, 109, 31, 0.12);
+}
+.cx-imei-consulta .pdv-imei-check-ico {
+  width: 46px;
+  height: 46px;
+  border: 1px solid #e7d9b8;
+  background: #f7ecd2;
+  color: #8a6d1f;
+}
+.cx-imei-consulta .pdv-imei-field {
+  color: #6b5a48;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.cx-imei-consulta .pdv-imei-field input {
+  border-color: #d8c9a8;
+  background: #fffef9;
+}
+.cx-imei-consulta .pdv-imei-field input:focus {
+  outline: none;
+  border-color: #8a6d1f;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35);
+}
+.pdv-root .cx-imei-consulta .pdv-imei-check button.pdv-imei-btn {
+  min-height: 44px;
+  background: linear-gradient(180deg, #43a047 0%, #1b8a3a 100%) !important;
+  border-color: #146c2e !important;
+  box-shadow: 0 6px 14px rgba(27, 138, 58, 0.28);
+}
+.cx-imei-consulta .pdv-imei-result {
+  border-color: #e7dcc8;
+  background: #fffef9;
+}
+.cx-imei-consulta .pdv-imei-result-meta {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f7ecd2;
+  color: #8a6d1f;
+}
+.cx-imei-consulta .pdv-imei-line {
+  padding: 6px 10px;
+  border-left: 3px solid #d8c9a8;
+  border-radius: 10px;
+  background: #faf6ec;
+}
+.cx-imei-consulta .pdv-imei-line--ok {
+  border-left-color: #1b8a3a;
+  background: #e7f6ee;
+  color: #146c2e;
+}
+.cx-imei-consulta .pdv-imei-line--ruim,
+.cx-imei-consulta .pdv-imei-line--alerta,
+.cx-imei-consulta .pdv-imei-line--blacklist {
+  border-left-color: #c0392b;
+}
+.cx-imei-consulta .pdv-imei-line--demo {
+  border-left-color: #6b4c9a;
+  background: #f1eafa;
+}
+.cx-imei-consulta .pdv-imei-line--simlock {
+  border-left-color: #b86e00;
+  background: #fdf3e0;
+}
+@media (max-width: 719px) {
+  .cx-imei-consulta .pdv-imei-check {
+    margin: 10px;
+    padding: 14px;
+  }
+  .cx-imei-consulta .cx-taxa-popup-head {
+    padding: 12px 14px;
+  }
+}
+
+/* Cabeçalho mobile sem corte no topo (20/12/2026): regra final, depois das
+   regras que reduziam o respiro superior para 10px. Só celular; o
+   computador não muda. Respeita a área segura e abaixa logo, bloco
+   Olá/loja e ícones para não cortarem atrás da barra do aparelho. */
+@media (max-width: 719px) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header,
+  .pdv-root.loja-vitrine .pdv-header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + clamp(24px, 6vw, 32px));
+  }
+}
+@media (max-width: 719px) and (display-mode: standalone) {
+  .pdv-root .pdv-header,
+  .pdv-root[data-layout="premium"] .pdv-header,
+  .pdv-root[data-layout="classic"] .pdv-header,
+  .pdv-root.loja-vitrine .pdv-header {
+    padding-top: calc(max(59px, env(safe-area-inset-top, 0px)) + clamp(18px, 5vw, 26px));
+  }
+}
+
+/* Popup de ferramenta por cima de tudo (20/12/2026): o popup mora dentro
+   de .pdv-main (z-index 2) e o cabecalho sticky (z-index 40) atravessava
+   o meio da tela no celular, com a faixa preta da area segura. Com popup
+   aberto, o miolo sobe acima do cabecalho e o fundo fica opaco, sem a
+   tela anterior aparecendo embaixo. Vale celular e computador. */
+.pdv-root:has(.pdv-caixa-confirm) .pdv-main {
+  z-index: 9998;
+}
+.pdv-root:has(.pdv-caixa-confirm) .pdv-header {
+  z-index: 1;
+}
+.pdv-caixa-confirm:has(.cx-upgrade-popup) {
+  background: #f4f1ea;
+  backdrop-filter: none;
+}
+
+/* Consulta de IMEI no mesmo desenho do caixa (21/12/2026): faixa verde ou
+   vermelha e os dados em duas colunas, sem cada linha numa caixa. */
+.pdv-imei-check .pdv-imei-result,
+.cx-imei-consulta .pdv-imei-result {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.pdv-imei-selo {
+  margin: 0;
+  padding: 18px 16px 16px;
+  border-radius: 18px;
+  background: #1b8a3a;
+  color: #fff;
+  text-align: center;
+}
+.pdv-imei-selo--bloqueio {
+  background: #c0392b;
+}
+.pdv-imei-selo h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.pdv-imei-selo p,
+.pdv-caixa-confirm-card .pdv-imei-selo p {
+  margin: 8px 0 0;
+  color: #fff;
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.pdv-imei-dados {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 18px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #f4f1ea;
+}
+.pdv-imei-dados p {
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #1a1511;
+  font-size: 0.84rem;
+  font-weight: 400;
+  line-height: 1.3;
+}
+.pdv-imei-dados p.pdv-imei-dado-modelo {
+  grid-column: 1 / -1;
+}
+.pdv-imei-dados p.pdv-imei-dado-ruim {
+  grid-column: 1 / -1;
+  margin: 2px 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fdecea;
+  color: #c0392b;
+  font-weight: 800;
+}
+.pdv-imei-dados strong {
+  font-weight: 800;
+}
+@media (max-width: 720px) {
+  .pdv-imei-dados {
+    grid-template-columns: 1fr;
+  }
 }

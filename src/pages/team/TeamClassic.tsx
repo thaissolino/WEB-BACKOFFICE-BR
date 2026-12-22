@@ -1,3 +1,4 @@
+import { sessaoGet } from "../../services/sessaoAba";
 import { tokens } from "../../theme";
 import { mockDataTeam } from "../../data/mockData";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
@@ -37,7 +38,7 @@ export default function TeamClassic() {
     const fetchGroups = async () => {
       try {
         // Adicionando o token ao header da requisição
-        const token = localStorage.getItem("@backoffice:token"); // Ajuste para o método que você usa para armazenar o token
+        const token = sessaoGet("@backoffice:token"); // Ajuste para o método que você usa para armazenar o token
         const response = await api.get("/group/list-all", {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -77,7 +78,7 @@ export default function TeamClassic() {
   const handleDelete = async (id: string, name: string) => {
     try {
       // Obtendo o JWT token de localStorage
-      const token = localStorage.getItem("@backoffice:token");
+      const token = sessaoGet("@backoffice:token");
 
       if (!token) {
         console.error("Token não encontrado!");

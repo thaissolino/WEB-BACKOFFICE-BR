@@ -24,6 +24,8 @@ export type PdvProduct = {
   lojaCostAverage?: number
   stockQuantity: number
   lojaStock?: number
+  manutencao?: number
+  fixedStock?: number
   supplierCode: string
   supplierName: string
   origin: string
@@ -45,10 +47,16 @@ export type PdvProductCategory = {
 }
 
 export function formatMoneyBr(value: number) {
-  return value.toLocaleString("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
+  const n = Number(value)
+  const safe = Number.isFinite(n) ? n : 0
+  try {
+    return safe.toLocaleString("pt-BR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  } catch {
+    return safe.toFixed(2).replace(".", ",")
+  }
 }
 
 /** Largura (em `ch`) do maior valor formatado da coluna, para o título centralizar em cima dos números. */
@@ -69,9 +77,50 @@ export function formatMoneyRs(value: number) {
 }
 
 export function productSalePrice(product: { tableSalePrice?: number | null; lojaSalePrice?: number | null; salePrice?: number | null }) {
+  const loja = Number(product.lojaSalePrice)
+  if (Number.isFinite(loja) && loja > 0) return loja
   const table = Number(product.tableSalePrice)
-  if (product.tableSalePrice != null && Number.isFinite(table)) return table
-  return Number(product.lojaSalePrice ?? product.salePrice) || 0
+  if (product.tableSalePrice != null && Number.isFinite(table) && table > 0) return table
+  return Number(product.salePrice) || 0
+}
+
+function mesmoDinheiro(a: number, b: number) {
+  return Math.abs(a - b) < 0.02
+}
+
+export function precoDaVenda(product: {
+  tableSalePrice?: number | null
+  lojaSalePrice?: number | null
+  salePrice?: number | null
+  lojaCostAverage?: number | null
+  lojaCostPrice?: number | null
+  costPrice?: number | null
+}) {
+  const custos = [product.lojaCostAverage, product.lojaCostPrice, product.costPrice]
+    .map((item) => Number(item) || 0)
+    .filter((item) => item > 0)
+  const ehCusto = (valor: number) => valor > 0 && custos.some((custo) => mesmoDinheiro(custo, valor))
+  const candidatos = [product.lojaSalePrice, product.salePrice, product.tableSalePrice]
+  for (const item of candidatos) {
+    const valor = Number(item) || 0
+    if (valor > 0 && !ehCusto(valor)) return valor
+  }
+  for (const item of candidatos) {
+    const valor = Number(item) || 0
+    if (valor > 0) return valor
+  }
+  return 0
+}
+
+export function precoEhCusto(valor: number, product: {
+  lojaCostAverage?: number | null
+  lojaCostPrice?: number | null
+  costPrice?: number | null
+}) {
+  const preco = Number(valor) || 0
+  if (!(preco > 0)) return false
+  return [product.lojaCostAverage, product.lojaCostPrice, product.costPrice]
+    .some((item) => mesmoDinheiro(preco, Number(item) || 0))
 }
 
 export function lojaProductName(product: { name?: string | null; lojaName?: string | null }) {

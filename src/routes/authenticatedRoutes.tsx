@@ -8,6 +8,9 @@ import { Logout } from "../pages/backoffice/Logout";
 import GuardedRoute from "./GuardedRoute";
 import { JSX, useEffect } from "react";
 import Dashboard from "../pages/dashboard";
+import AvisosPage from "../pages/backoffice/Avisos/AvisosPage";
+import AvisosCliente from "../pages/client/AvisosCliente";
+import AvisoCelular from "../pages/client/AvisoCelular";
 import Team from "../pages/team";
 import Contacts from "../pages/contacts";
 import Invoices from "../pages/invoices";
@@ -23,21 +26,25 @@ import OperatorManager2 from "../pages/form-operators-two/OperatorsManagement2";
 import OperatorManager from "../pages/form-operators/OperatorsManagement";
 import OperatorsManagementPerfilEdit from "../pages/form-operators-perfil-edit/OperatorsManagementPerfilEdit";
 import AdmManagementPerfilEdit from "../pages/form-adm-perfil-edit/AdmManagementPerfilEdit";
-import { useClientAuth } from "../hooks/clientAuth";
-import PdvShell from "../pages/client/dashboard/PdvShell";
+import { clienteSoCompras, useClientAuth } from "../hooks/clientAuth";
+import PdvShell, { PdvLoading } from "../pages/client/dashboard/PdvShell";
 // import { GestorVixHome } from "../pages/home/GestorVixHome"; // /home desativado
 import ClientLogin from "../pages/client/Login";
 import ClientSso from "../pages/client/ClientSso";
 import ClientRegister from "../pages/client/Register";
 import ClientForgotPassword from "../pages/client/ForgotPassword";
 import ClientDashboard from "../pages/client/Dashboard";
+import FerramentaLoja from "../pages/client/dashboard/FerramentaLoja";
+import UpgradePublico from "../pages/client/dashboard/UpgradePublico";
 import TrocarCaixa from "../pages/client/TrocarCaixa";
 import ClientPdv from "../pages/client/Pdv";
 import LojistaPedidos from "../pages/client/vendas/LojistaPedidos";
+import CadastrarMinhaLoja from "../pages/client/loja/CadastrarMinhaLoja";
 import ClientLoja from "../pages/client/Loja";
 import ClientesList from "../pages/client/cadastros/clientes/ClientesList";
 import ClienteForm from "../pages/client/cadastros/clientes/ClienteForm";
 import CadastrarFormStub from "../pages/client/cadastros/clientes/CadastrarFormStub";
+import ClienteArea from "../pages/client/cadastros/clientes/ClienteArea";
 import ClassificacaoClientes from "../pages/client/cadastros/clientes/ClassificacaoClientes";
 import CarteiraClientes from "../pages/client/cadastros/clientes/CarteiraClientes";
 import FornecedoresList from "../pages/client/cadastros/fornecedores/FornecedoresList";
@@ -45,6 +52,8 @@ import CadastrarFornecedor from "../pages/client/cadastros/fornecedores/Cadastra
 import CompraAcessorio from "../pages/client/cadastros/fornecedores/CompraAcessorio";
 import RelatorioAtividades from "../pages/client/cadastros/atividades/RelatorioAtividades";
 import ListarProdutos from "../pages/client/cadastros/produtos/ListarProdutos";
+import TabelaPrecosPage from "../pages/client/cadastros/TabelaPrecos";
+import ImportarEstoquePlanilha from "../pages/client/cadastros/ImportarEstoquePlanilha";
 import CadastrarProduto from "../pages/client/cadastros/produtos/CadastrarProduto";
 import AlterarEstoque from "../pages/client/cadastros/produtos/AlterarEstoque";
 import ListarCategorias from "../pages/client/cadastros/produtos/ListarCategorias";
@@ -81,9 +90,12 @@ import GestorEstoqueAtacado from "../pages/gestor/GestorEstoqueAtacado";
 import GestorVendasConcluidas from "../pages/gestor/GestorVendasConcluidas";
 import GestorEtiquetasEntrada from "../pages/gestor/GestorEtiquetasEntrada";
 import DreGerencial from "../pages/gestor/DreGerencial";
+import RelatorioDespesaMensal from "../pages/client/relatorios/RelatorioDespesaMensal";
+import GestaoEstoqueTransferencias from "../pages/gestor/GestaoEstoqueTransferencias";
 import ItensVendas from "../pages/gestor/ItensVendas";
 import BuscarImeiGestao from "../pages/gestor/BuscarImei";
 import { AuditoriaEstoque, RelatorioEstoque } from "../pages/client/relatorios/RelatorioScreen";
+import { RelatorioEtiquetas } from "../pages/client/relatorios/RelatorioEtiquetas";
 import FormaPagamentoForm from "../pages/client/cadastros/financeiro/FormaPagamentoForm";
 import CaixaPage, { PlanoContaForm } from "../pages/client/cadastros/financeiro/CaixaPage";
 import { PayList, PlanList } from "../pages/client/cadastros/catalogLists";
@@ -132,18 +144,27 @@ function ClientArea() {
   useEffect(() => {
     if (isClientAuthenticated) aquecerCompras()
   }, [isClientAuthenticated])
-  if (loadingClient) return null;
+  if (loadingClient) return <PdvLoading />;
   if (!isClientAuthenticated) return <Navigate to="/signin/lojista" replace />;
   if (client?.mustChangePassword && location.pathname !== "/client/trocar-senha") {
     return <Navigate to="/client/trocar-senha" replace />;
   }
   if (location.pathname === "/client/trocar-senha") return <Outlet />;
+  const emPedidos = location.pathname === "/client/pedidos" || location.pathname.startsWith("/client/pedidos/");
+  const emCadastroLoja = location.pathname === "/client/minha-loja";
+  if (clienteSoCompras(client) && !emPedidos && !emCadastroLoja) {
+    return <Navigate to="/client/pedidos" replace />;
+  }
   const menuAt = (location.state as { menuAt?: number } | null)?.menuAt ?? 0;
   const variant = location.pathname === "/client/dashboard" ? "board" : "form";
   return (
-    <PdvShell variant={variant}>
-      <Outlet key={menuAt} />
-    </PdvShell>
+    <>
+      <PdvShell variant={variant}>
+        <Outlet key={menuAt} />
+      </PdvShell>
+      <AvisosCliente />
+      <AvisoCelular />
+    </>
   );
 }
 
@@ -170,6 +191,8 @@ export function Router() {
       {/* Rota pública: sessão expirada (sem proteção de auth) */}
       <Route path="session-expired/backoffice" element={<SessionExpiredBackoffice />} />
       <Route path="client/sso" element={<ClientSso />} />
+      {/* Link público de simulação da troca: cliente simula sem login. */}
+      <Route path="troca/:token" element={<UpgradePublico />} />
 
       <Route
         element={
@@ -188,8 +211,10 @@ export function Router() {
 
       <Route element={<ClientArea />}>
         <Route path="client/dashboard" element={<ClientDashboard />} />
+        <Route path="client/ferramentas/:id" element={<FerramentaLoja />} />
         <Route path="client/pedidos" element={<LojistaPedidos />} />
         <Route path="client/pedidos/*" element={<LojistaPedidos />} />
+        <Route path="client/minha-loja" element={<CadastrarMinhaLoja />} />
         <Route path="vitrine/lojista" element={<LojistaAlias />} />
         <Route path="vitrine/lojista/*" element={<LojistaAlias />} />
         <Route path="lojista" element={<LojistaAlias />} />
@@ -208,7 +233,7 @@ export function Router() {
         <Route path="client/clientes/carteira/:code" element={<CadastrarFormStub />} />
         <Route path="client/clientes/carteira" element={<CarteiraClientes />} />
         <Route path="client/clientes/:code/atualizar" element={<ClienteForm />} />
-        <Route path="client/clientes/:id/:action" element={<CadastrarFormStub />} />
+        <Route path="client/clientes/:id/:action" element={<ClienteArea />} />
         <Route path="client/fornecedores" element={<FornecedoresList />} />
         <Route path="client/fornecedores/inativos" element={<FornecedoresList inactive />} />
         <Route path="client/fornecedores/cadastrar" element={<CadastrarFornecedor />} />
@@ -216,6 +241,8 @@ export function Router() {
         <Route path="client/fornecedores/atividade" element={<RelatorioAtividades />} />
         <Route path="client/fornecedores/:id/compra" element={<CompraAcessorio />} />
         <Route path="client/fornecedores/:id/:action" element={<CadastrarFormStub entity="fornecedor" />} />
+        <Route path="client/tabela-precos" element={<TabelaPrecosPage />} />
+        <Route path="client/importar-estoque" element={<ImportarEstoquePlanilha />} />
         <Route path="client/produtos" element={<ListarProdutos />} />
         <Route path="client/produtos/pesquisa-preco" element={<ListarProdutos />} />
         <Route path="client/produtos/cadastrar" element={<CadastrarProduto />} />
@@ -296,6 +323,7 @@ export function Router() {
           <Route path="backoffice/trocar-senha" element={<TrocarSenhaOperador />} />
           <Route path="backoffice/minha-senha" element={<TrocarSenhaOperador voluntaria />} />
           <Route path="backoffice" element={<Dashboard />} />
+          <Route path="backoffice/avisos" element={<AvisosPage />} />
           <Route path="cadastro-lojistas" element={<GestorCadastroLojistas />} />
           <Route path="cadastro-planos" element={<GestorCadastroPlanos />} />
           <Route path="cadastro-produtos" element={<GestorCadastroProdutos />} />
@@ -357,13 +385,20 @@ export function Router() {
           <Route path="gestao/movimentacoes/financeiro/boletos/contas" element={<BoletosPage title="CONTAS BANCÁRIAS" />} />
           <Route path="gestao/movimentacoes/financeiro/boletos/gerenciar" element={<BoletosPage title="GERENCIAR BOLETOS" />} />
           <Route path="gestao/movimentacoes/financeiro/boletos/arquivos" element={<BoletosPage title="GERENCIAR ARQUIVOS" />} />
+          <Route path="gestao/movimentacoes/transferencias/estoques" element={<GestaoEstoqueTransferencias />} />
+          <Route path="gestao/movimentacoes/transferencias/enviar" element={<GestaoEstoqueTransferencias />} />
+          <Route path="gestao/movimentacoes/transferencias/enviadas/:faixa" element={<GestaoEstoqueTransferencias />} />
+          <Route path="gestao/movimentacoes/transferencias/recebidas/:faixa" element={<GestaoEstoqueTransferencias />} />
+          <Route path="gestao/movimentacoes/transferencias/buscar" element={<GestaoEstoqueTransferencias />} />
           <Route path="gestao/caixas" element={<InvocesManagement area="caixas" />} />
           <Route path="gestao/relatorios" element={<BuscarImeiGestao />} />
           <Route path="gestao/relatorios/imei" element={<BuscarImeiGestao />} />
           <Route path="gestao/relatorios/dre" element={<DreGerencial />} />
+          <Route path="gestao/relatorios/despesa" element={<RelatorioDespesaMensal scope="backoffice" />} />
           <Route path="gestao/relatorios/itens-vendas" element={<ItensVendas />} />
           <Route path="gestao/relatorios/auditoria/estoque" element={<AuditoriaEstoque />} />
           <Route path="gestao/relatorios/estoque" element={<RelatorioEstoque />} />
+          <Route path="gestao/relatorios/etiquetas" element={<RelatorioEtiquetas />} />
           <Route path="invoices-management" element={<InvocesManagement area="compras" />} />
           <Route path="vendas-concluidas" element={<GestorVendasConcluidas />} />
           <Route path="etiquetas-entrada" element={<GestorEtiquetasEntrada />} />

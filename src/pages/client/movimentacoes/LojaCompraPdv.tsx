@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { FileUp, Info, Plus, Search, Trash2 } from "lucide-react"
+import { Ban, Battery, FileUp, Info, Plus, Search } from "lucide-react"
 import { api, parseError } from "../../../services/api"
+import { avisarSalvo } from "../avisoSalvo"
 import { useClientAuth } from "../../../hooks/clientAuth"
 import { CadastroFrame } from "../cadastros/CadastroShell"
 import CategorySelect from "../cadastros/produtos/CategorySelect"
@@ -9,9 +10,11 @@ import SearchableSelect from "../cadastros/produtos/SearchableSelect"
 import { lojaProductName, productSalePrice, type PdvProduct } from "../cadastros/produtos/types"
 import { listCatalog } from "../cadastros/catalog/catalogApi"
 import { categoryFromCatalog, type ProductCategory } from "../cadastros/produtos/categoryModel"
-import { CAIXA_STORAGE_KEY } from "../dashboard/mockData"
+import { chaveDoCaixa } from "../dashboard/mockData"
+import { lojaAberta } from "../lojaAberta"
 import PdvOverlayModal from "../dashboard/PdvOverlayModal"
-import { useVerCusto } from "../cadastros/usuarios/useVerCusto"
+import { usePdvSession } from "../dashboard/PdvShell"
+import { usePodeAlterarProdutoCompra, useVerCusto } from "../cadastros/usuarios/useVerCusto"
 
 type Linha = {
   productId: string
@@ -25,6 +28,7 @@ type Linha = {
   saleCurrent: number
   stock: number
   serials: string[]
+  baterias: Array<number | null>
   categoryId: string
   category: string
 }
@@ -46,6 +50,7 @@ type Meta = {
   accessory: boolean
   accessoryValue: number
   anexo: string
+  storeId?: string
 }
 
 type Compra = {
@@ -60,6 +65,68 @@ type Compra = {
 
 function hojeIso() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })
+}
+
+const comprasProntas = new Map<string, Compra>()
+const comprasEmCurso = new Map<string, Promise<Compra>>()
+
+function linhasDa(compra: Compra): Linha[] {
+  return (compra.lines || []).map((linha) => ({
+    productId: String(linha.productId || ""),
+    code: linha.code || "",
+    name: linha.name || "",
+    qty: Number(linha.qty) || 1,
+    price: Number(linha.price) || 0,
+    discount: Number(linha.discount) || 0,
+    surcharge: Number(linha.surcharge) || 0,
+    saleSuggest: Number(linha.saleSuggest) || 0,
+    saleCurrent: Number(linha.saleCurrent) || 0,
+    stock: Number(linha.stock) || 0,
+    serials: Array.isArray(linha.serials) ? linha.serials.map((item) => String(item || "")) : [],
+    baterias: Array.isArray(linha.baterias) ? linha.baterias.map((item) => (item == null ? null : Number(item))) : [],
+    categoryId: linha.categoryId || "",
+    category: linha.category || "",
+  }))
+}
+
+function metaDa(compra: Compra, usuario: string, caixa: string): Meta {
+  return {
+    ...META_VAZIA,
+    ...compra.meta,
+    invoiceDate: compra.meta?.invoiceDate || hojeIso(),
+    userName: compra.meta?.userName || usuario,
+    caixa: compra.meta?.caixa || caixa,
+    accessory: compra.meta?.accessory === true,
+    accessoryValue: Number(compra.meta?.accessoryValue) || 0,
+  }
+}
+
+function chaveDaCompra(id: string) {
+  return `${lojaAberta()}|${id}`
+}
+
+export function compraGuardada(id: string) {
+  return comprasProntas.get(chaveDaCompra(id)) || null
+}
+
+export function garantirCompra(id: string) {
+  const chave = chaveDaCompra(id)
+  const pronta = comprasProntas.get(chave)
+  if (pronta) return Promise.resolve(pronta)
+  const emCurso = comprasEmCurso.get(chave)
+  if (emCurso) return emCurso
+  const storeId = lojaAberta()
+  const pedido = api.get(`/clients/compras/${id}`, { params: storeId ? { storeId } : undefined }).then(({ data }) => {
+    const compra = data?.compra as Compra
+    if (compra?.id) comprasProntas.set(chave, compra)
+    comprasEmCurso.delete(chave)
+    return compra
+  }).catch((err) => {
+    comprasEmCurso.delete(chave)
+    throw err
+  })
+  comprasEmCurso.set(chave, pedido)
+  return pedido
 }
 
 const META_VAZIA: Meta = {
@@ -143,6 +210,12 @@ function CaixaMoeda({
   )
 }
 
+function unidades(qty: number) {
+  const n = Math.round(Number(qty) || 0)
+  if (n < 1) return 1
+  return Math.min(n, 40)
+}
+
 function subtotal(linha: Linha) {
   const bruto = linha.qty * linha.price - linha.discount + linha.surcharge
   return Math.max(0, Math.round(bruto * 100) / 100)
@@ -167,6 +240,20 @@ function tag(root: Document | Element, name: string) {
   return root.getElementsByTagNameNS("*", name)[0]?.textContent?.trim() || ""
 }
 
+function seminovo(nome: string, categoria = "") {
+  return `${nome} ${categoria}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes("seminovo")
+}
+
+function textoBateria(valor: number | null | undefined) {
+  return valor == null ? "" : String(valor)
+}
+
+function lerBateria(valor: string) {
+  const limpo = valor.replace(/\D/g, "").slice(0, 3)
+  if (!limpo) return null
+  return Math.min(100, Number(limpo))
+}
+
 function linhaDe(produto: PdvProduct): Linha {
   return {
     productId: produto.id,
@@ -180,6 +267,7 @@ function linhaDe(produto: PdvProduct): Linha {
     saleCurrent: productSalePrice(produto),
     stock: Number(produto.lojaStock ?? produto.stockQuantity) || 0,
     serials: [],
+    baterias: [],
     categoryId: produto.categoryId || "",
     category: produto.category || "",
   }
@@ -219,9 +307,12 @@ export function NovaCompra() {
   const [params] = useSearchParams()
   const id = params.get("id") || ""
   const { client } = useClientAuth()
-  const [compra, setCompra] = useState<Compra | null>(null)
-  const [linhas, setLinhas] = useState<Linha[]>([])
-  const [meta, setMeta] = useState<Meta>(META_VAZIA)
+  const { storeId } = usePdvSession()
+  const salva = compraGuardada(id)
+  const caixaSalva = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || ""
+  const [compra, setCompra] = useState<Compra | null>(salva)
+  const [linhas, setLinhas] = useState<Linha[]>(() => salva ? linhasDa(salva) : [])
+  const [meta, setMeta] = useState<Meta>(() => salva ? metaDa(salva, client?.name || "", caixaSalva) : META_VAZIA)
   const [nome, setNome] = useState("")
   const [categoria, setCategoria] = useState("")
   const [categorias, setCategorias] = useState<Array<{ id: string; name: string }>>([])
@@ -233,22 +324,38 @@ export function NovaCompra() {
   const [buscou, setBuscou] = useState(false)
   const [falta, setFalta] = useState("")
   const [aviso, setAviso] = useState("")
+  const [tentando, setTentando] = useState("")
   const [imeiAlvo, setImeiAlvo] = useState("")
   const [imeiErro, setImeiErro] = useState("")
   const [busy, setBusy] = useState(false)
+  const podeAlterarProduto = usePodeAlterarProdutoCompra()
+  const [trocaLinha, setTrocaLinha] = useState<Linha | null>(null)
+  const [trocaBusca, setTrocaBusca] = useState("")
+  const [trocaAchados, setTrocaAchados] = useState<PdvProduct[]>([])
+  const [trocaEscolhido, setTrocaEscolhido] = useState<PdvProduct | null>(null)
+  const [imeisLivres, setImeisLivres] = useState<Record<string, string[]>>({})
+  const [bateriaPedido, setBateriaPedido] = useState<{
+    productId: string
+    index: number
+    imei: string
+    antigo: number | null
+    novo: number
+  } | null>(null)
+  const obsRef = useRef<HTMLTextAreaElement>(null)
+  const bateriasSalvas = useRef<Record<string, Array<number | null>>>({})
   const xmlRef = useRef<HTMLInputElement>(null)
   const buscaRef = useRef<HTMLInputElement>(null)
   const buscaGeracao = useRef(0)
   const enterPendente = useRef(false)
   const pronto = useRef(false)
   const nomeRef = useRef("")
-  const snap = useRef({ id: "", supplier: "", linhas, meta, aberta: false })
+  const snap = useRef({ id: "", supplier: "", linhas, meta, aberta: false, storeId: "" })
   nomeRef.current = client?.name || ""
   const opcoesCategoria = useMemo(
     () => [
       { id: "__uncategorized__", label: "Sem categoria", depth: 0 },
       ...categorias
-        .filter((item) => !/sem\s*categoria/i.test(item.name.normalize("NFD").replace(/\p{M}/gu, "")))
+        .filter((item) => item.name && !/sem\s*categoria/i.test(item.name.normalize("NFD").replace(/\p{M}/gu, "")))
         .map((item) => ({ id: item.id, label: item.name, depth: 0 })),
     ],
     [categorias],
@@ -260,7 +367,17 @@ export function NovaCompra() {
     linhas,
     meta,
     aberta: compra?.status === "aberta",
+    storeId: storeId || "",
   }
+
+  useEffect(() => {
+    const campo = obsRef.current
+    if (!campo) return
+    campo.style.height = "auto"
+    const bordas = campo.offsetHeight - campo.clientHeight
+    campo.style.height = `${Math.max(campo.scrollHeight + bordas, 88)}px`
+    campo.scrollTop = 0
+  }, [meta.notes, compra?.id])
 
   useEffect(() => {
     if (!id) {
@@ -268,39 +385,18 @@ export function NovaCompra() {
       return
     }
     let vivo = true
-    pronto.current = false
-    api
-      .get(`/clients/compras/${id}`)
-      .then(({ data }) => {
-        if (!vivo) return
-        const atual = data?.compra as Compra
-        const caixaSalva = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(CAIXA_STORAGE_KEY) || ""
+    pronto.current = compraGuardada(id)?.status === "aberta"
+    void garantirCompra(id)
+      .then((atual) => {
+        if (!vivo || !atual) return
+        const caixa = typeof sessionStorage === "undefined" ? "" : sessionStorage.getItem(chaveDoCaixa(storeId)) || ""
+        if (atual.id) comprasProntas.set(chaveDaCompra(atual.id), atual)
         setAviso("")
         setCompra(atual)
-        setLinhas((atual.lines || []).map((linha) => ({
-          productId: String(linha.productId || ""),
-          code: linha.code || "",
-          name: linha.name || "",
-          qty: Number(linha.qty) || 1,
-          price: Number(linha.price) || 0,
-          discount: Number(linha.discount) || 0,
-          surcharge: Number(linha.surcharge) || 0,
-          saleSuggest: Number(linha.saleSuggest) || 0,
-          saleCurrent: Number(linha.saleCurrent) || 0,
-          stock: Number(linha.stock) || 0,
-          serials: Array.isArray(linha.serials) ? linha.serials.map((item) => String(item || "")) : [],
-          categoryId: linha.categoryId || "",
-          category: linha.category || "",
-        })))
-        setMeta({
-          ...META_VAZIA,
-          ...atual.meta,
-          invoiceDate: atual.meta?.invoiceDate || hojeIso(),
-          userName: atual.meta?.userName || nomeRef.current,
-          caixa: atual.meta?.caixa || caixaSalva,
-          accessory: atual.meta?.accessory === true,
-          accessoryValue: Number(atual.meta?.accessoryValue) || 0,
-        })
+        const proximas = linhasDa(atual)
+        setLinhas(proximas)
+        bateriasSalvas.current = Object.fromEntries(proximas.map((linha) => [linha.productId, linha.baterias.slice()]))
+        setMeta(metaDa(atual, nomeRef.current, caixa))
         pronto.current = atual.status === "aberta"
       })
       .catch(() => {
@@ -338,13 +434,128 @@ export function NovaCompra() {
       void api.put(`/clients/compras/${atual.id}`, {
         supplier: atual.supplier,
         lines: atual.linhas,
-        meta: atual.meta,
+        meta: { ...atual.meta, storeId: atual.storeId || undefined },
+        storeId: atual.storeId || undefined,
       })
     }
   }, [])
 
+  useEffect(() => {
+    if (!imeiErro) return
+    document.querySelector<HTMLInputElement>(".pdv-imei-pop-campo.is-bad")?.focus()
+  }, [imeiErro])
+
   function mudarLinha(productId: string, patch: Partial<Linha>) {
     setLinhas((atual) => atual.map((item) => item.productId === productId ? { ...item, ...patch } : item))
+  }
+
+  useEffect(() => {
+    if (compra?.status !== "concluida") return
+    const ids = [...new Set(linhas.map((linha) => linha.productId).filter(Boolean))]
+    if (!ids.length) return
+    let vivo = true
+    Promise.all(ids.map(async (productId) => {
+      try {
+        const { data } = await api.get(`/clients/products/${productId}/imeis`, { params: { excetoCompra: id } })
+        const lista = Array.isArray(data?.imeis) ? data.imeis.map((item: unknown) => String(item || "").trim()).filter((item: string) => item.length >= 8) : []
+        return [productId, lista] as const
+      } catch {
+        return [productId, [] as string[]] as const
+      }
+    })).then((pares) => {
+      if (!vivo) return
+      const mapa: Record<string, string[]> = {}
+      for (const [productId, lista] of pares) mapa[productId] = lista
+      setImeisLivres(mapa)
+    })
+    return () => { vivo = false }
+  }, [compra?.status, compra?.id, id, linhas])
+
+  useEffect(() => {
+    if (!trocaLinha) return
+    const q = trocaBusca.trim()
+    if (q.length < 2) {
+      setTrocaAchados([])
+      return
+    }
+    let vivo = true
+    const espera = window.setTimeout(() => {
+      void api.get("/clients/products", {
+        params: { page: "1", limit: "20", wide: "1", light: "1", order: "name", search: q, ativo: "1" },
+      }).then(({ data }) => {
+        if (!vivo) return
+        const lista = Array.isArray(data?.products) ? data.products as PdvProduct[] : []
+        setTrocaAchados(lista.filter((item) => item.id !== trocaLinha.productId))
+      }).catch(() => {
+        if (vivo) setTrocaAchados([])
+      })
+    }, 250)
+    return () => {
+      vivo = false
+      window.clearTimeout(espera)
+    }
+  }, [trocaLinha, trocaBusca])
+
+  function abrirTrocaProduto(linha: Linha) {
+    setTrocaLinha(linha)
+    setTrocaBusca("")
+    setTrocaAchados([])
+    setTrocaEscolhido(null)
+  }
+
+  function fecharTrocaProduto() {
+    if (busy) return
+    setTrocaLinha(null)
+    setTrocaBusca("")
+    setTrocaAchados([])
+    setTrocaEscolhido(null)
+  }
+
+  async function confirmarTrocaProduto() {
+    if (!id || !trocaLinha || !trocaEscolhido) return
+    setBusy(true)
+    try {
+      const { data } = await api.put(`/clients/compras/${id}/produto`, {
+        productId: trocaLinha.productId,
+        novoProductId: trocaEscolhido.id,
+        storeId: storeId || compra?.meta?.storeId || undefined,
+      })
+      const atual = data?.compra as Compra | undefined
+      if (atual?.id) {
+        comprasProntas.set(chaveDaCompra(atual.id), atual)
+        setCompra(atual)
+        setLinhas(linhasDa(atual))
+      }
+      setTrocaLinha(null)
+      setTrocaBusca("")
+      setTrocaAchados([])
+      setTrocaEscolhido(null)
+    } catch (err) {
+      setAviso(parseError(err).friend || "Não foi possível alterar o produto.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function gravarImeiCompra(linha: Linha, index: number, valor: string) {
+    const imei = valor.toUpperCase().replace(/\s+/g, "")
+    const antes = (linha.serials[index] || "").toUpperCase().replace(/\s+/g, "")
+    if (!id || !imei || imei === antes) return
+    setBusy(true)
+    try {
+      const { data } = await api.put(`/clients/compras/${id}/imei`, { productId: linha.productId, index, imei, storeId: storeId || undefined })
+      const atual = data?.compra as Compra | undefined
+      if (atual?.id) {
+        comprasProntas.set(chaveDaCompra(atual.id), atual)
+        setCompra(atual)
+        setLinhas(linhasDa(atual))
+      }
+      setAviso(String(data?.aviso || ""))
+    } catch (err) {
+      setAviso(parseError(err).friend || "Não foi possível trocar o IMEI.")
+    } finally {
+      setBusy(false)
+    }
   }
 
   function mudarImei(productId: string, index: number, valor: string) {
@@ -355,6 +566,88 @@ export function NovaCompra() {
       serials[index] = imei
       return { ...item, serials }
     }))
+  }
+
+  function mudarBateria(productId: string, index: number, valor: string) {
+    setLinhas((atual) => atual.map((item) => {
+      if (item.productId !== productId) return item
+      const baterias = item.baterias.slice()
+      baterias[index] = lerBateria(valor)
+      return { ...item, baterias }
+    }))
+  }
+
+  function bateriaDaLinha(productId: string, index: number) {
+    const salvas = bateriasSalvas.current[productId]
+    if (salvas && index < salvas.length) return salvas[index] ?? null
+    const linha = (compra?.lines || []).find((item) => item.productId === productId)
+    const valor = linha?.baterias?.[index]
+    return valor == null ? null : Number(valor)
+  }
+
+  function podeEditarBateria(linha: Linha, index: number) {
+    if (!compra) return false
+    if (compra.status === "aberta") return true
+    if (compra.status !== "concluida") return false
+    return imeiLimpo(linha.serials[index] || "").length >= 8
+  }
+
+  function pedirBateria(linha: Linha, index: number, valorTexto?: string) {
+    if (compra?.status !== "concluida") return
+    const imei = imeiLimpo(linha.serials[index] || "")
+    if (imei.length < 8) {
+      mudarBateria(linha.productId, index, textoBateria(bateriaDaLinha(linha.productId, index)))
+      return
+    }
+    const novo = valorTexto === undefined ? (linha.baterias[index] ?? null) : lerBateria(valorTexto)
+    const antigo = bateriaDaLinha(linha.productId, index)
+    if (novo == null) {
+      mudarBateria(linha.productId, index, textoBateria(antigo))
+      return
+    }
+    if (novo === antigo) return
+    setBateriaPedido({ productId: linha.productId, index, imei, antigo, novo })
+  }
+
+  function cancelarBateria() {
+    if (!bateriaPedido) return
+    mudarBateria(bateriaPedido.productId, bateriaPedido.index, textoBateria(bateriaPedido.antigo))
+    setBateriaPedido(null)
+  }
+
+  async function confirmarBateria() {
+    if (!bateriaPedido || !id) return
+    setBusy(true)
+    try {
+      const { data } = await api.put(`/clients/compras/${id}/bateria`, {
+        productId: bateriaPedido.productId,
+        index: bateriaPedido.index,
+        imei: bateriaPedido.imei,
+        bateria: bateriaPedido.novo,
+        storeId: storeId || undefined,
+      })
+      const atual = data?.compra as Compra | undefined
+      if (atual?.id) {
+        comprasProntas.set(chaveDaCompra(atual.id), atual)
+        const proximas = linhasDa(atual)
+        setCompra(atual)
+        setLinhas(proximas)
+        bateriasSalvas.current = Object.fromEntries(proximas.map((linha) => [linha.productId, linha.baterias.slice()]))
+      } else {
+        mudarBateria(bateriaPedido.productId, bateriaPedido.index, String(bateriaPedido.novo))
+        const salvas = (bateriasSalvas.current[bateriaPedido.productId] || []).slice()
+        salvas[bateriaPedido.index] = bateriaPedido.novo
+        bateriasSalvas.current[bateriaPedido.productId] = salvas
+      }
+      setBateriaPedido(null)
+      avisarSalvo("Bateria salva.")
+    } catch (err) {
+      mudarBateria(bateriaPedido.productId, bateriaPedido.index, textoBateria(bateriaPedido.antigo))
+      setBateriaPedido(null)
+      setAviso(parseError(err).friend || "Não foi possível salvar a bateria.")
+    } finally {
+      setBusy(false)
+    }
   }
 
   function produtoPendente(produto: PdvProduct): Pendente {
@@ -468,7 +761,7 @@ export function NovaCompra() {
 
   async function gravar() {
     if (!id || compra?.status !== "aberta") return
-    await api.put(`/clients/compras/${id}`, { supplier: compra.supplier, lines: linhas, meta })
+    await api.put(`/clients/compras/${id}`, { supplier: compra.supplier, lines: linhas, meta: { ...meta, storeId: storeId || undefined }, storeId: storeId || undefined })
   }
 
   async function sair() {
@@ -481,7 +774,13 @@ export function NovaCompra() {
       return
     }
     pronto.current = false
-    navigate("/client/movimentacoes/compras?faixa=abertas")
+    // Voltar para a MESMA aba de onde abriu (concluidas volta concluidas);
+    // sem faixa na URL, vale o status da compra.
+    const faixaUrl = params.get("faixa") || ""
+    const destino = ["abertas", "concluidas", "estornadas"].includes(faixaUrl)
+      ? faixaUrl
+      : compra?.status === "concluida" ? "concluidas" : compra?.status === "estornada" ? "estornadas" : "abertas"
+    navigate(`/client/movimentacoes/compras/${destino}`)
   }
 
   async function finalizar() {
@@ -509,13 +808,49 @@ export function NovaCompra() {
     }
     setBusy(true)
     setAviso("")
-    try {
-      await api.post(`/clients/compras/${id}/finalizar`, { lines: linhas, meta })
-      pronto.current = false
-      navigate("/client/movimentacoes/compras?faixa=concluidas")
-    } catch (err) {
-      setAviso(parseError(err).friend || "Não foi possível finalizar a compra.")
-      setBusy(false)
+    setTentando("")
+    // Servidor reiniciando (deploy) derruba a conexao sem resposta: tenta de
+    // novo sozinho por ate ~8 minutos, SEM modal com Ok em nenhum momento
+    // (a pessoa clicava Ok e achava que tinha parado; aba aberta ha horas
+    // ainda mostrava o modal da versao antiga). Cada tentativa tem teto de
+    // 25s: sem teto a requisicao pendurava ate o proxy derrubar. Finalizar e
+    // idempotente/retomavel na API, nao duplica a entrada no estoque.
+    // Preco de venda 0,00 (capa/pelicula nova) nao trava: entra sem preco.
+    const esperas = [3000, 5000, 8000, 12000, 15000, 20000, 20000, 25000, 25000, 30000, 30000, 30000, 30000, 30000, 30000, 30000]
+    for (let tentativa = 0; ; tentativa += 1) {
+      try {
+        await api.post(`/clients/compras/${id}/finalizar`, {
+          lines: linhas,
+          meta: { ...meta, storeId: storeId || undefined },
+          storeId: storeId || undefined,
+        }, { timeout: 25000 })
+        setTentando("")
+        pronto.current = false
+        navigate("/client/movimentacoes/compras/concluidas")
+        return
+      } catch (err) {
+        const erro = parseError(err)
+        const semResposta = erro.code === "sem_conexao" || erro.code === "servidor_instavel" || erro.code === "COMPRA_FINALIZANDO"
+        if (!semResposta) {
+          setTentando("")
+          setAviso(erro.friend || erro.message || "Não foi possível finalizar a compra.")
+          setBusy(false)
+          return
+        }
+        if (tentativa >= esperas.length) {
+          // Sem resposta ate o fim: aviso inline no rodape, nunca modal.
+          // A compra continua aberta/retomavel; tocar Finalizar de novo retoma.
+          setTentando("O servidor ainda não respondeu. Toque em Finalizar compra de novo para continuar daqui, sem remontar a compra.")
+          setBusy(false)
+          return
+        }
+        setTentando(
+          erro.code === "COMPRA_FINALIZANDO"
+            ? "Compra finalizando no servidor, aguardando concluir. Não feche esta tela..."
+            : "O servidor não respondeu. Tentando de novo sozinho, não feche esta tela...",
+        )
+        await new Promise((resolve) => window.setTimeout(resolve, esperas[tentativa]))
+      }
     }
   }
 
@@ -572,11 +907,6 @@ export function NovaCompra() {
   const travada = compra?.status !== "aberta"
   const linhaImei = linhas.find((linha) => linha.productId === imeiAlvo) || null
 
-  useEffect(() => {
-    if (!imeiErro) return
-    document.querySelector<HTMLInputElement>(".pdv-imei-pop-campo.is-bad")?.focus()
-  }, [imeiErro])
-
   function fecharImei() {
     setImeiAlvo("")
     setImeiErro("")
@@ -605,7 +935,7 @@ export function NovaCompra() {
 
   return (
     <CadastroFrame>
-      <section className="pdv-cad-page pdv-cli-page pdv-compra-pdv" aria-labelledby="pdv-nova-compra-title">
+      <section className="pdv-cad-page pdv-cli-page pdv-compra-pdv pdv-padrao-lista" aria-labelledby="pdv-nova-compra-title">
         <div className="pdv-cad-sheet pdv-compra-sheet">
           <header className="pdv-compra-head">
             <button type="button" className="pdv-cad-btn pdv-cad-btn-back pdv-voltar" disabled={busy} onClick={() => void sair()}>
@@ -613,7 +943,7 @@ export function NovaCompra() {
             </button>
             <div className="pdv-compra-titles">
               <h1 id="pdv-nova-compra-title">CÓDIGO DA COMPRA: {compra?.code || "—"}</h1>
-              <p>FORNECEDOR: {compra?.supplier ? compra.supplier.trim().toLocaleUpperCase("pt-BR") : "—"}</p>
+              <p>FORNECEDOR: {typeof compra?.supplier === "string" && compra.supplier.trim() ? compra.supplier.trim().toLocaleUpperCase("pt-BR") : "—"}</p>
             </div>
             <div className="pdv-compra-head-actions">
               <button type="button" className="pdv-cad-btn" disabled={travada} onClick={() => xmlRef.current?.click()}>
@@ -636,30 +966,31 @@ export function NovaCompra() {
 
           <div className="pdv-compra-quadro">
             <div className="pdv-compra-search">
-            <div className="pdv-compra-search-bar">
-              <Search size={16} aria-hidden="true" />
-              <input
-                ref={buscaRef}
-                value={nome}
-                onChange={(event) => {
-                  setFalta("")
-                  setNome(event.target.value)
-                }}
-                placeholder="Digite o código ou o nome do produto"
-                autoComplete="off"
-                aria-label="Código ou nome do produto"
-                disabled={travada}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter") return
-                  event.preventDefault()
-                  if (travada) return
-                  if (buscando) {
-                    enterPendente.current = true
-                    return
-                  }
-                  if (nome.trim() || categoria) separarTodos(achados)
-                }}
-              />
+              <div className="pdv-compra-search-bar">
+                <Search size={15} aria-hidden="true" />
+                <input
+                  ref={buscaRef}
+                  value={nome}
+                  onChange={(event) => {
+                    setFalta("")
+                    setNome(event.target.value)
+                  }}
+                  placeholder="Digite o código ou o nome do produto"
+                  autoComplete="off"
+                  aria-label="Código ou nome do produto"
+                  disabled={travada}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") return
+                    event.preventDefault()
+                    if (travada) return
+                    if (buscando) {
+                      enterPendente.current = true
+                      return
+                    }
+                    if (nome.trim() || categoria) separarTodos(achados)
+                  }}
+                />
+              </div>
               <CategorySelect
                 selected={categoria ? [categoria] : []}
                 onChange={(next) => setCategoria(next[0] || "")}
@@ -667,7 +998,6 @@ export function NovaCompra() {
                 placeholder="Todas"
                 disabled={travada}
               />
-            </div>
             </div>
             {falta ? <p className="pdv-compra-falta" role="status">{falta}</p> : null}
 
@@ -684,12 +1014,12 @@ export function NovaCompra() {
                   </colgroup>
                   <thead>
                     <tr>
-                      <th>Código</th>
-                      <th>Nome</th>
-                      {verCusto ? <th className="pdv-compra-mid">Preço de custo</th> : null}
-                      <th className="pdv-compra-mid">Quantidade</th>
-                      <th className="pdv-compra-mid">Valor de compra</th>
-                      <th className="pdv-compra-mid">Incluir</th>
+                      <th className="pdv-col-num">Código</th>
+                      <th className="pdv-col-texto">Nome</th>
+                      {verCusto ? <th className="pdv-col-num pdv-compra-mid">Preço de custo</th> : null}
+                      <th className="pdv-col-num pdv-compra-mid">Quantidade</th>
+                      <th className="pdv-col-num pdv-compra-mid">Valor de compra</th>
+                      <th className="pdv-col-num pdv-compra-mid">Incluir</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -697,17 +1027,17 @@ export function NovaCompra() {
                       const nome = lojaProductName(item.product)
                       return (
                         <tr key={item.product.id}>
-                          <td>{item.product.code || ""}</td>
-                          <td className="pdv-compra-nome-cell">{nome}</td>
+                          <td className="pdv-col-num">{item.product.code || ""}</td>
+                          <td className="pdv-col-texto pdv-compra-nome-cell">{nome}</td>
                           {verCusto ? (
-                            <td className="pdv-compra-money">
+                            <td className="pdv-col-num pdv-compra-money">
                               <span className="pdv-compra-valor">
                                 <span>R$</span>
                                 <b>{formatarMoeda(custoLoja(item.product))}</b>
                               </span>
                             </td>
                           ) : null}
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <input
                               className="pdv-compra-num"
                               onFocus={selecionarCaixa}
@@ -720,7 +1050,7 @@ export function NovaCompra() {
                               onChange={(event) => mudarTopo(item.product, { qty: Math.max(1, Number(event.target.value) || 1) })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <CaixaMoeda
                               value={item.price}
                               disabled={travada}
@@ -728,15 +1058,15 @@ export function NovaCompra() {
                               onChange={(price) => mudarTopo(item.product, { price })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <button
                               type="button"
-                              className="pdv-compra-plus"
+                              className="pdv-prod-mais"
                               disabled={travada}
                               aria-label={`Incluir ${nome} na nota`}
                               onClick={() => incluir(item)}
                             >
-                              <Plus size={16} aria-hidden="true" />
+                              <Plus size={15} aria-hidden="true" />
                             </button>
                           </td>
                         </tr>
@@ -769,22 +1099,22 @@ export function NovaCompra() {
                     <col className="pdv-col-qtd" />
                     <col className="pdv-col-money" />
                     <col className="pdv-col-money" />
-                    <col className="pdv-col-ml" />
+                    <col className="pdv-col-ml pdv-col-sugerido" />
                     <col className="pdv-col-money" />
-                    <col className="pdv-col-acao" />
+                    {travada ? null : <col className="pdv-col-acao" />}
                   </colgroup>
                   <thead>
                     <tr>
-                      <th>Código</th>
-                      <th>Nome</th>
-                      <th className="pdv-compra-mid">Estoque atual</th>
-                      <th className="pdv-compra-mid">Valor de compra</th>
-                      <th className="pdv-compra-mid">Quantidade</th>
-                      <th className="pdv-compra-mid">Desconto</th>
-                      <th className="pdv-compra-mid">Acréscimo</th>
-                      <th className="pdv-compra-mid">Valor de venda sugerido</th>
-                      <th className="pdv-compra-mid">Subtotal</th>
-                      <th className="pdv-compra-mid">Excluir</th>
+                      <th className="pdv-col-num">Código</th>
+                      <th className="pdv-col-texto">Nome</th>
+                      <th className="pdv-col-num pdv-compra-mid">Estoque atual</th>
+                      <th className="pdv-col-num pdv-compra-mid">Valor de compra</th>
+                      <th className="pdv-col-num pdv-compra-mid">Quantidade</th>
+                      <th className="pdv-col-num pdv-compra-mid">Desconto</th>
+                      <th className="pdv-col-num pdv-compra-mid">Acréscimo</th>
+                      <th className="pdv-col-num pdv-compra-mid pdv-col-sugerido">Valor de venda sugerido</th>
+                      <th className="pdv-col-num pdv-compra-mid">Subtotal</th>
+                      {travada ? null : <th className="pdv-col-num pdv-compra-mid pdv-col-acao">Excluir</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -793,30 +1123,76 @@ export function NovaCompra() {
                       const prejuizo = margem != null && linha.price > linha.saleSuggest
                       return (
                         <tr key={linha.productId}>
-                          <td>{linha.code}</td>
-                          <td className="pdv-compra-nome-cell">
+                          <td className="pdv-col-num">{linha.code}</td>
+                          <td className="pdv-col-texto pdv-compra-nome-cell">
                             <span>{linha.name}</span>
+                            {compra?.status === "concluida" && podeAlterarProduto ? (
+                              <button
+                                type="button"
+                                className="pdv-compra-trocar"
+                                disabled={busy}
+                                onClick={() => abrirTrocaProduto(linha)}
+                              >
+                                Alterar produto
+                              </button>
+                            ) : null}
                             {serialObrigatorio(flagsSerial, linha.categoryId, linha.category) ? (
                               <div className="pdv-compra-imeis">
-                                {Array.from({ length: linha.qty }, (_, index) => (
-                                  <input
-                                    key={`${linha.productId}-${index}`}
-                                    className="pdv-compra-imei"
-                                    value={linha.serials[index] || ""}
-                                    placeholder="IMEI/SERIAL"
-                                    aria-label={`IMEI ou serial de ${linha.name}`}
-                                    maxLength={20}
-                                    autoComplete="off"
-                                    spellCheck={false}
-                                    disabled={travada}
-                                    onChange={(event) => mudarImei(linha.productId, index, event.target.value)}
-                                  />
+                                {Array.from({ length: unidades(linha.qty) }, (_, index) => (
+                                  <div className="pdv-compra-imei-par" key={`${linha.productId}-${index}`}>
+                                    {travada ? (
+                                      <select
+                                        className="pdv-compra-imei"
+                                        value={linha.serials[index] || ""}
+                                        aria-label={`IMEI ou serial de ${linha.name}`}
+                                        disabled={busy}
+                                        onChange={(event) => void gravarImeiCompra(linha, index, event.target.value)}
+                                      >
+                                        <option value="">{(linha.serials[index] || imeisLivres[linha.productId]?.length) ? "Selecione" : "Nenhum no estoque"}</option>
+                                        {[...new Set([linha.serials[index] || "", ...(imeisLivres[linha.productId] || [])].filter((item) => item.length >= 8))].map((imei) => (
+                                          <option key={imei} value={imei}>{imei}</option>
+                                        ))}
+                                      </select>
+                                    ) : (
+                                    <input
+                                      className="pdv-compra-imei"
+                                      value={linha.serials[index] || ""}
+                                      placeholder="IMEI/SERIAL"
+                                      aria-label={`IMEI ou serial de ${linha.name}`}
+                                      maxLength={20}
+                                      autoComplete="off"
+                                      spellCheck={false}
+                                      onChange={(event) => mudarImei(linha.productId, index, event.target.value)}
+                                    />
+                                    )}
+                                    {seminovo(linha.name, linha.category) ? (
+                                      <label className="pdv-bateria">
+                                        <Battery size={13} strokeWidth={2.2} aria-hidden="true" />
+                                        <input
+                                          value={textoBateria(linha.baterias[index])}
+                                          inputMode="numeric"
+                                          maxLength={3}
+                                          placeholder=""
+                                          aria-label={`Bateria de ${linha.name}`}
+                                          disabled={!podeEditarBateria(linha, index)}
+                                          onChange={(event) => mudarBateria(linha.productId, index, event.target.value)}
+                                          onBlur={(event) => pedirBateria(linha, index, event.currentTarget.value)}
+                                          onKeyDown={(event) => {
+                                            if (event.key !== "Enter") return
+                                            event.preventDefault()
+                                            event.currentTarget.blur()
+                                          }}
+                                        />
+                                        <span>%</span>
+                                      </label>
+                                    ) : null}
+                                  </div>
                                 ))}
                               </div>
                             ) : null}
                           </td>
-                          <td className="pdv-compra-mid">{linha.stock}</td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">{linha.stock}</td>
+                          <td className="pdv-col-num pdv-compra-mid">
                             <CaixaMoeda
                               value={linha.price}
                               disabled={travada}
@@ -824,7 +1200,7 @@ export function NovaCompra() {
                               onChange={(price) => mudarLinha(linha.productId, { price })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <input
                               className="pdv-compra-num"
                               onFocus={selecionarCaixa}
@@ -836,7 +1212,7 @@ export function NovaCompra() {
                               onChange={(event) => mudarLinha(linha.productId, { qty: Math.max(1, Number(event.target.value) || 1) })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <CaixaMoeda
                               value={linha.discount}
                               disabled={travada}
@@ -844,7 +1220,7 @@ export function NovaCompra() {
                               onChange={(discount) => mudarLinha(linha.productId, { discount })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid">
                             <CaixaMoeda
                               value={linha.surcharge}
                               disabled={travada}
@@ -852,7 +1228,7 @@ export function NovaCompra() {
                               onChange={(surcharge) => mudarLinha(linha.productId, { surcharge })}
                             />
                           </td>
-                          <td className="pdv-compra-mid">
+                          <td className="pdv-col-num pdv-compra-mid pdv-col-sugerido">
                             <div className="pdv-compra-ml">
                               <CaixaMoeda
                                 value={linha.saleSuggest}
@@ -867,23 +1243,24 @@ export function NovaCompra() {
                               )}
                             </div>
                           </td>
-                          <td className="pdv-compra-money">
+                          <td className="pdv-col-num pdv-compra-money">
                             <span className="pdv-compra-valor">
                               <span>R$</span>
                               <b>{formatarMoeda(subtotal(linha))}</b>
                             </span>
                           </td>
-                          <td className="pdv-compra-mid">
-                            <button
-                              type="button"
-                              className="pdv-cad-icon-btn pdv-compra-excluir"
-                              disabled={travada}
-                              aria-label={`Excluir ${linha.name}`}
-                              onClick={() => setLinhas((atual) => atual.filter((item) => item.productId !== linha.productId))}
-                            >
-                              <Trash2 size={16} aria-hidden="true" />
-                            </button>
-                          </td>
+                          {travada ? null : (
+                            <td className="pdv-col-num pdv-compra-mid pdv-col-acao">
+                              <button
+                                type="button"
+                                className="pdv-prod-off"
+                                aria-label={`Excluir ${linha.name}`}
+                                onClick={() => setLinhas((atual) => atual.filter((item) => item.productId !== linha.productId))}
+                              >
+                                <Ban size={15} aria-hidden="true" />
+                              </button>
+                            </td>
+                          )}
                         </tr>
                       )
                     })}
@@ -891,6 +1268,83 @@ export function NovaCompra() {
                 </table>
               </div>
             </div>
+
+            <PdvOverlayModal
+              open={Boolean(bateriaPedido)}
+              title="Bateria"
+              size="support"
+              icon={<Battery size={18} />}
+              onClose={cancelarBateria}
+              footer={
+                <div className="pdv-modal-actions">
+                  <button className="pdv-cad-btn" type="button" disabled={busy} onClick={cancelarBateria}>
+                    Cancelar
+                  </button>
+                  <button className="pdv-cad-btn pdv-cad-btn-green" type="button" disabled={busy} onClick={() => void confirmarBateria()}>
+                    {busy ? "Salvando..." : "Confirmar"}
+                  </button>
+                </div>
+              }
+            >
+              <p className="pdv-logo-hint">
+                {bateriaPedido
+                  ? `Alterar a bateria do IMEI ${bateriaPedido.imei} para ${bateriaPedido.novo}%?`
+                  : ""}
+              </p>
+            </PdvOverlayModal>
+
+            <PdvOverlayModal
+              open={Boolean(trocaLinha)}
+              title="Alterar produto"
+              size="support"
+              icon={<Info size={18} />}
+              onClose={fecharTrocaProduto}
+              footer={
+                <div className="pdv-modal-actions">
+                  <button className="pdv-cad-btn" type="button" disabled={busy} onClick={fecharTrocaProduto}>
+                    Cancelar
+                  </button>
+                  <button className="pdv-cad-btn pdv-cad-btn-green" type="button" disabled={busy || !trocaEscolhido} onClick={() => void confirmarTrocaProduto()}>
+                    {busy ? "Salvando..." : "Confirmar"}
+                  </button>
+                </div>
+              }
+            >
+              {trocaLinha ? (
+                <div className="pdv-compra-troca">
+                  <p className="pdv-logo-hint">
+                    Trocar {trocaLinha.name} por outro produto. O estoque e o IMEI passam para o produto novo.
+                  </p>
+                  <input
+                    className="pdv-compra-troca-busca"
+                    value={trocaBusca}
+                    onChange={(event) => {
+                      setTrocaBusca(event.target.value)
+                      setTrocaEscolhido(null)
+                    }}
+                    placeholder="Digite o código ou o nome do produto"
+                    autoComplete="off"
+                    aria-label="Produto novo"
+                  />
+                  <div className="pdv-compra-troca-lista">
+                    {trocaAchados.map((produto) => (
+                      <button
+                        type="button"
+                        key={produto.id}
+                        className={`pdv-compra-troca-item${trocaEscolhido?.id === produto.id ? " is-on" : ""}`}
+                        onClick={() => setTrocaEscolhido(produto)}
+                      >
+                        <b>{produto.code}</b>
+                        <span>{produto.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {trocaEscolhido ? (
+                    <p className="pdv-logo-hint">Novo produto: {trocaEscolhido.code} {trocaEscolhido.name}</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </PdvOverlayModal>
 
             <PdvOverlayModal
               open={Boolean(aviso)}
@@ -929,7 +1383,7 @@ export function NovaCompra() {
                     {linhaImei.qty > 1 ? "Preencha um IMEI/serial para cada unidade." : "Preencha o IMEI/serial desta unidade."}
                   </p>
                   <div className="pdv-imei-pop-campos">
-                    {Array.from({ length: linhaImei.qty }, (_, index) => {
+                    {Array.from({ length: unidades(linhaImei.qty) }, (_, index) => {
                       const vazio = imeiLimpo(linhaImei.serials[index] || "").length < 8
                       const primeiro = linhaImei.serials.findIndex((valor) => imeiLimpo(valor || "").length < 8)
                       return (
@@ -955,6 +1409,20 @@ export function NovaCompra() {
                               }
                             }}
                           />
+                          {seminovo(linhaImei.name, linhaImei.category) ? (
+                            <span className="pdv-bateria">
+                              <Battery size={13} strokeWidth={2.2} aria-hidden="true" />
+                              <input
+                                value={textoBateria(linhaImei.baterias[index])}
+                                inputMode="numeric"
+                                maxLength={3}
+                                placeholder=""
+                                aria-label={`Bateria ${index + 1} de ${linhaImei.name}`}
+                                onChange={(event) => mudarBateria(linhaImei.productId, index, event.target.value)}
+                              />
+                              <span>%</span>
+                            </span>
+                          ) : null}
                         </label>
                       )
                     })}
@@ -966,7 +1434,13 @@ export function NovaCompra() {
 
             <label className="pdv-compra-obs">
               Observação
-              <textarea value={meta.notes} disabled={travada} onChange={(event) => setMeta({ ...meta, notes: event.target.value })} rows={2} />
+              <textarea
+                ref={obsRef}
+                value={meta.notes}
+                disabled={travada}
+                onChange={(event) => setMeta({ ...meta, notes: event.target.value })}
+                rows={3}
+              />
             </label>
           </div>
 
@@ -999,9 +1473,12 @@ export function NovaCompra() {
                   {compra.status === "estornada" ? "Esta compra já foi estornada." : "Esta compra já foi concluída."}
                 </p>
               ) : (
-                <button className="pdv-cad-btn pdv-cad-btn-green" type="button" disabled={busy} onClick={() => void finalizar()}>
-                  {busy ? "Salvando..." : "Finalizar compra"}
-                </button>
+                <>
+                  {tentando ? <p className="pdv-compra-foot-msg" role="status">{tentando}</p> : null}
+                  <button className="pdv-cad-btn pdv-cad-btn-green" type="button" disabled={busy} onClick={() => void finalizar()}>
+                    {busy ? "Finalizando..." : "Finalizar compra"}
+                  </button>
+                </>
               )}
             </div>
           </footer>

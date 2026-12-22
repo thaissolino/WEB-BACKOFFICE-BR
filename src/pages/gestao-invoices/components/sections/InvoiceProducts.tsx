@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { Box, Loader2, Plus, Save, Trash2, X, Upload, Edit2 } from "lucide-react";
 import { api } from "../../../../services/api";
 import { Invoice } from "../types/invoice";
@@ -11,11 +11,24 @@ import { ReviewPdfModal } from "../modals/ReviewPdfModal";
 import { MultiInvoiceReviewModal } from "../modals/MultiInvoiceReviewModal";
 import {
   formatProductMoney,
+  parseProductMoney,
+  textoMoedaEditavel,
   isBrlSupplierCurrency,
   productCurrencySymbol,
   SupplierCurrency,
 } from "../utils/invoiceCurrency";
 import { sameProductCode } from "../utils/productBarcode";
+import { collectIdentifiers, previewIdentifiersInput } from "../utils/imeiInput";
+
+function selecionarCampo(campo: HTMLInputElement | HTMLTextAreaElement) {
+  window.setTimeout(() => {
+    try {
+      campo.select();
+    } catch {
+      campo.setSelectionRange(0, campo.value.length);
+    }
+  }, 0);
+}
 
 export type InvoiceProduct = {
   id: string;
@@ -80,6 +93,9 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
   const [productPickMode, setProductPickMode] = useState<"name" | "code" | null>(null);
   const [codeInput, setCodeInput] = useState("");
   const [editingProductIndex, setEditingProductIndex] = useState<number | null>(null);
+  const [imeiDraft, setImeiDraft] = useState("");
+  const [imeiRowIndex, setImeiRowIndex] = useState<number | null>(null);
+  const [imeiRowDraft, setImeiRowDraft] = useState("");
   const [editingCell, setEditingCell] = useState<{
     index: number;
     field: "value" | "weight" | "total";
@@ -136,12 +152,15 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
     setProductPickMode(null);
     setCodeInput("");
     setValorRaw("");
+    setImeiDraft("");
   };
+
+  const lerImeis = (texto: string) => collectIdentifiers(texto);
 
   const applyProductSelection = (selectedProduct: (typeof products)[0]) => {
     const price = selectedProduct.priceweightAverage ?? 0;
     const priceString = price > 0 ? price.toString() : "";
-    setValorRaw(priceString);
+    setValorRaw(price > 0 ? formatProductMoney(price, supplierCurrency) : "");
 
     const weight = selectedProduct.weightAverage ?? 0;
     const weightString = weight > 0 ? weight.toString() : "";
@@ -165,6 +184,10 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
     const newProducts = [...currentInvoice.products];
     newProducts.splice(index, 1);
     setCurrentInvoice({ ...currentInvoice, products: newProducts });
+    if (imeiRowIndex === index) {
+      setImeiRowIndex(null);
+      setImeiRowDraft("");
+    }
   };
 
   const commitProductCell = (
@@ -226,7 +249,9 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
       total: product.total.toString(),
       price: product.price?.toString() || product.value.toString(),
     });
-    setValorRaw(product.value.toString());
+    setValorRaw(formatProductMoney(Number(product.value) || 0, supplierCurrency));
+    setImeiDraft((product._imeis || []).join("\n"));
+    setImeiRowIndex(null);
     setEditingProductIndex(index);
     setShowProductForm(false); // Edição inline na própria linha, não no topo
   };
@@ -259,6 +284,17 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
       return;
     }
 
+    const imeisLidos = lerImeis(imeiDraft);
+    if (imeisLidos.invalid.length > 0) {
+      Swal.fire({
+        icon: "warning",
+        title: "IMEI inválido",
+        text: "Tem IMEI ou serial que não entrou. Confere a lista antes de salvar o produto.",
+        confirmButtonColor: "#3085d6",
+      });
+      return;
+    }
+
     const updatedProduct = {
       ...currentInvoice.products[editingProductIndex],
       id: productForm.productId,
@@ -268,6 +304,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
       weight,
       total,
       price: value,
+      _imeis: imeisLidos.valid,
     };
 
     const newProducts = [...currentInvoice.products];
@@ -286,8 +323,27 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
       weight: "",
       total: "",
     });
+    setImeiDraft("");
     setEditingProductIndex(null);
     setShowProductForm(false);
+  };
+
+  const guardarImeisDaLinha = (index: number) => {
+    const lidos = lerImeis(imeiRowDraft);
+    if (lidos.invalid.length > 0) {
+      Swal.fire({
+        icon: "warning",
+        title: "IMEI inválido",
+        text: "Tem IMEI ou serial que não entrou. Confere a lista antes de guardar.",
+        confirmButtonColor: "#3085d6",
+      });
+      return;
+    }
+    const newProducts = [...currentInvoice.products];
+    newProducts[index] = { ...newProducts[index], _imeis: lidos.valid };
+    setCurrentInvoice({ ...currentInvoice, products: newProducts });
+    setImeiRowIndex(null);
+    setImeiRowDraft("");
   };
 
   const subTotal = currentInvoice.products.reduce((acc, item) => acc + Number(item.total), 0);
@@ -384,6 +440,17 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
       return;
     }
 
+    const imeisLidos = lerImeis(imeiDraft);
+    if (imeisLidos.invalid.length > 0) {
+      Swal.fire({
+        icon: "warning",
+        title: "IMEI inválido",
+        text: "Tem IMEI ou serial que não entrou. Confere a lista antes de adicionar o produto.",
+        confirmButtonColor: "#3085d6",
+      });
+      return;
+    }
+
     const invoiceProduct = {
       id: productForm.productId,
       name: product.name,
@@ -393,6 +460,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
       total,
       received: false,
       receivedQuantity: 0,
+      _imeis: imeisLidos.valid,
     };
 
     setCurrentInvoice({
@@ -1003,6 +1071,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                     setProductForm({ ...productForm, productId: "" });
                   }
                 }}
+                onFocus={(e) => selecionarCampo(e.currentTarget)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -1023,8 +1092,8 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
               <input
                 type="number"
                 value={productForm.quantity}
+                onFocus={(e) => selecionarCampo(e.currentTarget)}
                 onChange={(e) => {
-                  console.log(e.target.value);
                   setProductForm({ ...productForm, quantity: e.target.value });
                 }}
                 className="w-full min-h-[40px] rounded-full border border-[#ddd4c6] bg-white px-4 text-sm focus:border-blue-500 focus:ring-blue-500 appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -1039,56 +1108,30 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                 step="0.01"
                 value={valorRaw}
                 onChange={(e) => {
-                  // Permite números, ponto decimal e sinal negativo
-                  const cleanedValue = e.target.value.replace(/[^0-9.-]/g, "");
-
-                  // Garante que há apenas um sinal negativo no início
-                  let newValue = cleanedValue;
-                  if ((cleanedValue.match(/-/g) || []).length > 1) {
-                    newValue = cleanedValue.replace(/-/g, "");
-                  }
-
-                  // Garante que há apenas um ponto decimal
-                  if ((cleanedValue.match(/\./g) || []).length > 1) {
-                    const parts = cleanedValue.split(".");
-                    newValue = parts[0] + "." + parts.slice(1).join("");
-                  }
-
-                  setValorRaw(newValue);
-
-                  // Converte para número para o estado do pagamento
-                  const numericValue = parseFloat(newValue) || 0;
-                  setProductForm({ ...productForm, value: isNaN(numericValue) ? "" : numericValue.toString() });
+                  const texto = e.target.value.replace(/[^\d,.-]/g, "");
+                  setValorRaw(texto);
+                  const numericValue = parseProductMoney(texto);
+                  setProductForm({
+                    ...productForm,
+                    value: Number.isFinite(numericValue) ? numericValue.toString() : "",
+                  });
                 }}
-                onBlur={(e) => {
-                  // Formata apenas se houver valor
-                  if (valorRaw) {
-                    const numericValue = parseFloat(valorRaw);
-                    if (!isNaN(numericValue)) {
-                      // Formata mantendo o sinal negativo se existir
-                      const formattedValue = numericValue.toLocaleString(
-                        isBrlSupplier ? "pt-BR" : "en-US",
-                        {
-                          style: "currency",
-                          currency: isBrlSupplier ? "BRL" : "USD",
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        }
-                      );
-                      setValorRaw(formattedValue);
-                      setProductForm({ ...productForm, value: numericValue.toString() });
-                      // setValorOperacao(numericValue);
-                    }
-                  }
+                onBlur={() => {
+                  if (!valorRaw) return;
+                  const numericValue = parseProductMoney(valorRaw);
+                  if (!Number.isFinite(numericValue)) return;
+                  setValorRaw(formatProductMoney(numericValue, supplierCurrency));
+                  setProductForm({ ...productForm, value: numericValue.toString() });
                 }}
                 onFocus={(e) => {
-                  // Remove formatação quando o input recebe foco
+                  const campo = e.currentTarget;
                   if (valorRaw) {
-                    const numericValue = parseFloat(valorRaw.replace(/[^0-9.-]/g, ""));
-                    if (!isNaN(numericValue)) {
-                      setValorRaw(numericValue.toString());
+                    const numericValue = parseProductMoney(valorRaw);
+                    if (Number.isFinite(numericValue)) {
+                      setValorRaw(textoMoedaEditavel(numericValue, supplierCurrency));
                     }
                   }
+                  selecionarCampo(campo);
                 }}
                 className="w-full min-h-[40px] rounded-full border border-[#ddd4c6] bg-white px-4 text-sm focus:border-blue-500 focus:ring-blue-500 appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
@@ -1099,6 +1142,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                 type="number"
                 step="0.01"
                 value={weightData}
+                onFocus={(e) => selecionarCampo(e.currentTarget)}
                 onChange={(e) => {
                   setProductForm({ ...productForm, weight: e.target.value });
                 }}
@@ -1106,13 +1150,32 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
               />
             </div>
           </div>
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 mb-1">IMEIs / Seriais</label>
+            <textarea
+              rows={3}
+              value={imeiDraft}
+              onFocus={(e) => selecionarCampo(e.currentTarget)}
+              onChange={(e) => setImeiDraft(e.target.value)}
+              placeholder="Cole os IMEIs, um por linha, ou separados por vírgula. Pode deixar em branco e colocar depois na linha do produto."
+              className="w-full rounded-2xl border border-[#ddd4c6] bg-white px-4 py-2 text-sm focus:border-blue-500 focus:ring-blue-500"
+            />
+            <p className="mt-1 text-xs text-gray-500">
+              {previewIdentifiersInput([], imeiDraft).addedCount} IMEI(s) válido(s)
+              {productForm.quantity ? ` · quantidade ${productForm.quantity}` : ""}
+            </p>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Total ({moneySymbol})</label>
               <input
-                type="number"
-                step="0.01"
-                value={productForm.total}
+                type="text"
+                value={(() => {
+                  const total = parseProductMoney(String(productForm.total));
+                  return Number.isFinite(total) && productForm.total !== ""
+                    ? formatProductMoney(total, supplierCurrency)
+                    : "";
+                })()}
                 readOnly
                 className="w-full border border-gray-300 rounded-md p-2 bg-gray-100 focus:ring-blue-500 focus:border-blue-500"
               />
@@ -1130,6 +1193,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                     weight: "",
                     total: "",
                   });
+                  setImeiDraft("");
                 }}
                 className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 py-2 px-4 rounded mr-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled={isActionLoading}
@@ -1182,7 +1246,8 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
             </thead>
             <tbody className="divide-y divide-gray-200">
               {currentInvoice.products.map((product, index) => (
-                <tr key={index} className={editingProductIndex === index ? "bg-blue-50" : ""}>
+                <Fragment key={index}>
+                <tr className={editingProductIndex === index ? "bg-blue-50" : ""}>
                     {editingProductIndex === index ? (
                       /* Edição inline na própria linha */
                       <td colSpan={6} className="px-4 py-3">
@@ -1197,7 +1262,7 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                                 if (p) {
                                   const price = p.priceweightAverage ?? 0;
                                   const weight = p.weightAverage ?? 0;
-                                  setValorRaw(price > 0 ? price.toString() : "");
+                                  setValorRaw(price > 0 ? formatProductMoney(price, supplierCurrency) : "");
                                   setProductForm({
                                     ...productForm,
                                     productId: e,
@@ -1250,6 +1315,16 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                               className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm"
                             />
                           </div>
+                          <div className="min-w-[220px] flex-[2]">
+                            <label className="block text-xs font-medium text-gray-600 mb-1">IMEIs / Seriais</label>
+                            <textarea
+                              rows={2}
+                              value={imeiDraft}
+                              onChange={(e) => setImeiDraft(e.target.value)}
+                              placeholder="Um por linha ou separados por vírgula"
+                              className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm"
+                            />
+                          </div>
                           <div className="flex items-center gap-2">
                             <button
                               onClick={() => updateProduct()}
@@ -1278,6 +1353,22 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                           {products.find((item) => item.id === product.id)?.name ||
                             product.name ||
                             "-"}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (imeiRowIndex === index) {
+                                setImeiRowIndex(null);
+                                return;
+                              }
+                              setImeiRowDraft((product._imeis || []).join("\n"));
+                              setImeiRowIndex(index);
+                            }}
+                            className="mt-1 block text-xs font-semibold text-blue-700 hover:underline"
+                          >
+                            {(product._imeis?.length || 0) > 0
+                              ? `${product._imeis?.length} IMEI(s)`
+                              : "Adicionar IMEIs"}
+                          </button>
                         </td>
                         <td className="px-4 py-2 text-sm text-right">{product.quantity}</td>
                         <td
@@ -1402,6 +1493,45 @@ export function InvoiceProducts({ currentInvoice, setCurrentInvoice, ...props }:
                       </>
                     )}
                 </tr>
+                {imeiRowIndex === index && editingProductIndex !== index && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-3 bg-[#f4f1ea]">
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        IMEIs / Seriais deste produto
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={imeiRowDraft}
+                        onChange={(e) => setImeiRowDraft(e.target.value)}
+                        placeholder="Cole os IMEIs, um por linha, ou separados por vírgula"
+                        className="w-full rounded-2xl border border-[#ddd4c6] bg-white px-4 py-2 text-sm"
+                      />
+                      <div className="mt-2 flex items-center justify-between gap-3">
+                        <p className="text-xs text-gray-600">
+                          {previewIdentifiersInput(product._imeis || [], imeiRowDraft).validCount} IMEI(s) na lista
+                          {product.quantity ? ` · quantidade ${product.quantity}` : ""}
+                        </p>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setImeiRowIndex(null)}
+                            className="px-3 py-1.5 bg-white border border-gray-300 text-gray-700 text-sm rounded"
+                          >
+                            Fechar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => guardarImeisDaLinha(index)}
+                            className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-700"
+                          >
+                            Guardar IMEIs
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Pencil, Plus } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import CadastroShell from "../CadastroShell";
 import { AtivoToggle } from "./QuickCadWindows";
 import { APOIO_CONFIGS, type ApoioConfig, type ApoioRow } from "./apoioConfigs";
@@ -147,13 +147,13 @@ export function ApoioList({ kind, inactive = false }: { kind: string; inactive?:
                         return (
                           <td key={column.key}>
                             <button
-                              className="pdv-cad-icon-btn"
+                              className="pdv-prod-gear"
                               type="button"
                               aria-label={`${column.label} ${item.values[config.nameKey] || item.code}`}
                               title={column.label}
                               onClick={() => navigate(`${config.formPath}?id=${item.id}`)}
                             >
-                              <Pencil size={16} aria-hidden="true" />
+                              <RefreshCw size={15} aria-hidden="true" />
                             </button>
                           </td>
                         );

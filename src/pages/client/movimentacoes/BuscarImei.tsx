@@ -2,6 +2,8 @@ import { FormEvent, useState } from "react"
 import { Search } from "lucide-react"
 import { api, parseError } from "../../../services/api"
 import { CadastroFrame } from "../cadastros/CadastroShell"
+import { lojaAberta } from "../lojaAberta"
+import "../cadastros/cadastros.css"
 import { formatMoneyRs } from "../cadastros/produtos/types"
 import { SaleDetailPanel, type LojaPdvSale } from "./LojaVendasPainel"
 
@@ -32,7 +34,11 @@ type VendaEncontrada = {
 }
 
 function kindLabel(kind: string) {
+  if (kind === "saiu_backoffice") return "Saiu do backoffice"
+  if (kind === "transferencia_aberta") return "Em transferência"
+  if (kind === "transferencia") return "Transferência"
   if (kind === "entrada_nota") return "Entrou (nota)"
+  if (kind === "entrada_avulsa") return "Entrou (cadastro da loja)"
   if (kind === "entrada_compra") return "Entrou (compra)"
   if (kind === "entrada_troca") return "Entrou (troca)"
   if (kind === "troca_aberta") return "Troca em aberto"
@@ -53,6 +59,14 @@ function when(value?: string) {
 
 function foiVendido(evento: ImeiEvento) {
   return evento.kind === "saida_venda" || evento.kind === "estorno_venda"
+}
+
+function tomDoEvento(kind: string) {
+  if (/entrada/.test(kind)) return "entra"
+  if (/transferencia/.test(kind)) return "transfere"
+  if (/saida_venda|venda_aberta|saiu_backoffice/.test(kind)) return "sai"
+  if (/estorno/.test(kind)) return "estorno"
+  return "outro"
 }
 
 function agruparVendas(eventos: ImeiEvento[]): VendaEncontrada[] {
@@ -114,7 +128,8 @@ export function BuscarImeiVenda() {
       return
     }
     try {
-      const { data } = await api.get("/clients/imei-rota", { params: { imei, escopo: "venda" } })
+      const loja = lojaAberta()
+      const { data } = await api.get("/clients/imei-rota", { params: { imei, escopo: "venda", ...(loja ? { storeId: loja } : {}) } })
       const achadas = agruparVendas((data.events || []) as ImeiEvento[])
       if (!achadas.length) {
         setAviso("Nenhuma venda desta loja com esse IMEI.")
@@ -202,10 +217,11 @@ export function BuscarImeiVenda() {
   )
 }
 
-export function BuscarImei({ escopo }: { escopo: Escopo }) {
+export function BuscarImei({ escopo, embutido = false }: { escopo: Escopo; embutido?: boolean }) {
   const [termo, setTermo] = useState("")
   const [aviso, setAviso] = useState("")
   const [eventos, setEventos] = useState<ImeiEvento[]>([])
+  const [buscando, setBuscando] = useState(false)
 
   async function buscar(event: FormEvent) {
     event.preventDefault()
@@ -216,9 +232,11 @@ export function BuscarImei({ escopo }: { escopo: Escopo }) {
       setAviso("Digite pelo menos 4 caracteres do IMEI.")
       return
     }
+    setBuscando(true)
     try {
-      const { data } = await api.get("/clients/imei-rota", { params: { imei, escopo } })
-      const lista = (data.events || []) as ImeiEvento[]
+      const loja = lojaAberta()
+      const { data } = await api.get("/clients/imei-rota", { params: { imei, escopo, ...(loja ? { storeId: loja } : {}) } })
+      const lista = ((data.events || []) as ImeiEvento[]).filter((evento) => evento.kind !== "entrada_nota")
       if (!lista.length) {
         setAviso("Nada encontrado para esse IMEI.")
         return
@@ -226,7 +244,60 @@ export function BuscarImei({ escopo }: { escopo: Escopo }) {
       setEventos(lista)
     } catch (error) {
       setAviso(parseError(error).friend || "Não foi possível buscar esse IMEI.")
+    } finally {
+      setBuscando(false)
     }
+  }
+
+  if (embutido) {
+    return (
+      <section className="pdv-imei-busca-pop" aria-label="Buscar IMEI">
+        <p className="pdv-imei-busca-dica">
+          Histórico deste IMEI nesta loja: entrada, transferência mesmo aberta, venda e para onde foi. Só o caixa não entra.
+        </p>
+        <form className="pdv-imei-busca-form" onSubmit={buscar}>
+          <label>
+            <span>IMEI</span>
+            <input
+              value={termo}
+              onChange={(event) => setTermo(event.target.value)}
+              placeholder="Digite o IMEI"
+              autoComplete="off"
+              inputMode="numeric"
+              autoFocus
+            />
+          </label>
+          <button type="submit" disabled={buscando}>{buscando ? "Buscando…" : "Buscar"}</button>
+        </form>
+        {aviso ? <p className="pdv-imei-busca-aviso" role="status">{aviso}</p> : null}
+        {eventos.length ? (
+          <p className="pdv-imei-busca-dica">
+            Onde está agora: <b>{eventos[0].to || "—"}</b>
+            {eventos[0].productName ? ` · ${eventos[0].productCode ? `${eventos[0].productCode} · ` : ""}${eventos[0].productName}` : ""}
+          </p>
+        ) : null}
+        {eventos.length ? (
+          <div className="pdv-imei-busca-lista">
+            {eventos.map((evento, index) => (
+              <article className={`pdv-imei-busca-item tom-${tomDoEvento(evento.kind || "")}`} key={`${evento.kind}-${evento.imei}-${evento.saleCode}-${index}`}>
+                <header>
+                  <b>{kindLabel(evento.kind || "")}</b>
+                  <small>{when(evento.at)}</small>
+                </header>
+                <p>{evento.productCode ? `${evento.productCode} · ` : ""}{evento.productName || "Produto não informado"}</p>
+                <dl>
+                  <div><dt>IMEI</dt><dd>{evento.imei || "—"}</dd></div>
+                  <div><dt>De</dt><dd>{evento.from || "—"}</dd></div>
+                  <div><dt>Para</dt><dd>{evento.to || "—"}</dd></div>
+                  <div><dt>Doc.</dt><dd>{evento.saleCode || "—"}</dd></div>
+                  <div><dt>Valor</dt><dd>{evento.price ? formatMoneyRs(evento.price) : "—"}</dd></div>
+                </dl>
+              </article>
+            ))}
+          </div>
+        ) : null}
+      </section>
+    )
   }
 
   return (
@@ -235,10 +306,16 @@ export function BuscarImei({ escopo }: { escopo: Escopo }) {
         <div className="pdv-cad-sheet pdv-cad-sheet-wide">
           <h1 id="pdv-imei-title">BUSCAR IMEI</h1>
           <p className="pdv-compra-aviso">
-            Só o que aconteceu nesta loja. Transferência ainda aberta, outra loja ou nota do backoffice não entram.
+            Histórico deste IMEI nesta loja: entrada, transferência mesmo aberta, venda e para onde foi. Só o caixa não entra.
           </p>
           <CampoBusca termo={termo} onTermo={setTermo} onBuscar={buscar} />
           {aviso ? <p className="pdv-compra-aviso">{aviso}</p> : null}
+          {eventos.length ? (
+            <p className="pdv-compra-aviso">
+              Onde está agora: <b>{eventos[0].to || "—"}</b>
+              {eventos[0].productName ? ` · ${eventos[0].productCode ? `${eventos[0].productCode} · ` : ""}${eventos[0].productName}` : ""}
+            </p>
+          ) : null}
           {eventos.length ? (
             <div className="pdv-cad-table-wrap">
               <table className="pdv-cad-table">

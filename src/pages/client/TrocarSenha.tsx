@@ -2,7 +2,7 @@ import { FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, parseError } from "../../services/api";
 import { avisarSalvo } from "./avisoSalvo";
-import { useClientAuth } from "../../hooks/clientAuth";
+import { casaDoCliente, useClientAuth } from "../../hooks/clientAuth";
 import { VitrineAuthLayout } from "./vitrine/VitrineAuthLayout";
 
 /**
@@ -37,7 +37,7 @@ export default function TrocarSenhaCliente() {
       await api.post("/clients/change-password", firstAccess ? { newPassword } : { currentPassword, newPassword });
       await refreshClient();
       avisarSalvo("Senha salva.");
-      navigate("/client/dashboard");
+      navigate(casaDoCliente({ ...client, mustChangePassword: false }));
     } catch (err) {
       const parsed = parseError(err);
       setErrorMessage(parsed.friend || parsed.message || "Não foi possível trocar a senha.");

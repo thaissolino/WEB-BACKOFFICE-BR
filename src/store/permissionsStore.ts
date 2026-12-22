@@ -1,3 +1,4 @@
+import { sessaoGet } from "../services/sessaoAba";
 import { create } from "zustand";
 import { api } from "../services/api";
 import { parseError } from "../utils/parseError";
@@ -29,6 +30,7 @@ export type PermissionType = {
     RELATORIOS: boolean;
     CAIXAS_PERMITIDOS: string[];
     CAIXAS_BR_PERMITIDOS: string[];
+    CAIXAS_LOJAS_PERMITIDOS: string[];
   };
   GERENCIAR_TOKENS: {
     enabled: boolean;
@@ -113,6 +115,7 @@ export interface UserPermissions {
     FORNECEDORES?: boolean;
     CAIXAS_PERMITIDOS?: string[];
     CAIXAS_BR_PERMITIDOS?: string[];
+    CAIXAS_LOJAS_PERMITIDOS?: string[];
   };
   GERENCIAR_USUARIOS: {
     enabled: boolean;
@@ -167,7 +170,7 @@ export const usePermissionStore = create<PermissionStore>((set) => ({
   getPermissions: async () => {
     set({ isLoading: true, error: null });
     try {
-      const datauser = JSON.parse(localStorage.getItem("@backoffice:user") || "{}") || {};
+      const datauser = JSON.parse(sessaoGet("@backoffice:user") || "{}") || {};
       const response = await api.get(`/get_permission_by_id/${datauser.id}`);
       set({ user: datauser as UserData });
       set({ permissions: response.data, isLoading: false });

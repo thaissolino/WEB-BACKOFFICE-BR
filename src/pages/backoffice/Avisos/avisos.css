@@ -1,0 +1,232 @@
+.aviso-atalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.aviso-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pdv-lojistas-page .aviso-tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pdv-lojistas-page textarea {
+  min-height: 110px;
+  border: 1px solid #cfc6b8 !important;
+  border-radius: 18px !important;
+  background: #fff !important;
+  color: #1a1511 !important;
+  padding: 10px 14px;
+}
+
+.aviso-tabela-wrap {
+  overflow-x: auto;
+}
+
+.aviso-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  color: #1a1511;
+}
+
+.aviso-tabela th,
+.aviso-tabela td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #cfc6b8;
+  vertical-align: middle;
+}
+
+.aviso-tabela thead th {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #1a1511;
+}
+
+.aviso-tabela .pdv-col-texto {
+  text-align: left;
+}
+
+.aviso-tabela .pdv-col-texto strong {
+  display: block;
+}
+
+.aviso-tipo {
+  display: block;
+  margin-top: 2px;
+  color: #6f675e;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.aviso-tabela .pdv-col-num {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.aviso-page .pdv-prod-gear,
+.aviso-page .pdv-prod-off {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.aviso-page .pdv-prod-gear {
+  background: #e5f6ea !important;
+  color: #1b8a3a !important;
+}
+
+.aviso-page .pdv-prod-off {
+  background: #fdecea !important;
+  color: #c0392b !important;
+}
+
+.aviso-page .pdv-prod-gear:hover,
+.aviso-page .pdv-prod-off:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(26, 21, 17, 0.16);
+}
+
+.aviso-page .pdv-prod-gear:hover {
+  background: #1b8a3a !important;
+  color: #fffdf8 !important;
+}
+
+.aviso-page .pdv-prod-off:hover {
+  background: #c0392b !important;
+  color: #fffdf8 !important;
+}
+
+.aviso-trava {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(26, 21, 17, 0.55);
+}
+
+.aviso-trava-card {
+  width: min(520px, 100%);
+  background: #fffdf8;
+  border: 1px solid #ddd4c6;
+  border-radius: 22px;
+  padding: 28px;
+  text-align: center;
+  color: #1a1511;
+}
+
+.aviso-trava-card h2 {
+  margin: 8px 0;
+  font-size: 26px;
+}
+
+.aviso-trava-card p {
+  margin: 0;
+  color: #4a433c;
+  white-space: pre-wrap;
+}
+
+.aviso-icone {
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 8px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  background: #f4f1ea;
+  border: 1px solid #ddd4c6;
+}
+
+.aviso-trava-card button {
+  margin-top: 22px;
+  border: 1px solid #1a1511;
+  border-radius: 999px;
+  background: #1a1511;
+  color: #fffdf8;
+  font-weight: 800;
+  padding: 12px 22px;
+  cursor: pointer;
+}
+
+.aviso-trava-card button:disabled {
+  background: #ddd4c6;
+  border-color: #ddd4c6;
+  color: #6f675e;
+  cursor: not-allowed;
+}
+
+.aviso-erro {
+  margin-top: 12px !important;
+  color: #8b3d12 !important;
+}
+
+.aviso-celular {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  z-index: 800;
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: #fffdf8;
+  border: 1px solid #ddd4c6;
+  border-radius: 18px;
+  padding: 14px 16px;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(26, 21, 17, 0.16);
+  color: #1a1511;
+}
+
+.aviso-celular p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.aviso-celular-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aviso-celular button {
+  width: 100%;
+  border: 1px solid #1a1511;
+  border-radius: 999px;
+  background: #1a1511;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+  font-weight: 800;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.aviso-celular button.aviso-celular-depois {
+  background: #fffdf8;
+  color: #1a1511 !important;
+  -webkit-text-fill-color: #1a1511 !important;
+  border-color: #b7aa98;
+}

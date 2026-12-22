@@ -45,7 +45,9 @@ import {
   VendasEstornadas,
   VendasTodas,
 } from "./movimentacoes/MovPages"
+import { EmManutencao } from "./relatorios/EmManutencao"
 import { RELATORIOS, RelatorioScreen } from "./relatorios/relatorios"
+import { TrocasRecolher } from "./relatorios/TrocasRecolher"
 import ClientPdv from "./Pdv"
 import TrocarCaixa from "./TrocarCaixa"
 import {
@@ -133,6 +135,7 @@ export function PdvModuleRoutes() {
       <Route path="client/movimentacoes/financeiro/boletos/gerenciar" element={<BoletosPage title="GERENCIAR BOLETOS" />} />
       <Route path="client/movimentacoes/financeiro/boletos/arquivos" element={<BoletosPage title="GERENCIAR ARQUIVOS" />} />
       <Route path="client/movimentacoes/transferencias/lojas" element={<TransferenciaLojas />} />
+      <Route path="client/movimentacoes/manutencao" element={<EmManutencao />} />
       <Route path="client/movimentacoes/transferencias/enviadas/abertas" element={<TransferenciasList title="TRANSFERÊNCIAS ENVIADAS ABERTAS" />} />
       <Route path="client/movimentacoes/transferencias/enviadas/concluidas" element={<TransferenciasList title="TRANSFERÊNCIAS ENVIADAS CONCLUÍDAS" />} />
       <Route path="client/movimentacoes/transferencias/enviadas/estornadas" element={<TransferenciasList title="TRANSFERÊNCIAS ENVIADAS ESTORNADAS" />} />
@@ -152,6 +155,8 @@ export function PdvModuleRoutes() {
       <Route path="client/movimentacoes/documentos-fiscais/gerenciador" element={<GerenciadorArquivos />} />
 
       <Route path="client/relatorios/imei" element={<BuscarImei escopo="tudo" />} />
+      <Route path="client/relatorios/trocas-pendentes" element={<TrocasRecolher />} />
+      <Route path="client/relatorios/manutencao" element={<EmManutencao />} />
       {RELATORIOS.map((def) => (
         <Route
           key={def.path}

@@ -66,6 +66,7 @@ function LojaBoard() {
       storeId={resolvedId}
       apiBase="/clients/stores"
       backTo="/client/dashboard"
+      certificadoSefaz
     />
   );
 }

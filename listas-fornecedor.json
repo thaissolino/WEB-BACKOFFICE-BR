@@ -1,0 +1,472 @@
+{
+  "atualizadoEm": "2026-12-19T14:49:03.059Z",
+  "fechadas": false,
+  "listas": [
+    {
+      "lugar": "Apple Dani",
+      "quando": "19/12/2026, 09:24:51",
+      "blocos": [
+        {
+          "secao": "outros",
+          "modelo": "CABO IPHONE TIPO C TIPO C 2M R$35",
+          "itens": [
+            {
+              "cor": "lente nikon ftz",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "NOSSA LISTA DE IPHONE VALORES ATUALIZADOS",
+          "itens": [
+            {
+              "cor": "nota fiscal",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 18 PRO MAX 256GB",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 8650
+            },
+            {
+              "cor": "azul",
+              "preco": 8650
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 17 256GB INDIANO",
+          "itens": [
+            {
+              "cor": "verde",
+              "preco": 5450
+            },
+            {
+              "cor": "preto",
+              "preco": 5570
+            },
+            {
+              "cor": "lilas",
+              "preco": 5570
+            },
+            {
+              "cor": "branco",
+              "preco": 5570
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 17 PRO MAX 256GB ANATEL",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 8050
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 16E 256GB CHINÊS",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 3700
+            },
+            {
+              "cor": "branco",
+              "preco": 3700
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 16 128GB CHIP",
+          "itens": [
+            {
+              "cor": "verde",
+              "preco": 4500
+            },
+            {
+              "cor": "branco",
+              "preco": 4600
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 16 PLUS 128GB CHIP",
+          "itens": [
+            {
+              "cor": "azul",
+              "preco": 5200
+            },
+            {
+              "cor": "preto",
+              "preco": 5250
+            },
+            {
+              "cor": "branco",
+              "preco": 5250
+            },
+            {
+              "cor": "rosa",
+              "preco": 5300
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 16 PLUS 256GB CHIP",
+          "itens": [
+            {
+              "cor": "preto",
+              "preco": 5750
+            },
+            {
+              "cor": "rosa",
+              "preco": 5750
+            },
+            {
+              "cor": "branco",
+              "preco": 5750
+            }
+          ]
+        },
+        {
+          "secao": "outros",
+          "modelo": "IPHONE 15 PLUS 256GB CHIP",
+          "itens": [
+            {
+              "cor": "rosa",
+              "preco": 4650
+            },
+            {
+              "cor": "backbone xbox",
+              "preco": null
+            },
+            {
+              "cor": "oura ring",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": 2900
+            },
+            {
+              "cor": "dourado",
+              "preco": 3500
+            },
+            {
+              "cor": "rose tam",
+              "preco": 3500
+            },
+            {
+              "cor": "rose tam",
+              "preco": 3500
+            },
+            {
+              "cor": "fone earpods usb",
+              "preco": null
+            },
+            {
+              "cor": "original com fio",
+              "preco": null
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "AIRPODS MAX 2 MOD A3454",
+          "itens": [
+            {
+              "cor": "lilas",
+              "preco": 3100
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MAGIC MOUSE 3º GERAÇÃO ️ PENCIL PRO",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "pencil usb",
+              "preco": null
+            },
+            {
+              "cor": "celular",
+              "preco": null
+            },
+            {
+              "cor": "vermelho",
+              "preco": null
+            },
+            {
+              "cor": "gps",
+              "preco": null
+            },
+            {
+              "cor": "vermelho",
+              "preco": null
+            },
+            {
+              "cor": "gps",
+              "preco": null
+            },
+            {
+              "cor": "mdn",
+              "preco": 1950
+            },
+            {
+              "cor": "stl",
+              "preco": 1900
+            },
+            {
+              "cor": "gps",
+              "preco": null
+            },
+            {
+              "cor": "dourado",
+              "preco": 2400
+            },
+            {
+              "cor": "gps",
+              "preco": null
+            },
+            {
+              "cor": "bronze",
+              "preco": 2700
+            },
+            {
+              "cor": "ultra caixa branca",
+              "preco": null
+            },
+            {
+              "cor": "laranja",
+              "preco": 4300
+            },
+            {
+              "cor": "ultra caixa branca",
+              "preco": null
+            },
+            {
+              "cor": "verde",
+              "preco": 4300
+            },
+            {
+              "cor": "ultra",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": 5400
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPAD A16 128GB WIFI",
+          "itens": [
+            {
+              "cor": "rosa",
+              "preco": 3100
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MacBook NEO 256Gb HN 13”",
+          "itens": [
+            {
+              "cor": "citrus",
+              "preco": 5100
+            },
+            {
+              "cor": "blush",
+              "preco": 5150
+            },
+            {
+              "cor": "prata",
+              "preco": 5250
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MacBook NEO 512Gb HN 13”",
+          "itens": [
+            {
+              "cor": "indigo",
+              "preco": 5850
+            },
+            {
+              "cor": "prata",
+              "preco": 5850
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "MacBook NEO 512Gb LL 13”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 5900
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MacBook AIR M5 512Gb 13”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 8000
+            },
+            {
+              "cor": "sky",
+              "preco": 7800
+            },
+            {
+              "cor": "mdn",
+              "preco": 7800
+            },
+            {
+              "cor": "stl",
+              "preco": 7800
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MacBook AIR M5 512Gb 15”",
+          "itens": [
+            {
+              "cor": "stl",
+              "preco": 9600
+            },
+            {
+              "cor": "azul",
+              "preco": 9600
+            },
+            {
+              "cor": "mdn",
+              "preco": 9600
+            },
+            {
+              "cor": "slv",
+              "preco": 9600
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MacBook PRO M5 CHIP 1TB 16”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 20500
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MacBook PRO M5 CHIP 2TB 14”",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 19000
+            },
+            {
+              "cor": "spb",
+              "preco": 19500
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "IPHONE MacBook PRO M5 MAX CHIP 2TB 16” 13 PRO MAX 256",
+          "itens": [
+            {
+              "cor": "prata",
+              "preco": 3429
+            },
+            {
+              "cor": "spb mged",
+              "preco": null
+            },
+            {
+              "cor": "preto",
+              "preco": 2850
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lugar": "HD ELETRÔNICOS",
+      "quando": "19/12/2026, 10:14:58",
+      "blocos": [
+        {
+          "secao": "lacrados",
+          "modelo": "iPhone-DUO (2TB)",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 23000
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "iPhone-DUO (1TB)",
+          "itens": [
+            {
+              "cor": "branco",
+              "preco": 20000
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "iPhone-18 Pro Max (256 GB)",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": 8800
+            }
+          ]
+        },
+        {
+          "secao": "lacrados",
+          "modelo": "iPhone-18 Pro (512 GB)",
+          "itens": [
+            {
+              "cor": "bordô",
+              "preco": 9700
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { sessaoGet } from "../../../services/sessaoAba";
+import { clienteSoCompras } from "../../../hooks/clientAuth";
 import { bloqueioDaRota } from "../cadastros/usuarios/acessoEvento";
 
 export type PdvMenuItem = {
@@ -63,9 +65,39 @@ export function searchMenus(query: string): MenuSearchHit[] {
   return hits.slice(0, 12);
 }
 
+const ouvintesLiberacao = new Set<() => void>();
+
+export function pedirLiberacaoLoja() {
+  ouvintesLiberacao.forEach((ouvir) => ouvir());
+}
+
+export function observarLiberacaoLoja(ouvir: () => void) {
+  ouvintesLiberacao.add(ouvir);
+  return () => ouvintesLiberacao.delete(ouvir);
+}
+
+export function rotaDeCompra(href: string) {
+  const path = href.split("?")[0].split("#")[0].replace(/\/$/, "") || "/";
+  return path === "/client/trocar-senha" || path === "/client/pedidos" || path.startsWith("/client/pedidos/");
+}
+
+function sessaoSoCompras() {
+  try {
+    const salvo = sessaoGet("@client:user");
+    if (!salvo) return false;
+    return clienteSoCompras(JSON.parse(salvo) as { somenteCompras?: boolean });
+  } catch {
+    return false;
+  }
+}
+
 export function openMenuHref(href: string, navigate: (to: string, options?: { replace?: boolean; state?: unknown }) => void) {
   const path = href.split("?")[0];
   if (path.startsWith("/gestao")) return;
+  if (sessaoSoCompras() && !rotaDeCompra(path)) {
+    pedirLiberacaoLoja();
+    return;
+  }
   if (bloqueioDaRota(href)) return;
   const here = `${window.location.pathname}${window.location.search}`;
   navigate(href, { replace: here === href, state: { menuAt: Date.now() } });
@@ -78,9 +110,17 @@ export function openMenuHref(href: string, navigate: (to: string, options?: { re
 export const DASHBOARD_SHORTCUTS: { id: string; label: string; href: string }[] = [
   { id: "cadastro-clientes", label: "Cadastro clientes", href: "/client/clientes" },
   { id: "cadastro-fornecedores", label: "Cadastro fornecedores", href: "/client/fornecedores" },
-  { id: "cadastro-usuarios", label: "Cadastro usuários", href: "/client/usuarios" },
+  { id: "compras", label: "Cadastro compras", href: "/client/movimentacoes/compras" },
   { id: "produtos-listar", label: "Produtos listar", href: "/client/produtos" },
   { id: "meus-pedidos", label: "Gestão de pedidos", href: "/client/pedidos" },
+];
+
+export const MENU_SO_COMPRAS: PdvMenuRoot[] = [
+  {
+    id: "compras",
+    label: "COMPRAS",
+    items: [{ id: "meus-pedidos", label: "Gestão de pedidos", href: "/client/pedidos" }],
+  },
 ];
 
 export const PDV_MENUS: PdvMenuRoot[] = [
@@ -248,6 +288,7 @@ export const PDV_MENUS: PdvMenuRoot[] = [
           { id: "usuarios-atividade", label: "Atividade", starred: true, href: "/client/usuarios/atividade" },
         ],
       },
+      { id: "tabela-precos", label: "Tabela de preços", href: "/client/tabela-precos" },
       // {
       //   id: "financeiro",
       //   label: "Financeiro",
@@ -392,8 +433,6 @@ export const PDV_MENUS: PdvMenuRoot[] = [
             label: "Despesas / Receitas",
             hasSubmenu: true,
             children: [
-              { id: "mov-fin-despesas-cadastrar-despesa", label: "Cadastrar Despesa", href: "/client/movimentacoes/financeiro/despesas/cadastrar" },
-              { id: "mov-fin-despesas-cadastrar-receita", label: "Cadastrar Receita", href: "/client/movimentacoes/financeiro/receitas/cadastrar" },
               { id: "mov-fin-despesas-listar", label: "Listar Receitas / Despesas", href: "/client/movimentacoes/financeiro/despesas" },
             ],
           },
@@ -465,6 +504,8 @@ export const PDV_MENUS: PdvMenuRoot[] = [
           { id: "rel-auditoria-preco-compra", label: "Preço de Compra", href: "/client/relatorios/auditoria/preco-compra" },
         ],
       },
+      { id: "rel-trocas-pendentes", label: "Trocas pendentes", href: "/client/relatorios/trocas-pendentes" },
+      { id: "rel-manutencao", label: "Em manutenção", href: "/client/relatorios/manutencao" },
       {
         id: "rel-clientes",
         label: "Clientes",
@@ -486,7 +527,7 @@ export const PDV_MENUS: PdvMenuRoot[] = [
           { id: "rel-compras-sugestao", label: "Sugestão de Compra", href: "/client/relatorios/compras/sugestao" },
         ],
       },
-      { id: "rel-despesa", label: "Despesa", href: "/client/relatorios/despesa" },
+      { id: "rel-despesa", label: "Despesa mensal", href: "/client/relatorios/despesa" },
       {
         id: "rel-docs",
         label: "Documentos Fiscais",
